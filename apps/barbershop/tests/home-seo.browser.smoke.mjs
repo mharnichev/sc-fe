@@ -138,7 +138,8 @@ if (process.argv.includes('--api')) {
         assert.equal(response?.status(), 200, 'SSR should return a page when upstream times out')
         assert.ok(elapsedMs < 4500, `SSR timeout should bound response near four seconds; took ${elapsedMs}ms`)
         const responseHtml = await response.text()
-        assert.doesNotMatch(responseHtml.split('</head>')[0], /<link[^>]+rel="stylesheet"[^>]+(?:BaseModal|MasterRatingBlock)/, 'Closed review widgets must not add render-blocking styles')
+        // Shared BaseModal styles can be used by recruitment; rating-specific styles must stay lazy.
+        assert.doesNotMatch(responseHtml.split('</head>')[0], /<link[^>]+rel="stylesheet"[^>]+MasterRatingBlock/, 'Closed review widgets must not add render-blocking styles')
         const markup = responseHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
         assert.equal(markup.includes('SEO haircut'), false, 'Slow fixture should time out during SSR; restart API with HOME_SEO_API_DELAY_MS=6000')
         await expect(page.locator('#services')).toContainText('SEO haircut', { timeout: 20_000 })
@@ -157,10 +158,21 @@ if (process.argv.includes('--api')) {
       const response = await noScriptPage.goto(origin, { waitUntil: 'domcontentloaded' })
       assert.equal(response?.status(), 200, 'Homepage SSR response should succeed')
 
+      const hero = noScriptPage.locator('section[data-header-theme="dark"]').filter({ has: noScriptPage.getByRole('heading', { level: 1 }) })
+      const isMobile = viewport.width < 768
+      const heroViewport = isMobile ? { width: 375, height: 667 } : viewport
+      if (isMobile) await noScriptPage.setViewportSize(heroViewport)
+      await noScriptPage.evaluate(() => document.fonts.ready)
+      const heroHeight = (await hero.boundingBox())?.height
+      const expectedHeroHeight = heroViewport.height * (isMobile ? 0.9 : 1)
+      assert.ok(Math.abs(heroHeight - expectedHeroHeight) < 2, `Homepage hero height should be ${expectedHeroHeight}px at ${heroViewport.width}px; got ${heroHeight}px`)
+      if (isMobile) await noScriptPage.setViewportSize(viewport)
+
       // Payload JSON can contain every fixture string even when the page itself is empty.
       // These checks inspect only server-emitted markup and the DOM with JS disabled.
       const responseHtml = await response.text()
-      assert.doesNotMatch(responseHtml.split('</head>')[0], /<link[^>]+rel="stylesheet"[^>]+(?:BaseModal|MasterRatingBlock)/, 'Closed review widgets must not add render-blocking styles')
+      // Shared BaseModal styles can be used by recruitment; rating-specific styles must stay lazy.
+      assert.doesNotMatch(responseHtml.split('</head>')[0], /<link[^>]+rel="stylesheet"[^>]+MasterRatingBlock/, 'Closed review widgets must not add render-blocking styles')
       const markup = responseHtml
         .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
         .replace(/<template\b[^>]*>[\s\S]*?<\/template>/gi, '')

@@ -63,7 +63,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section data-header-theme="dark" class="relative flex min-h-screen items-end overflow-hidden bg-neutral-950 text-white">
+  <section data-header-theme="dark" class="relative flex min-h-[90vh] items-end overflow-hidden bg-neutral-950 text-white md:min-h-screen">
     <div class="pointer-events-none absolute inset-0 opacity-70" aria-hidden="true">
       <img
         ref="poster"
@@ -91,7 +91,7 @@ onBeforeUnmount(() => {
     </div>
     <div class="absolute inset-0 z-10 bg-gradient-to-t from-neutral-950 via-neutral-950/45 to-neutral-950/20" />
 
-    <div class="site-container justify-end relative z-30 flex flex-col min-h-screen items-center text-center gap-3 pb-6 pt-36 md:pb-10">
+    <div class="site-container justify-end relative z-30 flex flex-col items-center text-center gap-3 pb-6 pt-36 md:pb-10">
       <div>
         <SectionLabel>
           {{ terms.home.hero.eyebrowPrefix }}
