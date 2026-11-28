@@ -252,48 +252,49 @@ const toggleCart = async () => {
     </div>
 
     <div class="catalog-product-tile__body">
-      <span v-if="isTop" class="catalog-product-tile__top" role="img" :aria-label="terms.catalog.badges.top" :title="terms.catalog.badges.top">
-        <BaseIcon name="star" size="xxs" />
-      </span>
-      <BaseButton
-        v-if="!volumeLabel"
-        class="catalog-product-tile__favorite"
-        :class="{ 'catalog-product-tile__favorite--active': isFavorite }"
-        type="button"
-        variant="light"
-        size="xs"
-        shape="circle"
-        :aria-label="isFavorite ? terms.product.removeFavorite : terms.product.saveFavorite"
-        @click="toggleFavorite"
-      >
-        <BaseIcon name="heart" size="xxs" effect="heart" />
-      </BaseButton>
-
-      <div
-        v-if="hasPreview && !volumeLabel"
-        class="catalog-product-tile__dots"
-        role="group"
-        :aria-label="locale === 'uk' ? 'Фото товару' : 'Product images'"
-        @keydown.esc="resetPreview"
-      >
-        <div class="catalog-product-tile__dot-options">
-          <BaseButton
-            v-for="(_, index) in images"
-            :key="index"
-            class="catalog-product-tile__dot-target"
-            variant="borderless"
-            size="xs"
-            :aria-label="`${locale === 'uk' ? 'Фото' : 'Image'} ${index + 1} / ${images.length}`"
-            :aria-pressed="index === activeImage"
-            @click="selectPreview(index)"
-          >
-            <span
-              class="catalog-product-tile__dot"
-              :class="{ 'catalog-product-tile__dot--active': index === activeImage }"
-              aria-hidden="true"
-            />
-          </BaseButton>
+      <div v-if="isTop || !volumeLabel" class="catalog-product-tile__image-controls">
+        <span v-if="isTop" class="catalog-product-tile__top" role="img" :aria-label="terms.catalog.badges.top" :title="terms.catalog.badges.top">
+          <BaseIcon name="star" size="xxs" />
+        </span>
+        <div
+          v-if="hasPreview && !volumeLabel"
+          class="catalog-product-tile__dots"
+          role="group"
+          :aria-label="locale === 'uk' ? 'Фото товару' : 'Product images'"
+          @keydown.esc="resetPreview"
+        >
+          <div class="catalog-product-tile__dot-options">
+            <BaseButton
+              v-for="(_, index) in images"
+              :key="index"
+              class="catalog-product-tile__dot-target"
+              variant="borderless"
+              size="xs"
+              :aria-label="`${locale === 'uk' ? 'Фото' : 'Image'} ${index + 1} / ${images.length}`"
+              :aria-pressed="index === activeImage"
+              @click="selectPreview(index)"
+            >
+              <span
+                class="catalog-product-tile__dot"
+                :class="{ 'catalog-product-tile__dot--active': index === activeImage }"
+                aria-hidden="true"
+              />
+            </BaseButton>
+          </div>
         </div>
+        <BaseButton
+          v-if="!volumeLabel"
+          class="catalog-product-tile__favorite"
+          :class="{ 'catalog-product-tile__favorite--active': isFavorite }"
+          type="button"
+          variant="light"
+          size="xs"
+          shape="circle"
+          :aria-label="isFavorite ? terms.product.removeFavorite : terms.product.saveFavorite"
+          @click="toggleFavorite"
+        >
+          <BaseIcon name="heart" size="xxs" effect="heart" />
+        </BaseButton>
       </div>
       <div class="catalog-product-tile__desktop-layout">
         <div v-if="!volumeLabel" class="catalog-product-tile__primary">
@@ -482,15 +483,27 @@ const toggleCart = async () => {
   justify-content: center;
 }
 
-.catalog-product-tile__dots {
+.catalog-product-tile__image-controls {
   position: absolute;
-  top: -3.25rem;
-  bottom: auto;
-  left: 50%;
+  inset-inline: 0;
+  bottom: calc(100% + 0.75rem);
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) 2rem;
+  align-items: end;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.catalog-product-tile__dots {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  margin-bottom: -11px;
   z-index: 4;
   display: flex;
-  /* Reserve the two 2rem controls and a 0.5rem gap on either side. */
-  max-width: calc(100% - 5rem);
+  max-width: 100%;
   flex-wrap: nowrap;
   gap: 0;
   border-radius: 1rem;
@@ -498,7 +511,7 @@ const toggleCart = async () => {
   padding: 0;
   opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, 0.375rem);
+  transform: translateY(0.375rem);
   transition: opacity 500ms var(--catalog-product-tile-motion-easing), transform 500ms var(--catalog-product-tile-motion-easing);
 }
 
@@ -526,7 +539,7 @@ const toggleCart = async () => {
 .catalog-product-tile:focus-within .catalog-product-tile__dots {
   opacity: 1;
   pointer-events: auto;
-  transform: translate(-50%, 0);
+  transform: translateY(0);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -537,7 +550,7 @@ const toggleCart = async () => {
   .catalog-product-tile:hover .catalog-product-tile__dots {
     opacity: 1;
     pointer-events: auto;
-    transform: translate(-50%, 0);
+    transform: translateY(0);
   }
 }
 
@@ -565,7 +578,7 @@ const toggleCart = async () => {
   .catalog-product-tile__dots {
     opacity: 1;
     pointer-events: auto;
-    transform: translate(-50%, 0);
+    transform: translateY(0);
   }
 }
 
@@ -842,10 +855,8 @@ const toggleCart = async () => {
   border: 0;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -1px 0 rgb(0 0 0 / 0.04), 0 2px 8px rgb(0 0 0 / 0.1);
 
-  position: absolute;
-  top: -2.75rem;
-  right: 0;
-  z-index: 3;
+  grid-column: 3;
+  grid-row: 1;
   width: 2rem;
   min-width: 2rem;
   height: 2rem;
@@ -853,10 +864,8 @@ const toggleCart = async () => {
 }
 
 .catalog-product-tile__top {
-  position: absolute;
-  top: -2.75rem;
-  left: 0;
-  z-index: 2;
+  grid-column: 1;
+  grid-row: 1;
   display: inline-flex;
   width: 2rem;
   height: 2rem;
@@ -1094,10 +1103,6 @@ const toggleCart = async () => {
 }
 
 @media (max-width: 519px) {
-  .catalog-product-tile__dots {
-    top: -16px;
-  }
-
   .catalog-product-tile__desktop-layout {
     display: none;
   }
