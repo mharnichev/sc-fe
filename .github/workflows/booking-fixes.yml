@@ -7,7 +7,7 @@ on:
       application:
         description: Application image scope
         type: choice
-        options: [all, backoffice]
+        options: [all, backoffice, barbershop]
         default: all
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.application == 'backoffice' && '[{"app":"backoffice","repository":"ghcr.io/mharnichev/sc-fe/admin-rewards-20261030-pr40"}]' || '[{"app":"barbershop","repository":"ghcr.io/mharnichev/sc-fe/admin-rewards-20261030-pr40"},{"app":"backoffice","repository":"ghcr.io/mharnichev/sc-fe/admin-rewards-20261030-pr40"}]') }}
+        include: ${{ fromJSON(inputs.application == 'backoffice' && '[{"app":"backoffice","repository":"ghcr.io/mharnichev/sc-fe/admin-rewards-20261030-pr40"}]' || inputs.application == 'barbershop' && '[{"app":"barbershop","repository":"ghcr.io/mharnichev/sc-fe/admin-rewards-20261030-pr40"}]' || '[{"app":"barbershop","repository":"ghcr.io/mharnichev/sc-fe/admin-rewards-20261030-pr40"},{"app":"backoffice","repository":"ghcr.io/mharnichev/sc-fe/admin-rewards-20261030-pr40"}]') }}
     env:
       IMAGE_REPOSITORY: ${{ matrix.repository }}
       APPLICATION: ${{ matrix.app }}
@@ -68,6 +68,27 @@ jobs:
         env:
           BOOKING_TEST_APP: ${{ matrix.app }}
         run: pnpm --filter @apps/backoffice exec playwright test --config playwright.booking-fixes.config.ts
+      - name: Verify public homepage and hero geometry against the exact image
+        if: matrix.app == 'barbershop'
+        working-directory: apps/barbershop
+        run: |
+          set -euo pipefail
+          node tests/home-seo.browser.smoke.mjs --api > "$RUNNER_TEMP/barber-home-api.log" 2>&1 &
+          api_pid=$!
+          NUXT_API_UPSTREAM_BASE=http://127.0.0.1:4183/api/v1 NITRO_PORT=4182 HOST=127.0.0.1 \
+            node .output/server/index.mjs > "$RUNNER_TEMP/barber-home-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" "$api_pid" 2>/dev/null || true; wait "$server_pid" "$api_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:4182/ > /dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = true
+          node tests/home-seo.browser.smoke.mjs
       - name: Verify POS and sales against the exact backoffice image
         if: matrix.app == 'backoffice'
         run: pnpm --filter @apps/backoffice exec playwright test --config playwright.sales-mock.config.ts --retries=0
@@ -108,6 +129,14 @@ jobs:
               summary.write('Source: `' + os.environ['GITHUB_SHA'] + '`\n\nImage: `' + digests[0] + '`\n\nExact image browser and cleanup checks passed.\n')
           print(digests[0])
           PY
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.app == 'barbershop'
+        with:
+          name: barbershop-homepage-geometry-evidence
+          path: |
+            /tmp/sc-home-*.png
+            ${{ runner.temp }}/barber-home-api.log
+            ${{ runner.temp }}/barber-home-server.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
