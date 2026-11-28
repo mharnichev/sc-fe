@@ -157,15 +157,14 @@ test('mobile purchase row preserves wrapping and full-size non-buy controls with
   assert.doesNotMatch(narrow, /\.catalog-product-tile__cart--buy\s*\{/)
 })
 
-test('top and favorite are body-anchored above description with reserved preview space', async () => {
+test('image controls share a bottom-aligned row above the product description', async () => {
   const tile = await readFile(new URL('../components/catalog/CatalogProductTile.vue', import.meta.url), 'utf8')
   const body = tile.slice(tile.indexOf('<div class="catalog-product-tile__body">'), tile.indexOf('<div class="catalog-product-tile__desktop-layout">'))
-  assert.match(body, /class="catalog-product-tile__top"/)
-  assert.match(body, /<BaseButton\s+v-if="!volumeLabel"\s+class="catalog-product-tile__favorite"/)
-  assert.match(body, /class="catalog-product-tile__dots"/)
-  assert.match(tile, /\.catalog-product-tile__favorite\s*\{[^}]*position: absolute;\s*top: -2.75rem;\s*right: 0;\s*z-index: 3/s)
-  assert.match(tile, /\.catalog-product-tile__top\s*\{[^}]*top: -2.75rem;\s*left: 0;/s)
-  assert.match(tile, /\.catalog-product-tile__dots\s*\{[^}]*max-width: calc\(100% - 5rem\)/s)
+  assert.match(body, /class="catalog-product-tile__image-controls"[\s\S]*class="catalog-product-tile__top"[\s\S]*class="catalog-product-tile__dots"[\s\S]*<BaseButton\s+v-if="!volumeLabel"\s+class="catalog-product-tile__favorite"/)
+  assert.match(tile, /\.catalog-product-tile__image-controls\s*\{[^}]*bottom: calc\(100% \+ 0\.75rem\);[^}]*grid-template-columns: 2rem minmax\(0, 1fr\) 2rem;[^}]*align-items: end;/s)
+  for (const [element, column] of [['top', 1], ['dots', 2], ['favorite', 3]]) {
+    assert.match(tile, new RegExp(`\\.catalog-product-tile__${element}\\s*\\{[^}]*grid-column: ${column};[^}]*grid-row: 1;`))
+  }
   assert.match(tile, /@media \(min-width: 1024px\)\s*\{\s*\.catalog-product-tile__primary\s*\{\s*gap: 0.25rem/s)
   for (const selector of ['catalog-product-tile', 'catalog-product-tile__body']) {
     const rule = tile.match(new RegExp(`\\.${selector} \\{([^}]+)\\}`))[1]

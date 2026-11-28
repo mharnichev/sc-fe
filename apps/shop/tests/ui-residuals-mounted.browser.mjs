@@ -166,6 +166,11 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       assert.ok(Math.abs(favoriteBox.x + favoriteBox.width - bodyBox.x - bodyBox.width) <= 1.1)
       assert.ok(topBox.x + topBox.width <= stripBox.x, JSON.stringify({ topBox, stripBox }))
       assert.ok(stripBox.x + stripBox.width <= favoriteBox.x, JSON.stringify({ stripBox, favoriteBox }))
+      const pillBottom = await strip.evaluate(el =>
+        el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el, '::before').bottom))
+      assert.ok(Math.abs(pillBottom - (topBox.y + topBox.height)) <= 1.1)
+      assert.ok(Math.abs(pillBottom - (favoriteBox.y + favoriteBox.height)) <= 1.1)
+      assert.ok(pillBottom < bodyBox.y)
       assert.equal(await tile.evaluate(el => getComputedStyle(el).boxShadow), 'none')
       assert.equal(await body.evaluate(el => getComputedStyle(el).boxShadow), 'none')
       assert.equal(await top.evaluate(el => {
