@@ -63,7 +63,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section data-header-theme="dark" class="relative flex min-h-[90vh] items-end overflow-hidden bg-neutral-950 text-white md:min-h-screen">
+  <section data-header-theme="dark" class="relative flex min-h-screen items-end overflow-hidden bg-neutral-950 text-white">
     <div class="pointer-events-none absolute inset-0 opacity-70" aria-hidden="true">
       <img
         ref="poster"
