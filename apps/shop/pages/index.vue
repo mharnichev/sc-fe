@@ -13,6 +13,7 @@ definePageMeta({
 
 const domain = useCatalogDomain()
 const { terms } = useShopLocale()
+const heroHeadingParts = computed(() => terms.value.home.heading.split(terms.value.home.headingHighlight))
 const HOME_PAGE_LIMIT = 12
 const POPULAR_PRODUCTS_LIMIT = 24
 
@@ -83,14 +84,15 @@ useSeo(
 
 <template>
   <div class="space-y-16">
-    <ShopHomeIntro>
-      <h1 class="section-title type-title-strong">{{ terms.home.heading }}</h1>
-      <p class="section-subtitle max-w-2xl text-white">{{ terms.home.intro }}</p>
-    </ShopHomeIntro>
+    <section class="shop-home-hero" aria-labelledby="shop-home-title">
+      <ShopHomeIntro>
+        <h1 id="shop-home-title" class="section-title type-title-strong">{{ heroHeadingParts[0] }}<BaseScribbleOutline>{{ terms.home.headingHighlight }}</BaseScribbleOutline>{{ heroHeadingParts[1] }}</h1>
+        <p class="section-subtitle mx-auto max-w-2xl text-white">{{ terms.home.intro }}</p>
+      </ShopHomeIntro>
+      <BrandSlider :brands="brands || []" :pending="areBrandsLoading" />
+    </section>
 
     <div class="site-container space-y-16 !pb-0">
-      <BrandSlider :brands="brands || []" :pending="areBrandsLoading" />
-
       <section
         v-if="arePopularProductsLoading || popularProducts.length"
         class="main-page__popular"
@@ -157,6 +159,11 @@ useSeo(
 </template>
 
 <style scoped>
+.shop-home-hero {
+  --shop-hero-overlap: clamp(2rem, 5vw, 3rem);
+  background: #000;
+}
+
 .main-page__popular {
   display: flex;
   flex-direction: column;

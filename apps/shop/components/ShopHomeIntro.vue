@@ -75,7 +75,7 @@ const onVideoError = () => {
       @playing="hasPlayed = true"
       @error="onVideoError"
     />
-    <div class="shop-intro__content space-y-3">
+    <div class="shop-intro__content mx-auto space-y-3 text-center">
       <slot />
     </div>
   </header>
@@ -94,15 +94,20 @@ const onVideoError = () => {
   overflow: hidden;
   padding: clamp(1.25rem, 4vw, 3.5rem);
   padding-block-start: calc(var(--shop-header-offset, 7rem) + 1rem);
-  background: #171717;
+  padding-block-end: calc(0.5rem + var(--shop-hero-overlap, 0px));
+  background: #000;
   color: #fff;
+}
+
+@media (max-width: 767px) {
+  .shop-intro { min-height: calc(clamp(28rem, 78svh, 58rem) * 0.9); }
 }
 
 .shop-intro::before {
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(to bottom, transparent 48%, rgb(0 0 0 / 55%)), rgb(12 12 12 / 52%);
+  background: linear-gradient(to top, #000 0%, rgb(0 0 0 / 24%) 70%, transparent 114%), rgb(12 12 12 / 38%);
   content: '';
 }
 

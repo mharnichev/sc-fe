@@ -194,130 +194,105 @@ onBeforeUnmount(() => {
 
 <template>
   <section v-if="pending || visibleBrands.length" id="brands" class="brand-slider">
-    <div class="brand-slider__heading">
-      <div class="brand-slider__copy">
-        <p class="type-eyebrow type-eyebrow--wide text-xs">
-        <BaseScribbleOutline>{{ terms.home.brandsEyebrow }}</BaseScribbleOutline>
-        </p>
-        <h2 class="section-title type-title-strong">
-          {{ terms.home.brandsTitle }}
-        </h2>
-        <p class="section-subtitle">{{ terms.home.brandsDescription }}</p>
+    <div class="site-container brand-slider__inner">
+      <div class="brand-slider__carousel">
+        <BaseButton
+          class="brand-slider__previous"
+          type="button"
+          variant="outline-light"
+          shape="circle"
+          :aria-label="terms.home.previousBrands"
+          :disabled="!canScrollBack"
+          @click="scrollBrands(-1)"
+        >
+          <BaseIcon name="chevron-left" size="xxs" />
+        </BaseButton>
+
+        <div
+          ref="viewport"
+          class="brand-slider__viewport"
+          :class="{ 'brand-slider__viewport--animating': isScrollAnimating }"
+          role="region"
+          :aria-label="terms.home.brandsSliderLabel"
+          tabindex="0"
+          @scroll.passive="updateControls"
+          @mouseenter="stopAutoScroll"
+          @mouseleave="startAutoScroll"
+          @focusin="stopAutoScroll"
+          @focusout="startAutoScroll"
+          @pointerdown="stopScrollAnimation"
+          @wheel.passive="stopScrollAnimation"
+        >
+          <ul class="brand-slider__track">
+            <template v-if="pending">
+              <li v-for="index in 5" :key="`brand-skeleton-${index}`" class="brand-slider__skeleton" aria-hidden="true">
+                <span />
+              </li>
+            </template>
+            <template v-else>
+              <li v-for="brand in visibleBrands" :key="brand.id" class="brand-slider__item">
+                <NuxtLink
+                  class="brand-slider__card"
+                  :class="{ 'brand-slider__card--leaving': leavingBrandIds.has(brand.id) }"
+                  :to="{ path: '/catalog', query: { brand: brand.slug } }"
+                  :aria-label="terms.home.viewBrand(brand.name)"
+                  @mouseenter="markBrandEntering(brand.id)"
+                  @mouseleave="markBrandLeaving(brand.id)"
+                  @focus="markBrandEntering(brand.id)"
+                  @blur="markBrandLeaving(brand.id)"
+                >
+                  <span class="brand-slider__logo">
+                    <span
+                      v-if="isMonochromeBrandLogo(brand.slug)"
+                      class="brand-slider__logo-mask"
+                      :style="brandLogoMaskStyle(brand)"
+                      role="img"
+                      :aria-label="brand.name"
+                    />
+                    <img
+                      v-else-if="brandLogoUrl(brand)"
+                      :src="brandLogoUrl(brand)"
+                      :alt="brand.name"
+                      width="240"
+                      height="120"
+                      loading="lazy"
+                    >
+                  </span>
+                </NuxtLink>
+              </li>
+            </template>
+          </ul>
+        </div>
+        <BaseButton
+          class="brand-slider__next"
+          type="button"
+          variant="outline-light"
+          shape="circle"
+          :aria-label="terms.home.nextBrands"
+          :disabled="!canScrollForward"
+          @click="scrollBrands(1)"
+        >
+          <BaseIcon name="chevron-right" size="xxs" />
+        </BaseButton>
       </div>
-
-    </div>
-
-    <div class="brand-slider__carousel">
-      <BaseButton
-        class="brand-slider__previous"
-        type="button"
-        variant="outline-dark"
-        shape="circle"
-        :aria-label="terms.home.previousBrands"
-        :disabled="!canScrollBack"
-        @click="scrollBrands(-1)"
-      >
-        <BaseIcon name="chevron-left" size="xxs" />
-      </BaseButton>
-
-      <div
-        ref="viewport"
-        class="brand-slider__viewport"
-        :class="{ 'brand-slider__viewport--animating': isScrollAnimating }"
-        role="region"
-        :aria-label="terms.home.brandsSliderLabel"
-        tabindex="0"
-        @scroll.passive="updateControls"
-        @mouseenter="stopAutoScroll"
-        @mouseleave="startAutoScroll"
-        @focusin="stopAutoScroll"
-        @focusout="startAutoScroll"
-        @pointerdown="stopScrollAnimation"
-        @wheel.passive="stopScrollAnimation"
-      >
-        <ul class="brand-slider__track">
-          <template v-if="pending">
-            <li v-for="index in 5" :key="`brand-skeleton-${index}`" class="brand-slider__skeleton" aria-hidden="true">
-              <span />
-            </li>
-          </template>
-          <template v-else>
-            <li v-for="brand in visibleBrands" :key="brand.id" class="brand-slider__item">
-              <NuxtLink
-                class="brand-slider__card"
-                :class="{ 'brand-slider__card--leaving': leavingBrandIds.has(brand.id) }"
-                :to="{ path: '/catalog', query: { brand: brand.slug } }"
-                :aria-label="terms.home.viewBrand(brand.name)"
-                @mouseenter="markBrandEntering(brand.id)"
-                @mouseleave="markBrandLeaving(brand.id)"
-                @focus="markBrandEntering(brand.id)"
-                @blur="markBrandLeaving(brand.id)"
-              >
-                <span class="brand-slider__logo">
-                  <span
-                    v-if="isMonochromeBrandLogo(brand.slug)"
-                    class="brand-slider__logo-mask"
-                    :style="brandLogoMaskStyle(brand)"
-                    role="img"
-                    :aria-label="brand.name"
-                  />
-                  <img
-                    v-else-if="brandLogoUrl(brand)"
-                    :src="brandLogoUrl(brand)"
-                    :alt="brand.name"
-                    width="240"
-                    height="120"
-                    loading="lazy"
-                  >
-                </span>
-              </NuxtLink>
-            </li>
-          </template>
-        </ul>
-      </div>
-      <BaseButton
-        class="brand-slider__next"
-        type="button"
-        variant="outline-dark"
-        shape="circle"
-        :aria-label="terms.home.nextBrands"
-        :disabled="!canScrollForward"
-        @click="scrollBrands(1)"
-      >
-        <BaseIcon name="chevron-right" size="xxs" />
-      </BaseButton>
     </div>
   </section>
 </template>
 
 <style scoped>
 .brand-slider {
+  position: relative;
+  margin-block-start: calc(-1 * var(--shop-hero-overlap, 0px));
   scroll-margin-top: 9rem;
+  background: linear-gradient(to bottom, transparent calc(var(--shop-hero-overlap, 0px) * 0.35), #000 var(--shop-hero-overlap, 0px));
+  color: #fafaf9;
+}
+
+.brand-slider__inner {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 1.25rem;
-}
-
-.brand-slider__heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 2rem;
-}
-
-.brand-slider__copy {
-  min-width: 0;
-}
-
-.brand-slider__copy .section-title {
-  padding-top: 0.75rem;
-}
-
-.brand-slider__copy .section-subtitle {
-  max-width: 42rem;
-  padding-top: 0.5rem;
-  color: #57534e;
+  padding: clamp(1rem, 3vw, 2rem);
 }
 
 .brand-slider__carousel {
@@ -351,7 +326,7 @@ onBeforeUnmount(() => {
 }
 
 .brand-slider__viewport:focus-visible {
-  outline: 2px solid #0a0a0a;
+  outline: 2px solid #fafaf9;
   outline-offset: 0.25rem;
 }
 
@@ -369,7 +344,6 @@ onBeforeUnmount(() => {
 
 .brand-slider__card {
   position: relative;
-  isolation: isolate;
   display: flex;
   width: 100%;
   min-height: 9rem;
@@ -389,7 +363,7 @@ onBeforeUnmount(() => {
   width: 150%;
   height: 200%;
   border-radius: 50%;
-  background: #0a0a0a;
+  background: #fafaf9;
   content: '';
   pointer-events: none;
   transform: translate3d(0, -76%, 0);
@@ -406,7 +380,7 @@ onBeforeUnmount(() => {
 }
 
 .brand-slider__card:focus-visible {
-  outline: 2px solid #0a0a0a;
+  outline: 2px solid #fafaf9;
   outline-offset: -0.25rem;
 }
 
@@ -418,7 +392,7 @@ onBeforeUnmount(() => {
   height: 6rem;
   align-items: center;
   justify-content: center;
-  color: #292524;
+  color: #fafaf9;
   transition: color 420ms cubic-bezier(0.3, 1, 0.3, 1);
 }
 
@@ -430,17 +404,26 @@ onBeforeUnmount(() => {
 
 .brand-slider__logo img {
   object-fit: contain;
-  transition: filter 420ms cubic-bezier(0.3, 1, 0.3, 1);
+  padding: 0.5rem;
+  filter: grayscale(1) invert(1) contrast(1.25);
 }
 
-.brand-slider__card:hover .brand-slider__logo,
-.brand-slider__card:focus-visible .brand-slider__logo {
-  color: #ffffff;
+.brand-slider__logo:has(img) {
+  mix-blend-mode: screen;
 }
 
-.brand-slider__card:hover .brand-slider__logo img,
-.brand-slider__card:focus-visible .brand-slider__logo img {
-  filter: invert(1);
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .brand-slider__card:is(:hover, :focus-visible) .brand-slider__logo {
+    color: #171717;
+  }
+
+  .brand-slider__card:is(:hover, :focus-visible) .brand-slider__logo:has(img) {
+    mix-blend-mode: multiply;
+  }
+
+  .brand-slider__card:is(:hover, :focus-visible) .brand-slider__logo img {
+    filter: grayscale(1) contrast(1.25);
+  }
 }
 
 .brand-slider__logo-mask {
@@ -466,14 +449,14 @@ onBeforeUnmount(() => {
 }
 
 .brand-slider__skeleton + .brand-slider__skeleton {
-  border-left: 1px solid rgb(10 10 10 / 0.14);
+  border-left: 1px solid rgb(255 255 255 / 0.14);
 }
 
 .brand-slider__skeleton span {
   width: 100%;
   height: 4rem;
   border-radius: 0.375rem;
-  background: linear-gradient(90deg, #f5f5f4 25%, #e7e5e4 50%, #f5f5f4 75%);
+  background: linear-gradient(90deg, #262626 25%, #404040 50%, #262626 75%);
   background-size: 200% 100%;
   animation: brand-slider-pulse 1.4s infinite linear;
 }
@@ -494,7 +477,6 @@ onBeforeUnmount(() => {
   .brand-slider__card,
   .brand-slider__card::before,
   .brand-slider__logo,
-  .brand-slider__logo img,
   .brand-slider__skeleton span {
     animation: none;
     transition: none;
@@ -515,15 +497,6 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .brand-slider__card:hover .brand-slider__logo,
-  .brand-slider__card:focus-visible .brand-slider__logo {
-    color: #292524;
-  }
-
-  .brand-slider__card:hover .brand-slider__logo img,
-  .brand-slider__card:focus-visible .brand-slider__logo img {
-    filter: none;
-  }
 }
 
 @keyframes brand-slider-fill-enter {

@@ -108,8 +108,9 @@ export const shopTerms = {
       onlineOrders: 'Онлайн-замовлення',
     },
     home: {
-      heading: 'Чоловіча косметика та догляд',
-      intro: 'Засоби для укладання волосся, догляду за бородою, гоління й догляду за шкірою. Почніть із категорії або знайомого бренду.',
+      heading: 'Зібрали найкраще з чоловічої косметики',
+      headingHighlight: 'найкраще',
+      intro: 'Перепробували різне в роботі й дослухалися до відгуків клієнтів. Відібрали засоби, якими користуємося самі й які радимо тобі.',
       brandsEyebrow: 'Бренди',
       brandsTitle: 'Обирайте за брендом',
       brandsDescription: 'Знайдіть знайомий бренд і перегляньте всі його товари в каталозі.',
@@ -535,8 +536,9 @@ export const shopTerms = {
       onlineOrders: 'Online orders',
     },
     home: {
-      heading: 'Men’s grooming and personal care',
-      intro: 'Find products for hair styling, beard care, shaving and skincare. Start with a category or a brand you know.',
+      heading: 'We’ve picked the best in men’s grooming',
+      headingHighlight: 'the best',
+      intro: 'We tried a range of hair, beard and shaving products. We kept the ones that worked best for us and earned good feedback from our clients.',
       brandsEyebrow: 'Brands',
       brandsTitle: 'Shop by brand',
       brandsDescription: 'Choose a familiar brand and browse all of its products in the catalog.',
