@@ -1676,6 +1676,19 @@ export const useBackofficeApi = () => {
       },
     })
 
+  const updateSupplierPurchasePrices = (prices: { barcode: string, purchase_unit_cost: string }[], preview: boolean) =>
+    api<{
+      barcode: string
+      product_name: string | null
+      purchase_unit_cost: string
+      previous_purchase_unit_cost: string | null
+      recommended_retail_price: string | null
+      barbershop_price: string | null
+      status: 'eligible' | 'updated' | 'unchanged' | 'not_found' | 'no_posted_receipt'
+    }[]>('/backoffice/inventory/supplier-purchase-prices', {
+      method: 'POST', body: { prices, preview },
+    })
+
   const lookupInventoryProductByBarcode = (barcode: string) =>
     api<InventoryProduct>(`/backoffice/inventory/products/barcode/${encodeURIComponent(barcode)}`)
 
@@ -2904,6 +2917,7 @@ export const useBackofficeApi = () => {
     createOrderPreliminaryDocument,
     getOrderPreliminaryDocumentHtml,
     getInventoryStock,
+    updateSupplierPurchasePrices,
     lookupInventoryProductByBarcode,
     bindInventoryBarcode,
     createInventoryProduct,

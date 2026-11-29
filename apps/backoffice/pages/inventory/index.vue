@@ -14,6 +14,40 @@ const canPostInventory = computed(() => Boolean(auth.user?.is_superuser || auth.
 const api = useBackofficeApi()
 const route = useRoute()
 const router = useRouter()
+const priceText = ref('')
+const priceBusy = ref(false)
+const priceError = ref('')
+const priceResult = ref<Awaited<ReturnType<typeof api.updateSupplierPurchasePrices>>>([])
+const pricePreview = computed(() => priceResult.value.filter(row => row.status === 'eligible'))
+const priceApplied = ref(false)
+watch(priceText, () => { priceResult.value = []; priceApplied.value = false; priceError.value = '' })
+
+async function updatePurchasePrices(preview: boolean) {
+  priceBusy.value = true
+  priceError.value = ''
+  try {
+    const prices = preview
+      ? priceText.value.trim().split(/\r?\n/).map((line) => {
+        const [barcode, cost, extra] = line.split('\t').map(cell => cell.trim())
+        if (extra !== undefined || !/^\d{1,64}$/.test(barcode || '') || !/^\d+([.,]\d{1,2})?$/.test(cost || '') || Number(cost.replace(',', '.')) <= 0) {
+          throw new Error('Вставте дві колонки без заголовків: штрихкод і закупівельна ціна.')
+        }
+        return { barcode, purchase_unit_cost: cost.replace(',', '.') }
+      })
+      : pricePreview.value.map(({ barcode, purchase_unit_cost }) => ({ barcode, purchase_unit_cost }))
+    if (new Set(prices.map(row => row.barcode)).size !== prices.length) {
+      throw new Error('У списку є дублікати штрихкодів.')
+    }
+    priceResult.value = await api.updateSupplierPurchasePrices(prices, preview)
+    priceApplied.value = !preview
+    if (!preview) await refresh()
+  } catch (error) {
+    priceError.value = inventoryApiErrorMessage(error, 'Не вдалося оновити ціни.')
+  } finally {
+    priceBusy.value = false
+  }
+}
+
 const assetUrl = useAssetUrl()
 const pageSize = 20
 const page = computed(() => {
@@ -129,6 +163,29 @@ const stockTone = (available: number, reserved: number, toOrder: number): 'dange
     </div>
 
     <InventorySectionNav />
+    <details v-if="catalogEditable" class="space-y-3 rounded-lg border border-ui-border p-3">
+      <summary class="cursor-pointer font-semibold">Закупівельні ціни для каси</summary>
+      <label for="supplier-purchase-prices" class="block text-sm">Вставте штрихкоди й закупівельні ціни (7k) двома колонками без заголовків. Зміни застосовуються до товарів із проведеним прийманням.</label>
+      <textarea id="supplier-purchase-prices" v-model="priceText" rows="4" :disabled="priceBusy" class="w-full rounded border border-ui-border bg-transparent p-2" />
+      <div class="flex flex-wrap gap-2">
+        <BaseButton :disabled="priceBusy || !priceText.trim()" @click="updatePurchasePrices(true)">Перевірити ціни</BaseButton>
+        <BaseButton v-if="pricePreview.length" variant="primary" :disabled="priceBusy" @click="updatePurchasePrices(false)">
+          Застосувати ціни ({{ pricePreview.length }})
+        </BaseButton>
+      </div>
+      <p v-if="priceError" role="alert">{{ priceError }}</p>
+      <div v-if="priceResult.length" aria-live="polite" class="space-y-2 text-sm">
+        <p v-if="priceApplied">Оновлено: {{ priceResult.filter(row => row.status === 'updated').length }}</p>
+        <p v-else>Готово до оновлення: {{ pricePreview.length }}</p>
+        <p>Пропущено: {{ priceResult.filter(row => row.status === 'not_found' || row.status === 'no_posted_receipt').length }} · Збігається з поточною ціною: {{ priceResult.filter(row => row.status === 'unchanged').length }}</p>
+        <ul v-if="pricePreview.length" class="max-h-60 overflow-auto">
+          <li v-for="row in pricePreview" :key="row.barcode">
+            {{ row.product_name }} · {{ row.barcode }} · закупівля {{ row.purchase_unit_cost }} грн · каса {{ row.barbershop_price }} грн · РРЦ {{ row.recommended_retail_price ?? "—" }}
+          </li>
+        </ul>
+      </div>
+    </details>
+
     <section class="space-y-2" aria-labelledby="stock-summary-title">
       <div class="flex min-w-0 items-center gap-1"><h2 id="stock-summary-title" class="flex items-center gap-2 text-lg font-semibold text-ui-primary">Зведення залишків</h2><BaseFieldHelp text="Кількість одиниць товару, а не найменувань. Перші три показники — за поточною сторінкою, до фільтра залишків." label="Як рахуються залишки" /></div>
       <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
