@@ -115,6 +115,7 @@ export interface Brand {
 
 export interface Product {
   barbershop_price?: string | null
+  barbershop_price_override?: string | null
   effective_shop_price?: string | null
   id: number
   created_at: string
@@ -172,6 +173,7 @@ export interface ProductPayload {
   price: number
   recommended_retail_price: number | null
   shop_price?: number | null
+  barbershop_price_override?: number | null
   sku: string | null
   stock_quantity: number
   is_active: boolean
