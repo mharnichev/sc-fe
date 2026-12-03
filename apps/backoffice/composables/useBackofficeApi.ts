@@ -641,6 +641,7 @@ export type MasterPosition = 'ambassador' | 'senior_master' | 'master'
 
 export interface Master {
   id: number
+  login_enabled?: boolean | null
   admin_user_id?: number | null
   last_name?: string | null
   first_name_uk?: string | null
@@ -1157,6 +1158,7 @@ export interface BlogSubscriptionAnalytics {
 }
 
 export interface MasterPayload {
+  login_enabled?: boolean
   full_name: string
   last_name: string | null
   first_name_en: string | null

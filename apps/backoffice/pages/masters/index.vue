@@ -17,9 +17,9 @@ const pageSize = 100
 const filters = reactive({ search: '', is_active: '' })
 const activeFilterCount = computed(() => [filters.search.trim(), filters.is_active].filter(Boolean).length)
 const activeStatusOptions = [
-  { value: '', label: 'Будь-який статус' },
-  { value: 'true', label: 'Активні' },
-  { value: 'false', label: 'Неактивні' },
+  { value: '', label: 'Будь-яка доступність' },
+  { value: 'true', label: 'Доступні для запису' },
+  { value: 'false', label: 'Недоступні для запису' },
 ]
 const editing = ref<Master | null>(null)
 const masterModalOpen = ref(false)
@@ -106,8 +106,8 @@ const toggleContextItems = computed(() => {
   if (!togglingMaster.value) return []
   return [
     { label: 'Майстер', value: masterName(togglingMaster.value) },
-    { label: 'Поточний статус', value: isMasterActive(togglingMaster.value) ? 'активний' : 'неактивний' },
-    { label: 'Новий статус', value: isMasterActive(togglingMaster.value) ? 'неактивний' : 'активний' },
+    { label: 'Запис зараз', value: isMasterActive(togglingMaster.value) ? 'доступний' : 'недоступний' },
+    { label: 'Запис після зміни', value: isMasterActive(togglingMaster.value) ? 'недоступний' : 'доступний' },
   ]
 })
 
@@ -127,13 +127,13 @@ const confirmToggleMaster = async () => {
   togglePending.value = true
   try {
     await api.adminUpdateMaster(master.id, { is_active: !isMasterActive(master) })
-    toast.success('Статус майстра оновлено.')
+    toast.success('Доступність для запису оновлено.')
     togglingMaster.value = null
     await refresh()
     await refreshRedirectMasters()
   }
   catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося оновити статус майстра.'))
+    toast.error(apiErrorMessage(cause, 'Не вдалося оновити доступність для запису.'))
   }
   finally {
     togglePending.value = false
@@ -192,7 +192,7 @@ const clearFilters = async () => {
       @clear="clearFilters"
     >
       <BaseInput v-model="filters.search" placeholder="Пошук майстрів" aria-label="Пошук майстрів" :disabled="!isAdmin" />
-      <BaseSelect v-model="filters.is_active" :options="activeStatusOptions" aria-label="Статус майстра" menu-class="z-[220]" :disabled="!isAdmin" />
+      <BaseSelect v-model="filters.is_active" :options="activeStatusOptions" aria-label="Доступність для запису" menu-class="z-[220]" :disabled="!isAdmin" />
     </BaseFilterPanel>
 
     <BaseCard as="section" padding="lg" class="space-y-5">
@@ -246,7 +246,10 @@ const clearFilters = async () => {
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <BaseBadge :tone="isMasterActive(master) ? 'success' : 'neutral'">
-              {{ isMasterActive(master) ? 'активний' : 'неактивний' }}
+              {{ isMasterActive(master) ? 'Запис відкрито' : 'Запис закрито' }}
+            </BaseBadge>
+            <BaseBadge v-if="master.login_enabled != null" :tone="master.login_enabled ? 'success' : 'neutral'">
+              {{ master.login_enabled ? 'Профіль активний' : 'Профіль неактивний' }}
             </BaseBadge>
             <BaseBadge :tone="isMasterTelegramConnected(master) ? 'info' : 'neutral'">
               {{ isMasterTelegramConnected(master) ? 'TG підключено' : 'немає TG' }}
@@ -266,17 +269,17 @@ const clearFilters = async () => {
               variant="icon"
               class="h-8 w-8"
               :disabled="!isAdmin"
-              :aria-label="isMasterActive(master) ? 'Деактивувати майстра' : 'Активувати майстра'"
-              :title="isMasterActive(master) ? 'Деактивувати' : 'Активувати'"
+              :aria-label="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
+              :title="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
               @click="openToggleMasterConfirm(master)"
             >
               <template v-if="isMasterActive(master)">
                 <NoSymbolIcon class="h-4 w-4" aria-hidden="true" />
-                <span class="sr-only">Деактивувати</span>
+                <span class="sr-only">Закрити запис</span>
               </template>
               <template v-else>
                 <CheckCircleIcon class="h-4 w-4" aria-hidden="true" />
-                <span class="sr-only">Активувати</span>
+                <span class="sr-only">Відкрити запис</span>
               </template>
             </BaseButton>
           </div>
@@ -294,9 +297,9 @@ const clearFilters = async () => {
     />
     <ConfirmActionModal
       :model-value="Boolean(togglingMaster)"
-      :title="togglingMaster && isMasterActive(togglingMaster) ? 'Деактивувати майстра?' : 'Активувати майстра?'"
-      :message="togglingMaster && isMasterActive(togglingMaster) ? 'Майстер стане неактивним і не має використовуватися для нових операцій. Ви точно впевнені, що хочете деактивувати цього майстра?' : 'Майстер знову стане активним і доступним для роботи. Ви точно впевнені, що хочете активувати цього майстра?'"
-      :confirm-label="togglingMaster && isMasterActive(togglingMaster) ? 'Так, деактивувати' : 'Так, активувати'"
+      :title="togglingMaster && isMasterActive(togglingMaster) ? 'Закрити запис до майстра?' : 'Відкрити запис до майстра?'"
+      :message="togglingMaster && isMasterActive(togglingMaster) ? 'Клієнти не зможуть створювати нові записи до майстра.' : 'Клієнти зможуть записуватися до майстра.'"
+      :confirm-label="togglingMaster && isMasterActive(togglingMaster) ? 'Закрити запис' : 'Відкрити запис'"
       :context-items="toggleContextItems"
       :pending="togglePending"
       :destructive="Boolean(togglingMaster && isMasterActive(togglingMaster))"
