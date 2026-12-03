@@ -4,6 +4,7 @@ import { serviceGuide } from '~/data/serviceGuides'
 import { seoBookingPath } from '~/utils/seoBooking'
 import {
   indexablePublicMasters,
+  isPublicMasterActive,
   indexableServiceCatalog,
   masterProfileName,
   masterSeoPath,
@@ -141,6 +142,10 @@ const indexableMastersById = computed(() =>
   new Map(indexableMasters.value.map(master => [master.id, master])),
 )
 
+const publicMastersById = computed(() =>
+  new Map(masters.value.filter(isPublicMasterActive).map(master => [master.id, master])),
+)
+
 const localizedMasterName = (master: PublicMasterDto) => {
   if (locale.value === 'en') {
     return master.full_name_en?.trim()
@@ -155,9 +160,9 @@ const localizedMasterName = (master: PublicMasterDto) => {
 
 const barberOffers = computed(() =>
   service.barber_services.flatMap((offer) => {
-    const master = indexableMastersById.value.get(offer.barber_id)
-    const path = master ? masterSeoPath(master) : ''
-    if (!master || !path) return []
+    const master = publicMastersById.value.get(offer.barber_id)
+    if (!master) return []
+    const path = indexableMastersById.value.has(master.id) ? masterSeoPath(master) : ''
 
     return [{
       id: offer.id,
@@ -409,11 +414,13 @@ if (faqItems.value.length) {
             class="border border-stone-200 bg-stone-50 p-5"
           >
             <LocaleLink
+              v-if="offer.path"
               :to="offer.path"
               class="text-xl font-semibold text-stone-950"
             >
               <BaseHoverUnderlineText>{{ offer.name }}</BaseHoverUnderlineText>
             </LocaleLink>
+            <h3 v-else class="text-xl font-semibold text-stone-950">{{ offer.name }}</h3>
             <dl class="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-sm text-stone-700">
               <div>
                 <dt class="type-meta text-xs text-stone-500">{{ copy.price }}</dt>

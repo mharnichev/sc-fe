@@ -108,3 +108,36 @@ test('guide manifest does not manufacture routes or bypass activity, offers, cus
   assert.equal(indexableServiceCatalog([service(8)]).length, 1)
   assert.equal(serviceSeoPath(service(8, { slug: 'approved-api-slug' })), '/services/approved-api-slug')
 })
+
+for (const locale of ['uk', 'en']) {
+  test(`service offers retain an active non-indexable barber with a booking identity (${locale})`, async () => {
+    const source = await readFile(new URL('../pages/services/[slug].vue', import.meta.url), 'utf8')
+    const declarations = source.slice(source.indexOf('const indexableMasters ='), source.indexOf('const numberValue ='))
+    const compiled = ts.transpileModule(declarations, {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    }).outputText
+    const helpers = await import(seoUrl)
+    const masterRows = [
+      { id: 1, full_name_uk: 'Публічний', full_name_en: 'Public', is_active: true, photo_url: '/photo.webp', services: [{ id: 10, is_active: true }] },
+      { id: 2, full_name_uk: 'Без профілю', full_name_en: 'No profile', is_active: true, showOnMasterBlock: false, services: [{ id: 20, is_active: true }] },
+      { id: 5, full_name: 'Inactive', is_active: false },
+    ]
+    const input = { barber_services: [
+      { id: 10, barber_id: 1, price: 1200, duration_minutes: 60 },
+      { id: 20, barber_id: 2, price: 800, duration_minutes: 60 },
+      { id: 50, barber_id: 5, price: 700, duration_minutes: 60 },
+    ] }
+    const evaluate = new Function('computed', 'masters', 'service', 'locale', ...Object.keys(helpers),
+      `${compiled}; return barberOffers.value`)
+    const offers = evaluate(fn => ({ get value() { return fn() } }), { value: masterRows }, input,
+      { value: locale }, ...Object.values(helpers))
+    assert.deepEqual(offers.map(offer => offer.master.id), [1, 2])
+    assert.equal(offers[1].price, 800)
+    assert.equal(offers[1].name, locale === 'en' ? 'No profile' : 'Без профілю')
+    assert.equal(offers[1].path, '')
+    assert.match(offers[0].path, /^\/masters\//)
+    assert.match(source, /v-if="offer.path"/)
+    assert.match(source, /<[^>]+v-else[^>]*>\{\{ offer.name \}\}<\//)
+    assert.match(source, /seoBookingPath\(\{ serviceSlug: serviceSeoSlug\(service\), masterId: offer.master.id \}\)/)
+  })
+}
