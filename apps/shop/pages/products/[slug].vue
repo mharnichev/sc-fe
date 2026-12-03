@@ -1627,6 +1627,7 @@ useHead(() => {
 
 .product-buy__variants {
   display: grid;
+  min-width: 0;
   gap: 0.5rem;
 }
 
@@ -2180,6 +2181,18 @@ useHead(() => {
 }
 
 @media (max-width: 575px) {
+  .product-buy__variants .product-buy__variants-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+  }
+
+  .product-buy__variants-grid :deep(> li) {
+    flex: 0 0 140px;
+    scroll-snap-align: start;
+  }
+
   .product-gallery-modal__previous {
     left: 0.5rem;
   }
