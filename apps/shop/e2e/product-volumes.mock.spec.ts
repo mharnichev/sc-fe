@@ -37,6 +37,11 @@ const products = variants.map(variant => ({
 async function fixture(page: Page) {
   const writes: string[] = []
   const reads: string[] = []
+  page.on('pageerror', error => console.error('Product page error:', error.message))
+  page.on('requestfailed', request => console.error('Product request failed:', request.method(), request.url(), request.failure()?.errorText))
+  page.on('console', message => {
+    if (message.type() === 'error') console.error('Product browser console:', message.text())
+  })
   await page.context().addCookies([{ name: 'shop-locale', value: 'uk', url: 'http://127.0.0.1' }])
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
@@ -86,6 +91,19 @@ async function fixture(page: Page) {
 async function expectNoPageOverflow(page: Page) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 }
+
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus) return
+  const state = await page.evaluate(() => ({
+    url: location.href,
+    title: document.title,
+    heading: document.querySelector('h1')?.textContent,
+    volumeLists: document.querySelectorAll('.product-buy__variants-grid').length,
+    volumeCards: document.querySelectorAll('.product-buy__variants-grid > li').length,
+    mainText: document.querySelector('main')?.textContent?.slice(0, 6000),
+  })).catch(error => ({ diagnosticError: String(error), url: page.url() }))
+  await testInfo.attach('product-page-state', { body: JSON.stringify(state, null, 2), contentType: 'application/json' })
+})
 
 for (const width of [320, 390, 575, 768, 1440]) {
   test.describe('product volumes at ' + width + 'px', () => {
