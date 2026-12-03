@@ -79,6 +79,7 @@ jobs:
           trap 'docker rm -f "$cid" >/dev/null' EXIT
           docker cp "$cid:/app/.output" .output
           pnpm exec playwright test --config playwright.online-payment-mock.config.ts --retries=0
+          pnpm exec playwright test --config playwright.volume-slider-mock.config.ts --retries=0
 
       - name: Smoke final image without external network
         run: |
