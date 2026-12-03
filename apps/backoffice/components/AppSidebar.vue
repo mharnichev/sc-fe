@@ -51,7 +51,7 @@ const closeDesktopMenu = () => {
 }
 const { data: publicMasters } = await useAsyncData('sidebar-public-masters', () => api.getPublicMasters())
 const masterList = computed(() => publicMasters.value || [])
-const { isAdmin, isBarber, roleLabel } = useBackofficeAccess(masterList)
+const { isAdmin, isBarber, roleLabel, canReviewMasterRegistrations } = useBackofficeAccess(masterList)
 
 const barberShopLinks = computed(() => [
   ...(isBarber.value
@@ -82,7 +82,7 @@ const barberShopLinks = computed(() => [
         { label: 'Кампанії', to: '/messaging/campaigns', icon: ChatBubbleLeftRightIcon },
         { label: 'Сповіщення', to: '/messaging/notifications', icon: ChatBubbleLeftRightIcon },
       ]
-    : []),
+    : canReviewMasterRegistrations.value ? [{ label: 'Майстри', to: '/masters', icon: UserGroupIcon }] : []),
 ])
 
 const onlineStoreLinks = computed(() => [

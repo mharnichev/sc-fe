@@ -55,6 +55,7 @@ const form = reactive<MasterPayload>({
   description: null,
   bookingRedirectMasterId: null,
   is_active: true,
+  login_enabled: true,
   showOnMasterBlock: true,
 })
 const formError = ref('')
@@ -223,6 +224,7 @@ const fillForm = (master?: Master | null) => {
   form.description = master?.description || null
   form.bookingRedirectMasterId = redirectTargetId(master)
   form.is_active = master ? (master.is_active ?? master.status !== 'неактивний') : true
+  form.login_enabled = master ? (master.login_enabled ?? false) : true
   form.showOnMasterBlock = master ? (master.showOnMasterBlock ?? master.show_on_master_block ?? true) : true
   formError.value = ''
 }
@@ -312,6 +314,9 @@ const submit = async () => {
   saving.value = true
   const payload: MasterFormPayload = {
     ...form,
+    login_enabled: editing.value && (editing.value.login_enabled == null || editing.value.login_enabled === form.login_enabled)
+      ? undefined
+      : form.login_enabled,
     full_name: form.full_name.trim(),
     last_name: form.last_name?.trim() || null,
     first_name_en: form.first_name_en?.trim() || null,
@@ -606,9 +611,14 @@ onBeforeUnmount(() => {
           <span>Після створення майстра активні базові послуги копіюються автоматично. Використовуйте дію «Послуги» у списку, щоб керувати особистими послугами майстра.</span>
         </p>
         <div class="grid gap-3 sm:grid-cols-2">
+          <BaseToggle
+            v-model="form.login_enabled"
+            :disabled="Boolean(editing && editing.login_enabled == null)"
+            label="Активний профіль (вхід у кабінет)"
+          />
           <BaseToggle v-model="form.is_active" label-class="inline-flex items-center gap-2">
             <CheckCircleIcon class="h-5 w-5 text-cyan-700" aria-hidden="true" />
-            <span>Майстер активний</span>
+            <span>Доступний для запису</span>
           </BaseToggle>
           <BaseToggle v-model="form.showOnMasterBlock" label-class="inline-flex items-center gap-2">
             <EyeIcon class="h-5 w-5 text-cyan-700" aria-hidden="true" />

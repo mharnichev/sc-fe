@@ -55,6 +55,12 @@ const handleBlur = (event: FocusEvent) => {
 
 const handleKeydown = (event: KeyboardEvent) => emit('keydown', event)
 
+const handleInput = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const formatted = formatPhone(input.value, true)
+  if (input.value !== formatted) input.value = formatted
+}
+
 const handlePaste = (event: ClipboardEvent) => {
   const pastedText = event.clipboardData?.getData('text') || ''
   if (!/(?:\+?\s*3\s*8\s*0)/.test(pastedText)) return
@@ -80,6 +86,7 @@ const handlePaste = (event: ClipboardEvent) => {
     :field-class="labelClass"
     :label-content-class="labelContentClass"
     :input-class="inputClass"
+    @input="handleInput"
     @focus="handleFocus"
     @blur="handleBlur"
     @keydown="handleKeydown"
