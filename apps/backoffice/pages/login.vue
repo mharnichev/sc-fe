@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import {
+  ArrowRightOnRectangleIcon,
   EnvelopeIcon,
   EyeIcon,
   EyeSlashIcon,
   LockClosedIcon,
   MoonIcon,
   SunIcon,
+  UserPlusIcon,
 } from '@heroicons/vue/24/outline'
 import logoScUrl from '@/assets/svg/logo_sc.svg?url'
 
@@ -17,6 +19,7 @@ const { isLightTheme, themeToggleLabel, toggleTheme } = useBackofficeTheme()
 const toast = useBaseToastNotification()
 const form = reactive({ email: '', password: '' })
 const pending = ref(false)
+const { handleRateLimit, retrySeconds, isCoolingDown } = useAuthRetryAfter()
 const passwordVisible = ref(false)
 const loginRedirectPath = computed(() => {
   const redirect = route.query.redirect
@@ -24,17 +27,20 @@ const loginRedirectPath = computed(() => {
 })
 
 const submit = async () => {
-  if (pending.value) return
+  if (pending.value || isCoolingDown()) return
   pending.value = true
   try {
-    await auth.login(form.email, form.password)
+    await auth.login(form.email.trim().normalize('NFC'), form.password)
     await navigateTo(loginRedirectPath.value)
   } catch (cause: unknown) {
-    const message =
-      typeof cause === 'object' && cause && 'data' in cause && typeof cause.data === 'object' && cause.data && 'detail' in cause.data
-        ? String(cause.data.detail)
-        : (navigator.onLine ? 'Не вдалося увійти. Перевірте дані та з’єднання.' : 'Немає з’єднання. Підключіться до інтернету й спробуйте ще раз.')
-    toast.error(message)
+    if (!handleRateLimit(cause)) {
+      const status = (cause as { response?: Response } | null)?.response?.status
+      toast.error(status && [400, 401, 403, 422].includes(status)
+        ? 'Невірні облікові дані'
+        : (navigator.onLine
+          ? 'Не вдалося увійти. Перевірте дані та з’єднання.'
+          : 'Немає з’єднання. Підключіться до інтернету й спробуйте ще раз.'))
+    }
   } finally {
     pending.value = false
   }
@@ -55,6 +61,7 @@ const submit = async () => {
     </BaseButton>
     <section class="flex w-full max-w-md items-center justify-center">
       <form
+        method="post"
         class="liquid-glass w-full space-y-5 rounded-[1.75rem] p-5 shadow-2xl md:p-8"
         @submit.prevent="submit"
       >
@@ -113,15 +120,29 @@ const submit = async () => {
             </BaseButton>
           </div>
         </div>
+        <p v-if="retrySeconds" class="ui-status-warning rounded-lg p-3 text-sm" role="status">
+          Забагато спроб входу. Спробуйте ще раз через {{ retrySeconds }} с.
+        </p>
         <BaseButton
           type="submit"
+          :disabled="retrySeconds > 0"
+          variant="primary"
+          size="lg"
+          block
           :loading="pending"
           loading-label="Вхід..."
-          class="primary-login-button inline-flex h-12 items-center justify-center w-full rounded-full border border-white/12 bg-white px-5 py-3 text-sm font-medium text-black transition hover:bg-white/88 disabled:opacity-60"
         >
+          <ArrowRightOnRectangleIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
           Увійти в backoffice
         </BaseButton>
-      <div class="flex justify-center"><AppInstallHelp /></div>
+        <NuxtLink
+          to="/register"
+          class="base-button base-button--outline min-h-11 w-full gap-2 px-5 py-3 text-center text-sm"
+        >
+          <UserPlusIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span>Новий майстре? Створити акаунт</span>
+        </NuxtLink>
+        <div class="flex justify-center"><AppInstallHelp /></div>
       </form>
     </section>
   </div>

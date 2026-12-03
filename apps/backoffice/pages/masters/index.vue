@@ -11,15 +11,16 @@ const assetUrl = useAssetUrl()
 const toast = useBaseToastNotification()
 const { masterName, normalizeItems, normalizeTotal, apiErrorMessage } = useBookingFormatting()
 
-const isAdmin = computed(() => Boolean(auth.user?.is_superuser || auth.user?.role === 'admin'))
+const canManageMasters = computed(() => Boolean(auth.user?.is_superuser))
+const { canReviewMasterRegistrations } = useBackofficeAccess()
 const page = ref(1)
 const pageSize = 100
 const filters = reactive({ search: '', is_active: '' })
 const activeFilterCount = computed(() => [filters.search.trim(), filters.is_active].filter(Boolean).length)
 const activeStatusOptions = [
-  { value: '', label: 'Будь-який статус' },
-  { value: 'true', label: 'Активні' },
-  { value: 'false', label: 'Неактивні' },
+  { value: '', label: 'Будь-яка доступність' },
+  { value: 'true', label: 'Доступні для запису' },
+  { value: 'false', label: 'Недоступні для запису' },
 ]
 const editing = ref<Master | null>(null)
 const masterModalOpen = ref(false)
@@ -29,7 +30,7 @@ const togglePending = ref(false)
 const { data, pending, error, refresh } = await useAsyncData(
   'admin-masters',
   () => {
-    if (!isAdmin.value) return Promise.resolve([] as Master[])
+    if (!canManageMasters.value) return Promise.resolve([] as Master[])
     return api.adminGetMasters(page.value, pageSize, {
       search: filters.search || undefined,
       is_active: filters.is_active === '' ? null : filters.is_active === 'true',
@@ -39,11 +40,11 @@ const { data, pending, error, refresh } = await useAsyncData(
 )
 const { data: redirectMasters, refresh: refreshRedirectMasters } = await useAsyncData(
   'admin-master-redirect-options',
-  () => isAdmin.value ? api.adminGetMasters(1, pageSize, { is_active: true }) : Promise.resolve([] as Master[]),
+  () => canManageMasters.value ? api.adminGetMasters(1, pageSize, { is_active: true }) : Promise.resolve([] as Master[]),
 )
 const { data: ratingData, error: ratingError, refresh: refreshRatings } = await useAsyncData(
   'admin-master-review-ratings',
-  () => isAdmin.value ? api.adminGetMasterRatings() : Promise.resolve([] as MasterRatingStatistics[]),
+  () => canManageMasters.value ? api.adminGetMasterRatings() : Promise.resolve([] as MasterRatingStatistics[]),
 )
 
 const masters = computed(() => normalizeItems(data.value))
@@ -89,6 +90,26 @@ const editMaster = (master: Master) => {
   masterModalOpen.value = true
 }
 
+const openApprovedMaster = async (id: number) => {
+  if (!canManageMasters.value) return
+  try {
+    for (let lookupPage = 1; ; lookupPage++) {
+      const result = await api.adminGetMasters(lookupPage, pageSize)
+      const items = normalizeItems(result)
+      const master = items.find(item => item.id === id)
+      if (master) {
+        editMaster(master)
+        return
+      }
+      if (!items.length || lookupPage * pageSize >= normalizeTotal(result)) break
+    }
+    toast.error('Картку майстра не знайдено.')
+  }
+  catch {
+    toast.error('Не вдалося відкрити картку майстра. Спробуйте ще раз.')
+  }
+}
+
 const handleMasterSaved = async (message: string) => {
   toast.success(message)
   editing.value = null
@@ -106,13 +127,13 @@ const toggleContextItems = computed(() => {
   if (!togglingMaster.value) return []
   return [
     { label: 'Майстер', value: masterName(togglingMaster.value) },
-    { label: 'Поточний статус', value: isMasterActive(togglingMaster.value) ? 'активний' : 'неактивний' },
-    { label: 'Новий статус', value: isMasterActive(togglingMaster.value) ? 'неактивний' : 'активний' },
+    { label: 'Запис зараз', value: isMasterActive(togglingMaster.value) ? 'доступний' : 'недоступний' },
+    { label: 'Запис після зміни', value: isMasterActive(togglingMaster.value) ? 'недоступний' : 'доступний' },
   ]
 })
 
 const openToggleMasterConfirm = (master: Master) => {
-  if (!isAdmin.value) return
+  if (!canManageMasters.value) return
   togglingMaster.value = master
 }
 
@@ -127,13 +148,13 @@ const confirmToggleMaster = async () => {
   togglePending.value = true
   try {
     await api.adminUpdateMaster(master.id, { is_active: !isMasterActive(master) })
-    toast.success('Статус майстра оновлено.')
+    toast.success('Доступність для запису оновлено.')
     togglingMaster.value = null
     await refresh()
     await refreshRedirectMasters()
   }
   catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося оновити статус майстра.'))
+    toast.error(apiErrorMessage(cause, 'Не вдалося оновити доступність для запису.'))
   }
   finally {
     togglePending.value = false
@@ -141,14 +162,14 @@ const confirmToggleMaster = async () => {
 }
 
 const applyFilters = async () => {
-  if (!isAdmin.value) return
+  if (!canManageMasters.value) return
   const shouldRefreshImmediately = page.value === 1
   page.value = 1
   if (shouldRefreshImmediately) await refresh()
 }
 
 const clearFilters = async () => {
-  if (!isAdmin.value) return
+  if (!canManageMasters.value) return
   const shouldRefreshImmediately = page.value === 1
   filters.search = ''
   filters.is_active = ''
@@ -165,9 +186,9 @@ const clearFilters = async () => {
         <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Майстри</h1>
       </div>
       <BaseButton
+        v-if="canManageMasters"
         type="button"
         variant="create"
-        :disabled="!isAdmin"
         size="lg"
         class="w-full sm:w-auto"
         @click="openCreateMaster"
@@ -177,25 +198,33 @@ const clearFilters = async () => {
       </BaseButton>
     </div>
 
-    <p v-if="!isAdmin" class="ui-status-warning rounded-2xl px-4 py-3 text-sm">
+    <p v-if="!canReviewMasterRegistrations" class="ui-status-warning rounded-2xl px-4 py-3 text-sm">
       Для керування майстрами потрібен доступ адміністратора.
     </p>
 
+    <MasterRegistrationSection
+      v-if="canReviewMasterRegistrations"
+      :can-manage-masters="canManageMasters"
+      @open-master="openApprovedMaster"
+      @approved="canManageMasters && refresh()"
+    />
+
     <BaseFilterPanel
+      v-if="canManageMasters"
       :loading="pending"
       :active-count="activeFilterCount"
       mobile-title="Фільтри майстрів"
-      :disabled="!isAdmin"
+      :disabled="!canManageMasters"
       padding="lg"
       fields-class="md:grid-cols-[minmax(0,1fr)_180px]"
       @apply="applyFilters"
       @clear="clearFilters"
     >
-      <BaseInput v-model="filters.search" placeholder="Пошук майстрів" aria-label="Пошук майстрів" :disabled="!isAdmin" />
-      <BaseSelect v-model="filters.is_active" :options="activeStatusOptions" aria-label="Статус майстра" menu-class="z-[220]" :disabled="!isAdmin" />
+      <BaseInput v-model="filters.search" placeholder="Пошук майстрів" aria-label="Пошук майстрів" :disabled="!canManageMasters" />
+      <BaseSelect v-model="filters.is_active" :options="activeStatusOptions" aria-label="Доступність для запису" menu-class="z-[220]" :disabled="!canManageMasters" />
     </BaseFilterPanel>
 
-    <BaseCard as="section" padding="lg" class="space-y-5">
+    <BaseCard v-if="canManageMasters" as="section" padding="lg" class="space-y-5">
       <p v-if="error" class="ui-status-danger rounded-2xl px-4 py-3 text-sm">
         {{ apiErrorMessage(error, 'Не вдалося завантажити майстрів.') }}
       </p>
@@ -246,7 +275,10 @@ const clearFilters = async () => {
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <BaseBadge :tone="isMasterActive(master) ? 'success' : 'neutral'">
-              {{ isMasterActive(master) ? 'активний' : 'неактивний' }}
+              {{ isMasterActive(master) ? 'Запис відкрито' : 'Запис закрито' }}
+            </BaseBadge>
+            <BaseBadge v-if="master.login_enabled != null" :tone="master.login_enabled ? 'success' : 'neutral'">
+              {{ master.login_enabled ? 'Профіль активний' : 'Профіль неактивний' }}
             </BaseBadge>
             <BaseBadge :tone="isMasterTelegramConnected(master) ? 'info' : 'neutral'">
               {{ isMasterTelegramConnected(master) ? 'TG підключено' : 'немає TG' }}
@@ -265,18 +297,18 @@ const clearFilters = async () => {
             <BaseButton
               variant="icon"
               class="h-8 w-8"
-              :disabled="!isAdmin"
-              :aria-label="isMasterActive(master) ? 'Деактивувати майстра' : 'Активувати майстра'"
-              :title="isMasterActive(master) ? 'Деактивувати' : 'Активувати'"
+              :disabled="!canManageMasters"
+              :aria-label="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
+              :title="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
               @click="openToggleMasterConfirm(master)"
             >
               <template v-if="isMasterActive(master)">
                 <NoSymbolIcon class="h-4 w-4" aria-hidden="true" />
-                <span class="sr-only">Деактивувати</span>
+                <span class="sr-only">Закрити запис</span>
               </template>
               <template v-else>
                 <CheckCircleIcon class="h-4 w-4" aria-hidden="true" />
-                <span class="sr-only">Активувати</span>
+                <span class="sr-only">Відкрити запис</span>
               </template>
             </BaseButton>
           </div>
@@ -285,18 +317,20 @@ const clearFilters = async () => {
     </BaseCard>
 
     <MasterFormModal
+      v-if="canManageMasters"
       :model-value="masterModalOpen"
       :master="editing"
       :masters="allKnownMasters"
-      :disabled="!isAdmin"
+      :disabled="!canManageMasters"
       @saved="handleMasterSaved"
       @update:model-value="handleMasterModalUpdate"
     />
     <ConfirmActionModal
+      v-if="canManageMasters"
       :model-value="Boolean(togglingMaster)"
-      :title="togglingMaster && isMasterActive(togglingMaster) ? 'Деактивувати майстра?' : 'Активувати майстра?'"
-      :message="togglingMaster && isMasterActive(togglingMaster) ? 'Майстер стане неактивним і не має використовуватися для нових операцій. Ви точно впевнені, що хочете деактивувати цього майстра?' : 'Майстер знову стане активним і доступним для роботи. Ви точно впевнені, що хочете активувати цього майстра?'"
-      :confirm-label="togglingMaster && isMasterActive(togglingMaster) ? 'Так, деактивувати' : 'Так, активувати'"
+      :title="togglingMaster && isMasterActive(togglingMaster) ? 'Закрити запис до майстра?' : 'Відкрити запис до майстра?'"
+      :message="togglingMaster && isMasterActive(togglingMaster) ? 'Клієнти не зможуть створювати нові записи до майстра.' : 'Клієнти зможуть записуватися до майстра.'"
+      :confirm-label="togglingMaster && isMasterActive(togglingMaster) ? 'Закрити запис' : 'Відкрити запис'"
       :context-items="toggleContextItems"
       :pending="togglePending"
       :destructive="Boolean(togglingMaster && isMasterActive(togglingMaster))"
