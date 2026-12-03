@@ -323,6 +323,14 @@ const volumeVariantLabels = computed(() => Object.fromEntries(
   availableVolumeVariants.value.map(variant => [variant.id, localizedVolumeLabel(variant, locale.value)]),
 ))
 const volumeVariantsKey = computed(() => `shop-volume-variants:${volumeVariantIds.value.join(',')}`)
+const revealFocusedVolume = (event: FocusEvent) => {
+  const target = event.target
+  if (!window.matchMedia('(max-width: 575px)').matches
+    || !(target instanceof HTMLElement)
+    || !target.matches('.catalog-product-tile__cart--volume:focus-visible')) return
+
+  target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+}
 const { data: volumeVariantProducts } = useAsyncData(
   volumeVariantsKey,
   async () => {
@@ -743,7 +751,7 @@ useHead(() => {
 
             <section v-if="volumeVariantProducts.length > 1" class="product-buy__variants" :aria-label="productText.chooseVolume">
               <h2 class="product-buy__variants-label">{{ volumeLabel }}</h2>
-              <CatalogProductGrid class="product-buy__variants-grid" :products="volumeVariantProducts" :volume-labels="volumeVariantLabels" />
+              <CatalogProductGrid class="product-buy__variants-grid" :products="volumeVariantProducts" :volume-labels="volumeVariantLabels" @focusin="revealFocusedVolume" />
             </section>
 
             <div class="product-buy__cost">
@@ -2188,9 +2196,17 @@ useHead(() => {
     overscroll-behavior-x: contain;
   }
 
+  .product-buy__variants .product-buy__variants-grid:has(:focus-visible) {
+    scroll-snap-type: none;
+  }
+
   .product-buy__variants-grid :deep(> li) {
     flex: 0 0 140px;
     scroll-snap-align: start;
+  }
+
+  .product-buy__variants-grid :deep(.catalog-product-tile__cart--volume) {
+    scroll-margin: 0.5rem;
   }
 
   .product-gallery-modal__previous {

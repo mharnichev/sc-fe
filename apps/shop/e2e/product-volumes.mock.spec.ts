@@ -144,8 +144,31 @@ for (const width of [320, 390, 575, 768, 1440]) {
 
       // The real link remains keyboard-focusable and Enter switches products.
       await grid.evaluate(element => element.scrollLeft = 0)
-      await grid.locator(':scope > li').last().locator('.catalog-product-tile__link').focus()
-      await page.keyboard.press('Tab')
+      await grid.locator(':scope > li').first().locator('.catalog-product-tile__link').focus()
+      for (let index = 0; index < 4; index++) {
+        if (index > 0) await page.keyboard.press('Tab')
+        await page.keyboard.press('Tab')
+        const control = cards.nth(index).locator('.catalog-product-tile__cart--volume:visible')
+        await expect(control).toBeFocused()
+        const geometry = await control.evaluate(element => {
+          const rect = element.getBoundingClientRect()
+          const list = element.closest('.product-buy__variants-grid')!
+          const viewport = list.getBoundingClientRect()
+          const tile = element.closest('.catalog-product-tile')!.getBoundingClientRect()
+          const style = getComputedStyle(element)
+          const ring = parseFloat(style.outlineWidth) + Math.max(0, parseFloat(style.outlineOffset))
+          return { left: rect.left - ring, right: rect.right + ring, top: rect.top - ring, bottom: rect.bottom + ring, viewport: viewport.toJSON(), tile: tile.toJSON(), ring, focusVisible: element.matches(':focus-visible'), scrollLeft: list.scrollLeft }
+        })
+        console.log('Keyboard geometry', width, index, JSON.stringify(geometry))
+        expect(geometry.focusVisible).toBe(true)
+        expect(geometry.ring).toBeGreaterThan(0)
+        for (const clip of [geometry.viewport, geometry.tile]) {
+          expect(geometry.left).toBeGreaterThanOrEqual(clip.left - 1)
+          expect(geometry.right).toBeLessThanOrEqual(clip.right + 1)
+          expect(geometry.top).toBeGreaterThanOrEqual(clip.top - 1)
+          expect(geometry.bottom).toBeLessThanOrEqual(clip.bottom + 1)
+        }
+      }
       await expect(lastLink).toBeFocused()
       const firstLink = grid.locator(':scope > li').first().locator('.catalog-product-tile__cart--volume:visible')
       await firstLink.focus()
