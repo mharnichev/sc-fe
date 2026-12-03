@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+type VolumeTouch = { type: string, trusted: boolean, touches: number, href: string | null }
+
 const category = { id: 1, slug: 'volume-fixture-category', name: 'Догляд', children: [], description: null }
 const brand = { id: 1, slug: 'volume-fixture-brand', name: 'Volume fixture', description: null }
 const volumes = [30, 100, 250, 500]
@@ -151,8 +153,25 @@ for (const width of [320, 390, 575, 768, 1440]) {
       await expect(lastLink).toHaveAttribute('href', '/shop/products/' + products[3]!.slug)
       await lastLink.scrollIntoViewIfNeeded()
       if (mobile) {
-        expect(await page.evaluate(() => navigator.maxTouchPoints)).toBeGreaterThan(0)
+        await page.evaluate(() => {
+          const events: VolumeTouch[] = []
+          const state = window as Window & { volumeTouches?: VolumeTouch[] }
+          state.volumeTouches = events
+          for (const type of ['touchstart', 'touchend']) {
+            document.addEventListener(type, event => {
+              const touch = event as TouchEvent
+              const link = event.target instanceof Element ? event.target.closest('a') : null
+              events.push({ type, trusted: event.isTrusted, touches: touch.changedTouches.length, href: link?.getAttribute('href') ?? null })
+            }, { once: true, capture: true })
+          }
+        })
         await lastLink.tap()
+        const touchEvents = await page.evaluate(() => (window as Window & { volumeTouches?: VolumeTouch[] }).volumeTouches)
+        await test.info().attach('volume-touch-events', { body: JSON.stringify(touchEvents), contentType: 'application/json' })
+        expect(touchEvents).toEqual(expect.arrayContaining([
+          { type: 'touchstart', trusted: true, touches: 1, href: '/shop/products/' + products[3]!.slug },
+          { type: 'touchend', trusted: true, touches: 1, href: '/shop/products/' + products[3]!.slug },
+        ]))
       }
       else await lastLink.click()
       await expect(page).toHaveURL(new RegExp('/shop/products/' + products[3]!.slug + '$'))
