@@ -2,6 +2,7 @@
 import {
   ArrowPathIcon,
   ArrowRightIcon,
+  PlayIcon,
 } from '@heroicons/vue/24/outline'
 import type { Booking, Master, MasterAvailabilityWindow, MasterService, TimeBlock } from '~/composables/useBackofficeApi'
 
@@ -55,7 +56,19 @@ const { isBarber, linkedMaster, roleLabel } = useBackofficeAccess(masterList)
 const barberId = computed(() => linkedMaster.value?.id || auth.user?.master_id || null)
 
 const showOnboarding = ref(false)
-const videoOpen = ref(false)
+const onboardingPlayer = ref<HTMLVideoElement | null>(null)
+const playerStarted = ref(false)
+
+const startOnboarding = async () => {
+  const player = onboardingPlayer.value
+  if (!player) return
+  playerStarted.value = true
+  try {
+    await player.play()
+  } catch {
+    playerStarted.value = false
+  }
+}
 
 watchEffect((onCleanup) => {
   const created = new Date(auth.user?.created_at || '')
@@ -65,7 +78,7 @@ watchEffect((onCleanup) => {
   expires.setUTCDate(Math.min(created.getUTCDate(), expires.getUTCDate()))
   const now = Date.now()
   showOnboarding.value = isBarber.value && created.getTime() <= now && now < expires.getTime()
-  videoOpen.value = false
+  playerStarted.value = false
   if (!showOnboarding.value) return
 
   let timer: ReturnType<typeof setTimeout>
@@ -73,7 +86,7 @@ watchEffect((onCleanup) => {
     const remaining = expires.getTime() - Date.now()
     if (remaining <= 0) {
       showOnboarding.value = false
-      videoOpen.value = false
+      playerStarted.value = false
       return
     }
     timer = setTimeout(scheduleExpiry, Math.min(remaining, 2_147_483_647))
@@ -344,22 +357,40 @@ const availabilityRows = computed(() =>
       </BaseButton>
     </div>
 
-    <BaseCard v-if="showOnboarding" as="section" padding="sm">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-base font-semibold text-ui-primary xl:text-lg">Перша зміна майстра в Soul Cuts</h2>
-        <BaseButton type="button" variant="neutral" :aria-expanded="videoOpen" @click="videoOpen = !videoOpen">
-          {{ videoOpen ? 'Закрити відео' : 'Переглянути відео · 4:40' }}
-        </BaseButton>
+    <BaseCard v-if="showOnboarding" as="section" padding="md">
+      <div class="grid items-center gap-4 md:grid-cols-2 md:gap-8">
+        <div>
+          <h2 class="text-xl font-semibold text-ui-primary xl:text-2xl">Як працює кабінет майстра</h2>
+          <p class="mt-1 text-sm font-medium text-ui-secondary">Відеоінструкція · 4 хв 40 с</p>
+          <p class="mt-3 max-w-md text-sm leading-relaxed text-ui-secondary">
+            Подивіться, як додати послугу, відкрити час для запису та знайти найближчий візит.
+          </p>
+        </div>
+        <div class="relative overflow-hidden rounded-xl bg-black">
+          <video
+            ref="onboardingPlayer"
+            class="block w-full"
+            :class="playerStarted ? 'aspect-[10/7] object-contain' : 'aspect-video object-cover'"
+            :controls="playerStarted"
+            playsinline
+            preload="none"
+            poster="/onboarding/master-guide-preview.webp"
+            aria-label="Як працює кабінет майстра"
+            src="/onboarding/master-guide.mp4"
+          />
+          <button
+            v-if="!playerStarted"
+            type="button"
+            class="absolute inset-0 flex items-center justify-center bg-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
+            aria-label="Відтворити відео: Як працює кабінет майстра"
+            @click="startOnboarding"
+          >
+            <span class="flex h-14 w-14 items-center justify-center rounded-full bg-[#f4fff8] text-[#101a14] shadow-lg">
+              <PlayIcon class="ml-1 h-6 w-6 fill-current" aria-hidden="true" />
+            </span>
+          </button>
+        </div>
       </div>
-      <video
-        v-if="videoOpen"
-        class="mx-auto mt-3 w-full max-w-4xl rounded-xl bg-black"
-        controls
-        playsinline
-        preload="metadata"
-        aria-label="Відеоінструкція для майстра українською мовою"
-        src="/onboarding/master-guide.mp4"
-      />
     </BaseCard>
 
     <p v-if="!isBarber || !barberId" class="ui-status-warning rounded-xl px-3 py-2 text-xs xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
