@@ -1,7 +1,7 @@
-FROM node:20-alpine AS build
+FROM node:26-alpine AS build
 
 WORKDIR /repo
-RUN corepack enable
+RUN npm install --global pnpm@9.12.3
 
 ARG NUXT_APP_BASE_URL=/blog/
 ARG NUXT_PUBLIC_BLOG_SITE_URL=https://soulcuts.com.ua/blog
@@ -19,7 +19,7 @@ COPY apps/blog ./apps/blog
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @apps/blog build
 
-FROM node:20-alpine AS runtime
+FROM node:26-alpine AS runtime
 
 ENV NODE_ENV=production
 ENV NITRO_HOST=0.0.0.0

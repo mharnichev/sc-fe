@@ -47,14 +47,16 @@ jobs:
             --file apps/shop/Dockerfile \
             --tag "${IMAGE_REPOSITORY}:residual-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" .
 
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.3
       - name: Set up pinned Node runtime for regression tests
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '26'
 
       - name: Install frozen test dependencies and matching browsers
         run: |
-          corepack enable
           pnpm install --frozen-lockfile
           pnpm --filter @apps/shop exec playwright install --with-deps chromium webkit
 
