@@ -379,38 +379,41 @@ onScopeDispose(() => {
           </BaseTable>
         </BaseCard>
 
-        <BaseCard as="section" padding="sm" class="space-y-2">
-          <h2 class="text-base font-semibold">Підсумки за місяцями</h2>
+        <section aria-labelledby="monthly-balance-title" class="space-y-2">
+          <h2 id="monthly-balance-title" class="text-base font-semibold">Підсумки за місяцями</h2>
           <BaseEmptyState v-if="!monthlyTotals.length" compact title="За цей період записів немає" />
-          <div v-else class="grid min-w-0 gap-2 lg:grid-cols-2">
-            <article v-for="[period, totals] in monthlyTotals" :key="period" class="min-w-0 space-y-2 rounded-lg border border-ui bg-ui-subtle p-3">
+          <div v-else class="space-y-4">
+            <article v-for="[period, totals] in monthlyTotals" :key="period" class="space-y-2">
               <h3 class="flex items-center gap-2 text-sm font-semibold text-ui-primary">
-                <CalendarDaysIcon class="h-4 w-4 shrink-0 text-ui-muted" aria-hidden="true" />
+                <CalendarDaysIcon class="h-4 w-4 text-ui-muted" aria-hidden="true" />
                 {{ period }}
               </h3>
-              <dl class="grid grid-cols-2 gap-2 text-sm tabular-nums sm:grid-cols-3">
-                <div class="min-w-0">
-                  <dt class="flex items-center gap-1 text-xs text-ui-secondary">
-                    <ArrowUpRightIcon class="balance-income h-4 w-4 shrink-0" aria-hidden="true" /> Доходи
-                  </dt>
-                  <dd class="balance-income mt-1 break-words font-semibold">{{ money(totals.income) }}</dd>
-                </div>
-                <div class="min-w-0">
-                  <dt class="flex items-center gap-1 text-xs text-ui-secondary">
-                    <ArrowDownRightIcon class="balance-expense h-4 w-4 shrink-0" aria-hidden="true" /> Витрати
-                  </dt>
-                  <dd class="balance-expense mt-1 break-words font-semibold">{{ money(totals.expense) }}</dd>
-                </div>
-                <div class="col-span-2 min-w-0 border-t border-ui pt-2 sm:col-span-1 sm:border-0 sm:pt-0">
-                  <dt class="flex items-center gap-1 text-xs text-ui-secondary">
-                    <ArrowsRightLeftIcon class="h-4 w-4 shrink-0" aria-hidden="true" /> Різниця
-                  </dt>
-                  <dd class="mt-1 break-words font-semibold" :class="netTone(totals)">{{ money(totals.income - totals.expense) }}</dd>
-                </div>
+              <dl class="balance-month-grid grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <BaseCard padding="sm" class="balance-month-card balance-month-card--income">
+                  <span class="balance-month-icon"><ArrowUpRightIcon class="h-5 w-5" aria-hidden="true" /></span>
+                  <div class="w-full min-w-0">
+                    <dt class="text-xs text-ui-secondary">Доходи</dt>
+                    <dd class="mt-1 break-words font-semibold tabular-nums sm:text-lg">{{ money(totals.income) }}</dd>
+                  </div>
+                </BaseCard>
+                <BaseCard padding="sm" class="balance-month-card balance-month-card--expense">
+                  <span class="balance-month-icon"><ArrowDownRightIcon class="h-5 w-5" aria-hidden="true" /></span>
+                  <div class="w-full min-w-0">
+                    <dt class="text-xs text-ui-secondary">Витрати</dt>
+                    <dd class="mt-1 break-words font-semibold tabular-nums sm:text-lg">{{ money(totals.expense) }}</dd>
+                  </div>
+                </BaseCard>
+                <BaseCard padding="sm" class="balance-month-card balance-month-card--net">
+                  <span class="balance-month-icon"><ArrowsRightLeftIcon class="h-5 w-5" aria-hidden="true" /></span>
+                  <div class="w-full min-w-0">
+                    <dt class="text-xs text-ui-secondary">Різниця</dt>
+                    <dd class="mt-1 break-words font-semibold tabular-nums sm:text-lg" :class="netTone(totals)">{{ money(totals.income - totals.expense) }}</dd>
+                  </div>
+                </BaseCard>
               </dl>
             </article>
           </div>
-        </BaseCard>
+        </section>
       </template>
     </div>
     <BaseModal v-model="filtersOpen" aria-label="Фільтри загального балансу" max-width-class="max-w-lg">
@@ -583,6 +586,31 @@ onScopeDispose(() => {
 @media (max-width: 639px) {
   :deep(.balance-history-wrapper .balance-history) :is(th, td) { padding: .375rem .25rem; font-size: .75rem; }
 }
+.balance-month-grid { max-width: 34rem; }
+.balance-month-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .75rem;
+  min-width: 0;
+  max-width: 11rem;
+  aspect-ratio: 1;
+  background-image: linear-gradient(155deg, var(--month-tint), transparent 82%);
+}
+.balance-month-card--income { --month-tint: var(--bo-success-surface); --month-icon: var(--bo-success-text); }
+.balance-month-card--expense { --month-tint: var(--bo-danger-surface); --month-icon: var(--bo-danger-text); }
+.balance-month-card--net { --month-tint: var(--bo-info-surface); --month-icon: var(--bo-info-text); }
+.balance-month-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: .75rem;
+  background: var(--month-tint);
+  color: var(--month-icon);
+}
+
 .balance-income { color: var(--bo-success-text); }
 .balance-expense { color: var(--bo-danger-text); }
 </style>

@@ -12,6 +12,7 @@ export default defineConfig({
         'inventory-editing.spec.ts',
         'filter-panels.smoke.spec.ts',
         'dashboard-onboarding.mock.spec.ts',
+        'general-balance.mock.spec.ts',
       ],
   outputDir: `test-results/booking-fixes-${app}`, fullyParallel: false, workers: 1, retries: 0, timeout: 45000,
   expect: { timeout: 10000 }, reporter: 'list',
