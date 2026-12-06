@@ -1,7 +1,28 @@
 export interface RewardPolicy { revision: number, rate_bps: number | null, currency: 'UAH' }
 export interface RewardMaster { id: number, name: string }
 export interface RewardCandidate { order_id: number, order_item_id: number, order_revision: number, product_id: number, product_name: string, quantity: number, base_minor: number, sold_at: string }
-export interface RewardEntry { id: number, revision: number, order_id: number, order_item_id: number, master_id: number, master_name: string, product_id: number, product_name: string, quantity: number, base_minor: number, rate_bps: number, reward_minor: number, currency: 'UAH', sold_at: string, created_at: string, needs_review: boolean, settlement_id: number | null, status: 'pending' | 'needs_review' | 'transferred' }
+export interface RewardEntry {
+  id: number
+  revision: number
+  order_id: number
+  order_item_id: number
+  master_id: number
+  master_name: string
+  product_id: number
+  product_image_url?: string | null
+  product_description?: string | null
+  product_name: string
+  quantity: number
+  base_minor: number
+  rate_bps: number
+  reward_minor: number
+  currency: 'UAH'
+  sold_at: string
+  created_at: string
+  needs_review: boolean
+  settlement_id: number | null
+  status: 'pending' | 'needs_review' | 'transferred'
+}
 export interface RewardSummary { master_id: number, master_name: string, sales_count: number, units: number, sales_net_minor: number, accrued_minor: number, transferred_minor: number, pending_minor: number, held_minor: number, balance_minor: number }
 export interface RewardSettlement { id: number, master_id: number, master_name: string, total_minor: number, currency: 'UAH', paid_at: string, created_at: string, entry_ids: number[], status: 'transferred' }
 export interface RewardPage<T> { items: T[], total: number, page: number, page_size: number }
