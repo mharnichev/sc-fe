@@ -54,6 +54,34 @@ const masterList = computed<Master[]>(() => publicMasters.value || [])
 const { isBarber, linkedMaster, roleLabel } = useBackofficeAccess(masterList)
 const barberId = computed(() => linkedMaster.value?.id || auth.user?.master_id || null)
 
+const showOnboarding = ref(false)
+const videoOpen = ref(false)
+
+watchEffect((onCleanup) => {
+  const created = new Date(auth.user?.created_at || '')
+  const expires = new Date(created)
+  // Clamp to the last day when the following month is shorter.
+  expires.setUTCMonth(created.getUTCMonth() + 2, 0)
+  expires.setUTCDate(Math.min(created.getUTCDate(), expires.getUTCDate()))
+  const now = Date.now()
+  showOnboarding.value = isBarber.value && created.getTime() <= now && now < expires.getTime()
+  videoOpen.value = false
+  if (!showOnboarding.value) return
+
+  let timer: ReturnType<typeof setTimeout>
+  const scheduleExpiry = () => {
+    const remaining = expires.getTime() - Date.now()
+    if (remaining <= 0) {
+      showOnboarding.value = false
+      videoOpen.value = false
+      return
+    }
+    timer = setTimeout(scheduleExpiry, Math.min(remaining, 2_147_483_647))
+  }
+  scheduleExpiry()
+  onCleanup(() => clearTimeout(timer))
+})
+
 const { data, pending, error, refresh } = await useAsyncData(
   'barber-dashboard',
   async () => {
@@ -315,6 +343,24 @@ const availabilityRows = computed(() =>
         {{ pending ? 'Оновлення...' : 'Оновити' }}
       </BaseButton>
     </div>
+
+    <BaseCard v-if="showOnboarding" as="section" padding="sm">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-base font-semibold text-ui-primary xl:text-lg">Перша зміна майстра в Soul Cuts</h2>
+        <BaseButton type="button" variant="neutral" :aria-expanded="videoOpen" @click="videoOpen = !videoOpen">
+          {{ videoOpen ? 'Закрити відео' : 'Переглянути відео · 4:40' }}
+        </BaseButton>
+      </div>
+      <video
+        v-if="videoOpen"
+        class="mx-auto mt-3 w-full max-w-4xl rounded-xl bg-black"
+        controls
+        playsinline
+        preload="metadata"
+        aria-label="Відеоінструкція для майстра українською мовою"
+        src="/onboarding/master-guide.mp4"
+      />
+    </BaseCard>
 
     <p v-if="!isBarber || !barberId" class="ui-status-warning rounded-xl px-3 py-2 text-xs xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
       Для повного огляду потрібен акаунт із роллю майстра або прив’язкою до профілю майстра.
