@@ -31,7 +31,9 @@ const submit = async () => {
     const message =
       typeof cause === 'object' && cause && 'data' in cause && typeof cause.data === 'object' && cause.data && 'detail' in cause.data
         ? String(cause.data.detail)
-        : (navigator.onLine ? 'Не вдалося увійти. Перевірте дані та з’єднання.' : 'Немає з’єднання. Підключіться до інтернету й спробуйте ще раз.')
+        : typeof cause === 'object' && cause && 'name' in cause && ['SessionTransitionLockUnavailableError', 'SessionTransitionLockTimeoutError'].includes(String(cause.name)) && 'message' in cause
+          ? String(cause.message)
+          : (navigator.onLine ? 'Не вдалося увійти. Перевірте дані та з’єднання.' : 'Немає з’єднання. Підключіться до інтернету й спробуйте ще раз.')
     toast.error(message)
   } finally {
     pending.value = false

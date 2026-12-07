@@ -3,6 +3,7 @@ import type {
   ShopCustomerDto,
 } from '@shared-types'
 import type { CustomerSessionResponseDto } from '~/types/customerAuth'
+import { runSessionBootstrap, runSessionRevalidation, runSessionTransition, SessionTransitionLockUnavailableError, SessionTransitionLockTimeoutError } from '@shared-utils'
 import { reportCommerceError } from '~/utils/commerceTelemetry'
 import { broadcastCustomerSessionChange } from '~/utils/customerSessionSync'
 
@@ -14,6 +15,8 @@ interface CustomerAuthState {
   logoutPending: boolean
   error: string
   sessionRevision: number
+  principalTransitionRevision: number
+  profileRevision: number
   sessionStatus: SessionStatus
 }
 
@@ -45,6 +48,8 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
     logoutPending: false,
     error: '',
     sessionRevision: 0,
+    principalTransitionRevision: 0,
+    profileRevision: 0,
     sessionStatus: 'checking',
   }),
   getters: {
@@ -65,6 +70,8 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
     },
     setSession(response: CustomerSessionResponseDto) {
       this.sessionRevision++
+      this.principalTransitionRevision++
+      this.profileRevision++
       this.customer = response.customer
       this.loading = false
       this.logoutPending = false
@@ -95,7 +102,16 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
         if (isCurrentSession()) this.loading = false
       }
     },
-    async verifyOtp(phone: string, otpCode: string) {
+    verifyOtp(phone: string, otpCode: string) {
+      const isRequestSession = this.captureSession()
+      this.loading = true
+      this.error = ''
+      return runSessionTransition(this, async () => {
+      if (!isRequestSession()) {
+        throw Object.assign(new Error('Customer session changed. Sign in again.'), {
+          name: 'ObsoleteCustomerSessionError', statusCode: 401,
+        })
+      }
       let isCurrentSession = this.captureSession()
       const assertCurrentSession = captureCustomerSession(this)
       this.loading = true
@@ -132,12 +148,27 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       finally {
         if (isCurrentSession()) this.loading = false
       }
+      }).catch((error: unknown) => {
+        if (error instanceof SessionTransitionLockUnavailableError || error instanceof SessionTransitionLockTimeoutError) {
+          this.loading = false
+          this.error = error.message
+        }
+        throw error
+      })
     },
-    async fetchMe() {
+    fetchMe() {
+      return runSessionRevalidation(this, false, externalChange => this.performRevalidation(externalChange))
+    },
+    async performRevalidation(externalChange: boolean) {
+      if (externalChange) this.beginSessionRevalidation()
+      return this.fetchMeDirect()
+    },
+    async fetchMeDirect() {
       const existing = meRequests.get(this)
       if (existing?.revision === this.sessionRevision) return existing.promise
 
       const initialRevision = this.sessionRevision
+      const initialProfileRevision = this.profileRevision
       let requestRevision = initialRevision
       const assertInitialSession = captureCustomerSession(this)
       this.loading = true
@@ -146,11 +177,13 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       const promise = (async () => {
         try {
           const api = useApi()
-          const customer = await api<ShopCustomerDto>('/public/customers/me', { cache: 'no-store', retry: 0, timeout: 5000 })
+          const request = () => api<ShopCustomerDto>('/public/customers/me', { cache: 'no-store', retry: 0, timeout: 5000 })
+          const customer = this.customer ? await request() : await runSessionBootstrap(this, request)
           assertInitialSession()
 
           if (!this.customer || this.customer.id !== customer.id) {
             this.sessionRevision++
+            this.profileRevision++
             this.customer = customer
             this.sessionStatus = 'authenticated'
             this.prepareAccountState(true)
@@ -164,7 +197,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
             assertAuthenticatedSession()
           }
           else {
-            this.customer = customer
+            if (this.profileRevision === initialProfileRevision) this.customer = customer
             this.sessionStatus = 'authenticated'
           }
 
@@ -194,31 +227,25 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
     },
     beginSessionRevalidation() {
       this.sessionRevision++
+      this.principalTransitionRevision++
+      this.profileRevision++
       this.customer = null
       this.loading = false
       this.logoutPending = false
       this.error = ''
       this.sessionStatus = 'checking'
     },
-    async revalidateSession() {
-      if (this.sessionStatus !== 'checking') {
-        const hadCustomer = Boolean(this.customer)
-        this.beginSessionRevalidation()
-        try {
-          await this.fetchMe()
-        }
-        catch (error) {
-          if (hadCustomer && !this.customer) broadcastCustomerSessionChange()
-          throw error
-        }
-        return this.customer
-      }
-
-      return this.fetchMe()
+    revalidateSession() {
+      return runSessionRevalidation(this, false, externalChange => this.performRevalidation(externalChange))
     },
-    async revalidateFromAnotherTab() {
-      this.beginSessionRevalidation()
-      return this.fetchMe()
+    revalidateFromAnotherTab() {
+      return runSessionRevalidation(this, true, externalChange => this.performRevalidation(externalChange))
+    },
+    handlePrincipalContextChanged() {
+      return runSessionRevalidation(this, false, () => {
+        this.beginSessionRevalidation()
+        return this.fetchMeDirect()
+      })
     },
     async updateProfile(body: CustomerProfilePatch) {
       const assertCurrentSession = captureCustomerSession(this)
@@ -230,6 +257,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
         cache: 'no-store',
       }).finally(assertCurrentSession)
       assertCurrentSession()
+      this.profileRevision++
       this.customer = customer
       return this.customer
     },
@@ -259,11 +287,14 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       }).finally(assertCurrentSession)
       assertCurrentSession()
       // The backend keeps the cookie session; phone confirmation returns only the customer.
+      this.profileRevision++
       this.customer = customer
       return customer
     },
     clearSession(notifyTabs = true) {
       this.sessionRevision++
+      this.principalTransitionRevision++
+      this.profileRevision++
       this.customer = null
       this.loading = false
       this.logoutPending = false
@@ -272,7 +303,8 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       this.prepareAccountState()
       if (notifyTabs) broadcastCustomerSessionChange()
     },
-    async logout() {
+    logout() {
+      return runSessionTransition(this, async () => {
       const revision = this.sessionRevision
       const isCurrentSession = () => revision === this.sessionRevision
       this.logoutPending = true
@@ -299,6 +331,13 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       }
 
       if (isCurrentSession()) this.clearSession()
+      }).catch((error: unknown) => {
+        if (error instanceof SessionTransitionLockUnavailableError || error instanceof SessionTransitionLockTimeoutError) {
+          this.logoutPending = false
+          this.error = error.message
+        }
+        throw error
+      })
     },
   },
 })

@@ -1,4 +1,5 @@
 import { safeRequestBody, requestCooldown, sanitizeInput } from '~/utils/inputSafety'
+import { SessionPrincipalContextChangedError } from '@shared-utils'
 
 const VISITOR_ID_STORAGE_KEY = 'shop-visitor-id'
 
@@ -26,11 +27,15 @@ const getVisitorId = () => {
 
 export const useApi = () => {
   const config = useRuntimeConfig()
+  const auth = useCustomerAuthStore()
   const nextAllowed = useState<Record<string, number>>('shop-input-request-cooldowns', () => ({}))
 
   return $fetch.create({
     baseURL: import.meta.server ? config.apiBase : config.public.apiBase,
-    onRequest({ request, options }) {
+    async onRequest({ request, options }) {
+      const principalTransitionRevision = auth.principalTransitionRevision
+      let expectedCustomerId = auth.customer?.id
+      const initialSessionStatus = auth.sessionStatus
       const path = String(request).split('?')[0] || ''
       const method = String(options.method || 'GET').toUpperCase()
       // Checkout validates before persisting its intent; retries keep that exact body.
@@ -56,8 +61,45 @@ export const useApi = () => {
       const guestPayment = /^\/public\/orders\/[1-9]\d*\/online-payment(?:\/(?:change-method|cancellation))?$/.test(path)
         && headers.has('X-Order-Payment-Token')
       options.credentials = guestPayment ? 'omit' : 'same-origin'
+
+      const sessionBootstrap = method === 'GET' && path === '/public/customers/me'
+      const sessionCreation = path === '/public/customers/auth/request-otp' || path === '/public/customers/auth/verify-session'
+      if (import.meta.client && !sessionBootstrap && !sessionCreation && options.credentials !== 'omit' && path.startsWith('/public/') && auth.sessionStatus === 'checking') {
+        try {
+          await auth.fetchMe()
+        }
+        catch (error) {
+          if (auth.sessionStatus !== 'anonymous') throw error
+        }
+
+        if (auth.sessionStatus === 'checking' || auth.sessionStatus === 'offline') {
+          throw new Error('Не вдалося перевірити сесію. Запит не надіслано; спробуйте ще раз після відновлення з’єднання.')
+        }
+        if (auth.principalTransitionRevision !== principalTransitionRevision) {
+          throw new SessionPrincipalContextChangedError()
+        }
+        if (expectedCustomerId === undefined && auth.customer) expectedCustomerId = auth.customer.id
+        else if (auth.customer?.id !== expectedCustomerId) throw new SessionPrincipalContextChangedError()
+      }
+
+      if (import.meta.client && !sessionBootstrap && !sessionCreation && options.credentials !== 'omit' && path.startsWith('/public/')
+        && initialSessionStatus === 'offline' && expectedCustomerId === undefined) {
+        throw new Error('Не вдалося перевірити сесію. Запит не надіслано; спробуйте ще раз після відновлення з’єднання.')
+      }
+
+      headers.delete('X-Expected-Principal')
+      if (!sessionCreation && options.credentials !== 'omit' && expectedCustomerId !== undefined) {
+        headers.set('X-Expected-Principal', `customer:${expectedCustomerId}`)
+      }
+      if (headers.has('X-Expected-Principal')) options.retry = 0
       if (/^\/public\/(?:customers|cart|wishlist|orders)(?:\/|$)/.test(path)) options.cache = 'no-store'
       options.headers = headers
+    },
+    onResponseError({ response }) {
+      if (response.status !== 409 || response._data?.detail !== 'principal_context_changed') return
+
+      const auth = useCustomerAuthStore()
+      void auth.handlePrincipalContextChanged().catch(() => {})
     },
   })
 }

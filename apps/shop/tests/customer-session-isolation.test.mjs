@@ -38,6 +38,10 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
     deleteServerCartItem: async () => {}, deleteWishlistItem: async () => {},
     ...overrides.domain,
   }
+  Object.defineProperty(globalThis, 'navigator', {
+    value: overrides.navigator || { locks: { request: async (_name, _options, callback) => callback() } },
+    configurable: true,
+  })
   Object.assign(globalThis, {
     broadcastCustomerSessionChange: () => broadcasts.push(auth?.customer?.id ?? null),
     reportCommerceError: () => {},
@@ -58,7 +62,11 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
     defineNuxtPlugin: fn => fn,
   })
-  const authModule = await importSource((await readFile(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8')).replace(/^import .*commerceTelemetry.*\n/m, '').replace(/^import .*customerSessionSync.*\n/m, ''))
+  Object.assign(globalThis, await importSource(await readFile(new URL('../../../packages/shared-utils/src/sessionTransitionGate.ts', import.meta.url), 'utf8')))
+  const authModule = await importSource((await readFile(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8'))
+    .replace(/^import .*commerceTelemetry.*\n/m, '')
+    .replace(/^import .*customerSessionSync.*\n/m, '')
+    .replace(/^import .*shared-utils.*\n/m, ''))
   const cartModule = await importSource((await readFile(new URL('../stores/cart.ts', import.meta.url), 'utf8')).replace(/^import .*(product-visibility|commerceTelemetry).*\n/gm, ''))
   const favoritesModule = await importSource((await readFile(new URL('../stores/favorites.ts', import.meta.url), 'utf8')).replace(/^import .*product-visibility.*\n/m, ''))
   auth = authModule.useCustomerAuthStore(instance)
@@ -257,10 +265,11 @@ for (const storeName of ['cart', 'favorites']) {
 for (const action of ['fetchMe', 'updateProfile', 'verifyOtp']) {
   for (const outcome of ['success', 'failure']) {
     test(`late ${action} ${outcome} cannot replace or log out a newer session`, async t => {
-      const pending = deferred()
-      const { auth, calls } = await setup(t, { api: () => pending.promise })
+      const pending = deferred(), started = deferred()
+      const { auth, calls } = await setup(t, { api: () => { started.resolve(); return pending.promise } })
       auth.setSession(session(1))
       const operation = action === 'fetchMe' ? auth.fetchMe() : action === 'updateProfile' ? auth.updateProfile({ name: 'Changed' }) : auth.verifyOtp('+380990000001', '123456')
+      await started.promise
       auth.clearSession(); auth.setSession(session(2))
       const rejected = assert.rejects(operation, outcome === 'success' || action !== 'verifyOtp' ? obsolete : /old account offline/)
       if (outcome === 'success') pending.resolve(action === 'verifyOtp' ? session(1) : customer(1))

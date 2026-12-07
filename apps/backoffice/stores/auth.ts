@@ -1,4 +1,5 @@
 import type { AdminUser } from '~/composables/useBackofficeApi'
+import { runSessionBootstrap, runSessionRevalidation, runSessionTransition } from '@shared-utils'
 import { broadcastBackofficeSessionChange } from '~/utils/sessionSync'
 
 type SessionStatus = 'checking' | 'authenticated' | 'anonymous' | 'offline'
@@ -10,13 +11,15 @@ export const useAuthStore = defineStore('auth', {
     user: null as AdminUser | null,
     initialized: false,
     sessionRevision: 0,
+    principalTransitionRevision: 0,
     sessionStatus: 'checking' as SessionStatus,
   }),
   getters: {
     isAuthenticated: state => Boolean(state.user),
   },
   actions: {
-    async login(email: string, password: string) {
+    login(email: string, password: string) {
+      return runSessionTransition(this, async () => {
       this.clearSession(false)
       const revision = this.sessionRevision
       const isCurrentSession = () => revision === this.sessionRevision
@@ -38,18 +41,31 @@ export const useAuthStore = defineStore('auth', {
         if (isCurrentSession()) this.clearSession(false)
         throw error
       }
+      })
     },
-    async init() {
-      if (this.initialized && this.sessionStatus !== 'offline') return
+    init() {
+      return runSessionRevalidation(this, false, externalChange => {
+        if (this.initialized && this.sessionStatus !== 'offline' && !externalChange) return Promise.resolve()
+        return this.performRevalidation(externalChange)
+      })
+    },
+    async loadSession() {
       const existing = initPromises.get(this)
       if (existing?.revision === this.sessionRevision) return existing.promise
 
       const revision = this.sessionRevision
+      let requestRevision = revision
       const isCurrentSession = () => revision === this.sessionRevision
       const promise = (async () => {
         try {
-          const user = await useBackofficeApi().me()
+          const api = useBackofficeApi()
+          const request = () => api.me()
+          const user = this.user ? await request() : await runSessionBootstrap(this, request)
           if (!isCurrentSession()) return
+          if (this.user?.id !== user.id) {
+            this.sessionRevision++
+            requestRevision = this.sessionRevision
+          }
           this.user = user
           this.sessionStatus = 'authenticated'
         }
@@ -57,6 +73,11 @@ export const useAuthStore = defineStore('auth', {
           if (!isCurrentSession()) return
           if (cause?.response?.status === 401 || cause?.response?.status === 403) {
             const hadUser = Boolean(this.user)
+            if (hadUser) {
+              this.sessionRevision++
+              this.principalTransitionRevision++
+              requestRevision = this.sessionRevision
+            }
             this.user = null
             this.sessionStatus = 'anonymous'
             if (hadUser) broadcastBackofficeSessionChange()
@@ -66,7 +87,7 @@ export const useAuthStore = defineStore('auth', {
           }
         }
         finally {
-          if (isCurrentSession()) this.initialized = true
+          if (this.sessionRevision === requestRevision) this.initialized = true
         }
       })()
       const trackedPromise = promise.finally(() => {
@@ -78,30 +99,39 @@ export const useAuthStore = defineStore('auth', {
     },
     beginSessionRevalidation() {
       this.sessionRevision++
+      this.principalTransitionRevision++
       this.user = null
       this.initialized = false
       this.sessionStatus = 'checking'
     },
-    async revalidateSession() {
-      if (this.sessionStatus === 'checking') return this.init()
-
-      const hadUser = Boolean(this.user)
-      this.beginSessionRevalidation()
-      await this.init()
-      if (hadUser && !this.user) broadcastBackofficeSessionChange()
+    revalidateSession() {
+      return runSessionRevalidation(this, false, externalChange => this.performRevalidation(externalChange))
     },
-    async revalidateFromAnotherTab() {
-      this.beginSessionRevalidation()
-      return this.init()
+    revalidateFromAnotherTab() {
+      return runSessionRevalidation(this, true, externalChange => this.performRevalidation(externalChange))
+    },
+    handlePrincipalContextChanged() {
+      return runSessionRevalidation(this, false, () => {
+        this.beginSessionRevalidation()
+        return this.loadSession()
+      })
+    },
+    async performRevalidation(externalChange: boolean) {
+      const hadUser = Boolean(this.user)
+      if (externalChange) this.beginSessionRevalidation()
+      await this.loadSession()
+      if (externalChange && hadUser && !this.user && this.sessionStatus === 'anonymous') broadcastBackofficeSessionChange()
     },
     clearSession(notifyTabs = true) {
       this.sessionRevision++
+      this.principalTransitionRevision++
       this.user = null
       this.initialized = true
       this.sessionStatus = 'anonymous'
       if (notifyTabs) broadcastBackofficeSessionChange()
     },
-    async logout() {
+    logout() {
+      return runSessionTransition(this, async () => {
       const revision = this.sessionRevision
       try {
         await useBackofficeApi().deleteSession()
@@ -110,7 +140,7 @@ export const useAuthStore = defineStore('auth', {
         if (revision !== this.sessionRevision) return
         if (cause?.response?.status === 401) {
           this.clearSession()
-          return navigateTo('/login')
+          return 'login' as const
         }
         this.sessionStatus = 'offline'
         throw cause
@@ -118,7 +148,8 @@ export const useAuthStore = defineStore('auth', {
 
       if (revision !== this.sessionRevision) return
       this.clearSession()
-      return navigateTo('/login')
+      return 'login' as const
+      }).then(result => result === 'login' ? navigateTo('/login') : result)
     },
   },
 })

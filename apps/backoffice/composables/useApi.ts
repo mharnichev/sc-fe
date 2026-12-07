@@ -1,3 +1,5 @@
+import { SessionPrincipalContextChangedError } from '@shared-utils'
+
 export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
   const config = useRuntimeConfig()
   const auth = useAuthStore()
@@ -11,10 +13,41 @@ export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
     cache: 'no-store',
     credentials: 'same-origin',
     retry: 0,
-    onRequest({ options }) {
+    async onRequest({ request, options }) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         throw new Error('Немає з’єднання. Зміни не надіслано. Підключіться до інтернету та перевірте дані перед повторною спробою.')
       }
+
+      const principalTransitionRevision = auth.principalTransitionRevision
+      let expectedAdminId = auth.user?.id
+      const initialSessionStatus = auth.sessionStatus
+
+      const requestPath = new URL(String(request), 'http://soulcuts.local').pathname
+      const apiBasePath = new URL(apiBase || '/', 'http://soulcuts.local').pathname.replace(/\/$/, '')
+      const path = apiBasePath && requestPath.startsWith(`${apiBasePath}/`)
+        ? requestPath.slice(apiBasePath.length)
+        : requestPath
+      const method = String(options.method || 'GET').toUpperCase()
+      const isSessionBootstrap = method === 'GET' && path === '/backoffice/auth/me'
+      const headers = new Headers(options.headers)
+
+      if (!isSessionBootstrap && path.startsWith('/backoffice/')) {
+        if (initialSessionStatus === 'checking') {
+          await auth.revalidateSession()
+          if (auth.principalTransitionRevision !== principalTransitionRevision) {
+            throw new SessionPrincipalContextChangedError()
+          }
+          if (expectedAdminId === undefined && auth.user) expectedAdminId = auth.user.id
+          else if (auth.user?.id !== expectedAdminId) throw new SessionPrincipalContextChangedError()
+        }
+        if (!auth.user) throw new Error('Адміністративну сесію не перевірено. Запит не надіслано.')
+      }
+
+      headers.delete('X-Expected-Principal')
+      if (path.startsWith('/backoffice/') && expectedAdminId !== undefined) {
+        headers.set('X-Expected-Principal', `admin:${expectedAdminId}`)
+      }
+      options.headers = headers
     },
   })
 
@@ -26,6 +59,11 @@ export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
       return await rawApi<T>(request, options)
     }
     catch (cause: any) {
+      const detail = cause?.data?.detail ?? cause?.response?._data?.detail
+      if (cause?.response?.status === 409 && detail === 'principal_context_changed') {
+        void auth.handlePrincipalContextChanged().catch(() => {})
+        throw cause
+      }
       if (settings.logoutOnUnauthorized !== false && current() && cause?.response?.status === 401) {
         auth.clearSession()
         await navigateTo('/login')

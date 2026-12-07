@@ -183,8 +183,11 @@ const logout = async () => {
     await auth.logout()
     menuOpen.value = false
   }
-  catch {
-    toast.error('Не вдалося завершити сесію. Перевірте з’єднання та спробуйте ще раз.')
+  catch (cause: unknown) {
+    const message = typeof cause === 'object' && cause && 'name' in cause && cause.name === 'SessionTransitionLockUnavailableError' && 'message' in cause
+      ? String(cause.message)
+      : 'Не вдалося завершити сесію. Перевірте з’єднання та спробуйте ще раз.'
+    toast.error(message)
   }
 }
 </script>

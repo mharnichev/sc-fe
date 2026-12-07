@@ -1467,8 +1467,7 @@ export const useBackofficeApi = () => {
     })
 
   const deleteSession = () =>
-    $fetch<void>('/backoffice/auth/session', {
-      baseURL: apiBase,
+    sessionApi<void>('/backoffice/auth/session', {
       method: 'DELETE',
       credentials: 'same-origin',
       cache: 'no-store',

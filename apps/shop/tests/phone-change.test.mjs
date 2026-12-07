@@ -5,12 +5,19 @@ import test from 'node:test'
 import ts from 'typescript'
 
 const source = readFileSync(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8')
-const loadStore = (api) => {
+const sessionTransitionSource = readFileSync(new URL('../../../packages/shared-utils/src/sessionTransitionGate.ts', import.meta.url), 'utf8').replace(/^export (const|class) /gm, '$1 ')
+const loadStore = (api, locks = { request: async (_name, _options, callback) => callback() }) => {
   const context = vm.createContext({
+    navigator: { locks },
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    queueMicrotask,
     reportCommerceError: () => {},
+    broadcastCustomerSessionChange: () => {},
     useApi: () => api,
-    useCartStore: () => ({ prepareSession() {} }),
-    useFavoritesStore: () => ({ prepareSession() {} }),
+    useCartStore: () => ({ prepareSession() {}, mergeAnonymousIntoServer: async () => {} }),
+    useFavoritesStore: () => ({ prepareSession() {}, mergeAnonymousIntoServer: async () => {} }),
     defineStore: (_name, options) => {
       const store = options.state()
       for (const [name, action] of Object.entries(options.actions)) store[name] = action.bind(store)
@@ -18,7 +25,12 @@ const loadStore = (api) => {
       return () => store
     },
   })
-  vm.runInContext(ts.transpileModule(source.replace(/^import .*commerceTelemetry.*\n/m, '').replace('export const', 'const'), {
+  const storeSource = source
+    .replace(/^import .*commerceTelemetry.*\n/m, '')
+    .replace(/^import .*customerSessionSync.*\n/m, '')
+    .replace(/^import .*shared-utils.*\n/m, '')
+    .replace('export const', 'const')
+  vm.runInContext(ts.transpileModule(`${sessionTransitionSource}\n${storeSource}`, {
     compilerOptions: { module: ts.ModuleKind.None },
   }).outputText.replace(/Object\.defineProperty\(exports[^\n]+\n/g, '') + '\nglobalThis.result = useCustomerAuthStore()', context)
   return context.result
@@ -82,6 +94,65 @@ test('already-expired logout cookie clears the local identity', async () => {
   await store.logout()
   assert.equal(store.customer, null)
   assert.equal(store.sessionStatus, 'anonymous')
+})
+
+test('login and logout stop before network when Web Locks are unavailable', async () => {
+  const calls = []
+  const store = loadStore(async (...args) => { calls.push(args) }, {})
+  await assert.rejects(store.verifyOtp('+380990001234', '123456'), error => error.name === 'SessionTransitionLockUnavailableError')
+  assert.equal(store.loading, false)
+  assert.match(store.error, /не підтримує безпечне керування сесіями/i)
+
+  store.setSession({ customer: { id: 7, phone: '+380990001234' }, is_new_customer: false, attempts_left_today: 4 })
+  await assert.rejects(store.logout(), error => error.name === 'SessionTransitionLockUnavailableError')
+  assert.equal(store.customer.id, 7)
+  assert.equal(store.logoutPending, false)
+  assert.match(store.error, /не підтримує безпечне керування сесіями/i)
+  assert.deepEqual(calls, [])
+})
+
+test('a principal mismatch raised during OTP login waits until the transition finishes', async () => {
+  let store, mismatch
+  const calls = []
+  const customerB = { id: 8, phone: '+380990008888' }
+  const storeSession = { customer: customerB, is_new_customer: false, attempts_left_today: 4 }
+  store = loadStore(async (url, options) => {
+    calls.push(url)
+    if (url.endsWith('/verify-session')) {
+      const revision = store.sessionRevision
+      mismatch = store.handlePrincipalContextChanged()
+      assert.equal(store.sessionRevision, revision)
+      assert.equal(store.customer.id, 7)
+      return storeSession
+    }
+    if (url === '/public/customers/me') return customerB
+    return undefined
+  })
+  store.setSession({ customer: { id: 7, phone: '+380990001234' }, is_new_customer: false, attempts_left_today: 4 })
+
+  await store.verifyOtp('+380990001234', '123456')
+  await mismatch
+  assert.equal(store.customer.id, 8)
+  assert.equal(store.sessionStatus, 'authenticated')
+  assert.deepEqual(calls, ['/public/customers/auth/verify-session', '/public/customers/me'])
+})
+
+test('a logout binding mismatch revalidates after the locked transition without clearing the new customer', async () => {
+  let store, mismatch
+  const customerB = { id: 8, phone: '+380990008888' }
+  store = loadStore(async (url) => {
+    if (url.endsWith('/logout')) {
+      mismatch = store.handlePrincipalContextChanged()
+      throw { response: { status: 409, _data: { detail: 'principal_context_changed' } } }
+    }
+    if (url === '/public/customers/me') return customerB
+  })
+  store.setSession({ customer: { id: 7, phone: '+380990001234' }, is_new_customer: false, attempts_left_today: 4 })
+
+  await assert.rejects(store.logout(), error => error.response?.status === 409 || error.name === 'ObsoleteCustomerSessionError')
+  await mismatch
+  assert.equal(store.customer.id, 8)
+  assert.equal(store.sessionStatus, 'authenticated')
 })
 
 for (const status of [400, 401, 409, 422, 429, 503]) {

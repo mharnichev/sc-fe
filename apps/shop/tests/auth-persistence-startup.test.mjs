@@ -29,8 +29,13 @@ const setup = async ({ api, legacySnapshot = true, existingSession = false } = {
     $subscribe() {}, prepareSession() {}, syncFromServer: async () => {}, mergeAnonymousIntoServer: async () => {},
   }
   let ready
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { locks: { request: async (_name, _options, callback) => callback() } },
+    configurable: true,
+  })
   Object.assign(globalThis, {
     reportCommerceError: () => {},
+    broadcastCustomerSessionChange: () => {},
     useState: (_key, init) => ({ value: init() }),
     defineStore: pinia.defineStore,
     defineNuxtPlugin: plugin => plugin,
@@ -48,7 +53,11 @@ const setup = async ({ api, legacySnapshot = true, existingSession = false } = {
     },
   })
 
-  const authSource = (await readFile(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8')).replace(/^import .*commerceTelemetry.*\n/m, '')
+  Object.assign(globalThis, await importSource(await readFile(new URL('../../../packages/shared-utils/src/sessionTransitionGate.ts', import.meta.url), 'utf8')))
+  const authSource = (await readFile(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8'))
+    .replace(/^import .*commerceTelemetry.*\n/m, '')
+    .replace(/^import .*customerSessionSync.*\n/m, '')
+    .replace(/^import .*shared-utils.*\n/m, '')
   const { useCustomerAuthStore } = await importSource(authSource)
   const auth = useCustomerAuthStore(instance)
   if (existingSession) auth.setSession({ customer, is_new_customer: false, attempts_left_today: 4 })
