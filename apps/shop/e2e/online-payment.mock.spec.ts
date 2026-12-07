@@ -6,7 +6,7 @@ const customer = { id: 42, name: 'Synthetic', surname: 'Customer', phone: '+3809
 const customerSessionCookie = '__Host-fixture-session=synthetic-cookie'
 const hasCustomerSession = async (route: Route) => (await route.request().headerValue('cookie'))?.includes(customerSessionCookie) === true
 const setCustomerSessionCookie = async (context: BrowserContext) => context.addCookies([
-  { name: '__Host-fixture-session', value: 'synthetic-cookie', url: 'http://127.0.0.1', httpOnly: true, secure: true, sameSite: 'Lax' },
+  { name: '__Host-fixture-session', value: 'synthetic-cookie', url: 'https://127.0.0.1', httpOnly: true, secure: true, sameSite: 'Lax' },
 ])
 const fulfillWithoutCustomerSession = (route: Route, json: unknown) => {
   const pathname = new URL(route.request().url()).pathname
@@ -502,6 +502,7 @@ for (const [allowed, signedIn] of [[true, false], [true, true], [false, false]])
     if (!allowed && location.hash) sessionStorage.setItem('shop-order-payment-token:987', previous)
   }, { allowed, previous })
   let reads = 0, providerOpens = 0
+  let reloading = false
   await page.route('https://pay.mbnk.biz/**', route => {
     providerOpens++
     return route.fulfill({ contentType: 'text/html', body: '<h1>Synthetic provider only</h1>' })
@@ -513,11 +514,11 @@ for (const [allowed, signedIn] of [[true, false], [true, true], [false, false]])
     if (path.endsWith('/987/online-payment')) {
       reads++
       const supplied = request.headers()['x-order-payment-token']
-      expect(supplied).toBe(!allowed && reads > 1 ? previous : token)
+      expect(supplied).toBe(!allowed && reloading ? previous : token)
       expect(request.headers().authorization).toBeUndefined()
       expect(await hasCustomerSession(route)).toBe(false)
       expect(request.url()).not.toContain(token)
-      if (!allowed && reads === 1) return route.fulfill({ status: 404, json: { detail: 'Payment not found' } })
+      if (!allowed && supplied === token) return route.fulfill({ status: 404, json: { detail: 'Payment not found' } })
       return route.fulfill({ json: widgetState('waiting', 'iframe') })
     }
     return fulfillWithoutCustomerSession(route, { items: [], total: 0 })
@@ -532,6 +533,7 @@ for (const [allowed, signedIn] of [[true, false], [true, true], [false, false]])
     await expect(pay).toHaveCount(0)
     expect(providerOpens).toBe(0)
     expect(await page.evaluate(() => sessionStorage.getItem('shop-order-payment-token:987'))).toBe(previous)
+    reloading = true
     await page.reload()
     await expect(pay).toBeEnabled()
     return

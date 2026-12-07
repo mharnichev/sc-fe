@@ -15,9 +15,10 @@ const storageKey = 'shop-checkout-intent-v1'
 const original = { key: 'original', scope: 'guest', body: { items: [{ product_id: 1, quantity: 1 }] } }
 const load = (storage, send) => {
   let dispose
-  const auth = { isAuthenticated: false, sessionRevision: 0, captureSession() { const revision = this.sessionRevision; return () => revision === this.sessionRevision } }
+  const auth = { isAuthenticated: false, sessionStatus: 'anonymous', sessionRevision: 0, captureSession() { const revision = this.sessionRevision; return () => revision === this.sessionRevision } }
   const state = { loading: false, order: null, error: '' }
-  const context = vm.createContext({ ...reminder, ...commerceTelemetry, safeRequestBody, ref: value => ({ value }), computed: fn => ({ get value() { return fn() } }), watch() {}, onNuxtReady: fn => fn(), onBeforeUnmount: fn => { dispose = fn }, auth, state,
+  const context = vm.createContext({ ...reminder, ...commerceTelemetry, safeRequestBody, ref: value => ({ value }), computed: fn => ({ get value() { return fn() } }), useState: () => ({ value: true }),
+    watch(source, callback, options) { if (options?.immediate) callback(source.value) }, onBeforeUnmount: fn => { dispose = fn }, auth, state,
     customerScope: { value: 'guest' }, autoPayOrderId: { value: null }, checkoutTotal: { value: '100.00' },
     promo: { quote: { value: null }, clearSaved() {} },
     route: { query: {} }, router: { replace: () => Promise.resolve() },

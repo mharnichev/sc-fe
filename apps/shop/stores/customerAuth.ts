@@ -144,7 +144,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       const promise = (async () => {
         try {
           const api = useApi()
-          const customer = await api<ShopCustomerDto>('/public/customers/me', { cache: 'no-store' })
+          const customer = await api<ShopCustomerDto>('/public/customers/me', { cache: 'no-store', retry: 0, timeout: 5000 })
           assertInitialSession()
 
           if (!this.customer || this.customer.id !== customer.id) {
@@ -172,7 +172,8 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
           if (error?.name === 'ObsoleteCustomerSessionError') throw error
           assertInitialSession()
           if (error?.response?.status === 401 || error?.response?.status === 403 || error?.statusCode === 401 || error?.statusCode === 403) {
-            this.clearSession()
+            if (this.customer) this.clearSession()
+            else this.sessionStatus = 'anonymous'
           }
           else {
             this.sessionStatus = 'offline'

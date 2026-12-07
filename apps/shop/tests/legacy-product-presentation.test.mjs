@@ -83,15 +83,15 @@ const guestSetup = async (t, getProduct) => {
     ['shop-favorites', JSON.stringify({ ownerScope: 'guest', items: [924], products: [{ ...saved(), price: '200' }] })],
   ])
   const env = await load(t, getProduct, storage)
-  const auth = { isAuthenticated: false, customer: null, accessToken: '', sessionRevision: 0, $subscribe() {}, captureSession() { const revision = this.sessionRevision; return () => revision === this.sessionRevision } }
+  const auth = { isAuthenticated: false, customer: null, sessionRevision: 0, async fetchMe() {}, captureSession() { const revision = this.sessionRevision; return () => revision === this.sessionRevision } }
   let ready
-  Object.assign(globalThis, { reportCommerceError: () => {}, useCustomerAuthStore: () => auth, useShopLocale: () => ({ terms: vue.ref({}) }), useToastStore: () => ({ show() {} }), defineNuxtPlugin: fn => fn, onNuxtReady: callback => { ready = callback } })
+  Object.assign(globalThis, { reportCommerceError: () => {}, useCustomerAuthStore: () => auth, useShopLocale: () => ({ terms: vue.ref({}) }), useToastStore: () => ({ show() {} }), defineNuxtPlugin: fn => fn })
   const { useCartStore } = await sourceModule((await read('../stores/cart.ts')).replace(/^import .*\n/gm, ''))
   const { useFavoritesStore } = await sourceModule((await read('../stores/favorites.ts')).replace(/^import .*\n/gm, ''))
   const cart = useCartStore(env.instance), favorites = useFavoritesStore(env.instance)
   Object.assign(globalThis, { useState: (_key, init) => ({ value: init() }), useCartStore: () => cart, useFavoritesStore: () => favorites })
   const plugin = await sourceModule((await read('../plugins/persist.client.ts')).replace(/^import .*\n/gm, ''))
-  plugin.default(); ready()
+  plugin.default({ hook: (name, callback) => { assert.equal(name, 'app:mounted'); ready = callback } }); ready()
   return { ...env, auth, cart, favorites, ready }
 }
 

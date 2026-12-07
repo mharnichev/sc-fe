@@ -22,7 +22,8 @@ function fixture({ navigation = () => Promise.resolve(), sync = () => Promise.re
   let dispose, resolveOrder
   const autoPayOrderId = { value: null }
   const context = vm.createContext({ ...reminder, auth, state,
-    ref: value => ({ value }), computed: fn => ({ get value() { return fn() } }), watch() {}, onNuxtReady: fn => fn(), onBeforeUnmount: fn => { dispose = fn },
+    ref: value => ({ value }), computed: fn => ({ get value() { return fn() } }), useState: () => ({ value: true }),
+    watch(source, callback, options) { if (options?.immediate) callback(source.value) }, onBeforeUnmount: fn => { dispose = fn },
     sessionStorage: { getItem: key => stored.get(key) ?? null, setItem: (key, value) => stored.set(key, value), removeItem: key => {
       if (removalFailure && key === 'shop-checkout-intent-v1') throw new Error('fixture storage failure')
       stored.delete(key)

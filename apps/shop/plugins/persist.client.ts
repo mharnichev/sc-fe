@@ -13,9 +13,12 @@ const readSnapshot = <T>(key: string): Partial<T> | null => {
   }
 }
 
-export default defineNuxtPlugin(() => {
+export default defineNuxtPlugin(nuxtApp => {
+  // Unscoped snapshots from an old signed-in tab cannot be restored as guest data.
+  const legacyGuest = !readSnapshot<Record<string, unknown>>('shop-customer-auth')?.accessToken
   localStorage.removeItem('shop-customer-auth')
 
+  const persistenceReady = useState<boolean>('shop-persistence-ready', () => false)
   let isRestored = false
 
   const restorePersistedState = () => {
@@ -27,13 +30,14 @@ export default defineNuxtPlugin(() => {
     const customerAuth = useCustomerAuthStore()
 
     const scope = customerAuth.isAuthenticated ? `customer:${customerAuth.customer!.id}` : 'guest'
+    const unscopedOwner = legacyGuest ? 'guest' : undefined
     const cartSnapshot = readSnapshot<typeof cart.$state>('shop-cart')
-    if (cartSnapshot && (cartSnapshot.ownerScope || 'guest') === scope) {
+    if (cartSnapshot && (cartSnapshot.ownerScope || unscopedOwner) === scope) {
       cart.$patch({ items: cartSnapshot.items || [], ownerScope: scope })
     }
 
     const favoritesSnapshot = readSnapshot<typeof favorites.$state>('shop-favorites')
-    if (favoritesSnapshot && (favoritesSnapshot.ownerScope || 'guest') === scope) {
+    if (favoritesSnapshot && (favoritesSnapshot.ownerScope || unscopedOwner) === scope) {
       favorites.$patch({ items: favoritesSnapshot.items || [], products: favoritesSnapshot.products || [], ownerScope: scope })
     }
 
@@ -62,13 +66,12 @@ export default defineNuxtPlugin(() => {
       }
     }
 
-    useState<boolean>('shop-persistence-ready', () => false).value = true
-
     void customerAuth.fetchMe().then(async () => {
       if (!customerAuth.isAuthenticated) return
       await Promise.allSettled([cart.syncFromServer(), favorites.syncFromServer()])
-    }).catch(() => {})
+    }).catch(() => {}).finally(() => { persistenceReady.value = true })
   }
 
-  onNuxtReady(restorePersistedState)
+  // Restore guest data before the cabinet guard can establish a cookie session.
+  nuxtApp.hook('app:mounted', restorePersistedState)
 })

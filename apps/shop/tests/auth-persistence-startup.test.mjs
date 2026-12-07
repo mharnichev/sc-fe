@@ -34,7 +34,6 @@ const setup = async ({ api, legacySnapshot = true, existingSession = false } = {
     useState: (_key, init) => ({ value: init() }),
     defineStore: pinia.defineStore,
     defineNuxtPlugin: plugin => plugin,
-    onNuxtReady: callback => { ready = callback },
     useCartStore: () => cart,
     useFavoritesStore: () => favorites,
     useApi: () => async path => {
@@ -56,7 +55,7 @@ const setup = async ({ api, legacySnapshot = true, existingSession = false } = {
   Object.assign(globalThis, { useCustomerAuthStore: () => auth })
   const pluginSource = (await readFile(new URL('../plugins/persist.client.ts', import.meta.url), 'utf8')).replace(/^import .*\n/gm, '')
   const plugin = await importSource(pluginSource)
-  plugin.default()
+  plugin.default({ hook: (name, callback) => { assert.equal(name, 'app:mounted'); ready = callback } })
 
   return {
     auth, calls, storage, ready,

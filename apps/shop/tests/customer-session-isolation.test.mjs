@@ -26,6 +26,7 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   pinia.setActivePinia(instance)
   t.after(() => pinia.disposePinia(instance))
   const calls = [], toasts = []
+  const states = new Map()
   let auth, cart, favorites, ready
   const domain = {
     getProduct: async () => product(1),
@@ -39,7 +40,10 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   Object.assign(globalThis, {
     reportCommerceError: () => {},
     defineStore: pinia.defineStore,
-    useState: (_key, init) => ({ value: init() }),
+    useState: (key, init) => {
+      if (!states.has(key)) states.set(key, { value: init() })
+      return states.get(key)
+    },
     useCustomerAuthStore: () => auth, useCartStore: () => cart, useFavoritesStore: () => favorites,
     useApi: () => overrides.api || (async path => {
       if (path === '/public/customers/me' && !auth.customer) throw { statusCode: 401 }
@@ -50,7 +54,7 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
     useToastStore: () => ({ show: (...args) => toasts.push(args) }),
     isProductUnavailable: item => item.is_available_for_purchase === false || item.is_effectively_visible === false,
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
-    defineNuxtPlugin: fn => fn, onNuxtReady: fn => { ready = fn },
+    defineNuxtPlugin: fn => fn,
   })
   const authModule = await importSource((await readFile(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8')).replace(/^import .*commerceTelemetry.*\n/m, ''))
   const cartModule = await importSource((await readFile(new URL('../stores/cart.ts', import.meta.url), 'utf8')).replace(/^import .*(product-visibility|commerceTelemetry).*\n/gm, ''))
@@ -58,14 +62,42 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   auth = authModule.useCustomerAuthStore(instance)
   cart = cartModule.useCartStore(instance)
   favorites = favoritesModule.useFavoritesStore(instance)
-  return { auth, cart, favorites, domain, calls, toasts, storage, startPersistence: async () => {
+  return { auth, cart, favorites, domain, calls, toasts, storage, states, startPersistence: async () => {
     Object.assign(globalThis, await importSource(await readFile(new URL('../utils/product-presentation-refresh.ts', import.meta.url), 'utf8')))
     const plugin = await importSource((await readFile(new URL('../plugins/persist.client.ts', import.meta.url), 'utf8')).replace(/^import .*\n/gm, ''))
-    plugin.default()
+    plugin.default({ hook: (name, callback) => { assert.equal(name, 'app:mounted'); ready = callback } })
     ready()
     await new Promise(resolve => setImmediate(resolve))
   } }
 }
+
+test('guest snapshots survive a 401 and checkout waits for the session check', async t => {
+  const checkSession = deferred()
+  const checkStarted = deferred()
+  const savedProduct = product(11)
+  const storage = new Map([
+    ['shop-cart', JSON.stringify({ ownerScope: 'guest', items: [{ product: savedProduct, quantity: 2 }] })],
+    ['shop-favorites', JSON.stringify({ ownerScope: 'guest', items: [11], products: [savedProduct] })],
+  ])
+  const { auth, cart, favorites, states, startPersistence } = await setup(t, {
+    api: () => { checkStarted.resolve(); return checkSession.promise },
+  }, storage)
+  const startup = startPersistence()
+  await checkStarted.promise
+  assert.equal(states.get('shop-persistence-ready').value, false)
+  assert.equal(cart.count, 2)
+  assert.deepEqual(favorites.items, [11])
+
+  checkSession.reject({ statusCode: 401 })
+  await startup
+  assert.equal(states.get('shop-persistence-ready').value, true)
+  assert.equal(auth.sessionStatus, 'anonymous')
+  assert.equal(auth.sessionRevision, 0)
+  assert.equal(cart.count, 2)
+  assert.deepEqual(favorites.items, [11])
+  assert.equal(JSON.parse(storage.get('shop-cart')).items[0].product.id, 11)
+  assert.deepEqual(JSON.parse(storage.get('shop-favorites')).items, [11])
+})
 
 for (const transition of ['logout', 'switch']) {
   test(`${transition} removes previous account cart and favorites`, async t => {
