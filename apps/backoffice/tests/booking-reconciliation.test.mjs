@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 const nuxtRequire = createRequire(import.meta.resolve('nuxt/package.json'))
 const vuePath = pathToFileURL(nuxtRequire.resolve('vue')).href
-const { ref } = await import(vuePath)
+const { computed, ref, shallowRef } = await import(vuePath)
 
 const source = await readFile(new URL('../composables/useBookingReconciliation.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace("from 'vue'", `from '${vuePath}'`)
@@ -159,18 +159,39 @@ test('late 404 for the previous selection cannot remove the current booking', as
   assert.deepEqual(deleted, [])
 })
 
-test('removing a row absent after a list refresh never decrements its total', async () => {
+test('removing a paginated row updates the visible bookings and only decrements the total once', async () => {
   const page = await readFile(new URL('../pages/my-bookings.vue', import.meta.url), 'utf8')
   const body = page.match(/const removeBooking = \(id: number\) => \{([\s\S]*?)\n\}/)[1]
-  const data = { value: { items: [booking(2)], total: 10 } }
+  const data = shallowRef({ items: [booking(2)], total: 10 })
+  const visible = computed(() => data.value.items)
+  const total = computed(() => data.value.total)
   const remove = new Function('id', 'data', 'normalizeItems', body)
   const normalize = value => Array.isArray(value) ? value : value.items
+  assert.deepEqual(visible.value, [booking(2)])
   remove(1, data, normalize)
-  assert.equal(data.value.total, 10)
+  assert.equal(total.value, 10)
   remove(2, data, normalize)
-  assert.equal(data.value.total, 9)
+  assert.deepEqual(visible.value, [])
+  assert.equal(total.value, 9)
   remove(2, data, normalize)
-  assert.equal(data.value.total, 9)
+  assert.equal(total.value, 9)
+})
+
+test('calendar booking changes update the visible list without reloading it', async () => {
+  const page = await readFile(new URL('../pages/bookings.vue', import.meta.url), 'utf8')
+  const replaceBody = page.match(/const replaceBooking = \(booking: Booking\) => \{([\s\S]*?)\n\}/)[1]
+  const removeBody = page.match(/const removeBooking = \(id: number\) => \{([\s\S]*?)\n\}/)[1]
+  const replace = new Function('booking', 'data', 'normalizeItems', replaceBody)
+  const remove = new Function('id', 'data', 'normalizeItems', removeBody)
+  const normalize = value => value ?? []
+  const data = shallowRef({ bookings: [booking()], timeBlocks: [] })
+  const visible = computed(() => normalize(data.value.bookings))
+
+  assert.deepEqual(visible.value, [booking()])
+  replace(booking(1, 'completed'), data, normalize)
+  assert.deepEqual(visible.value, [booking(1, 'completed')])
+  remove(1, data, normalize)
+  assert.deepEqual(visible.value, [])
 })
 
 test('service validation failures explain why the selection cannot be saved', () => {

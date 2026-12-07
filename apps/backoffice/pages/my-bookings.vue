@@ -66,14 +66,22 @@ const replaceBooking = (booking: Booking) => {
     && (!filters.date_to || Date.parse(bookingStart(booking)) < Date.parse(toKyivIso(filters.date_to, '00:00')))
   const items = previous.flatMap(item => item.id === booking.id ? (inFilters ? [booking] : []) : [item])
   if (Array.isArray(data.value)) data.value = items
-  else { data.value.items = items; data.value.total = Math.max(0, data.value.total - (previous.length - items.length)) }
+  else data.value = {
+    ...data.value,
+    items,
+    total: Math.max(0, data.value.total - (previous.length - items.length)),
+  }
 }
 const removeBooking = (id: number) => {
   if (!data.value) return
   const previous = normalizeItems(data.value)
   const items = previous.filter(item => item.id !== id)
   if (Array.isArray(data.value)) data.value = items
-  else { data.value.items = items; data.value.total = Math.max(0, data.value.total - (previous.length - items.length)) }
+  else data.value = {
+    ...data.value,
+    items,
+    total: Math.max(0, data.value.total - (previous.length - items.length)),
+  }
 }
 const reconciliation = useBookingReconciliation(selected, {
   load: api.getMyBooking,
