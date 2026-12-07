@@ -114,6 +114,51 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   } }
 }
 
+test('session revalidation from another store wrapper waits for guest cart merge and server read', async t => {
+  const mergeStarted = deferred(), releaseMerge = deferred()
+  const events = []
+  let state, revalidation
+  state = await setup(t, {
+    api: async path => {
+      if (path === '/public/customers/auth/verify-session') return session(1)
+      if (path === '/public/customers/me') { events.push('revalidation'); return customer(1) }
+      throw new Error(`Unexpected API request: ${path}`)
+    },
+    domain: {
+      mergeServerCart: async () => {
+        const principalRevision = state.auth.principalTransitionRevision
+        events.push('merge-start')
+        mergeStarted.resolve()
+        await releaseMerge.promise
+        if (state.auth.principalTransitionRevision !== principalRevision) {
+          events.push('merge-context-changed')
+          throw Object.assign(new Error('principal context changed'), { name: 'SessionPrincipalContextChangedError' })
+        }
+        events.push('merge-204')
+      },
+      getServerCart: async () => { events.push('cart-read'); return [] },
+    },
+  })
+  state.cart.setItems([{ product: product(11), quantity: 2 }])
+  const wrap = () => new Proxy(state.auth, {
+    get: (target, key) => Reflect.get(target, key, target),
+    set: (target, key, value) => Reflect.set(target, key, value, target),
+  })
+  const loginStore = wrap(), revalidationStore = wrap()
+  assert.notEqual(loginStore, revalidationStore)
+  const login = state.authDefinition.actions.verifyOtp.call(loginStore, '+380990000001', '123456')
+  await mergeStarted.promise
+  revalidation = state.authDefinition.actions.revalidateSession.call(revalidationStore)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(events, ['merge-start'])
+
+  releaseMerge.resolve()
+  await login
+  await revalidation
+  assert.deepEqual(events, ['merge-start', 'merge-204', 'cart-read', 'revalidation'])
+  assert.equal(state.auth.customer.id, 1)
+})
+
 test('guest snapshots survive a 401 and checkout waits for the session check', async t => {
   const checkSession = deferred()
   const checkStarted = deferred()
