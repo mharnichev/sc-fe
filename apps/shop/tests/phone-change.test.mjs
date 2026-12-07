@@ -7,17 +7,19 @@ import ts from 'typescript'
 const source = readFileSync(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8')
 const sessionTransitionSource = readFileSync(new URL('../../../packages/shared-utils/src/sessionTransitionGate.ts', import.meta.url), 'utf8').replace(/^export (const|class) /gm, '$1 ')
 const loadStore = (api, locks = { request: async (_name, _options, callback) => callback() }) => {
+  const nuxtApp = {}
   const context = vm.createContext({
     navigator: { locks },
     AbortController,
     setTimeout,
     clearTimeout,
     queueMicrotask,
+    useNuxtApp: () => nuxtApp,
     reportCommerceError: () => {},
     broadcastCustomerSessionChange: () => {},
     useApi: () => api,
-    useCartStore: () => ({ prepareSession() {}, mergeAnonymousIntoServer: async () => {} }),
-    useFavoritesStore: () => ({ prepareSession() {}, mergeAnonymousIntoServer: async () => {} }),
+    useCartStore: () => ({ prepareSession() {}, syncFromServer: async () => {}, mergeAnonymousIntoServer: async () => {} }),
+    useFavoritesStore: () => ({ prepareSession() {}, syncFromServer: async () => {}, mergeAnonymousIntoServer: async () => {} }),
     defineStore: (_name, options) => {
       const store = options.state()
       for (const [name, action] of Object.entries(options.actions)) store[name] = action.bind(store)
@@ -137,7 +139,7 @@ test('a principal mismatch raised during OTP login waits until the transition fi
   assert.deepEqual(calls, ['/public/customers/auth/verify-session', '/public/customers/me'])
 })
 
-test('a logout binding mismatch revalidates after the locked transition without clearing the new customer', async () => {
+test('a logout binding mismatch keeps the current customer behind the principal-change guard', async () => {
   let store, mismatch
   const customerB = { id: 8, phone: '+380990008888' }
   store = loadStore(async (url) => {
@@ -151,8 +153,9 @@ test('a logout binding mismatch revalidates after the locked transition without 
 
   await assert.rejects(store.logout(), error => error.response?.status === 409 || error.name === 'ObsoleteCustomerSessionError')
   await mismatch
-  assert.equal(store.customer.id, 8)
-  assert.equal(store.sessionStatus, 'authenticated')
+  assert.equal(store.customer.id, 7)
+  assert.equal(store.pendingPrincipalChange.status, 'changed')
+  assert.equal(store.pendingPrincipalChange.principalId, 8)
 })
 
 for (const status of [400, 401, 409, 422, 429, 503]) {

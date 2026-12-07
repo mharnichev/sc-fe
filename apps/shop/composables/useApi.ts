@@ -1,5 +1,6 @@
 import { safeRequestBody, requestCooldown, sanitizeInput } from '~/utils/inputSafety'
 import type { SessionRequestSnapshot } from '~/types/principalChange'
+import type { ApiSessionPolicy } from '~/types/apiSessionPolicy'
 import { SessionPrincipalContextChangedError } from '@shared-utils'
 
 const VISITOR_ID_STORAGE_KEY = 'shop-visitor-id'
@@ -29,7 +30,7 @@ const getVisitorId = () => {
   }
 }
 
-export const useApi = () => {
+export const useApi = (settings: ApiSessionPolicy = {}) => {
   const config = useRuntimeConfig()
   const auth = useCustomerAuthStore()
   const nextAllowed = useState<Record<string, number>>('shop-input-request-cooldowns', () => ({}))
@@ -131,11 +132,13 @@ export const useApi = () => {
       const auth = useCustomerAuthStore()
       const snapshot = getSessionSnapshot(options)
       if (response.status === 409 && response._data?.detail === 'principal_context_changed') {
-        void auth.handlePrincipalContextChanged().catch(() => {})
-        if (snapshot) throw new SessionPrincipalContextChangedError()
+        if (settings.revalidateOnPrincipalConflict !== false) {
+          void auth.handlePrincipalContextChanged().catch(() => {})
+          if (snapshot) throw new SessionPrincipalContextChangedError()
+        }
         return
       }
-      if (response.status === 401 && snapshot && !snapshot.sessionCreation) {
+      if (response.status === 401 && snapshot && !snapshot.sessionCreation && settings.logoutOnUnauthorized !== false) {
         void auth.handlePrincipalContextChanged().catch(() => {})
         throw new SessionPrincipalContextChangedError()
       }

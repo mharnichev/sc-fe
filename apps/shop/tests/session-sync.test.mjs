@@ -32,11 +32,11 @@ const loadSync = async (path, harness) => {
   return context.exports
 }
 
-for (const [file, changedType, broadcastName, listenName] of [
-  ['../utils/customerSessionSync.ts', 'customer-session-changed', 'broadcastCustomerSessionChange', 'listenForCustomerSessionChanges'],
-  ['../../backoffice/utils/sessionSync.ts', 'backoffice-session-changed', 'broadcastBackofficeSessionChange', 'listenForBackofficeSessionChanges'],
+for (const [file, changedType, renewedType, broadcastName, broadcastRenewedName, listenName] of [
+  ['../utils/customerSessionSync.ts', 'customer-session-changed', 'customer-session-renewed', 'broadcastCustomerSessionChange', 'broadcastCustomerSessionRenewed', 'listenForCustomerSessionChanges'],
+  ['../../backoffice/utils/sessionSync.ts', 'backoffice-session-changed', 'backoffice-session-renewed', 'broadcastBackofficeSessionChange', 'broadcastBackofficeSessionRenewed', 'listenForBackofficeSessionChanges'],
 ]) {
-  test(`${changedType} contains no identity data and ignores unrelated messages`, async () => {
+  test(`${changedType} and ${renewedType} contain no identity data`, async () => {
     const harness = createChannelHarness()
     const sender = await loadSync(file, harness)
     const receiver = await loadSync(file, harness)
@@ -44,14 +44,15 @@ for (const [file, changedType, broadcastName, listenName] of [
     const stop = receiver[listenName](() => received++)
 
     sender[broadcastName]()
-    assert.equal(received, 1)
-    assert.equal(JSON.stringify(harness.sent), JSON.stringify([{ type: changedType }]))
+    sender[broadcastRenewedName]()
+    assert.equal(received, 2)
+    assert.equal(JSON.stringify(harness.sent), JSON.stringify([{ type: changedType }, { type: renewedType }]))
 
     const receiveChannel = harness.instances.at(-1)
     receiveChannel.deliver({ type: 'session-changed', customerId: 99, accessToken: 'must-not-be-read' })
-    assert.equal(received, 1)
+    assert.equal(received, 2)
     stop()
     sender[broadcastName]()
-    assert.equal(received, 1)
+    assert.equal(received, 2)
   })
 }
