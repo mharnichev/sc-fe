@@ -1,8 +1,22 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type BrowserContext, type Route } from '@playwright/test'
 test.beforeEach(async ({ context }) => {
   await context.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort('blockedbyclient'))
 })
 const customer = { id: 42, name: 'Synthetic', surname: 'Customer', phone: '+380990001234' }
+const customerSessionCookie = '__Host-fixture-session=synthetic-cookie'
+const hasCustomerSession = async (route: Route) => (await route.request().headerValue('cookie'))?.includes(customerSessionCookie) === true
+const setCustomerSessionCookie = async (context: BrowserContext) => context.addCookies([
+  { name: '__Host-fixture-session', value: 'synthetic-cookie', url: 'http://127.0.0.1', httpOnly: true, secure: true, sameSite: 'Lax' },
+])
+const fulfillWithoutCustomerSession = (route: Route, json: unknown) => {
+  const pathname = new URL(route.request().url()).pathname
+  return pathname.endsWith('/public/customers/me')
+    ? route.fulfill({ status: 401, json: { detail: 'Not authenticated' } })
+    : route.fulfill({ json })
+}
+const fulfillCustomerMe = async (route: Route) => await hasCustomerSession(route)
+  ? route.fulfill({ json: customer })
+  : route.fulfill({ status: 401, json: { detail: 'Not authenticated' } })
 const product = { id: 123, name: 'Mock pomade', slug: 'mock-pomade', price: '100.00', images: [], brand: { id: 1, name: 'Mock', slug: 'mock' }, stock: 10, is_available_for_purchase: true, is_effectively_visible: true, hidden_reason: null }
 const city = { ref: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', city_ref: null, name: 'Київ', label: 'Київ, тестова область', area: 'Тестова', region: '', delivery_available: true }
 const branch = { ref: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', settlement_ref: city.ref, city_ref: null, number: '1', label: 'Тестове відділення №1', name: 'Тестове відділення №1', address: 'Тестова, 1', type: 'warehouse', status: 'Working' }
@@ -16,10 +30,11 @@ for (const scenario of ['guest', 'guest with an active account', 'cabinet', 'con
     let statusReads = 0
     let available = false
     await context.addCookies([{ name: 'shop-locale', value: 'uk', url: 'http://127.0.0.1' }])
-    await page.addInitScript(({ authenticated, guestWithAccount, customer }) => {
-      if (authenticated || guestWithAccount) localStorage.setItem('shop-customer-auth', JSON.stringify({ accessToken: 'mock-only', tokenType: 'Bearer', customer }))
+    const guestWithAccount = scenario === 'guest with an active account'
+    if (authenticated || guestWithAccount) await setCustomerSessionCookie(context)
+    await page.addInitScript(({ authenticated }) => {
       if (!authenticated) sessionStorage.setItem('shop-order-payment-token:987', 'mock-payment-capability')
-    }, { authenticated, guestWithAccount: scenario === 'guest with an active account', customer })
+    }, { authenticated })
     const order = () => ({ id: 987, number: '987', status: cancellations && !conflict ? 'cancelled' : 'pending',
       payment_method: 'onlineCard', payment_channel: 'online_monobank', fulfillment_method: 'nova_post',
       created_at: '2026-11-12T10:00:00Z', total_amount: '200.00', items: [], shipments: [] })
@@ -36,7 +51,8 @@ for (const scenario of ['guest', 'guest with an active account', 'cabinet', 'con
         expect(request.method()).toBe('POST')
         expect(request.headers()['idempotency-key']).toMatch(/^[a-f0-9-]{36}$/i)
         expect(request.headers()['x-order-payment-token']).toBe(authenticated ? undefined : 'mock-payment-capability')
-        expect(request.headers().authorization).toBe(authenticated ? 'Bearer mock-only' : undefined)
+        expect(request.headers().authorization).toBeUndefined()
+        expect(await hasCustomerSession(route)).toBe(authenticated)
         expect(request.postDataJSON()).toEqual({ expected_revision: 3, expected_attempt_id: null })
         cancellations++
         return conflict ? route.fulfill({ status: 409, json: { detail: 'Synthetic conflict' } }) : route.fulfill({ json: payment() })
@@ -44,8 +60,8 @@ for (const scenario of ['guest', 'guest with an active account', 'cabinet', 'con
       expect(request.method(), path).toBe('GET')
       if (path.endsWith('/987/online-payment')) { statusReads++; return route.fulfill({ json: payment() }) }
       if (path.endsWith('/public/orders/me/987')) { orderReads++; return route.fulfill({ json: order() }) }
-      if (path.endsWith('/customers/me')) return route.fulfill({ json: customer })
-      return route.fulfill({ json: { items: [], total: 0 } })
+      if (path.endsWith('/customers/me')) return fulfillCustomerMe(route)
+      return fulfillWithoutCustomerSession(route, { items: [], total: 0 })
     })
     await page.goto(authenticated ? '/shop/cabinet/orders/987' : '/shop/payment/987')
     const decline = page.getByRole('button', { name: 'Відмовитися від оплати', exact: true })
@@ -112,7 +128,7 @@ for (const locale of ['uk', 'en'] as const) {
         actions: { start: true, change_method: true, refresh: true }, available_payment_methods: ['cashOnDelivery'] } }); return
     }
     expect(req.method()).toBe('GET')
-    await route.fulfill({ json: { items: [], total: 0 } })
+    await fulfillWithoutCustomerSession(route, { items: [], total: 0 })
   })
   await page.goto('/shop/payment/987')
   await page.getByRole('button', { name: copy.change, exact: true }).click()
@@ -170,7 +186,7 @@ for (const mobile of [false, true]) {
       return
     }
     expect(req.method(), `Unexpected write ${path}`).toBe('GET')
-    await route.fulfill({ json: { items: [], total: 0 } })
+    await fulfillWithoutCustomerSession(route, { items: [], total: 0 })
   })
   await page.goto('/shop/payment/987')
   await page.getByRole('button', { name: 'Обрати інший спосіб оплати' }).click()
@@ -193,7 +209,7 @@ for (const mobile of [false, true]) {
 
 for (const authenticated of [false, true]) {
  for (const priceChanged of [false, true]) {
- test(`${authenticated ? 'customer' : 'guest'} ${priceChanged ? 'price drift requires manual payment' : 'fresh checkout auto-pays once'} and keeps payment and receipt evidence separate`, async ({ page }, testInfo) => {
+ test(`${authenticated ? 'customer' : 'guest'} ${priceChanged ? 'price drift requires manual payment' : 'fresh checkout auto-pays once'} and keeps payment and receipt evidence separate`, async ({ page, context }, testInfo) => {
   let ordered = false, created = false, phase = 'not_started', posts = 0, orders = 0
   const orderTotal = priceChanged ? '201.00' : '180.00'
   let paymentChannel: string | null = 'online_monobank'
@@ -204,10 +220,10 @@ for (const authenticated of [false, true]) {
     if (route.request().isNavigationRequest() && route.request().url() === 'https://pay.mbnk.biz/mock-invoice') return route.fulfill({ contentType: 'text/html', body: '<h1>Mock payment provider</h1>' })
     return route.abort()
   })
-  await page.addInitScript(({ product, customer, authenticated }) => {
+  if (authenticated) await setCustomerSessionCookie(context)
+  await page.addInitScript(({ product }) => {
     localStorage.setItem('shop-cart', JSON.stringify({ items: [{ product, quantity: 2 }] }))
-    if (authenticated) localStorage.setItem('shop-customer-auth', JSON.stringify({ accessToken: 'mock-only', tokenType: 'Bearer', customer }))
-  }, { product, customer, authenticated })
+  }, { product })
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), path = new URL(req.url()).pathname
     if (path.endsWith('/online-payment-capabilities')) { await route.fulfill({ json: { enabled: true } }); return }
@@ -224,7 +240,7 @@ for (const authenticated of [false, true]) {
       await route.fulfill({ status: 201, json: { id: 987, payment_method: 'onlineCard', guest_payment_token: authenticated ? null : 'signed-fixture-capability', status: 'pending', payment_status: 'unpaid', fulfillment_status: 'reserved', fiscal_status: 'not_requested', total_amount: orderTotal, items: [{ id: 1, product_id: 123, product_name: product.name, quantity: 2, price: priceChanged ? '100.50' : '90.00' }] } }); return
     }
     if (path.endsWith('/987/online-payment')) {
-      expect(req.headers().authorization).toBe(authenticated ? 'Bearer mock-only' : undefined)
+      expect(req.headers().authorization).toBeUndefined()
       expect(req.headers()['x-order-payment-token']).toBe(authenticated ? undefined : 'signed-fixture-capability')
       if (req.method() === 'POST') {
         expect(req.headers()['idempotency-key']).toMatch(/^[a-f0-9-]{36}$/i)
@@ -235,14 +251,14 @@ for (const authenticated of [false, true]) {
         receipt_url: phase === 'accepted' ? 'https://cabinet.tax.gov.ua/cashregs/check?id=fixture' : null, amount_minor: priceChanged ? 20100 : 18000, currency: 'UAH', retry_after_seconds: 30 } }); return
     }
     expect(req.method(), `Unexpected mutation ${path}`).toBe('GET')
-    if (path.endsWith('/customers/me')) { await route.fulfill({ json: customer }); return }
+    if (path.endsWith('/customers/me')) { await fulfillCustomerMe(route); return }
     if (path.endsWith('/public/orders/me/987')) {
       await route.fulfill({ json: { id: 987, created_at: '2026-10-20T10:00:00Z', status: 'pending', payment_method: 'card', payment_channel: paymentChannel, payment_status: 'paid', fiscal_status: phase === 'accepted' ? 'accepted' : 'pending', total_amount: orderTotal, items: [], shipments: [] } }); return
     }
     if (path.endsWith('/customers/cart')) { await route.fulfill({ json: { items: ordered ? [] : [{ id: 1, product_id: 123, product, quantity: 2 }], total: ordered ? 0 : 1 } }); return }
     if (path.endsWith('/np/settlements')) { await route.fulfill({ json: { items: [city], cached: true } }); return }
     if (path.endsWith('/np/branches')) { await route.fulfill({ json: { items: [branch], cached: true } }); return }
-    await route.fulfill({ json: { items: [], total: 0 } })
+    await fulfillWithoutCustomerSession(route, { items: [], total: 0 })
   })
   await page.goto('/shop/checkout/purchase')
   await page.getByLabel('ІМʼЯ').fill('Synthetic'); await page.getByLabel('ПРІЗВИЩЕ').fill('Customer'); await page.getByLabel('ТЕЛЕФОН').fill(customer.phone)
@@ -382,7 +398,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 608, height: 900
       return route.fulfill({ json: widgetState(phase, mode) })
     }
     expect(req.method()).toBe('GET')
-    return route.fulfill({ json: { items: [], total: 0 } })
+    return fulfillWithoutCustomerSession(route, { items: [], total: 0 })
   })
   await page.goto('/shop/payment/987')
   await page.getByRole('button', { name: 'Перейти до оплати', exact: true }).click()
@@ -432,26 +448,25 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 608, height: 900
 }
 
 for (const width of [1440, 390]) {
- test(`saved payment resumes in a fresh authenticated browser without creating another invoice at ${width}px`, async ({ page }) => {
+ test(`saved payment resumes in a fresh authenticated browser without creating another invoice at ${width}px`, async ({ page, context }) => {
   await page.setViewportSize({ width, height: 1000 })
   let phase = 'waiting', reads = 0, providerOpens = 0
-  await page.addInitScript(customer => {
-    localStorage.setItem('shop-customer-auth', JSON.stringify({ accessToken: 'mock-only', tokenType: 'Bearer', customer }))
-  }, customer)
+  await setCustomerSessionCookie(context)
   await page.route('https://pay.mbnk.biz/**', route => {
     providerOpens++
     return route.fulfill({ contentType: 'text/html', body: '<h1>Synthetic provider only</h1>' })
   })
-  await page.route('**/api/v1/**', route => {
+  await page.route('**/api/v1/**', async route => {
     const req = route.request(), path = new URL(req.url()).pathname
     expect(req.method(), `No invoice or order creation on resume: ${path}`).toBe('GET')
-    if (path.endsWith('/customers/me')) return route.fulfill({ json: customer })
+    if (path.endsWith('/customers/me')) return fulfillCustomerMe(route)
     if (path.endsWith('/987/online-payment')) {
-      expect(req.headers().authorization).toBe('Bearer mock-only')
+      expect(req.headers().authorization).toBeUndefined()
+      expect(await hasCustomerSession(route)).toBe(true)
       reads++
       return route.fulfill({ json: widgetState(phase, 'iframe') })
     }
-    return route.fulfill({ json: { items: [], total: 0 } })
+    return fulfillWithoutCustomerSession(route, { items: [], total: 0 })
   })
   await page.goto('/shop/payment/987')
   const continueButton = page.getByRole('button', { name: 'Перейти до оплати', exact: true })
@@ -478,33 +493,34 @@ for (const width of [1440, 390]) {
 }
 
 for (const [allowed, signedIn] of [[true, false], [true, true], [false, false]]) {
- test(`guest email payment link cleans its capability and ${allowed ? 'resumes only its existing invoice' : 'denies an invalid capability'} (${signedIn ? 'account signed in' : 'guest browser'})`, async ({ page }) => {
+ test(`guest email payment link cleans its capability and ${allowed ? 'resumes only its existing invoice' : 'denies an invalid capability'} (${signedIn ? 'account signed in' : 'guest browser'})`, async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const token = 'signed.fixture.capability'
   const previous = 'signed.previous.capability'
-  await page.addInitScript(({ allowed, previous, signedIn, customer }) => {
-    if (signedIn) localStorage.setItem('shop-customer-auth', JSON.stringify({ accessToken: 'mock-only', tokenType: 'Bearer', customer }))
+  if (signedIn) await setCustomerSessionCookie(context)
+  await page.addInitScript(({ allowed, previous }) => {
     if (!allowed && location.hash) sessionStorage.setItem('shop-order-payment-token:987', previous)
-  }, { allowed, previous, signedIn, customer })
+  }, { allowed, previous })
   let reads = 0, providerOpens = 0
   await page.route('https://pay.mbnk.biz/**', route => {
     providerOpens++
     return route.fulfill({ contentType: 'text/html', body: '<h1>Synthetic provider only</h1>' })
   })
-  await page.route('**/api/v1/**', route => {
+  await page.route('**/api/v1/**', async route => {
     const request = route.request(), path = new URL(request.url()).pathname
     expect(request.method()).toBe('GET')
-    if (path.endsWith('/customers/me')) return route.fulfill({ json: customer })
+    if (path.endsWith('/customers/me')) return fulfillCustomerMe(route)
     if (path.endsWith('/987/online-payment')) {
       reads++
       const supplied = request.headers()['x-order-payment-token']
       expect(supplied).toBe(!allowed && reads > 1 ? previous : token)
       expect(request.headers().authorization).toBeUndefined()
+      expect(await hasCustomerSession(route)).toBe(false)
       expect(request.url()).not.toContain(token)
       if (!allowed && reads === 1) return route.fulfill({ status: 404, json: { detail: 'Payment not found' } })
       return route.fulfill({ json: widgetState('waiting', 'iframe') })
     }
-    return route.fulfill({ json: { items: [], total: 0 } })
+    return fulfillWithoutCustomerSession(route, { items: [], total: 0 })
   })
   const response = await page.goto(`/shop/payment/987#token=${token}`)
   expect(response?.headers()['cache-control']).toContain('no-store')
@@ -547,7 +563,7 @@ test('widget messages are bound to the current frame; close, fallback and resize
       else if (holdRead) await readGate
       return route.fulfill({ json: { ...widgetState(phase), embed_url: phase === "waiting" ? widgetEmbed.replace("pay.mbnk.biz", "pay.monobank.ua") : null } })
     }
-    expect(req.method()).toBe('GET'); return route.fulfill({ json: { items: [], total: 0 } })
+    expect(req.method()).toBe('GET'); return fulfillWithoutCustomerSession(route, { items: [], total: 0 })
   })
   await page.goto('/shop/payment/987')
   const pay = page.getByRole('button', { name: 'Перейти до оплати', exact: true })
@@ -592,10 +608,11 @@ test('widget messages are bound to the current frame; close, fallback and resize
 })
 
 for (const invalidate of ['close', 'resize', 'reload', 'order', 'user', 'unmount', 'lost-response']) {
- test(`widget late create cannot reopen or replace a payment after ${invalidate}`, async ({ page }) => {
+ test(`widget late create cannot reopen or replace a payment after ${invalidate}`, async ({ page, context }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   let phase = 'not_started', posts = 0, release = () => {}, currentUser = false
   const gate = new Promise<void>(resolve => { release = resolve })
+  if (invalidate === 'user') await setCustomerSessionCookie(context)
   await page.addInitScript(() => sessionStorage.setItem('shop-order-payment-token:987', 'mock-payment-capability'))
   await page.route('https://pay.monobank.ua/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Synthetic provider only</h1>' }))
   await page.route('https://pay.mbnk.biz/**', route => route.fulfill({ contentType: 'text/html', body: 'Hosted fallback' }))
@@ -613,8 +630,8 @@ for (const invalidate of ['close', 'resize', 'reload', 'order', 'user', 'unmount
       return route.fulfill({ json: widgetState(currentUser || id === 988 ? 'not_started' : phase, 'iframe', id) })
     }
     expect(req.method()).toBe('GET')
-    if (path.endsWith('/customers/me')) return route.fulfill({ json: customer })
-    return route.fulfill({ json: { items: [], total: 0 } })
+    if (path.endsWith('/customers/me')) return fulfillCustomerMe(route)
+    return fulfillWithoutCustomerSession(route, { items: [], total: 0 })
   })
   await page.goto('/shop/payment/987')
   const post = page.waitForRequest(req => req.method() === 'POST' && req.url().includes('/987/online-payment'))
@@ -630,7 +647,7 @@ for (const invalidate of ['close', 'resize', 'reload', 'order', 'user', 'unmount
     currentUser = true
     await page.evaluate(() => {
       const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__: { config: { globalProperties: { $pinia: { _s: Map<string, { $patch: (state: Record<string, unknown>) => void }> } } } } }).__vue_app__
-      app.config.globalProperties.$pinia._s.get('customer-auth')!.$patch({ accessToken: 'other-synthetic', customer: { id: 99 }, sessionRevision: 7 })
+      app.config.globalProperties.$pinia._s.get('customer-auth')!.$patch({ customer: { id: 99 }, sessionRevision: 7 })
     })
   } else if (invalidate !== 'lost-response') await page.keyboard.press('Escape')
   release()
@@ -675,7 +692,7 @@ for (const mobile of [false, true]) {
     expect(req.method(), `Unexpected mutation ${path}`).toBe('GET')
     if (path.endsWith('/np/settlements')) return route.fulfill({ json: { items: [city], cached: true } })
     if (path.endsWith('/np/branches')) return route.fulfill({ json: { items: [branch], cached: true } })
-    return route.fulfill({ json: { items: [], total: 0 } })
+    return fulfillWithoutCustomerSession(route, { items: [], total: 0 })
   })
   await page.goto('/shop/checkout/purchase')
   await page.getByLabel('ІМʼЯ').fill('Synthetic'); await page.getByLabel('ПРІЗВИЩЕ').fill('Customer'); await page.getByLabel('ТЕЛЕФОН').fill(customer.phone)
@@ -764,7 +781,6 @@ test('widget waits for persisted identity before reading or reopening the restor
   let reads = 0, posts = 0
   await page.addInitScript(() => {
     sessionStorage.setItem('shop-order-payment-token:987', 'mock-payment-capability')
-    localStorage.setItem('shop-customer-auth', JSON.stringify({ accessToken: '', tokenType: 'Bearer', customer: null }))
     const callbacks: IdleRequestCallback[] = []
     window.requestIdleCallback = callback => { callbacks.push(callback); return callbacks.length }
     const fixture = window as Window & { releasePersistedIdentity?: () => void }
@@ -778,7 +794,7 @@ test('widget waits for persisted identity before reading or reopening the restor
     if (request.method() === 'POST') posts++
     expect(request.method()).toBe('GET')
     if (path.endsWith('/987/online-payment')) { reads++; return route.fulfill({ json: widgetState() }) }
-    return route.fulfill({ json: { items: [], total: 0 } })
+    return fulfillWithoutCustomerSession(route, { items: [], total: 0 })
   })
   await page.goto('/shop/payment/987')
   await page.waitForFunction(() => {
@@ -875,7 +891,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 1000
         return route.fulfill({ json: { ...widgetState(phase), reason: phase === 'creation_failed' ? 'invoice_pre_dispatch_failed' : 'invoice_creation_unknown',
           actions: { start: false, continue_payment: false, refresh: true, change_method: false, contact_support: true } } })
       }
-      return route.fulfill({ json: { items: [], total: 0 } })
+      return fulfillWithoutCustomerSession(route, { items: [], total: 0 })
     })
     await page.goto('/shop/payment/987')
     await expect(page.getByRole('heading', { name: 'Рахунок не створено' })).toBeInViewport()

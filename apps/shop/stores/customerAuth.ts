@@ -1,26 +1,27 @@
 import type {
-  CustomerAuthResponseDto,
   CustomerOtpRequestResponseDto,
   ShopCustomerDto,
 } from '@shared-types'
+import type { CustomerSessionResponseDto } from '~/types/customerAuth'
 import { reportCommerceError } from '~/utils/commerceTelemetry'
 
+type SessionStatus = 'checking' | 'authenticated' | 'anonymous' | 'offline'
+
 interface CustomerAuthState {
-  accessToken: string
-  tokenType: string
   customer: ShopCustomerDto | null
   loading: boolean
+  logoutPending: boolean
   error: string
   sessionRevision: number
+  sessionStatus: SessionStatus
 }
 
 type CustomerProfilePatch = Partial<Pick<ShopCustomerDto, 'email' | 'name' | 'surname' | 'birthday' | 'notes'>>
 
 const currentCustomerSession = (state: CustomerAuthState) => {
-  const { accessToken, tokenType, sessionRevision } = state
+  const { sessionRevision } = state
   const customerId = state.customer?.id
-  return () => state.accessToken === accessToken && state.tokenType === tokenType
-    && state.sessionRevision === sessionRevision && state.customer?.id === customerId
+  return () => state.sessionRevision === sessionRevision && state.customer?.id === customerId
 }
 
 const captureCustomerSession = (state: CustomerAuthState) => {
@@ -34,17 +35,19 @@ const captureCustomerSession = (state: CustomerAuthState) => {
   }
 }
 
+const meRequests = new WeakMap<object, { revision: number, promise: Promise<ShopCustomerDto | null> }>()
+
 export const useCustomerAuthStore = defineStore('customer-auth', {
   state: (): CustomerAuthState => ({
-    accessToken: '',
-    tokenType: 'Bearer',
     customer: null,
     loading: false,
+    logoutPending: false,
     error: '',
     sessionRevision: 0,
+    sessionStatus: 'checking',
   }),
   getters: {
-    isAuthenticated: state => Boolean(state.accessToken && state.customer),
+    isAuthenticated: state => Boolean(state.customer),
     displayName: state => {
       const name = [state.customer?.name, state.customer?.surname].filter(Boolean).join(' ').trim()
       return name || state.customer?.phone || 'Customer'
@@ -59,20 +62,13 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       useCartStore().prepareSession(scope, preserveGuest)
       useFavoritesStore().prepareSession(scope, preserveGuest)
     },
-    hydrate(snapshot: Partial<CustomerAuthState>) {
+    setSession(response: CustomerSessionResponseDto) {
       this.sessionRevision++
-      this.accessToken = snapshot.accessToken || ''
-      this.tokenType = snapshot.tokenType || 'Bearer'
-      this.customer = snapshot.customer || null
-      this.loading = false
-      this.prepareAccountState()
-    },
-    setSession(response: CustomerAuthResponseDto) {
-      this.sessionRevision++
-      this.accessToken = response.access_token
-      this.tokenType = response.token_type || 'Bearer'
       this.customer = response.customer
       this.loading = false
+      this.logoutPending = false
+      this.error = ''
+      this.sessionStatus = 'authenticated'
       this.prepareAccountState(true)
     },
     async requestOtp(phone: string) {
@@ -104,7 +100,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       this.error = ''
       try {
         const api = useApi()
-        const response = await api<CustomerAuthResponseDto>('/public/customers/auth/verify-otp', {
+        const response = await api<CustomerSessionResponseDto>('/public/customers/auth/verify-session', {
           method: 'POST',
           body: { phone, otp_code: otpCode },
         })
@@ -136,21 +132,62 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       }
     },
     async fetchMe() {
-      if (!this.accessToken) return null
-      const assertCurrentSession = captureCustomerSession(this)
+      const existing = meRequests.get(this)
+      if (existing?.revision === this.sessionRevision) return existing.promise
 
-      try {
-        const api = useApi()
-        const customer = await api<ShopCustomerDto>('/public/customers/me')
-        assertCurrentSession()
-        this.customer = customer
-        return this.customer
-      }
-      catch (error) {
-        assertCurrentSession()
-        this.logout()
-        throw error
-      }
+      const initialRevision = this.sessionRevision
+      let requestRevision = initialRevision
+      const assertInitialSession = captureCustomerSession(this)
+      this.loading = true
+      this.error = ''
+
+      const promise = (async () => {
+        try {
+          const api = useApi()
+          const customer = await api<ShopCustomerDto>('/public/customers/me', { cache: 'no-store' })
+          assertInitialSession()
+
+          if (!this.customer || this.customer.id !== customer.id) {
+            this.sessionRevision++
+            this.customer = customer
+            this.sessionStatus = 'authenticated'
+            this.prepareAccountState(true)
+            requestRevision = this.sessionRevision
+
+            const assertAuthenticatedSession = captureCustomerSession(this)
+            await Promise.allSettled([
+              useCartStore().mergeAnonymousIntoServer(),
+              useFavoritesStore().mergeAnonymousIntoServer(),
+            ])
+            assertAuthenticatedSession()
+          }
+          else {
+            this.customer = customer
+            this.sessionStatus = 'authenticated'
+          }
+
+          return this.customer
+        }
+        catch (error: any) {
+          if (error?.name === 'ObsoleteCustomerSessionError') throw error
+          assertInitialSession()
+          if (error?.response?.status === 401 || error?.response?.status === 403 || error?.statusCode === 401 || error?.statusCode === 403) {
+            this.clearSession()
+          }
+          else {
+            this.sessionStatus = 'offline'
+          }
+          throw error
+        }
+        finally {
+          if (this.sessionRevision === requestRevision) this.loading = false
+        }
+      })()
+      const trackedPromise = promise.finally(() => {
+        if (meRequests.get(this)?.promise === trackedPromise) meRequests.delete(this)
+      })
+      meRequests.set(this, { revision: initialRevision, promise: trackedPromise })
+      return trackedPromise
     },
     async updateProfile(body: CustomerProfilePatch) {
       const assertCurrentSession = captureCustomerSession(this)
@@ -159,6 +196,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       const customer = await api<ShopCustomerDto>('/public/customers/me', {
         method: 'PATCH',
         body: { email, name, surname, birthday, notes },
+        cache: 'no-store',
       }).finally(assertCurrentSession)
       assertCurrentSession()
       this.customer = customer
@@ -183,23 +221,52 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       const customer = await useApi()<ShopCustomerDto>('/public/customers/me/phone-change/confirm', {
         method: 'POST',
         body: { phone, otp_code: otpCode },
+        cache: 'no-store',
       }).catch((error: unknown) => {
         if (isCurrentSession()) reportCommerceError('auth.phone_change_confirm_failed', error, { flow: 'auth' })
         throw error
       }).finally(assertCurrentSession)
       assertCurrentSession()
-      // The backend retains this JWT; confirmation returns a customer, not a session.
+      // The backend keeps the cookie session; phone confirmation returns only the customer.
       this.customer = customer
       return customer
     },
-    logout() {
+    clearSession() {
       this.sessionRevision++
-      this.accessToken = ''
-      this.tokenType = 'Bearer'
       this.customer = null
       this.loading = false
+      this.logoutPending = false
       this.error = ''
+      this.sessionStatus = 'anonymous'
       this.prepareAccountState()
+    },
+    async logout() {
+      const revision = this.sessionRevision
+      const isCurrentSession = () => revision === this.sessionRevision
+      this.logoutPending = true
+      this.error = ''
+
+      try {
+        await useApi()('/public/customers/auth/logout', { method: 'POST', cache: 'no-store' })
+      }
+      catch (error: any) {
+        if (!isCurrentSession()) {
+          throw Object.assign(new Error('Customer session changed. Sign in again.'), {
+            name: 'ObsoleteCustomerSessionError', statusCode: 401,
+          })
+        }
+        if (error?.response?.status === 401 || error?.statusCode === 401) {
+          this.clearSession()
+          return
+        }
+        this.logoutPending = false
+        this.sessionStatus = 'offline'
+        this.error = 'Не вдалося завершити сесію. Перевірте з’єднання та спробуйте ще раз.'
+        reportCommerceError('auth.logout_failed', error, { flow: 'auth' })
+        throw error
+      }
+
+      if (isCurrentSession()) this.clearSession()
     },
   },
 })

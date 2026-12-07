@@ -31,7 +31,7 @@ const measureWidgetSpace = () => {
 let active = false
 let navigationRevision = 0
 const auth = useCustomerAuthStore()
-const identity = () => JSON.stringify([props.orderId, props.guestToken, auth.customer?.id, auth.sessionRevision, auth.accessToken, auth.isAuthenticated])
+const identity = () => JSON.stringify([props.orderId, props.guestToken, auth.customer?.id, auth.sessionRevision, auth.isAuthenticated])
 let autoStartContext: { revision: number, identity: string } | undefined
 watch(identity, () => { autoStartContext = undefined; closeWidget(); preparing.value = false }, { flush: 'sync' })
 let removeNavigationGuard: (() => void) | undefined

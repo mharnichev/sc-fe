@@ -26,7 +26,6 @@ const getVisitorId = () => {
 
 export const useApi = () => {
   const config = useRuntimeConfig()
-  const customerAuth = useCustomerAuthStore()
   const nextAllowed = useState<Record<string, number>>('shop-input-request-cooldowns', () => ({}))
 
   return $fetch.create({
@@ -56,9 +55,8 @@ export const useApi = () => {
       if (visitorId) headers.set('X-Visitor-ID', visitorId)
       const guestPayment = /^\/public\/orders\/[1-9]\d*\/online-payment(?:\/(?:change-method|cancellation))?$/.test(path)
         && headers.has('X-Order-Payment-Token')
-      if (customerAuth.accessToken && !guestPayment) {
-        headers.set('Authorization', `${customerAuth.tokenType || 'Bearer'} ${customerAuth.accessToken}`)
-      }
+      options.credentials = guestPayment ? 'omit' : 'same-origin'
+      if (/^\/public\/(?:customers|cart|wishlist|orders)(?:\/|$)/.test(path)) options.cache = 'no-store'
       options.headers = headers
     },
   })

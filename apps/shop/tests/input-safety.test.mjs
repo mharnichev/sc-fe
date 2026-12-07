@@ -43,6 +43,8 @@ test('API body validation covers feedback, auth, review and checkout without mut
   assert.throws(() => safeRequestBody('/public/feedback/email', 'POST', { name: 'А', email: 'a@b.co', text: 'Доброго дня!' }))
   assert.throws(() => safeRequestBody('/public/products/1/reviews', 'POST', { rating: 6, comment: 'Добре!' }))
   assert.throws(() => safeRequestBody('/public/customers/auth/verify-otp', 'POST', { phone: '+380991234567', otp_code: '1234' }))
+  assert.throws(() => safeRequestBody('/public/customers/auth/verify-session', 'POST', { phone: '+380991234567', otp_code: '1234' }))
+  assert.deepEqual(plain(safeRequestBody('/public/customers/auth/verify-session', 'POST', { phone: '+380991234567', otp_code: '123456' })), { phone: '+380991234567', otp_code: '123456' })
   const order = { firstName: '  Олег ', lastName: 'Іваненко', phoneNumber: '+380991234567', comment: 'Доставка ввечері' }
   const safe = safeRequestBody('/public/orders', 'POST', order)
   assert.equal(safe.firstName, 'Олег')
@@ -50,6 +52,7 @@ test('API body validation covers feedback, auth, review and checkout without mut
   assert.equal(JSON.stringify(safeRequestBody('/public/orders', 'POST', safe)), JSON.stringify(safe))
   assert.equal(exports.requestCooldown('/public/feedback/email', 'POST'), 30000)
   assert.equal(exports.requestCooldown('/public/customers/me/phone-change/request-otp', 'POST'), 30000)
+  assert.equal(exports.requestCooldown('/public/customers/auth/verify-session', 'POST'), 1000)
   assert.equal(exports.requestCooldown('/public/orders', 'POST'), 0)
 })
 

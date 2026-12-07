@@ -18,7 +18,7 @@ const deferred = () => {
 }
 const product = id => ({ id, name: `Product ${id}`, slug: `product-${id}`, price: '100', images: [], is_available_for_purchase: true })
 const customer = id => ({ id, name: `Customer ${id}`, phone: '+380990000001' })
-const session = id => ({ access_token: `fixture-${id}`, token_type: 'Bearer', customer: customer(id) })
+const session = id => ({ customer: customer(id), is_new_customer: false, attempts_left_today: 4 })
 const obsolete = error => error.name === 'ObsoleteCustomerSessionError' && error.statusCode === 401
 
 const setup = async (t, overrides = {}, storage = new Map()) => {
@@ -41,7 +41,10 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
     defineStore: pinia.defineStore,
     useState: (_key, init) => ({ value: init() }),
     useCustomerAuthStore: () => auth, useCartStore: () => cart, useFavoritesStore: () => favorites,
-    useApi: () => overrides.api || (async () => customer(auth.customer.id)),
+    useApi: () => overrides.api || (async path => {
+      if (path === '/public/customers/me' && !auth.customer) throw { statusCode: 401 }
+      return customer(auth.customer?.id ?? 1)
+    }),
     useCatalogDomain: () => domain,
     useShopLocale: () => ({ terms: { value: { basket: { unavailable: 'unavailable', updateFailed: 'failed', quantityLimit: 'limit' } } } }),
     useToastStore: () => ({ show: (...args) => toasts.push(args) }),
@@ -60,6 +63,7 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
     const plugin = await importSource((await readFile(new URL('../plugins/persist.client.ts', import.meta.url), 'utf8')).replace(/^import .*\n/gm, ''))
     plugin.default()
     ready()
+    await new Promise(resolve => setImmediate(resolve))
   } }
 }
 
@@ -70,7 +74,7 @@ for (const transition of ['logout', 'switch']) {
     cart.ownerScope = favorites.ownerScope = 'customer:1'
     cart.setItems([{ product: product(11), quantity: 2 }])
     favorites.items = [11]; favorites.products = [product(11)]
-    if (transition === 'logout') auth.logout()
+    if (transition === 'logout') auth.clearSession()
     else auth.setSession(session(2))
     assert.equal(cart.count, 0)
     assert.equal(favorites.count, 0)
@@ -100,7 +104,7 @@ for (const storeName of ['cart', 'favorites']) {
       const state = await setup(t, { domain: { [apiName]: () => pending.promise } })
       state.auth.setSession(session(1))
       const operation = state[storeName].syncFromServer()
-      state.auth.logout(); state.auth.setSession(session(2))
+      state.auth.clearSession(); state.auth.setSession(session(2))
       if (outcome === 'success') pending.resolve([{ product: product(11), product_id: 11, quantity: 2 }])
       else pending.reject(new Error('old account offline'))
       await operation
@@ -118,12 +122,11 @@ for (const action of ['fetchMe', 'updateProfile', 'verifyOtp']) {
       const { auth, calls } = await setup(t, { api: () => pending.promise })
       auth.setSession(session(1))
       const operation = action === 'fetchMe' ? auth.fetchMe() : action === 'updateProfile' ? auth.updateProfile({ name: 'Changed' }) : auth.verifyOtp('+380990000001', '123456')
-      auth.logout(); auth.setSession(session(2))
+      auth.clearSession(); auth.setSession(session(2))
       const rejected = assert.rejects(operation, outcome === 'success' || action !== 'verifyOtp' ? obsolete : /old account offline/)
       if (outcome === 'success') pending.resolve(action === 'verifyOtp' ? session(1) : customer(1))
       else pending.reject(new Error('old account offline'))
       await rejected
-      assert.equal(auth.accessToken, 'fixture-2')
       assert.equal(auth.customer.id, 2)
       assert.equal(auth.error, '')
       assert.equal(calls.length, 0)
@@ -151,7 +154,7 @@ for (const storeName of ['cart', 'favorites']) {
     const operation = storeName === 'cart' ? state.cart.add(product(11)) : state.favorites.add(11, product(11))
     // Cart add first awaits its availability recheck.
     await new Promise(resolve => setImmediate(resolve))
-    state.auth.logout(); state.auth.setSession(session(2))
+    state.auth.clearSession(); state.auth.setSession(session(2))
     pending.resolve({ product: product(11), product_id: 11, quantity: 1 }); await operation
     assert.equal(state[storeName].items.length, 0)
     assert.deepEqual(state.toasts, [])
@@ -204,19 +207,27 @@ for (const legacy of [false, true]) {
     test(`${legacy ? 'legacy' : 'owned'} persistence cannot restore A cart after early ${transition}, including the next reload`, async t => {
       const owner = legacy ? {} : { ownerScope: 'customer:1' }
       const storage = new Map([
-        ['shop-customer-auth', JSON.stringify({ accessToken: 'fixture-1', tokenType: 'Bearer', customer: customer(1) })],
+        ['shop-customer-auth', JSON.stringify({ accessToken: 'legacy-secret', customer: customer(1) })],
         ['shop-cart', JSON.stringify({ ...owner, items: [{ product: product(11), quantity: 2 }] })],
         ['shop-favorites', JSON.stringify({ ...owner, items: [11], products: [product(11)] })],
       ])
       const first = await setup(t, {}, storage)
-      first.auth.hydrate(JSON.parse(storage.get('shop-customer-auth')))
-      if (transition === 'logout') first.auth.logout()
+      first.auth.setSession(session(1))
+      first.cart.ownerScope = 'customer:1'
+      first.favorites.ownerScope = 'customer:1'
+      if (transition === 'logout') first.auth.clearSession()
       else first.auth.setSession(session(2))
       await first.startPersistence()
+      assert.equal(storage.has('shop-customer-auth'), false)
       assert.equal(first.cart.count, 0)
       assert.equal(first.favorites.count, 0)
       assert.equal(JSON.parse(storage.get('shop-cart')).items.length, 0)
-      const second = await setup(t, {}, storage)
+      const second = await setup(t, transition === 'switch' ? {
+        api: async path => {
+          if (path === '/public/customers/me') return customer(2)
+          throw { statusCode: 401 }
+        },
+      } : {}, storage)
       await second.startPersistence()
       assert.equal(second.cart.count, 0)
       assert.equal(second.favorites.count, 0)

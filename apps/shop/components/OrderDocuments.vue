@@ -13,7 +13,7 @@ const invalidate = () => {
   pendingWindows.forEach(preview => preview.close()); pendingWindows.clear()
   busy.value = false; error.value = ''
 }
-watch([() => props.orderId, () => props.guest, () => auth.customer?.id, () => auth.sessionRevision, () => auth.accessToken], invalidate, { flush: 'sync' })
+watch([() => props.orderId, () => props.guest, () => auth.customer?.id, () => auth.sessionRevision], invalidate, { flush: 'sync' })
 onBeforeUnmount(invalidate)
 const openDocument = async (document: PreliminaryDocument) => {
   if (busy.value) return
