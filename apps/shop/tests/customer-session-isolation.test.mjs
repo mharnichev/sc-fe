@@ -213,31 +213,83 @@ test('an expired cross-tab session keeps the old page blocked until the user acc
   assert.equal(auth.customer.id, 1)
   assert.equal(auth.pendingPrincipalChange.principalId, null)
   assert.equal(cart.count, 3)
-  assert.equal(cart.ownerScope, 'guest')
+  assert.equal(cart.ownerScope, 'customer:1')
 })
 
-test('an active expired session restores its cart and max-merges it when the same shopper returns', async t => {
-  const { auth, cart, calls } = await setup(t, {
+test('a guest cart survives cross-tab guest→B confirmation and max-merges after reload, retrying an unavailable merge', async t => {
+  const savedProduct = product(11)
+  const storage = new Map([
+    ['shop-cart', JSON.stringify({ ownerScope: 'guest', items: [{ product: savedProduct, quantity: 3 }] })],
+  ])
+  let accountBAvailable = false
+  const { auth, cart, startPersistence } = await setup(t, {
     api: async path => {
-      if (path === '/public/customers/me') throw { statusCode: 401 }
-      return session(1)
+      assert.equal(path, '/public/customers/me')
+      if (!accountBAvailable) throw { statusCode: 401 }
+      return customer(2)
     },
-    domain: {
-      getServerCart: async () => [{ product: product(11), quantity: 5 }],
-    },
-  })
-  auth.setSession(session(1))
-  cart.ownerScope = 'customer:1'
-  cart.setItems([{ product: product(11), quantity: 3 }])
+  }, storage)
 
-  await assert.rejects(auth.revalidateFromAnotherTab(), error => error.statusCode === 401)
+  await startPersistence()
+  assert.equal(auth.sessionStatus, 'anonymous')
   assert.equal(cart.ownerScope, 'guest')
   assert.equal(cart.count, 3)
-  await auth.verifyOtp('+380990000001', '123456')
 
-  assert.deepEqual(calls, [['merge', 1, [{ product_id: 11, quantity: 3 }]]])
-  assert.equal(cart.ownerScope, 'customer:1')
-  assert.equal(cart.count, 5)
+  accountBAvailable = true
+  await auth.revalidateFromAnotherTab()
+  assert.equal(auth.customer, null)
+  assert.equal(auth.pendingPrincipalChange.status, 'changed')
+  assert.equal(auth.pendingPrincipalChange.principalId, 2)
+  assert.equal(cart.ownerScope, 'guest')
+  assert.equal(cart.count, 3)
+  assert.equal(await auth.acceptPendingPrincipalChange(), 'changed')
+  assert.equal(auth.customer, null)
+  assert.equal(JSON.parse(storage.get('shop-cart')).ownerScope, 'guest')
+
+  let mergeAvailable = false
+  let mergeAttempts = 0
+  let serverQuantity = 5
+  const submitted = []
+  const reloaded = await setup(t, {
+    api: async path => {
+      if (path === '/public/customers/me') return customer(2)
+      throw new Error(`Unexpected API request: ${path}`)
+    },
+    domain: {
+      mergeServerCart: async items => {
+        submitted.push(items)
+        mergeAttempts++
+        if (!mergeAvailable) throw { statusCode: 503 }
+        for (const item of items) {
+          if (item.product_id === 11) serverQuantity = Math.max(serverQuantity, item.quantity)
+        }
+      },
+      getServerCart: async () => [{ product: product(11), quantity: serverQuantity }],
+    },
+  }, storage)
+  await reloaded.startPersistence()
+
+  assert.equal(reloaded.auth.customer.id, 2)
+  assert.equal(reloaded.cart.ownerScope, 'guest')
+  assert.equal(reloaded.cart.count, 3)
+  assert.equal(reloaded.cart.serverSyncRequired, true)
+  assert.match(reloaded.cart.error, /merge/i)
+  assert.equal(mergeAttempts, 1)
+
+  mergeAvailable = true
+  await reloaded.cart.syncFromServer()
+
+  assert.deepEqual(submitted, [
+    [{ product_id: 11, quantity: 3 }],
+    [{ product_id: 11, quantity: 3 }],
+  ])
+  assert.equal(mergeAttempts, 2)
+  assert.equal(reloaded.cart.ownerScope, 'customer:2')
+  assert.equal(reloaded.cart.serverSyncRequired, false)
+  assert.equal(reloaded.cart.count, 5)
+  await reloaded.cart.syncFromServer()
+  assert.equal(mergeAttempts, 2)
+  assert.equal(reloaded.cart.count, 5)
 })
 
 test('cabinet route guard rechecks an existing customer before allowing protected content', async t => {
