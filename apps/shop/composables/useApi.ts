@@ -37,6 +37,7 @@ export const useApi = () => {
       const initialSessionBootstrap = auth.initialSessionBootstrap
       let expectedCustomerId = auth.customer?.id
       const initialSessionStatus = auth.sessionStatus
+      const getSessionStatus = () => auth.sessionStatus
       const path = String(request).split('?')[0] || ''
       const method = String(options.method || 'GET').toUpperCase()
       // Checkout validates before persisting its intent; retries keep that exact body.
@@ -71,10 +72,11 @@ export const useApi = () => {
           await auth.fetchMe()
         }
         catch (error) {
-          if (auth.sessionStatus !== 'anonymous') throw error
+          if (getSessionStatus() !== 'anonymous') throw error
         }
 
-        if (auth.sessionStatus === 'checking' || auth.sessionStatus === 'offline') {
+        const sessionStatusAfterCheck = getSessionStatus()
+        if (sessionStatusAfterCheck === 'checking' || sessionStatusAfterCheck === 'offline') {
           throw new Error('Не вдалося перевірити сесію. Запит не надіслано; спробуйте ще раз після відновлення з’єднання.')
         }
         if (auth.principalTransitionRevision !== principalTransitionRevision) {
