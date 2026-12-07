@@ -13,6 +13,7 @@ const importSource = source => import(`data:text/javascript;base64,${Buffer.from
 const monoUtils = await importSource(await readFile(new URL('../utils/masterMono.ts', import.meta.url), 'utf8'))
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
 const fixture = extra => ({ order_id: 321, revision: 1, mode: 'mono_checkbox', enabled: true, paid: false, receipt_accepted: false, status: 'not_started', amount_minor: 12345, invoice_id: null, payment_url: null, receipt_pdf_path: null, can_handover: false, blocking_reasons: [], ...extra })
+const authState = user => vue.reactive({ user, initialized: true, sessionRevision: 0, sessionStatus: 'authenticated', get isAuthenticated() { return Boolean(this.user) } })
 const source = await readFile(new URL('../components/orders/OrderMasterMono.vue', import.meta.url), 'utf8')
 test('master provider URL renders as a decodable QR, not a simulator payload', async () => {
   const zxing = require('@zxing/library')
@@ -27,13 +28,13 @@ test('master provider URL renders as a decodable QR, not a simulator payload', a
   assert.equal(new zxing.QRCodeReader().decode(bitmap, new Map([[zxing.DecodeHintType.PURE_BARCODE, true]])).getText(), url)
 })
 const setup = async (api, values = new Map(), hasPaymentDeadline = false) => {
-  const auth = vue.reactive({ user: { id: 1, is_active: true, can_record_sales: true, can_accept_qr_payments: true, role: 'barber', master_id: 11 }, accessToken: 'token-A' })
+  const auth = authState({ id: 1, is_active: true, can_record_sales: true, can_accept_qr_payments: true, role: 'barber', master_id: 11 })
   const props = vue.reactive({ order: { id: 321, revision: 1, simulation: false, channel: 'backoffice_pos', status: 'pending' }, blocked: false })
   const unmount = [], events = [], timers = new Map(); let timerSequence = 0
   const sales = await importSource(await readFile(new URL('../utils/orderSales.ts', import.meta.url), 'utf8'))
   Object.assign(globalThis, vue, sales, {
     qrCode: value => ({ size: 21, path: value }),
-    useAuthStore: () => auth, useBackofficeApi: () => api, useBackofficeAccess: () => ({ isBarber: vue.computed(() => auth.user.role === 'barber') }),
+    useAuthStore: () => auth, useBackofficeApi: () => api, useBackofficeAccess: () => ({ isBarber: vue.computed(() => auth.user?.role === 'barber') }),
     defineProps: () => props, defineEmits: () => (...event) => events.push(event), onBeforeUnmount: fn => unmount.push(fn),
     setTimeout: (fn, ms) => { if (!hasPaymentDeadline) assert.equal(ms, 3000); timers.set(++timerSequence, fn); return timerSequence }, clearTimeout: id => timers.delete(id),
     window: { open: () => ({ close() {}, location: { replace() {} } }) },
@@ -61,13 +62,13 @@ test('lost start response replays exact key and body across remount and changed 
   const second = await setup(api, values); second.props.order.revision = 90; await second.page.run('start')
   assert.deepEqual(sent[1], sent[0]); assert.equal(sent[0].body.expected_revision, 1); assert.ok(sent[0].key); assert.equal(second.page.start.intent.value, null); second.stop()
 })
-for (const change of ['actor', 'order', 'token', 'rights', 'inactive', 'unmount']) test(`late start is fenced on ${change}`, async () => {
+for (const change of ['actor', 'order', 'session', 'rights', 'inactive', 'unmount']) test(`late start is fenced on ${change}`, async () => {
   const response = deferred()
   const state = await setup({ getMasterMonoState: async () => fixture(), startMasterMono: async () => response.promise })
   const pending = state.page.run('start')
-  if (change === 'actor') state.auth.user.id = 2
+  if (change === 'actor') state.auth.user = { ...state.auth.user, id: 2 }
   if (change === 'order') state.props.order.id = 322
-  if (change === 'token') state.auth.accessToken = 'token-B'
+  if (change === 'session') state.auth.sessionRevision++
   if (change === 'rights') state.auth.user.can_accept_qr_payments = false
   if (change === 'inactive') state.auth.user.is_active = false
   if (change === 'unmount') state.stop()
@@ -230,7 +231,7 @@ test('changing from barber to administrator releases stale master ownership and 
 
 const setupPos = async ({ live = true, actor = 'barber' } = {}) => {
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: async (_key, _options, run) => run({}) } } })
-  const auth = vue.reactive({ user: { id: 1, role: actor, is_superuser: actor === 'admin', is_active: true, can_record_sales: true, can_accept_qr_payments: true }, accessToken: 'token-A' })
+  const auth = authState({ id: 1, role: actor, is_superuser: actor === 'admin', is_active: true, can_record_sales: true, can_accept_qr_payments: true })
   const calls = [], values = new Map()
   Object.assign(globalThis, vue, monoUtils, {
     useAuthStore: () => auth,
@@ -267,14 +268,14 @@ test('master and admin use the same capability-gated live cart checkout without 
 })
 
 const setupHandoverPage = async ({ lostReply = false } = {}) => {
-  const auth = vue.reactive({ user: { id: 1, role: 'barber', master_id: 11, is_active: true, can_record_sales: true, can_accept_qr_payments: true }, accessToken: 'token-A' })
+  const auth = authState({ id: 1, role: 'barber', master_id: 11, is_active: true, can_record_sales: true, can_accept_qr_payments: true })
   const values = new Map(), unmount = [], calls = [], route = vue.reactive({ params: { id: '321' } })
   let order = { id: 321, revision: 2, simulation: false, channel: 'backoffice_pos', status: 'confirmed', items: [], sales_actions: { can_handover: true } }
   const sales = await importSource(await readFile(new URL('../utils/orderSales.ts', import.meta.url), 'utf8'))
   const fiscal = await importSource(await readFile(new URL('../utils/shopFiscal.ts', import.meta.url), 'utf8'))
   Object.assign(globalThis, vue, sales, fiscal, {
     useAuthStore: () => auth, useAssetUrl: () => String, useRoute: () => route,
-    useBackofficeAccess: () => ({ isBarber: vue.computed(() => auth.user.role === 'barber'), isAdmin: vue.computed(() => auth.user.role === 'admin') }),
+    useBackofficeAccess: () => ({ isBarber: vue.computed(() => auth.user?.role === 'barber'), isAdmin: vue.computed(() => auth.user?.role === 'admin') }),
     useBackofficeApi: () => ({ getOrder: async () => order, getOrderFulfillment: async () => ({ items: [] }), handoverOrder: async (_id, body, key) => {
       calls.push({ id: _id, body, key })
       if (lostReply && calls.length === 1) {
@@ -316,9 +317,11 @@ test('lost committed handover replays its saved body and key after completed GET
   for (const field of ['is_active', 'can_record_sales', 'can_accept_qr_payments']) {
     auth.user[field] = false; await page.handover(); assert.equal(calls.length, 1); auth.user[field] = true
   }
-  auth.accessToken = ''; await page.handover(); assert.equal(calls.length, 1); auth.accessToken = 'token-B'
+  const authenticatedUser = auth.user
+  auth.user = null; auth.sessionRevision++; await page.handover(); assert.equal(calls.length, 1)
+  auth.user = authenticatedUser; auth.sessionRevision++
   auth.user.role = 'admin'; await page.handover(); assert.equal(calls.length, 1); auth.user.role = 'barber'
-  auth.user.id = 2; await page.handover(); assert.equal(calls.length, 1); assert.equal(page.handoverCommand.intent.value, null); auth.user.id = 1
+  auth.user = { ...auth.user, id: 2 }; await page.handover(); assert.equal(calls.length, 1); assert.equal(page.handoverCommand.intent.value, null); auth.user = { ...auth.user, id: 1 }
   // Even an intent for the next route cannot execute against a stale visible order.
   values.set(salesIntentStorageKey(1, 'handover', '322'), JSON.stringify({ key: 'next-order-intent', body: { expected_revision: 9, evidence: 'next order' } }))
   route.params.id = '322'; await page.handover(); assert.equal(calls.length, 1); assert.equal(page.canUseHandover.value, false)

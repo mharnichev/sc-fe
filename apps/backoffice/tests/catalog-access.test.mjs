@@ -8,6 +8,7 @@ const compile = source => ts.transpileModule(source, { compilerOptions: { module
 const load = async path => import(`data:text/javascript;base64,${Buffer.from(compile(await read(path))).toString('base64')}`)
 const { canManageCatalog, isCatalogManagementPath } = await load('../utils/catalogAccess.ts')
 const { productDisplayImage, productDisplayImages } = await load('../utils/productImages.ts')
+const { safeInternalRedirectPath } = await load('../utils/safeRedirect.ts')
 const masterActors = [
   { role: 'master', master_id: null },
   { role: null, master_id: 7 },
@@ -23,9 +24,9 @@ test('catalog permissions reject every master identity despite sales/inventory g
 test('actual global middleware denies direct catalog URLs after loading the authoritative user', async () => {
   const source = (await read('../middleware/auth.global.ts')).replace(/^import .*\n/gm, '').replace('export default ', 'return ')
   let user, initialized = false
-  const run = new Function('defineNuxtRouteMiddleware', 'useAuthStore', 'navigateTo', 'canManageCatalog', 'isCatalogManagementPath', compile(source))(
-    fn => fn, () => ({ accessToken: 'fixture', get user() { return initialized ? user : { role: 'admin' } }, init: async () => { initialized = true } }),
-    destination => destination, canManageCatalog, isCatalogManagementPath,
+  const run = new Function('defineNuxtRouteMiddleware', 'useAuthStore', 'navigateTo', 'canManageCatalog', 'isCatalogManagementPath', 'safeInternalRedirectPath', compile(source))(
+    fn => fn, () => ({ get isAuthenticated() { return Boolean(this.user) }, get user() { return initialized ? user : { role: 'admin' } }, init: async () => { initialized = true } }),
+    destination => destination, canManageCatalog, isCatalogManagementPath, safeInternalRedirectPath,
   )
   for (const actor of masterActors) {
     user = actor

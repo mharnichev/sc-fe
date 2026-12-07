@@ -12,8 +12,9 @@ Object.assign(globalThis, await importSource(await readFile(new URL('../composab
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
 const ready = { mode: 'mock_only', available: true, cash_registers: [{ id: 'MOCK-KASA-1', credential_kind: 'mock', shift_status: 'open' }] }
 const attempt = (id = 7, order_id = 321) => ({ id, order_id, revision: 1, mode: 'mock_only', simulation: true, amount_minor: 12345, currency: 'UAH', payment_status: 'waiting', receipt_status: 'pending', allowed_actions: ['refresh', 'cancel', 'simulate'], snapshot: {}, local_payment_path: `/orders/qr-simulator/${id}` })
+const authState = user => vue.reactive({ user, initialized: true, sessionRevision: 0, sessionStatus: 'authenticated', get isAuthenticated() { return Boolean(this.user) } })
 const setup = async (api, values = new Map()) => {
-  const auth = vue.reactive({ user: { id: 1, is_active: true, can_record_sales: true, can_accept_qr_payments: true }, accessToken: 'token-A' })
+  const auth = authState({ id: 1, is_active: true, can_record_sales: true, can_accept_qr_payments: true })
   const props = vue.reactive({ order: { id: 321, revision: 1, simulation: true, payment_status: 'unpaid' } })
   const unmount = [], events = []
   const sales = await importSource(await readFile(new URL('../utils/orderSales.ts', import.meta.url), 'utf8'))
@@ -34,15 +35,15 @@ const setup = async (api, values = new Map()) => {
   await page.load()
   return { page, auth, props, values, events, stop: () => { unmount.forEach(fn => fn()); scope.stop() } }
 }
-for (const change of ['actor', 'order', 'token', 'rights', 'inactive', 'unmount']) test(`actual QR component fences accepted late create on ${change}`, async () => {
+for (const change of ['actor', 'order', 'session', 'rights', 'inactive', 'unmount']) test(`actual QR component fences accepted late create on ${change}`, async () => {
   const response = deferred(); let reads = 0
   const api = { getQrMockReadiness: async () => ready, getOrderQrMockAttempts: async () => [], createOrderQrMockAttempt: async () => response.promise, getQrMockAttempt: async () => { reads++; return attempt() } }
   const state = await setup(api)
   state.page.confirmed.value = true
   const pending = state.page.prepare()
-  if (change === 'actor') state.auth.user.id = 2
+  if (change === 'actor') state.auth.user = { ...state.auth.user, id: 2 }
   if (change === 'order') state.props.order.id = 322
-  if (change === 'token') state.auth.accessToken = 'token-B'
+  if (change === 'session') state.auth.sessionRevision++
   if (change === 'rights') state.auth.user.can_accept_qr_payments = false
   if (change === 'inactive') state.auth.user.is_active = false
   if (change === 'unmount') state.stop()
@@ -147,13 +148,13 @@ test('sandbox refresh recovers exact key and revision while synthetic mutation r
   const second = await setup(api, values); await second.page.run('refresh')
   assert.equal(sent.length, 2); assert.deepEqual(sent[0], sent[1]); assert.deepEqual(sent[0].body, { expected_revision: 1 }); second.stop()
 })
-for (const change of ['actor', 'order', 'token', 'rights', 'inactive', 'unmount']) test(`sandbox component fences late create on ${change}`, async () => {
+for (const change of ['actor', 'order', 'session', 'rights', 'inactive', 'unmount']) test(`sandbox component fences late create on ${change}`, async () => {
   const response = deferred(); let reads = 0
   const state = await setup({ getQrMockReadiness: async () => ready, getOrderQrMockAttempts: async () => [], getProviderSandboxReadiness: async () => sandboxReady, createOrderSandboxQrAttempt: async () => response.promise, getQrMockAttempt: async () => { reads++; return sandboxAttempt() } })
   state.page.selectedSource.value = 'provider_sandbox'; state.page.confirmed.value = true; const pending = state.page.prepare()
-  if (change === 'actor') state.auth.user.id = 2
+  if (change === 'actor') state.auth.user = { ...state.auth.user, id: 2 }
   if (change === 'order') state.props.order.id = 322
-  if (change === 'token') state.auth.accessToken = 'token-B'
+  if (change === 'session') state.auth.sessionRevision++
   if (change === 'rights') state.auth.user.can_accept_qr_payments = false
   if (change === 'inactive') state.auth.user.is_active = false
   if (change === 'unmount') state.stop()
