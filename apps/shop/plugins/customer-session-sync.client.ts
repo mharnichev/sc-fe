@@ -44,7 +44,8 @@ export default defineNuxtPlugin(nuxtApp => {
       return
     }
     const principalChanged = !previous || state.principalId !== previous.principalId || state.sessionRevision !== previous.sessionRevision
-    if (principalChanged) void renewal.start()
+    if (previous?.blocked) void renewal.retryPendingSessionCheck()
+    else if (principalChanged) void renewal.start()
     else void renewal.syncMetadata()
   }
 

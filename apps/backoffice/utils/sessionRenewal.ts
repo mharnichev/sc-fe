@@ -1,7 +1,8 @@
-import type { AdminSessionLease, AdminSessionRenewalOptions, AdminSessionRenewalResponse, AdminSessionRenewalSnapshot, AdminSessionSignalCheck, SessionRenewalError } from '~/types/sessionRenewal'
+import type { AdminSessionLease, AdminSessionRenewalOptions, AdminSessionRenewalResponse, AdminSessionRenewalResult, AdminSessionRenewalSnapshot, AdminSessionSignalCheck, SessionRenewalError } from '~/types/sessionRenewal'
 
 const RECENT_ACTIVITY_MS = 5 * 60 * 1000
 const RETRY_DELAYS_MS = [1000, 5000, 15000, 60000]
+const SESSION_SIGNAL_RETRY_DELAYS_MS = [1000, 5000, 15000, 30000]
 const DUE_BUT_UNCHANGED_RETRY_MS = 60 * 60 * 1000
 
 const parseLease = (response: AdminSessionRenewalResponse): AdminSessionLease => {
@@ -33,12 +34,17 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
   let retryIndex = 0
   let retryAt = 0
   let revalidatedSessionKey = ''
-  let inFlight: Promise<void> | null = null
+  let inFlight: Promise<AdminSessionRenewalResult> | null = null
   let inFlightKey = ''
   let inFlightExtends = false
   let queuedActivity = false
   let sessionSignalRevision = 0
-  let sessionSignalInProgress: Promise<void> | null = null
+  let sessionSignalPending = false
+  let sessionSignalCheckActive = false
+  let sessionSignalQueue: Promise<void> = Promise.resolve()
+  let sessionSignalQueuedRevision = -1
+  let sessionSignalRetryTimer: ReturnType<typeof setTimeout> | null = null
+  let sessionSignalRetryIndex = 0
 
   const clearTimerIfSet = () => {
     if (timer !== null) clearTimer(timer)
@@ -48,6 +54,11 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
   const clearExpiryTimer = () => {
     if (expiryTimer !== null) clearTimer(expiryTimer)
     expiryTimer = null
+  }
+
+  const clearSessionSignalRetry = () => {
+    if (sessionSignalRetryTimer !== null) clearTimer(sessionSignalRetryTimer)
+    sessionSignalRetryTimer = null
   }
 
   const readSnapshot = () => options.getSnapshot()
@@ -79,6 +90,16 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
     clearTimerIfSet()
     clearExpiryTimer()
     void options.revalidate().catch(() => {})
+  }
+
+  const scheduleSessionSignalRetry = () => {
+    if (!sessionSignalPending || sessionSignalRetryTimer !== null
+      || sessionSignalRetryIndex >= SESSION_SIGNAL_RETRY_DELAYS_MS.length) return
+    const delay = SESSION_SIGNAL_RETRY_DELAYS_MS[sessionSignalRetryIndex++]
+    sessionSignalRetryTimer = setTimer(() => {
+      sessionSignalRetryTimer = null
+      if (sessionSignalPending) void enqueueSessionSignalCheck(false)
+    }, delay)
   }
 
   const canExtendNow = () => now() - lastUserActivityAt <= RECENT_ACTIVITY_MS && options.canInteract()
@@ -123,46 +144,48 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
     }, delay)
   }
 
-  const requestRenewal = (recentUserActivity: boolean, announce: boolean, afterSessionSignal = false, forceExpiryCheck = false): Promise<void> => {
-    if (sessionSignalInProgress && !afterSessionSignal) {
+  const requestRenewal = (recentUserActivity: boolean, announce: boolean, afterSessionSignal = false, forceExpiryCheck = false): Promise<AdminSessionRenewalResult> => {
+    if ((sessionSignalPending || sessionSignalCheckActive) && !afterSessionSignal) {
       if (recentUserActivity) queuedActivity = true
-      return sessionSignalInProgress
+      return enqueueSessionSignalCheck(false).then(() => 'skipped')
     }
     const snapshot = readSnapshot()
     resetForSession(snapshot)
     if (!snapshot.authenticated || snapshot.principalId === null || snapshot.blocked) {
       clearTimerIfSet()
-      return Promise.resolve()
+      return Promise.resolve('skipped')
     }
 
     const key = keyOf(snapshot)
-    if (revalidatedSessionKey === key) return Promise.resolve()
+    if (revalidatedSessionKey === key) return Promise.resolve('guarded')
     if (inFlight) {
       if (inFlightKey !== key) return inFlight.catch(() => {}).then(() => requestRenewal(recentUserActivity, announce, afterSessionSignal, forceExpiryCheck))
       if (forceExpiryCheck) {
         const previousRenewal = inFlight
         return previousRenewal.catch(() => {}).then(() => {
-          if (!isCurrent(snapshot) || (lease !== null && lease.expiresAt > now())) return
+          if (!isCurrent(snapshot)) return 'stale'
+          if (lease !== null && lease.expiresAt > now()) return 'success'
           return requestRenewal(false, false, false, true)
         })
       }
       if (recentUserActivity && !inFlightExtends) queuedActivity = true
-      return inFlight.then(() => {
+      return inFlight.then(result => {
         if (queuedActivity && canExtendNow()) {
           queuedActivity = false
           return requestRenewal(true, true)
         }
+        return result
       })
     }
-    if (!forceExpiryCheck && now() < retryAt) return Promise.resolve()
+    if (!forceExpiryCheck && !afterSessionSignal && now() < retryAt) return Promise.resolve('skipped')
 
-    let task: Promise<void>
+    let task: Promise<AdminSessionRenewalResult>
     const requestSignalRevision = sessionSignalRevision
     const operation = options.withTransitionLock(async () => {
-      if (!isCurrent(snapshot)) return
+      if (!isCurrent(snapshot)) return 'stale'
       const currentLease = lease
       const response = await options.renew(snapshot.principalId!, recentUserActivity)
-      if (!isCurrent(snapshot) || requestSignalRevision !== sessionSignalRevision) return
+      if (!isCurrent(snapshot) || requestSignalRevision !== sessionSignalRevision) return 'stale'
 
       const nextLease = parseLease(response)
       lease = nextLease
@@ -172,7 +195,7 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
 
       if (nextLease.expiresAt <= now()) {
         revalidateOnce(snapshot)
-        return
+        return 'guarded'
       }
 
       if (extended && announce) options.broadcastRenewed()
@@ -180,16 +203,18 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
       if (nextLease.renewAfter !== null && nextLease.renewAfter <= now() && !extended) {
         if (recentUserActivity && canExtendNow()) scheduleRetry(snapshot, DUE_BUT_UNCHANGED_RETRY_MS)
       }
+      return 'success'
     })
 
     task = operation.catch(error => {
-      if (!isCurrent(snapshot) || requestSignalRevision !== sessionSignalRevision) return
+      if (!isCurrent(snapshot) || requestSignalRevision !== sessionSignalRevision) return 'stale'
       const status = getHttpStatus(error)
       if (status === 401 || status === 409) {
         revalidateOnce(snapshot)
-        return
+        return 'guarded'
       }
       if (recentUserActivity) scheduleRetry(snapshot)
+      return 'transient'
     }).finally(() => {
       if (inFlight === task) {
         inFlight = null
@@ -203,24 +228,72 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
     return task
   }
 
-  const checkAfterSessionSignal: AdminSessionSignalCheck = () => {
-    if (sessionSignalInProgress) return sessionSignalInProgress.then(() => checkAfterSessionSignal())
-    sessionSignalRevision++
-    queuedActivity = false
-    const previousRenewal = inFlight
-    const check = (previousRenewal ? previousRenewal.catch(() => {}) : Promise.resolve())
-      .then(() => requestRenewal(false, false, true))
-    let tracked: Promise<void>
-    tracked = check.finally(() => {
-      if (sessionSignalInProgress !== tracked) return
-      sessionSignalInProgress = null
-      const shouldApplyActivity = queuedActivity && canExtendNow()
+  const enqueueSessionSignalCheck = (newSignal: boolean): Promise<void> => {
+    if (newSignal) {
+      sessionSignalRevision++
+      sessionSignalRetryIndex = 0
+      clearSessionSignalRetry()
       queuedActivity = false
-      if (shouldApplyActivity) void requestRenewal(true, true)
+    }
+    sessionSignalPending = true
+    const targetRevision = sessionSignalRevision
+    if (sessionSignalQueuedRevision === targetRevision) return sessionSignalQueue
+    sessionSignalQueuedRevision = targetRevision
+
+    const check = sessionSignalQueue.catch(() => {}).then(async () => {
+      if (targetRevision !== sessionSignalRevision) return
+      sessionSignalCheckActive = true
+      const previousRenewal = inFlight
+      if (previousRenewal) await previousRenewal.catch(() => {})
+      if (targetRevision !== sessionSignalRevision) return
+
+      const result = await requestRenewal(false, false, true)
+      if (targetRevision !== sessionSignalRevision) return
+      const snapshot = readSnapshot()
+
+      if (result === 'success') {
+        sessionSignalPending = false
+        sessionSignalRetryIndex = 0
+        clearSessionSignalRetry()
+        const shouldApplyActivity = queuedActivity && canExtendNow()
+        queuedActivity = false
+        if (shouldApplyActivity) {
+          sessionSignalCheckActive = false
+          await requestRenewal(true, true)
+        }
+        return
+      }
+
+      if (result === 'guarded') {
+        sessionSignalPending = false
+        sessionSignalRetryIndex = 0
+        queuedActivity = false
+        clearSessionSignalRetry()
+        return
+      }
+
+      if (result === 'transient' || result === 'stale') {
+        sessionSignalPending = snapshot.authenticated
+        if (sessionSignalPending && !snapshot.blocked) scheduleSessionSignalRetry()
+        return
+      }
+
+      if (!snapshot.authenticated) {
+        sessionSignalPending = false
+        sessionSignalRetryIndex = 0
+        queuedActivity = false
+        clearSessionSignalRetry()
+      }
+    }).finally(() => {
+      if (sessionSignalQueuedRevision === targetRevision) sessionSignalQueuedRevision = -1
+      sessionSignalCheckActive = false
     })
-    sessionSignalInProgress = tracked
-    return tracked
+
+    sessionSignalQueue = check.then(() => {}, () => {})
+    return sessionSignalQueue
   }
+
+  const checkAfterSessionSignal: AdminSessionSignalCheck = () => enqueueSessionSignalCheck(true)
 
   return {
     start() {
@@ -232,6 +305,10 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
       const snapshot = readSnapshot()
       resetForSession(snapshot)
       if (!snapshot.authenticated || snapshot.principalId === null || snapshot.blocked) return Promise.resolve()
+      if (sessionSignalPending || sessionSignalCheckActive) {
+        queuedActivity = true
+        return enqueueSessionSignalCheck(false)
+      }
       if (lease?.renewAfter === null) {
         if (lease.expiresAt <= now()) revalidateOnce(snapshot)
         return Promise.resolve()
@@ -241,16 +318,31 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
       return Promise.resolve()
     },
     syncMetadata() {
+      if (sessionSignalPending || sessionSignalCheckActive) return enqueueSessionSignalCheck(false)
       return requestRenewal(false, false)
     },
     checkAfterSessionSignal,
+    retryPendingSessionCheck() {
+      const snapshot = readSnapshot()
+      if (!snapshot.authenticated || snapshot.blocked) return Promise.resolve()
+      if (sessionSignalPending) return enqueueSessionSignalCheck(false)
+      revalidatedSessionKey = ''
+      return requestRenewal(false, false)
+    },
     pause() {
       clearTimerIfSet()
       clearExpiryTimer()
+      clearSessionSignalRetry()
     },
     stop() {
       clearTimerIfSet()
       clearExpiryTimer()
+      clearSessionSignalRetry()
+      sessionSignalRevision++
+      sessionSignalPending = false
+      sessionSignalRetryIndex = 0
+      sessionSignalQueuedRevision = -1
+      queuedActivity = false
       currentKey = ''
       lease = null
       lastUserActivityAt = 0

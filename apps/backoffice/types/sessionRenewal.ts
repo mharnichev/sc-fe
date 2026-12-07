@@ -37,6 +37,8 @@ export interface AdminSessionRenewalOptions {
 
 export type AdminSessionSignalCheck = () => Promise<void>
 
+export type AdminSessionRenewalResult = 'success' | 'stale' | 'guarded' | 'transient' | 'skipped'
+
 export interface SessionRenewalError {
   response?: { status?: number }
   statusCode?: number

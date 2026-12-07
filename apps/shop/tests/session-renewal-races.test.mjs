@@ -20,6 +20,32 @@ const metadata = (now, { expiresIn = 7 * 86400000, renewIn = 0, absoluteIn = 30 
   absolute_expires_at: new Date(now + absoluteIn).toISOString(),
   renew_after: renewIn === null ? null : new Date(now + renewIn).toISOString(),
 })
+const createTimers = now => {
+  let nextId = 0
+  const timers = new Map()
+  return {
+    timers,
+    setTimer(callback, delayMs) {
+      const id = ++nextId
+      timers.set(id, { at: now.value + delayMs, callback })
+      return id
+    },
+    clearTimer(id) { timers.delete(id) },
+    async advance(delayMs) {
+      const target = now.value + delayMs
+      while (true) {
+        const due = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0]
+        if (!due || due[1].at > target) break
+        timers.delete(due[0])
+        now.value = due[1].at
+        due[1].callback()
+        await new Promise(resolve => setImmediate(resolve))
+      }
+      now.value = target
+      await new Promise(resolve => setImmediate(resolve))
+    },
+  }
+}
 
 for (const app of [
   {
@@ -72,8 +98,9 @@ for (const app of [
     await coordinator.start()
     const staleRenewal = coordinator.noteUserActivity()
     const check = coordinator.checkAfterSessionSignal()
+    const laterSignalCheck = coordinator.checkAfterSessionSignal()
     oldRequest.reject({ response: { status: 401 } })
-    await Promise.all([staleRenewal, check])
+    await Promise.all([staleRenewal, check, laterSignalCheck])
 
     assert.deepEqual(calls, [
       { principalId: 7, recentUserActivity: false },
@@ -82,6 +109,58 @@ for (const app of [
     ])
     assert.equal(state.sessionRevision, 4)
     assert.deepEqual(guards, [])
+  })
+
+  test(`${app.name} session signal retries lock and network failures with metadata only, then resumes online`, async () => {
+    const source = (await readSource(app.utility)).replace(/^import .*\n/m, '')
+    const { [app.factory]: createCoordinator } = await importSource(source)
+    const now = { value: Date.now() }
+    const clock = createTimers(now)
+    const state = { principalId: 7, sessionRevision: 1, authenticated: true, blocked: false }
+    const calls = []
+    const guards = []
+    let lockFailures = 0
+    let offline = false
+    const coordinator = createCoordinator({
+      getSnapshot: () => ({ ...state }),
+      renew: async (principalId, recentUserActivity) => {
+        calls.push({ principalId, recentUserActivity })
+        if (offline) throw new Error('offline')
+        return metadata(now.value, { renewIn: 10000 })
+      },
+      withTransitionLock: operation => {
+        if (lockFailures > 0) {
+          lockFailures--
+          return Promise.reject(Object.assign(new Error('lock timeout'), { name: 'SessionTransitionLockTimeoutError' }))
+        }
+        return operation()
+      },
+      revalidate: async () => { guards.push(true) },
+      broadcastRenewed: () => {},
+      canInteract: () => true,
+      now: () => now.value,
+      setTimer: clock.setTimer,
+      clearTimer: clock.clearTimer,
+    })
+
+    await coordinator.start()
+    lockFailures = 1
+    offline = true
+    await coordinator.checkAfterSessionSignal()
+    await clock.advance(1000)
+    await clock.advance(5000)
+    await clock.advance(15000)
+    await clock.advance(30000)
+
+    assert.deepEqual(calls, Array.from({ length: 5 }, () => ({ principalId: 7, recentUserActivity: false })))
+    assert.deepEqual(guards, [])
+    assert.equal(clock.timers.size, 1)
+
+    offline = false
+    await coordinator.syncMetadata()
+    assert.deepEqual(calls, Array.from({ length: 6 }, () => ({ principalId: 7, recentUserActivity: false })))
+    assert.deepEqual(guards, [])
+    assert.equal(clock.timers.size, 1)
   })
 
   test(`${app.name} account switch waits for old renewal and guards only on a fresh bound 409`, async () => {

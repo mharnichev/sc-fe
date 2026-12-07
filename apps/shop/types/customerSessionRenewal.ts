@@ -37,6 +37,8 @@ export interface CustomerSessionRenewalOptions {
 
 export type CustomerSessionSignalCheck = () => Promise<void>
 
+export type CustomerSessionRenewalResult = 'success' | 'stale' | 'guarded' | 'transient' | 'skipped'
+
 export interface SessionRenewalError {
   response?: { status?: number }
   statusCode?: number
