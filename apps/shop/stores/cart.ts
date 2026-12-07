@@ -1,6 +1,6 @@
 import type { ProductDto } from '@shared-types'
 import { isProductUnavailable } from '~/utils/product-visibility'
-import { reportCommerceError } from '~/utils/commerceTelemetry'
+import { commerceHttpStatus, reportCommerceError } from '~/utils/commerceTelemetry'
 
 interface ToggleQueue {
   tail: Promise<void>
@@ -10,15 +10,23 @@ interface ToggleQueue {
 
 const toggleQueues = new WeakMap<object, ToggleQueue>()
 
+interface CartCarryover {
+  scope: string
+  guestQuantity: number
+  pendingMerge?: boolean
+}
+
 interface CartItem {
   product: ProductDto
   quantity: number
+  carriedFrom?: CartCarryover
 }
 
 interface CartState {
   ownerScope: string
   items: CartItem[]
   syncing: boolean
+  serverSyncRequired: boolean
   error: string
 }
 
@@ -27,6 +35,7 @@ const upsertLocalItem = (items: CartItem[], product: ProductDto, quantity: numbe
   if (existing) {
     existing.product = product
     existing.quantity = mode === 'add' ? existing.quantity + quantity : quantity
+    if (mode === 'add' && existing.carriedFrom) existing.carriedFrom.guestQuantity += quantity
     return
   }
 
@@ -38,6 +47,7 @@ export const useCartStore = defineStore('cart', {
     ownerScope: 'guest',
     items: [],
     syncing: false,
+    serverSyncRequired: false,
     error: '',
   }),
   getters: {
@@ -60,10 +70,38 @@ export const useCartStore = defineStore('cart', {
         for (const finish of queue.waiters) finish()
       }
       this.syncing = false
+      this.serverSyncRequired = scope !== 'guest'
       this.error = ''
-      if (preserveGuest && this.ownerScope === 'guest' && scope !== 'guest') return
-      if (this.ownerScope !== scope || scope === 'guest') this.items = []
+      if (scope === 'guest') {
+        if (this.ownerScope !== 'guest') this.restoreSignedOut(this.items, this.ownerScope)
+        return
+      }
+      if (preserveGuest && this.ownerScope === 'guest') {
+        // A different account receives only quantities selected while signed out.
+        this.items = this.items.flatMap(item => {
+          if (!item.carriedFrom || item.carriedFrom.scope === scope) return [item]
+          const quantity = item.carriedFrom.guestQuantity
+          return quantity > 0 ? [{ product: item.product, quantity }] : []
+        })
+        return
+      }
+      if (this.ownerScope !== scope) this.items = []
       this.ownerScope = scope
+    },
+    restoreSignedOut(items: CartItem[], scope: string, mergeOnSignIn = true) {
+      this.$patch({
+        ownerScope: 'guest',
+        items: items.map(({ product, quantity }) => ({
+          product, quantity, carriedFrom: { scope, guestQuantity: 0, pendingMerge: mergeOnSignIn },
+        })),
+      })
+    },
+    allowCarryoverMerge(scope: string) {
+      this.$patch(({ items }) => {
+        for (const item of items) {
+          if (item.carriedFrom?.scope === scope) item.carriedFrom.pendingMerge = true
+        }
+      })
     },
     setItems(items: CartItem[]) {
       this.items = items.filter(item => item.quantity > 0)
@@ -167,7 +205,7 @@ export const useCartStore = defineStore('cart', {
           return
         }
         let added = current
-        if (auth.isAuthenticated) {
+        if (auth.isAuthenticated && this.ownerScope !== 'guest') {
           const serverItem = await useCatalogDomain().addServerCartItem(current.id, quantity)
           if (!isCurrentSession()) return
           this.ownerScope = `customer:${auth.customer!.id}`
@@ -176,6 +214,10 @@ export const useCartStore = defineStore('cart', {
         }
         else {
           upsertLocalItem(this.items, current, quantity, 'add')
+          if (auth.customer) {
+            const addedItem = this.items.find(item => item.product.id === current.id)!
+            addedItem.carriedFrom = { scope: `customer:${auth.customer.id}`, guestQuantity: 0, pendingMerge: true }
+          }
         }
         if (isProductUnavailable(added)) {
           this.error = terms.value.basket.unavailable
@@ -185,6 +227,7 @@ export const useCartStore = defineStore('cart', {
       }
       catch (error) {
         if (!isCurrentSession()) return
+        if (auth.isAuthenticated && commerceHttpStatus(error) === 401) { auth.clearSession(); return }
         this.error = terms.value.basket.updateFailed
         reportCommerceError('cart.add_failed', error, { flow: 'cart' })
       }
@@ -198,7 +241,7 @@ export const useCartStore = defineStore('cart', {
       if (!auth.isAuthenticated && this.ownerScope.startsWith('customer:')) return
       const previousItems = [...this.items]
       this.items = this.items.filter(item => item.product.id !== productId)
-      if (!auth.isAuthenticated) return
+      if (!auth.isAuthenticated || this.ownerScope === 'guest') return
       const isCurrentSession = auth.captureSession()
 
       this.syncing = true
@@ -209,6 +252,7 @@ export const useCartStore = defineStore('cart', {
       }
       catch (error) {
         if (!isCurrentSession()) return
+        if (commerceHttpStatus(error) === 401) { auth.clearSession(); return }
         this.items = previousItems
         this.error = 'Could not remove server cart item.'
         console.error(error)
@@ -247,8 +291,12 @@ export const useCartStore = defineStore('cart', {
             return
           }
         }
-        if (!auth.isAuthenticated) {
+        if (!auth.isAuthenticated || this.ownerScope === 'guest') {
           item.quantity = quantity
+          if (auth.customer) item.carriedFrom = { scope: `customer:${auth.customer.id}`, guestQuantity: 0, pendingMerge: true }
+          else if (item.carriedFrom) {
+            item.carriedFrom.guestQuantity = Math.max(0, item.carriedFrom.guestQuantity + quantity - previousQuantity)
+          }
           return
         }
         const domain = useCatalogDomain()
@@ -275,6 +323,7 @@ export const useCartStore = defineStore('cart', {
       }
       catch (error) {
         if (!isCurrentSession()) return
+        if (auth.isAuthenticated && commerceHttpStatus(error) === 401) { auth.clearSession(); return }
         this.error = terms.value.basket.updateFailed
         reportCommerceError('cart.update_failed', error, { flow: 'cart' })
       }
@@ -293,51 +342,45 @@ export const useCartStore = defineStore('cart', {
       const auth = useCustomerAuthStore()
       if (!auth.isAuthenticated) return
       const isCurrentSession = auth.captureSession()
+      const scope = `customer:${auth.customer!.id}`
+      let merging = false
 
       this.syncing = true
+      this.serverSyncRequired = true
       this.error = ''
       try {
         const domain = useCatalogDomain()
+        if (this.ownerScope === 'guest') {
+          const selections = this.items.filter(item =>
+            !item.carriedFrom || item.carriedFrom.pendingMerge || item.carriedFrom.guestQuantity > 0,
+          )
+          if (selections.length) {
+            merging = true
+            // Claim pending rows before sending them so they cannot follow a later account switch.
+            this.$patch(() => {
+              for (const item of selections) item.carriedFrom = { scope, guestQuantity: 0, pendingMerge: true }
+            })
+            await domain.mergeServerCart(selections.map(item => ({ product_id: item.product.id, quantity: item.quantity })))
+            if (!isCurrentSession()) return
+            // The server accepted these selections even if the following read fails.
+            this.ownerScope = scope
+            merging = false
+          }
+        }
         const serverItems = await domain.getServerCart()
         if (!isCurrentSession()) return
-        this.ownerScope = `customer:${auth.customer!.id}`
+        this.ownerScope = scope
         this.items = serverItems.map(item => ({
           product: item.product,
           quantity: item.quantity,
         }))
+        this.serverSyncRequired = false
       }
       catch (error) {
         if (!isCurrentSession()) return
-        this.error = 'Could not load server cart.'
-        if (report) reportCommerceError('cart.load_failed', error, { flow: 'cart' })
-        throw error
-      }
-      finally {
-        if (isCurrentSession()) this.syncing = false
-      }
-    },
-    async mergeAnonymousIntoServer() {
-      const auth = useCustomerAuthStore()
-      if (!auth.isAuthenticated) return
-
-      const isCurrentSession = auth.captureSession()
-      const localItems = this.ownerScope === 'guest' ? [...this.items] : []
-      this.ownerScope = `customer:${auth.customer!.id}`
-      this.syncing = true
-      this.error = ''
-      try {
-        const domain = useCatalogDomain()
-        for (const item of localItems) {
-          if (!isCurrentSession()) return
-          await domain.addServerCartItem(item.product.id, item.quantity)
-          if (!isCurrentSession()) return
-        }
-        await this.syncFromServer({ report: false })
-      }
-      catch (error) {
-        if (!isCurrentSession()) return
-        this.error = 'Could not merge cart.'
-        reportCommerceError('cart.merge_failed', error, { flow: 'cart' })
+        if (commerceHttpStatus(error) === 401) { auth.clearSession(); return }
+        this.error = merging ? 'Could not merge cart.' : 'Could not load server cart.'
+        if (report) reportCommerceError(merging ? 'cart.merge_failed' : 'cart.load_failed', error, { flow: 'cart' })
         throw error
       }
       finally {
