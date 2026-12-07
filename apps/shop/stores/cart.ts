@@ -26,6 +26,7 @@ interface CartState {
   ownerScope: string
   items: CartItem[]
   syncing: boolean
+  serverSyncRequired: boolean
   error: string
 }
 
@@ -46,6 +47,7 @@ export const useCartStore = defineStore('cart', {
     ownerScope: 'guest',
     items: [],
     syncing: false,
+    serverSyncRequired: false,
     error: '',
   }),
   getters: {
@@ -68,6 +70,7 @@ export const useCartStore = defineStore('cart', {
         for (const finish of queue.waiters) finish()
       }
       this.syncing = false
+      this.serverSyncRequired = scope !== 'guest'
       this.error = ''
       if (scope === 'guest') {
         if (this.ownerScope !== 'guest') this.restoreSignedOut(this.items, this.ownerScope)
@@ -343,6 +346,7 @@ export const useCartStore = defineStore('cart', {
       let merging = false
 
       this.syncing = true
+      this.serverSyncRequired = true
       this.error = ''
       try {
         const domain = useCatalogDomain()
@@ -370,6 +374,7 @@ export const useCartStore = defineStore('cart', {
           product: item.product,
           quantity: item.quantity,
         }))
+        this.serverSyncRequired = false
       }
       catch (error) {
         if (!isCurrentSession()) return

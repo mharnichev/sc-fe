@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
+import vm from 'node:vm'
 import test from 'node:test'
 import ts from 'typescript'
 
@@ -20,6 +21,30 @@ const product = id => ({ id, name: `Product ${id}`, slug: `product-${id}`, price
 const customer = id => ({ id, name: `Customer ${id}`, phone: '+380990000001' })
 const session = id => ({ customer: customer(id), is_new_customer: false, attempts_left_today: 4 })
 const obsolete = error => error.name === 'ObsoleteCustomerSessionError' && error.statusCode === 401
+const checkoutPageSource = await readFile(new URL('../pages/checkout/purchase.vue', import.meta.url), 'utf8')
+const checkoutScript = checkoutPageSource.split('<script setup lang="ts">')[1].split('</script>')[0]
+const cartAwaitingSyncStart = checkoutScript.indexOf('const cartAwaitingSync = computed')
+const cartAwaitingSyncEnd = checkoutScript.indexOf('\nconst promo', cartAwaitingSyncStart)
+const canSubmitStart = checkoutScript.indexOf('const canSubmit = computed')
+const canSubmitEnd = checkoutScript.indexOf('\nconst unavailableItems', canSubmitStart)
+const checkoutReadinessSource = `${checkoutScript.slice(cartAwaitingSyncStart, cartAwaitingSyncEnd)}\n${checkoutScript.slice(canSubmitStart, canSubmitEnd)}`
+
+const checkoutCanSubmit = (auth, cart) => {
+  const context = vm.createContext({
+    auth,
+    cart,
+    customerScope: { value: `customer:${auth.customer.id}` },
+    sessionReady: { value: true },
+    otherScopePending: { value: false },
+    promo: { ready: { value: true } },
+    form: { paymentMethod: 'cash', firstName: 'Fixture', lastName: 'Buyer', phoneNumber: '+380990000001' },
+    onlinePaymentEnabled: { value: true },
+    isDeliveryValid: { value: true },
+    computed: fn => ({ get value() { return fn() } }),
+  })
+  vm.runInContext(`${checkoutReadinessSource}\nglobalThis.canSubmit = canSubmit.value`, context)
+  return context.canSubmit
+}
 
 const setup = async (t, overrides = {}, storage = new Map()) => {
   const instance = pinia.createPinia()
@@ -305,6 +330,78 @@ test('a rejected cart merge preserves guest rows for a successful retry', async 
   assert.equal(serverReads, 1)
   assert.equal(cart.ownerScope, 'customer:1')
   assert.deepEqual(cart.items.map(({ product: item, quantity }) => [item.id, quantity]), [[11, 4], [12, 1]])
+})
+
+test('checkout stays blocked after an accepted merge until the server cart read succeeds', async t => {
+  let serverReads = 0
+  const mergeCalls = []
+  const { auth, cart } = await setup(t, { api: async () => session(1), domain: {
+    mergeServerCart: async items => { mergeCalls.push(items) },
+    getServerCart: async () => {
+      serverReads++
+      if (serverReads === 1) throw { statusCode: 503 }
+      return [{ product: product(11), quantity: 5 }]
+    },
+  } })
+  cart.setItems([{ product: product(11), quantity: 2 }])
+
+  await auth.verifyOtp('+380990000001', '123456')
+
+  assert.equal(cart.ownerScope, 'customer:1')
+  assert.equal(cart.syncing, false)
+  assert.equal(cart.serverSyncRequired, true)
+  assert.match(cart.error, /server cart/i)
+  assert.equal(checkoutCanSubmit(auth, cart), false)
+
+  await cart.syncFromServer()
+
+  assert.equal(mergeCalls.length, 1)
+  assert.equal(serverReads, 2)
+  assert.equal(cart.serverSyncRequired, false)
+  assert.equal(cart.error, '')
+  assert.deepEqual(cart.items.map(({ product: item, quantity }) => [item.id, quantity]), [[11, 5]])
+  assert.equal(checkoutCanSubmit(auth, cart), true)
+
+  cart.serverSyncRequired = false
+  cart.error = 'Could not update server cart.'
+  assert.equal(checkoutCanSubmit(auth, cart), false)
+  assert.match(checkoutPageSource, /v-if="auth\.isAuthenticated && cart\.error"/)
+  assert.match(checkoutPageSource, /@click="cart\.syncFromServer\(\)\.catch\(\(\) => \{\}\)"/)
+  await cart.syncFromServer()
+  assert.equal(cart.error, '')
+  assert.equal(checkoutCanSubmit(auth, cart), true)
+})
+
+test('a reload after accepted cart rows waits for startup sync before enabling checkout', async t => {
+  let serverReads = 0
+  const storage = new Map([
+    ['shop-cart', JSON.stringify({ ownerScope: 'customer:1', items: [{ product: product(11), quantity: 2 }] })],
+  ])
+  const { auth, cart, states, startPersistence } = await setup(t, {
+    api: async path => path === '/public/customers/me' ? customer(1) : customer(1),
+    domain: {
+      getServerCart: async () => {
+        serverReads++
+        if (serverReads === 1) throw { statusCode: 503 }
+        return [{ product: product(11), quantity: 5 }]
+      },
+    },
+  }, storage)
+
+  await startPersistence()
+
+  assert.equal(auth.isAuthenticated, true)
+  assert.equal(states.get('shop-persistence-ready').value, true)
+  assert.equal(cart.serverSyncRequired, true)
+  assert.match(cart.error, /server cart/i)
+  assert.equal(checkoutCanSubmit(auth, cart), false)
+
+  await cart.syncFromServer()
+
+  assert.equal(cart.serverSyncRequired, false)
+  assert.equal(cart.error, '')
+  assert.deepEqual(cart.items.map(({ product: item, quantity }) => [item.id, quantity]), [[11, 5]])
+  assert.equal(checkoutCanSubmit(auth, cart), true)
 })
 
 test('an expired cookie keeps the browser cart and merges it when the same shopper returns', async t => {
