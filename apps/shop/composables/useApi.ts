@@ -1,7 +1,11 @@
 import { safeRequestBody, requestCooldown, sanitizeInput } from '~/utils/inputSafety'
+import type { SessionRequestSnapshot } from '~/types/principalChange'
 import { SessionPrincipalContextChangedError } from '@shared-utils'
 
 const VISITOR_ID_STORAGE_KEY = 'shop-visitor-id'
+
+const sessionSnapshots = new WeakMap<object, SessionRequestSnapshot>()
+const getSessionSnapshot = (options: object) => sessionSnapshots.get(options)
 
 const createVisitorId = () => {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID()
@@ -33,7 +37,6 @@ export const useApi = () => {
   return $fetch.create({
     baseURL: import.meta.server ? config.apiBase : config.public.apiBase,
     async onRequest({ request, options }) {
-      const principalTransitionRevision = auth.principalTransitionRevision
       const initialSessionBootstrap = auth.initialSessionBootstrap
       let expectedCustomerId = auth.customer?.id
       const initialSessionStatus = auth.sessionStatus
@@ -79,7 +82,7 @@ export const useApi = () => {
         if (sessionStatusAfterCheck === 'checking' || sessionStatusAfterCheck === 'offline') {
           throw new Error('Не вдалося перевірити сесію. Запит не надіслано; спробуйте ще раз після відновлення з’єднання.')
         }
-        if (auth.principalTransitionRevision !== principalTransitionRevision) {
+        if (auth.pendingPrincipalChange || auth.principalCheckInProgress) {
           throw new SessionPrincipalContextChangedError()
         }
         if (expectedCustomerId === undefined && auth.customer) expectedCustomerId = auth.customer.id
@@ -91,19 +94,51 @@ export const useApi = () => {
         throw new Error('Не вдалося перевірити сесію. Запит не надіслано; спробуйте ще раз після відновлення з’єднання.')
       }
 
+      if (import.meta.client && !sessionBootstrap && path.startsWith('/public/')
+        && (auth.pendingPrincipalChange || auth.principalCheckInProgress)) {
+        throw new SessionPrincipalContextChangedError()
+      }
+
       headers.delete('X-Expected-Principal')
-      if (!sessionCreation && options.credentials !== 'omit' && expectedCustomerId !== undefined) {
+      if (!sessionBootstrap && !sessionCreation && options.credentials !== 'omit' && expectedCustomerId !== undefined) {
         headers.set('X-Expected-Principal', `customer:${expectedCustomerId}`)
       }
       if (headers.has('X-Expected-Principal')) options.retry = 0
       if (/^\/public\/(?:customers|cart|wishlist|orders)(?:\/|$)/.test(path)) options.cache = 'no-store'
       options.headers = headers
+      if (import.meta.client && !sessionBootstrap && path.startsWith('/public/')) {
+        sessionSnapshots.set(options, {
+          sessionRevision: auth.sessionRevision,
+          principalTransitionRevision: auth.principalTransitionRevision,
+          principalId: auth.customer?.id ?? null,
+          sessionCreation,
+        })
+      }
     },
-    onResponseError({ response }) {
-      if (response.status !== 409 || response._data?.detail !== 'principal_context_changed') return
+    onResponse({ options }) {
+      const snapshot = getSessionSnapshot(options)
+      if (!snapshot) return
 
       const auth = useCustomerAuthStore()
-      void auth.handlePrincipalContextChanged().catch(() => {})
+      if (auth.pendingPrincipalChange || auth.principalCheckInProgress
+        || auth.sessionRevision !== snapshot.sessionRevision
+        || auth.principalTransitionRevision !== snapshot.principalTransitionRevision
+        || (auth.customer?.id ?? null) !== snapshot.principalId) {
+        throw new SessionPrincipalContextChangedError()
+      }
+    },
+    onResponseError({ options, response }) {
+      const auth = useCustomerAuthStore()
+      const snapshot = getSessionSnapshot(options)
+      if (response.status === 409 && response._data?.detail === 'principal_context_changed') {
+        void auth.handlePrincipalContextChanged().catch(() => {})
+        if (snapshot) throw new SessionPrincipalContextChangedError()
+        return
+      }
+      if (response.status === 401 && snapshot && !snapshot.sessionCreation) {
+        void auth.handlePrincipalContextChanged().catch(() => {})
+        throw new SessionPrincipalContextChangedError()
+      }
     },
   })
 }

@@ -12,6 +12,7 @@ const props = withDefaults(defineProps<{
   showHeader?: boolean
   fullHeight?: boolean
   rootClass?: string
+  teleportTarget?: string
   inline?: boolean
   isCenter?: boolean
   contentType?: ContentType
@@ -24,6 +25,7 @@ const props = withDefaults(defineProps<{
   showHeader: true,
   fullHeight: false,
   rootClass: '',
+  teleportTarget: '.app-modal-teleport',
   inline: false,
   isCenter: false,
   contentType: 'primary',
@@ -90,6 +92,7 @@ watch(() => props.manageFocus && props.modelValue, (open, _previous, onCleanup) 
   }
   const containTab = (event: KeyboardEvent) => {
     if (event.key !== 'Tab') return
+    if (modalElement.value?.closest('[inert], [aria-hidden="true"]')) return
     const stops = getTabStops()
     const first = stops[0]
     const last = stops.at(-1)
@@ -131,7 +134,7 @@ defineExpose({
 
 <template>
   <ClientOnly>
-    <Teleport to=".app-modal-teleport" :disabled="inline">
+    <Teleport :to="teleportTarget" :disabled="inline">
       <Transition
         name="base-modal"
         appear

@@ -61,12 +61,14 @@ const props = withDefaults(defineProps<{
   bottomSheet?: boolean
   ariaLabel?: string
   ariaLabelledby?: string
+  rootClass?: string
   closeOnBackdrop?: boolean
   closeOnEscape?: boolean
 }>(), {
   maxWidthClass: 'max-w-3xl',
   fillHeight: false,
   ariaLabel: 'Діалогове вікно',
+  rootClass: '',
   closeOnBackdrop: true,
   closeOnEscape: true,
 })
@@ -184,7 +186,7 @@ onBeforeUnmount(() => {
     <div
       v-if="modelValue"
       class="base-modal__backdrop fixed inset-0 z-[300] flex items-end justify-center overflow-hidden overscroll-none px-0 py-0 backdrop-blur-md"
-      :class="bottomSheet ? '' : 'sm:items-center sm:px-4 sm:py-6'"
+      :class="[rootClass, bottomSheet ? '' : 'sm:items-center sm:px-4 sm:py-6']"
       @click.self="closeOnBackdrop && close()"
       @keydown="handleKeydown"
     >

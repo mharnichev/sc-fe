@@ -1,9 +1,12 @@
 export default defineNuxtRouteMiddleware(async (to) => {
-  if (!to.path.startsWith('/cabinet') || import.meta.server) return
+  if (import.meta.server) return
+
+  const auth = useCustomerAuthStore()
+  if (auth.pendingPrincipalChange) return abortNavigation()
+  if (!to.path.startsWith('/cabinet')) return
 
   const nuxtApp = useNuxtApp()
   const guardRoute = async () => {
-    const auth = useCustomerAuthStore()
     try {
       await auth.revalidateSession()
     }
@@ -11,6 +14,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
       // Protected routes remain unavailable until the cookie session can be verified.
     }
 
+    if (auth.pendingPrincipalChange) return abortNavigation()
     if (auth.isAuthenticated) return
     if (auth.sessionStatus === 'offline') return navigateTo('/')
 

@@ -7,6 +7,7 @@ export default defineNuxtPlugin(() => {
 
   const refreshAfterSessionChange = async () => {
     await auth.revalidateFromAnotherTab()
+    if (auth.pendingPrincipalChange) return
     if (!auth.isAuthenticated && route.path !== '/login') await navigateTo('/login')
   }
 
@@ -16,9 +17,10 @@ export default defineNuxtPlugin(() => {
     if (now - lastFocusCheckAt < 1500) return
     lastFocusCheckAt = now
     void auth.revalidateSession().then(() => {
+      if (auth.pendingPrincipalChange) return
       if (!auth.isAuthenticated && route.path !== '/login') return navigateTo('/login')
     }).catch(() => {
-      if (route.path !== '/login') void navigateTo('/login')
+      if (!auth.pendingPrincipalChange && route.path !== '/login') void navigateTo('/login')
     })
   }
 

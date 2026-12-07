@@ -13,7 +13,7 @@ const inputSafety = {}
 const inputSafetySource = readFileSync(new URL('../utils/inputSafety.ts', import.meta.url), 'utf8')
 vm.runInNewContext(compile(inputSafetySource), { exports: inputSafety })
 
-const makeApi = (auth = { customer: null, sessionStatus: 'anonymous', fetchMe: async () => {}, handlePrincipalContextChanged: async () => {} }) => {
+const makeApi = (auth = { customer: null, sessionStatus: 'anonymous', fetchMe: async () => {}, handlePrincipalContextChanged: async () => {} }, dispatch = async () => ({})) => {
   const states = new Map()
   const globalThisMock = { crypto: { randomUUID: () => 'visitor-test' } }
   let dispatches = 0
@@ -33,7 +33,9 @@ const makeApi = (auth = { customer: null, sessionStatus: 'anonymous', fetchMe: a
       const fetch = async (request, options = {}) => {
         await config.onRequest({ request, options })
         dispatches++
-        return {}
+        const response = await dispatch(request, options)
+        await config.onResponse?.({ options, response })
+        return response
       }
       Object.assign(fetch, config)
       return fetch
@@ -175,8 +177,41 @@ test('a stale customer action during post-mismatch revalidation is rejected befo
 test('principal mismatch triggers local revalidation without retrying the request', async () => {
   let revalidations = 0
   const api = makeApi({ customer: { id: 42 }, sessionStatus: 'authenticated', handlePrincipalContextChanged: async () => { revalidations++ } })
-  api.onResponseError({ response: { status: 409, _data: { detail: 'principal_context_changed' } } })
-  api.onResponseError({ response: { status: 409, _data: { detail: 'cart_conflict' } } })
+  api.onResponseError({ options: {}, response: { status: 409, _data: { detail: 'principal_context_changed' } } })
+  api.onResponseError({ options: {}, response: { status: 409, _data: { detail: 'cart_conflict' } } })
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(revalidations, 1)
+})
+
+test('a late successful A response is discarded and the request is not replayed after a switch begins', async () => {
+  let resolveResponse, requests = 0
+  const response = new Promise(resolve => { resolveResponse = resolve })
+  const auth = {
+    customer: { id: 1 }, sessionStatus: 'authenticated', sessionRevision: 4, principalTransitionRevision: 8,
+    pendingPrincipalChange: null, principalCheckInProgress: false,
+    handlePrincipalContextChanged: async () => {},
+  }
+  const api = makeApi(auth, async () => { requests++; return response })
+  const operation = api('/public/customers/me/orders', { method: 'GET' })
+  await new Promise(resolve => setImmediate(resolve))
+  auth.principalTransitionRevision++
+  auth.pendingPrincipalChange = { status: 'changed', principalId: 2, error: '' }
+  resolveResponse({ items: [{ id: 12, note: 'A-only' }] })
+  await assert.rejects(operation, error => error.name === 'SessionPrincipalContextChangedError')
+  assert.equal(requests, 1)
+})
+
+test('pending principal change blocks commerce requests and permits only an unbound /me check', async () => {
+  const auth = {
+    customer: { id: 1 }, sessionStatus: 'authenticated', sessionRevision: 4, principalTransitionRevision: 8,
+    pendingPrincipalChange: { status: 'changed', principalId: 2, error: '' }, principalCheckInProgress: false,
+    handlePrincipalContextChanged: async () => {},
+  }
+  const api = makeApi(auth)
+  await assert.rejects(api('/public/orders', { method: 'POST' }), error => error.name === 'SessionPrincipalContextChangedError')
+  assert.equal(api.getDispatchCount(), 0)
+  const options = { method: 'GET' }
+  await api.onRequest({ request: '/public/customers/me', options })
+  assert.equal(api.getDispatchCount(), 0)
+  assert.equal(new Headers(options.headers).has('X-Expected-Principal'), false)
 })

@@ -10,6 +10,7 @@ const loginRedirect = (to: RouteLocationNormalized) => ({
 export default defineNuxtRouteMiddleware(async to => {
   const auth = useAuthStore()
   await auth.revalidateSession()
+  if (auth.pendingPrincipalChange) return abortNavigation()
 
   if (to.path === '/login') {
     if (auth.isAuthenticated && auth.user) {

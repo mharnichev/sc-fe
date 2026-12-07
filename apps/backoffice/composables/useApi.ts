@@ -1,4 +1,8 @@
 import { SessionPrincipalContextChangedError } from '@shared-utils'
+import type { SessionRequestSnapshot } from '~/types/principalChange'
+
+const sessionSnapshots = new WeakMap<object, SessionRequestSnapshot>()
+const getSessionSnapshot = (options: object) => sessionSnapshots.get(options)
 
 export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
   const config = useRuntimeConfig()
@@ -18,7 +22,6 @@ export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
         throw new Error('Немає з’єднання. Зміни не надіслано. Підключіться до інтернету та перевірте дані перед повторною спробою.')
       }
 
-      const principalTransitionRevision = auth.principalTransitionRevision
       const initialSessionBootstrap = auth.initialSessionBootstrap
       let expectedAdminId = auth.user?.id
       const initialSessionStatus = auth.sessionStatus
@@ -36,7 +39,7 @@ export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
         if (initialSessionStatus === 'checking') {
           if (!initialSessionBootstrap) throw new SessionPrincipalContextChangedError()
           await auth.revalidateSession()
-          if (auth.principalTransitionRevision !== principalTransitionRevision) {
+          if (auth.pendingPrincipalChange || auth.principalCheckInProgress) {
             throw new SessionPrincipalContextChangedError()
           }
           if (expectedAdminId === undefined && auth.user) expectedAdminId = auth.user.id
@@ -45,18 +48,53 @@ export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
         if (!auth.user) throw new Error('Адміністративну сесію не перевірено. Запит не надіслано.')
       }
 
+      if (!isSessionBootstrap && path.startsWith('/backoffice/')
+        && (auth.pendingPrincipalChange || auth.principalCheckInProgress)) {
+        throw new SessionPrincipalContextChangedError()
+      }
+
       headers.delete('X-Expected-Principal')
-      if (path.startsWith('/backoffice/') && expectedAdminId !== undefined) {
+      if (!isSessionBootstrap && path.startsWith('/backoffice/') && expectedAdminId !== undefined) {
         headers.set('X-Expected-Principal', `admin:${expectedAdminId}`)
       }
       options.headers = headers
+      if (!isSessionBootstrap && path.startsWith('/backoffice/')) {
+        sessionSnapshots.set(options, {
+          sessionRevision: auth.sessionRevision,
+          principalTransitionRevision: auth.principalTransitionRevision,
+          principalId: auth.user?.id ?? null,
+        })
+      }
+    },
+    onResponse({ options }) {
+      const snapshot = getSessionSnapshot(options)
+      if (!snapshot) return
+
+      if (auth.pendingPrincipalChange || auth.principalCheckInProgress
+        || auth.sessionRevision !== snapshot.sessionRevision
+        || auth.principalTransitionRevision !== snapshot.principalTransitionRevision
+        || (auth.user?.id ?? null) !== snapshot.principalId) {
+        throw new SessionPrincipalContextChangedError()
+      }
+    },
+    onResponseError({ options, response }) {
+      const snapshot = getSessionSnapshot(options)
+      if (!snapshot) return
+
+      if (auth.pendingPrincipalChange || auth.principalCheckInProgress
+        || auth.sessionRevision !== snapshot.sessionRevision
+        || auth.principalTransitionRevision !== snapshot.principalTransitionRevision
+        || (auth.user?.id ?? null) !== snapshot.principalId) {
+        throw new SessionPrincipalContextChangedError()
+      }
+      if (response.status === 401 && settings.logoutOnUnauthorized !== false) {
+        void auth.handlePrincipalContextChanged().catch(() => {})
+        throw new SessionPrincipalContextChangedError()
+      }
     },
   })
 
   const api = (async <T = unknown>(request: ApiRequest, options?: ApiOptions) => {
-    const sessionRevision = auth.sessionRevision
-    const actorId = auth.user?.id
-    const current = () => auth.sessionRevision === sessionRevision && auth.user?.id === actorId
     try {
       return await rawApi<T>(request, options)
     }
@@ -65,10 +103,6 @@ export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
       if (cause?.response?.status === 409 && detail === 'principal_context_changed') {
         void auth.handlePrincipalContextChanged().catch(() => {})
         throw cause
-      }
-      if (settings.logoutOnUnauthorized !== false && current() && cause?.response?.status === 401) {
-        auth.clearSession()
-        await navigateTo('/login')
       }
       throw cause
     }

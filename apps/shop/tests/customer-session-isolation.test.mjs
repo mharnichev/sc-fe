@@ -109,26 +109,26 @@ test('guest snapshots survive a 401 and checkout waits for the session check', a
   assert.deepEqual(JSON.parse(storage.get('shop-favorites')).items, [11])
 })
 
-test('a newer cross-tab session check invalidates an older response before it can restore another shopper', async t => {
-  const first = deferred(), second = deferred()
+test('cross-tab account changes keep shopper A mounted and track the latest principal without accepting it', async t => {
+  const first = deferred(), second = deferred(), third = deferred()
   let checks = 0
   const { auth, cart, favorites } = await setup(t, {
     api: path => {
       assert.equal(path, '/public/customers/me')
-      return ++checks === 1 ? first.promise : second.promise
+      return ++checks === 1 ? first.promise : checks === 2 ? second.promise : third.promise
     },
   })
   auth.setSession(session(1))
+  const sessionRevision = auth.sessionRevision
   cart.ownerScope = favorites.ownerScope = 'customer:1'
   cart.setItems([{ product: product(11), quantity: 3 }])
   favorites.items = [11]
 
   const staleCheck = auth.revalidateFromAnotherTab()
-  assert.equal(auth.isAuthenticated, false)
-  assert.equal(cart.count, 3)
-  assert.deepEqual(favorites.items, [11])
-  await cart.add(product(12))
-  await favorites.remove(11)
+  assert.equal(auth.isAuthenticated, true)
+  assert.equal(auth.customer.id, 1)
+  assert.equal(auth.pendingPrincipalChange.status, 'checking')
+  assert.equal(auth.sessionRevision, sessionRevision)
   assert.equal(cart.count, 3)
   assert.deepEqual(favorites.items, [11])
   const latestCheck = auth.revalidateFromAnotherTab()
@@ -139,13 +139,25 @@ test('a newer cross-tab session check invalidates an older response before it ca
   second.resolve(customer(2))
   await latestCheck
 
-  assert.equal(auth.customer.id, 2)
-  assert.equal(cart.ownerScope, 'customer:2')
-  assert.equal(cart.count, 0)
-  assert.deepEqual(favorites.items, [])
+  assert.equal(auth.customer.id, 1)
+  assert.equal(auth.pendingPrincipalChange.status, 'changed')
+  assert.equal(auth.pendingPrincipalChange.principalId, 2)
+  assert.equal(auth.sessionRevision, sessionRevision)
+  assert.equal(cart.ownerScope, 'customer:1')
+  assert.equal(cart.count, 3)
+  assert.deepEqual(favorites.items, [11])
+
+  const newestCheck = auth.revalidateFromAnotherTab()
+  assert.equal(checks, 3)
+  third.resolve(customer(3))
+  await newestCheck
+  assert.equal(auth.customer.id, 1)
+  assert.equal(auth.pendingPrincipalChange.principalId, 3)
+  assert.equal(cart.ownerScope, 'customer:1')
+  assert.equal(cart.count, 3)
 })
 
-test('an expired cross-tab session hides the customer but retains their visible cart', async t => {
+test('an expired cross-tab session keeps the old page blocked until the user accepts the guest session', async t => {
   const { auth, cart } = await setup(t, {
     api: async path => {
       assert.equal(path, '/public/customers/me')
@@ -156,9 +168,17 @@ test('an expired cross-tab session hides the customer but retains their visible 
   cart.ownerScope = 'customer:1'
   cart.setItems([{ product: product(11), quantity: 3 }])
 
+  const sessionRevision = auth.sessionRevision
   await assert.rejects(auth.revalidateFromAnotherTab(), error => error.statusCode === 401)
-  assert.equal(auth.isAuthenticated, false)
-  assert.equal(auth.sessionStatus, 'anonymous')
+  assert.equal(auth.isAuthenticated, true)
+  assert.equal(auth.customer.id, 1)
+  assert.equal(auth.pendingPrincipalChange.status, 'changed')
+  assert.equal(auth.pendingPrincipalChange.principalId, null)
+  assert.equal(auth.sessionRevision, sessionRevision)
+  assert.equal(cart.count, 3)
+  assert.equal(await auth.acceptPendingPrincipalChange(), 'changed')
+  assert.equal(auth.customer.id, 1)
+  assert.equal(auth.pendingPrincipalChange.principalId, null)
   assert.equal(cart.count, 3)
 })
 
@@ -175,18 +195,22 @@ test('cabinet route guard rechecks an existing customer before allowing protecte
   const source = (await readFile(new URL('../middleware/cabinet-auth.global.ts', import.meta.url), 'utf8'))
     .replace('import.meta.server', 'false')
     .replace('export default ', 'return ')
-  const run = new Function('defineNuxtRouteMiddleware', 'useNuxtApp', 'useCustomerAuthStore', 'useModalStore', 'navigateTo', source)(
+  const run = new Function('defineNuxtRouteMiddleware', 'useNuxtApp', 'useCustomerAuthStore', 'useModalStore', 'navigateTo', 'abortNavigation', source)(
     callback => callback,
     () => ({ isHydrating: false }),
     () => auth,
     () => ({ openModal: (...args) => opened.push(args) }),
     path => path,
+    () => 'aborted',
   )
 
-  assert.equal(await run({ path: '/cabinet/orders', fullPath: '/cabinet/orders' }), '/')
+  assert.equal(await run({ path: '/cabinet/orders', fullPath: '/cabinet/orders' }), 'aborted')
   assert.equal(revalidations, 1)
-  assert.equal(auth.isAuthenticated, false)
-  assert.equal(opened[0][0], 'UserAuthModal')
+  assert.equal(auth.isAuthenticated, true)
+  assert.equal(auth.pendingPrincipalChange.status, 'checking')
+  assert.deepEqual(opened, [])
+  assert.equal(await run({ path: '/products', fullPath: '/products' }), 'aborted')
+  assert.equal(revalidations, 1)
 })
 
 for (const transition of ['logout', 'switch']) {

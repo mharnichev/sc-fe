@@ -49,7 +49,20 @@ const loadApi = ({ auth, request, navigator = undefined }) => {
     $fetch: { create: config => async (url, options = {}) => {
       const merged = { ...config, ...options }
       await config.onRequest({ request: url, options: merged })
-      return request(url, merged)
+      try {
+        const response = await request(url, merged)
+        await config.onResponse?.({ options: merged, response })
+        return response
+      }
+      catch (cause) {
+        try {
+          await config.onResponseError?.({ options: merged, response: cause.response || { status: 500 } })
+        }
+        catch (hookError) {
+          throw hookError
+        }
+        throw cause
+      }
     } },
   })
   vm.runInContext(compile(apiSource) + '\nglobalThis.useApi = useApi', context)
@@ -66,7 +79,7 @@ for (const sameActor of [false, true]) {
     auth.user = { id: sameActor ? 1 : 2 }
     const failure = { response: { status: 401 } }
     first.reject(failure)
-    await assert.rejects(pending, error => error === failure)
+    await assert.rejects(pending, error => error.name === 'SessionPrincipalContextChangedError')
     assert.equal(sent.length, 1)
     assert.equal(sent[0].credentials, 'same-origin')
     assert.equal(sent[0].retry, 0)
@@ -77,15 +90,41 @@ for (const sameActor of [false, true]) {
   })
 }
 
-test('a current 401 clears the cookie-backed UI session without retrying the command', async () => {
+test('a current 401 retains the old principal behind a confirmation guard without replaying the command', async () => {
   let requests = 0
-  const auth = { user: { id: 1 }, sessionRevision: 2, clearSession() { this.user = null; this.sessionRevision++ } }
+  const auth = {
+    user: { id: 1 }, sessionRevision: 2, principalTransitionRevision: 3,
+    handlePrincipalContextChanged() {
+      this.principalTransitionRevision++
+      this.pendingPrincipalChange = { status: 'changed', principalId: null, error: '' }
+      return Promise.resolve()
+    },
+  }
   const failure = { response: { status: 401 } }
   const transport = loadApi({ auth, request: async () => { requests++; throw failure } })
-  await assert.rejects(transport.api('/backoffice/orders/1/complete', { method: 'POST' }), error => error === failure)
+  await assert.rejects(transport.api('/backoffice/orders/1/complete', { method: 'POST' }), error => error.name === 'SessionPrincipalContextChangedError')
   assert.equal(requests, 1)
-  assert.equal(auth.user, null)
-  assert.deepEqual(transport.redirects, ['/login'])
+  assert.equal(auth.user.id, 1)
+  assert.equal(auth.pendingPrincipalChange.principalId, null)
+  assert.deepEqual(transport.redirects, [])
+})
+
+test('a late successful response for A is rejected after A→B begins, with no request replay', async () => {
+  const response = deferred()
+  let requests = 0
+  const auth = {
+    user: { id: 1 }, sessionRevision: 4, principalTransitionRevision: 8,
+    pendingPrincipalChange: null, principalCheckInProgress: false,
+    clearSession() { this.user = null; this.sessionRevision++ },
+  }
+  const transport = loadApi({ auth, request: async (_url, options) => { requests++; assert.equal(new Headers(options.headers).get('X-Expected-Principal'), 'admin:1'); return response.promise } })
+  const operation = transport.api('/backoffice/orders/1', { method: 'GET' })
+  await new Promise(resolve => setImmediate(resolve))
+  auth.principalTransitionRevision++
+  auth.pendingPrincipalChange = { status: 'changed', principalId: 2, error: '' }
+  response.resolve({ id: 1, private_note: 'A-only' })
+  await assert.rejects(operation, error => error.name === 'SessionPrincipalContextChangedError')
+  assert.equal(requests, 1)
 })
 
 test('login establishes an HttpOnly cookie session and restores identity through /me', async () => {
@@ -131,30 +170,39 @@ test('concurrent startup checks stay scoped to each store instance', async () =>
   assert.equal(secondStore.user.id, 2)
 })
 
-test('a newer cross-tab check invalidates an older response before it can restore a different admin', async () => {
-  const first = deferred(), second = deferred()
+test('cross-tab account changes keep admin A and track the latest principal without accepting it', async () => {
+  const first = deferred(), second = deferred(), third = deferred()
   let requests = 0
-  const context = loadAuth({ me: () => (++requests === 1 ? first.promise : second.promise) })
+  const context = loadAuth({ me: () => (++requests === 1 ? first.promise : requests === 2 ? second.promise : third.promise) })
   const auth = context.auth
   auth.user = { id: 1, email: 'a@example.invalid' }
   auth.initialized = true
   auth.sessionStatus = 'authenticated'
 
   const staleCheck = auth.revalidateFromAnotherTab()
-  assert.equal(auth.user, null)
-  assert.equal(auth.initialized, false)
+  assert.equal(auth.user.id, 1)
+  assert.equal(auth.pendingPrincipalChange.status, 'checking')
+  assert.equal(auth.initialized, true)
   const latestCheck = auth.revalidateFromAnotherTab()
   assert.equal(requests, 2)
 
   first.resolve({ id: 1, email: 'a@example.invalid' })
   await staleCheck
-  assert.equal(auth.user, null)
+  assert.equal(auth.user.id, 1)
   second.resolve({ id: 2, email: 'b@example.invalid' })
   await latestCheck
 
-  assert.equal(auth.user.id, 2)
+  assert.equal(auth.user.id, 1)
+  assert.equal(auth.pendingPrincipalChange.status, 'changed')
+  assert.equal(auth.pendingPrincipalChange.principalId, 2)
   assert.equal(auth.sessionStatus, 'authenticated')
   assert.deepEqual(context.broadcasts, [])
+
+  const newestCheck = auth.revalidateFromAnotherTab()
+  third.resolve({ id: 3, email: 'c@example.invalid' })
+  await newestCheck
+  assert.equal(auth.user.id, 1)
+  assert.equal(auth.pendingPrincipalChange.principalId, 3)
 })
 
 test('logout clears the local identity only after server revocation succeeds', async () => {
@@ -217,6 +265,7 @@ test('a principal mismatch raised during login waits until the locked transition
   await context.auth.login('b@example.invalid', 'fixture-only')
   await mismatch
   assert.equal(context.auth.user.id, 8)
+  assert.equal(context.auth.pendingPrincipalChange, null)
   assert.equal(context.auth.sessionStatus, 'authenticated')
   assert.deepEqual(calls, ['me', 'me'])
 })
@@ -237,8 +286,36 @@ test('a logout binding mismatch revalidates after the locked transition without 
 
   await assert.rejects(context.auth.logout(), error => error.response.status === 409)
   await mismatch
-  assert.equal(context.auth.user.id, 8)
-  assert.equal(context.auth.sessionStatus, 'authenticated')
+  assert.equal(context.auth.user.id, 7)
+  assert.equal(context.auth.pendingPrincipalChange.principalId, 8)
+  assert.equal(context.auth.sessionStatus, 'offline')
+})
+
+test('admin confirmation rechecks the candidate under Web Locks and requires a second confirmation after B→C', async () => {
+  const candidates = [
+    { id: 3, email: 'c@example.invalid' },
+    { id: 3, email: 'c@example.invalid' },
+    { id: 3, email: 'c@example.invalid' },
+  ]
+  let requests = 0
+  const context = loadAuth({ me: async () => { requests++; return candidates.shift() } })
+  const auth = context.auth
+  auth.user = { id: 1, email: 'a@example.invalid' }
+  auth.sessionStatus = 'authenticated'
+  auth.pendingPrincipalChange = { status: 'changed', principalId: 2, error: '' }
+
+  assert.equal(await auth.acceptPendingPrincipalChange(), 'retry')
+  assert.equal(auth.user.id, 1)
+  assert.equal(auth.pendingPrincipalChange.principalId, 3)
+  assert.equal(auth.pendingPrincipalChange.status, 'error')
+
+  await auth.revalidateFromAnotherTab()
+  assert.equal(auth.user.id, 1)
+  assert.equal(auth.pendingPrincipalChange.principalId, 3)
+  assert.equal(auth.pendingPrincipalChange.status, 'changed')
+  assert.equal(await auth.acceptPendingPrincipalChange(), 'changed')
+  assert.equal(requests, 3)
+  assert.equal(auth.user.id, 1)
 })
 
 test('API requests use same-origin cookies, no Authorization token, no caching or retries', async () => {
