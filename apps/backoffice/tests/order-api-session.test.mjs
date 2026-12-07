@@ -263,7 +263,7 @@ test('offline API requests fail before transport', async () => {
 
 test('bootstrap /me is unbound until an admin identity is known', async () => {
   const sent = []
-  const auth = { user: null, sessionStatus: 'checking', sessionRevision: 0 }
+  const auth = { user: null, sessionStatus: 'checking', initialSessionBootstrap: true, sessionRevision: 0 }
   const transport = loadApi({ auth, request: async (_url, options) => { sent.push(options); return { id: 8 } } })
   await transport.api('/backoffice/auth/me')
   assert.equal(new Headers(sent[0].headers).has('X-Expected-Principal'), false)
@@ -274,6 +274,7 @@ test('cookie-protected requests wait for bootstrap and fail closed for an anonym
   const auth = {
     user: null,
     sessionStatus: 'checking',
+    initialSessionBootstrap: true,
     sessionRevision: 0,
     async revalidateSession() { this.user = { id: 8 }; this.sessionStatus = 'authenticated' },
   }
@@ -291,7 +292,7 @@ test('an A action is rejected if the awaited bootstrap changes state to B', asyn
   const checkStarted = deferred(), check = deferred()
   let requests = 0
   const auth = {
-    user: { id: 1 }, sessionStatus: 'checking', sessionRevision: 4, principalTransitionRevision: 9,
+    user: { id: 1 }, sessionStatus: 'checking', initialSessionBootstrap: true, sessionRevision: 4, principalTransitionRevision: 9,
     async revalidateSession() { checkStarted.resolve(); return check.promise },
   }
   const transport = loadApi({ auth, request: async () => { requests++; return {} } })
@@ -304,6 +305,23 @@ test('an A action is rejected if the awaited bootstrap changes state to B', asyn
   check.resolve()
 
   await assert.rejects(action, error => error.name === 'SessionPrincipalContextChangedError')
+  assert.equal(requests, 0)
+})
+
+test('a stale admin action during post-mismatch revalidation is rejected before bootstrap', async () => {
+  let revalidations = 0, requests = 0
+  const auth = {
+    user: null,
+    sessionStatus: 'checking',
+    initialSessionBootstrap: false,
+    sessionRevision: 5,
+    principalTransitionRevision: 10,
+    async revalidateSession() { revalidations++; this.user = { id: 2 }; this.sessionStatus = 'authenticated' },
+  }
+  const transport = loadApi({ auth, request: async () => { requests++; return {} } })
+
+  await assert.rejects(transport.api('/backoffice/orders/1/complete', { method: 'POST' }), error => error.name === 'SessionPrincipalContextChangedError')
+  assert.equal(revalidations, 0)
   assert.equal(requests, 0)
 })
 

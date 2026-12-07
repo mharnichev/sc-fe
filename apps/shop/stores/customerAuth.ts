@@ -17,6 +17,7 @@ interface CustomerAuthState {
   sessionRevision: number
   principalTransitionRevision: number
   profileRevision: number
+  initialSessionBootstrap: boolean
   sessionStatus: SessionStatus
 }
 
@@ -50,6 +51,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
     sessionRevision: 0,
     principalTransitionRevision: 0,
     profileRevision: 0,
+    initialSessionBootstrap: true,
     sessionStatus: 'checking',
   }),
   getters: {
@@ -72,6 +74,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       this.sessionRevision++
       this.principalTransitionRevision++
       this.profileRevision++
+      this.initialSessionBootstrap = false
       this.customer = response.customer
       this.loading = false
       this.logoutPending = false
@@ -216,6 +219,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
           throw error
         }
         finally {
+          this.initialSessionBootstrap = false
           if (this.sessionRevision === requestRevision) this.loading = false
         }
       })()
@@ -229,6 +233,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       this.sessionRevision++
       this.principalTransitionRevision++
       this.profileRevision++
+      this.initialSessionBootstrap = false
       this.customer = null
       this.loading = false
       this.logoutPending = false
@@ -295,6 +300,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       this.sessionRevision++
       this.principalTransitionRevision++
       this.profileRevision++
+      this.initialSessionBootstrap = false
       this.customer = null
       this.loading = false
       this.logoutPending = false

@@ -84,6 +84,7 @@ test('cold-start optional requests wait for /me and guest requests remain unboun
   const auth = {
     customer: null,
     sessionStatus: 'checking',
+    initialSessionBootstrap: true,
     async fetchMe() { calls.push('/public/customers/me'); this.sessionStatus = 'anonymous' },
     handlePrincipalContextChanged: async () => {},
   }
@@ -101,6 +102,7 @@ test('authenticated cold-start permits only the explicitly completed principal s
   const auth = {
     customer: null,
     sessionStatus: 'checking',
+    initialSessionBootstrap: true,
     principalTransitionRevision: 4,
     async fetchMe() {
       this.customer = { id: 42 }
@@ -123,6 +125,7 @@ test('an A action is rejected if the awaited bootstrap changes state to B', asyn
   const auth = {
     customer: { id: 1 },
     sessionStatus: 'checking',
+    initialSessionBootstrap: true,
     principalTransitionRevision: 7,
     async fetchMe() { checkStarted(); return check },
     handlePrincipalContextChanged: async () => {},
@@ -143,12 +146,30 @@ test('cold-start optional requests fail closed offline before transport', async 
   const auth = {
     customer: null,
     sessionStatus: 'checking',
+    initialSessionBootstrap: true,
     async fetchMe() { this.sessionStatus = 'offline'; throw new Error('offline') },
     handlePrincipalContextChanged: async () => {},
   }
   const api = makeApi(auth)
   await assert.rejects(api.onRequest({ request: '/public/orders', options: { method: 'POST' } }), /offline/)
   assert.equal(auth.sessionStatus, 'offline')
+})
+
+test('a stale customer action during post-mismatch revalidation is rejected before bootstrap', async () => {
+  let revalidations = 0
+  const auth = {
+    customer: null,
+    sessionStatus: 'checking',
+    initialSessionBootstrap: false,
+    principalTransitionRevision: 8,
+    async fetchMe() { revalidations++; this.customer = { id: 42 }; this.sessionStatus = 'authenticated' },
+    handlePrincipalContextChanged: async () => {},
+  }
+  const api = makeApi(auth)
+
+  await assert.rejects(api('/public/orders', { method: 'POST', body: { total: 1 } }), error => error.name === 'SessionPrincipalContextChangedError')
+  assert.equal(revalidations, 0)
+  assert.equal(api.getDispatchCount(), 0)
 })
 
 test('principal mismatch triggers local revalidation without retrying the request', async () => {

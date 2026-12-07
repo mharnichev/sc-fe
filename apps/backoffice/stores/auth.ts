@@ -12,6 +12,7 @@ export const useAuthStore = defineStore('auth', {
     initialized: false,
     sessionRevision: 0,
     principalTransitionRevision: 0,
+    initialSessionBootstrap: true,
     sessionStatus: 'checking' as SessionStatus,
   }),
   getters: {
@@ -87,6 +88,7 @@ export const useAuthStore = defineStore('auth', {
           }
         }
         finally {
+          this.initialSessionBootstrap = false
           if (this.sessionRevision === requestRevision) this.initialized = true
         }
       })()
@@ -100,6 +102,7 @@ export const useAuthStore = defineStore('auth', {
     beginSessionRevalidation() {
       this.sessionRevision++
       this.principalTransitionRevision++
+      this.initialSessionBootstrap = false
       this.user = null
       this.initialized = false
       this.sessionStatus = 'checking'
@@ -125,6 +128,7 @@ export const useAuthStore = defineStore('auth', {
     clearSession(notifyTabs = true) {
       this.sessionRevision++
       this.principalTransitionRevision++
+      this.initialSessionBootstrap = false
       this.user = null
       this.initialized = true
       this.sessionStatus = 'anonymous'

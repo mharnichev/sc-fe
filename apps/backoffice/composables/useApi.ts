@@ -19,6 +19,7 @@ export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
       }
 
       const principalTransitionRevision = auth.principalTransitionRevision
+      const initialSessionBootstrap = auth.initialSessionBootstrap
       let expectedAdminId = auth.user?.id
       const initialSessionStatus = auth.sessionStatus
 
@@ -33,6 +34,7 @@ export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
 
       if (!isSessionBootstrap && path.startsWith('/backoffice/')) {
         if (initialSessionStatus === 'checking') {
+          if (!initialSessionBootstrap) throw new SessionPrincipalContextChangedError()
           await auth.revalidateSession()
           if (auth.principalTransitionRevision !== principalTransitionRevision) {
             throw new SessionPrincipalContextChangedError()

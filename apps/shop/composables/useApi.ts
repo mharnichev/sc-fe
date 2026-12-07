@@ -34,6 +34,7 @@ export const useApi = () => {
     baseURL: import.meta.server ? config.apiBase : config.public.apiBase,
     async onRequest({ request, options }) {
       const principalTransitionRevision = auth.principalTransitionRevision
+      const initialSessionBootstrap = auth.initialSessionBootstrap
       let expectedCustomerId = auth.customer?.id
       const initialSessionStatus = auth.sessionStatus
       const path = String(request).split('?')[0] || ''
@@ -65,6 +66,7 @@ export const useApi = () => {
       const sessionBootstrap = method === 'GET' && path === '/public/customers/me'
       const sessionCreation = path === '/public/customers/auth/request-otp' || path === '/public/customers/auth/verify-session'
       if (import.meta.client && !sessionBootstrap && !sessionCreation && options.credentials !== 'omit' && path.startsWith('/public/') && auth.sessionStatus === 'checking') {
+        if (!initialSessionBootstrap) throw new SessionPrincipalContextChangedError()
         try {
           await auth.fetchMe()
         }
