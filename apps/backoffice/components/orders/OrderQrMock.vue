@@ -8,7 +8,7 @@ const api = useBackofficeApi(), auth = useAuthStore()
 const { isAdmin, isBarber } = useBackofficeAccess()
 const resource = computed(() => props.order ? String(props.order.id) : `attempt:${props.attemptId}`)
 const permission = computed(() => !!auth.user?.is_active && (auth.user.is_superuser || (auth.user.can_record_sales === true && auth.user.can_accept_qr_payments === true)))
-const session = computed(() => JSON.stringify([resource.value, auth.user?.id, auth.accessToken, permission.value]))
+const session = computed(() => JSON.stringify([resource.value, auth.user?.id, auth.sessionRevision, permission.value]))
 const local = computed(() => import.meta.client && !!qrMockLocalUrl('/orders/qr-simulator/1', window.location.origin, 1))
 const rejections = ['mock_qr_disabled', 'provider_sandbox_disabled', 'sandbox_not_verified', 'qr_attempt_active', 'qr_sale_unavailable', 'fiscal_owner_exists', 'qr_payment_owns_order', 'payment_required', 'shift_closed']
 type CreateIntent = QrMockCreate & { mode?: 'provider_sandbox', prior_attempt_id?: number }

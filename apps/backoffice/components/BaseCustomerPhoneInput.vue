@@ -36,6 +36,7 @@ const emit = defineEmits<{
 }>()
 
 const api = useBackofficeApi()
+const auth = useAuthStore()
 const { formatPhone, normalizePhone } = useUkrainianPhoneMask()
 const rootRef = ref<HTMLElement | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
@@ -56,7 +57,7 @@ let requestSequence = 0
 
 const normalizedQuery = computed(() => normalizePhone(props.modelValue))
 const subscriberDigits = computed(() => normalizedQuery.value.replace(/^\+380/, ''))
-const canSearch = computed(() => subscriberDigits.value.length >= props.minimumDigits)
+const canSearch = computed(() => Boolean(auth.user?.is_superuser) && subscriberDigits.value.length >= props.minimumDigits)
 const activeCustomer = computed(() => customers.value[activeIndex.value] || null)
 const activeOptionId = computed(() => activeCustomer.value ? `${listboxId.value}-option-${activeCustomer.value.id}` : undefined)
 
@@ -120,13 +121,18 @@ const removePositionListeners = () => {
 }
 
 const searchCustomers = async (query: string, sequence: number) => {
+  if (!auth.user?.is_superuser) {
+    resetSearch()
+    return
+  }
+
   try {
     const response = await api.getCustomers(1, props.maxResults, {
       search: query,
       sort_by: 'name',
       sort_order: 'asc',
     })
-    if (sequence !== requestSequence) return
+    if (sequence !== requestSequence || !auth.user?.is_superuser) return
 
     customers.value = response.items
     activeIndex.value = response.items.length ? 0 : -1
@@ -229,6 +235,10 @@ watch(() => props.modelValue, () => {
   if (focused.value) scheduleSearch()
 })
 
+watch(() => auth.user?.is_superuser, isSuperuser => {
+  if (!isSuperuser) resetSearch()
+})
+
 watch(open, async isOpen => {
   removePositionListeners()
   if (!isOpen) return
@@ -261,8 +271,8 @@ onBeforeUnmount(() => {
       :label-content-class="labelContentClass"
       :icon-class="iconClass"
       :input-class="inputClass"
-      role="combobox"
-      aria-autocomplete="list"
+      :role="auth.user?.is_superuser ? 'combobox' : undefined"
+      :aria-autocomplete="auth.user?.is_superuser ? 'list' : undefined"
       :aria-expanded="open"
       :aria-controls="open ? listboxId : undefined"
       :aria-activedescendant="activeOptionId"

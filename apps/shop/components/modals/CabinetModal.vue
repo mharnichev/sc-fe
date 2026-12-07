@@ -24,9 +24,14 @@ const hideCabinetModal = () => {
 }
 
 const logout = async () => {
-  auth.logout()
-  hideCabinetModal()
-  if (route.path === '/cabinet' || route.path.startsWith('/cabinet/')) await navigateTo('/')
+  try {
+    await auth.logout()
+    hideCabinetModal()
+    if (route.path === '/cabinet' || route.path.startsWith('/cabinet/')) await navigateTo('/')
+  }
+  catch {
+    // Keep the cabinet open while the server session remains active.
+  }
 }
 </script>
 
@@ -43,6 +48,7 @@ const logout = async () => {
     </template>
 
     <div class="cabinet-sidebar">
+      <p v-if="auth.error" class="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700" role="status">{{ auth.error }}</p>
       <NuxtLink to="/cabinet" class="cabinet-sidebar__link" @click="hideCabinetModal">
         <BaseIcon name="user" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.cabinet.myAccount }}</BaseHoverUnderlineText></span>
@@ -75,7 +81,7 @@ const logout = async () => {
         <BaseIcon name="catalog" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.common.catalog }}</BaseHoverUnderlineText></span>
       </NuxtLink>
-      <button class="cabinet-sidebar__link cabinet-sidebar__link--logout" type="button" @click="logout">
+      <button class="cabinet-sidebar__link cabinet-sidebar__link--logout" type="button" :disabled="auth.logoutPending" @click="logout">
         <BaseIcon name="log-out-outline" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.common.logOut }}</BaseHoverUnderlineText></span>
       </button>

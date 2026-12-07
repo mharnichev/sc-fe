@@ -46,7 +46,7 @@ export const useOrderPayment = (orderId: () => number, guestToken: () => string 
   let removeTelemetryGuard: (() => void) | undefined
   let presentationCurrent = () => false
   let redirectCurrent = () => false
-  const identity = () => `${orderId()}:${guestToken() || ''}:${auth.customer?.id}:${auth.sessionRevision}:${auth.accessToken}`
+  const identity = () => `${orderId()}:${guestToken() || ''}:${auth.customer?.id}:${auth.sessionRevision}`
   const stop = () => { generation++; clearTimeout(timer); busy.value = false }
   const memoryIntents = new Map<string, string>()
   const presentationIntents = new Map<string, { key: string, presentation: 'iframe' | 'redirect' }>()

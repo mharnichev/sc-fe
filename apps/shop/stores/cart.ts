@@ -69,7 +69,9 @@ export const useCartStore = defineStore('cart', {
       this.items = items.filter(item => item.quantity > 0)
     },
     async toggle(product: ProductDto) {
-      const isCurrentSession = useCustomerAuthStore().captureSession()
+      const auth = useCustomerAuthStore()
+      if (!auth.isAuthenticated && this.ownerScope.startsWith('customer:')) return
+      const isCurrentSession = auth.captureSession()
       const queue = toggleQueues.get(this) ?? { tail: Promise.resolve(), cancelled: false, waiters: new Set<() => void>() }
       toggleQueues.set(this, queue)
       const previous = queue.tail
@@ -141,6 +143,7 @@ export const useCartStore = defineStore('cart', {
     async add(product: ProductDto, quantity = 1) {
       if (this.syncing) return
       const auth = useCustomerAuthStore()
+      if (!auth.isAuthenticated && this.ownerScope.startsWith('customer:')) return
       const isCurrentSession = auth.captureSession()
       const { terms } = useShopLocale()
       this.error = ''
@@ -191,9 +194,10 @@ export const useCartStore = defineStore('cart', {
     },
     async remove(productId: number) {
       if (this.syncing) return
+      const auth = useCustomerAuthStore()
+      if (!auth.isAuthenticated && this.ownerScope.startsWith('customer:')) return
       const previousItems = [...this.items]
       this.items = this.items.filter(item => item.product.id !== productId)
-      const auth = useCustomerAuthStore()
       if (!auth.isAuthenticated) return
       const isCurrentSession = auth.captureSession()
 
@@ -217,6 +221,7 @@ export const useCartStore = defineStore('cart', {
     async update(productId: number, quantity: number) {
       if (this.syncing || !Number.isSafeInteger(quantity)) return
       const auth = useCustomerAuthStore()
+      if (!auth.isAuthenticated && this.ownerScope.startsWith('customer:')) return
       const isCurrentSession = auth.captureSession()
       const item = this.items.find(entry => entry.product.id === productId)
       if (!item || quantity === item.quantity) return
@@ -278,6 +283,8 @@ export const useCartStore = defineStore('cart', {
       }
     },
     clear() {
+      const auth = useCustomerAuthStore()
+      if (!auth.isAuthenticated && this.ownerScope.startsWith('customer:')) return
       this.items = []
       this.error = ''
     },

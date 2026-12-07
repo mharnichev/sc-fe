@@ -7,9 +7,9 @@ const props = defineProps<{ order: OrderResponse, refreshToken?: number, blocked
 const emit = defineEmits<{ changed: [], selected: [value: boolean], ready: [value: boolean], busy: [value: boolean], handoverAllowed: [value: boolean] }>()
 const api = useBackofficeApi(), auth = useAuthStore()
 const { isBarber } = useBackofficeAccess()
-const permission = computed(() => isBarber.value && props.order.channel === 'backoffice_pos' && !props.order.simulation && !!auth.user?.is_active && !!auth.accessToken && (auth.user.is_superuser || (auth.user.can_record_sales === true && auth.user.can_accept_qr_payments === true)))
+const permission = computed(() => isBarber.value && props.order.channel === 'backoffice_pos' && !props.order.simulation && !!auth.user?.is_active && auth.isAuthenticated && (auth.user.is_superuser || (auth.user.can_record_sales === true && auth.user.can_accept_qr_payments === true)))
 const resource = computed(() => String(props.order.id))
-const session = computed(() => JSON.stringify([resource.value, auth.user?.id, auth.accessToken, permission.value]))
+const session = computed(() => JSON.stringify([resource.value, auth.user?.id, auth.sessionRevision, permission.value]))
 const rejections = ['master_mono_disabled', 'master_mono_not_ready', 'master_mono_profile_conflict', 'master_mono_checkout_owned', 'master_mono_binding_required', 'master_mono_payment_conflict', 'master_mono_issuer_conflict', 'master_mono_identity_conflict', 'unsupported_zero_total', 'payment_required', 'master_mono_terminal_truth', 'terminal_order']
 const start = useOrderSalesCommand<MasterMonoCommand>('master-mono-start', resource, rejections)
 const refresh = useOrderSalesCommand<MasterMonoCommand>('master-mono-refresh', resource, rejections)

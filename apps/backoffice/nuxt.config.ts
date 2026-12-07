@@ -44,7 +44,7 @@ export default defineNuxtConfig({
     devProxy: {
       '/api/v1': {
         target: env.NUXT_DEV_API_TARGET || 'http://127.0.0.1:8000/api/v1',
-        changeOrigin: true,
+        changeOrigin: false,
       },
     },
   },

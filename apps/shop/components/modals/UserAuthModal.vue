@@ -63,9 +63,14 @@ const setOtpRequest = (payload: { phone?: string, response?: CustomerOtpRequestR
   debugCode.value = payload.response?.debug_otp_code || payload.debugCode || ''
 }
 
-const logout = () => {
-  auth.logout()
-  resetAuthFlow()
+const logout = async () => {
+  try {
+    await auth.logout()
+    resetAuthFlow()
+  }
+  catch {
+    // Keep the current customer visible when the server could not end the session.
+  }
 }
 </script>
 
@@ -89,13 +94,14 @@ const logout = () => {
         </div>
 
         <div class="grid gap-3 border-t border-neutral-950/10 pt-5">
+          <p v-if="auth.error" class="text-sm text-rose-700" role="status">{{ auth.error }}</p>
           <BaseButton to="/cabinet/favorites" variant="outline-dark" block @click="hideAuthModal">
             {{ terms.common.favorites }}
           </BaseButton>
           <BaseButton to="/checkout/purchase" variant="outline-dark" block @click="hideAuthModal">
             {{ terms.common.checkout }}
           </BaseButton>
-          <BaseButton type="button" block @click="logout">
+          <BaseButton type="button" block :disabled="auth.logoutPending" @click="logout">
             {{ terms.common.logOut }}
           </BaseButton>
         </div>

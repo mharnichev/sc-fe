@@ -1,156 +1,228 @@
-let authInitPromise: Promise<void> | null = null
-let refreshSessionPromise: Promise<boolean> | null = null
-let refreshSessionRevision = -1
+import type { AdminUser } from '~/composables/useBackofficeApi'
+import type { PendingPrincipalChange, PrincipalChangeOutcome } from '~/types/principalChange'
+import { runSessionBootstrap, runSessionRevalidation, runSessionTransition } from '@shared-utils'
+import { broadcastBackofficeSessionChange } from '~/utils/sessionSync'
+
+type SessionStatus = 'checking' | 'authenticated' | 'anonymous' | 'offline'
+
+const initPromises = new WeakMap<object, { revision: number, principalRevision: number, promise: Promise<void> }>()
+const sessionTransitionOwner = () => useNuxtApp()
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    accessToken: '',
-    refreshToken: '',
-    user: null as null | {
-      id: number
-      email: string
-      full_name?: string | null
-      role?: string | null
-      master_id?: number | null
-      is_active: boolean
-      can_manage_fiscal_settings?: boolean
-      can_fiscalize_sales?: boolean
-      can_fiscalize_returns?: boolean
-      can_accept_qr_payments?: boolean
-      can_record_sales?: boolean
-      can_post_inventory?: boolean
-      is_superuser: boolean
-      created_at: string
-      updated_at: string
-    },
+    user: null as AdminUser | null,
     initialized: false,
     sessionRevision: 0,
+    principalTransitionRevision: 0,
+    principalCheckInProgress: false,
+    pendingPrincipalChange: null as PendingPrincipalChange | null,
+    initialSessionBootstrap: true,
+    sessionStatus: 'checking' as SessionStatus,
   }),
+  getters: {
+    isAuthenticated: state => Boolean(state.user),
+  },
   actions: {
-    async login(email: string, password: string) {
-      this.clearSession()
+    login(email: string, password: string) {
+      return runSessionTransition(sessionTransitionOwner(), async () => {
+      this.clearSession(false)
       const revision = this.sessionRevision
-      const assertCurrent = () => {
-        if (revision !== this.sessionRevision) throw new Error('Backoffice session changed')
-      }
+      const isCurrentSession = () => revision === this.sessionRevision
       const api = useBackofficeApi()
+
       try {
-        const tokens = await api.login(email, password)
-        assertCurrent()
-        this.accessToken = tokens.access_token
-        this.refreshToken = tokens.refresh_token
+        await api.createSession(email, password)
+        if (!isCurrentSession()) throw new Error('Backoffice session changed')
+
         const user = await api.me()
-        assertCurrent()
+        if (!isCurrentSession()) throw new Error('Backoffice session changed')
+
         this.user = user
+        this.sessionStatus = 'authenticated'
         this.initialized = true
+        broadcastBackofficeSessionChange()
       }
       catch (error) {
-        if (revision === this.sessionRevision) this.clearSession()
+        if (isCurrentSession()) this.clearSession(false)
         throw error
       }
+      })
     },
-    async init() {
-      if (this.initialized) return
-      if (authInitPromise) return authInitPromise
+    init() {
+      return runSessionRevalidation(sessionTransitionOwner(), false, externalChange => {
+        if (this.initialized && this.sessionStatus !== 'offline' && !externalChange) return Promise.resolve()
+        return this.performRevalidation(externalChange)
+      })
+    },
+    async loadSession() {
+      const existing = initPromises.get(this)
+      if (existing?.revision === this.sessionRevision && existing.principalRevision === this.principalTransitionRevision) return existing.promise
+
       const revision = this.sessionRevision
-      const current = () => revision === this.sessionRevision
-      authInitPromise = (async () => {
+      const principalRevision = this.principalTransitionRevision
+      const initialAdminId = this.user?.id ?? null
+      const initialBootstrap = this.initialSessionBootstrap
+      let requestRevision = revision
+      const isCurrentSession = () => revision === this.sessionRevision && principalRevision === this.principalTransitionRevision
+      const promise = (async () => {
         try {
-          if (!this.accessToken && !await this.refreshSession()) {
-            if (current()) this.user = null
+          const api = useBackofficeApi()
+          const request = () => api.me()
+          const user = this.user ? await request() : await runSessionBootstrap(this, request)
+          if (!isCurrentSession()) return
+          if (initialAdminId !== null && initialAdminId !== user.id) {
+            this.finishPrincipalCheck(user.id)
             return
           }
-          if (!current()) return
-
-          const api = useBackofficeApi()
-          try {
-            const user = await api.me()
-            if (current()) this.user = user
+          if (initialAdminId === null && !initialBootstrap) {
+            this.finishPrincipalCheck(user.id)
+            return
           }
-          catch (cause: any) {
-            if (!current()) return
-            if (cause?.response?.status !== 401 && cause?.response?.status !== 403) throw cause
-            const refreshed = await this.refreshSession()
-            if (!current()) return
-            if (!refreshed) {
-              this.clearSession()
-              return
+          if (!this.user || this.user.id !== user.id) {
+            this.sessionRevision++
+            requestRevision = this.sessionRevision
+          }
+          this.user = user
+          this.sessionStatus = 'authenticated'
+          this.finishPrincipalCheck(user.id)
+        }
+        catch (cause: any) {
+          if (!isCurrentSession()) return
+          if (cause?.response?.status === 401 || cause?.response?.status === 403) {
+            if (this.user || !initialBootstrap || this.pendingPrincipalChange) this.finishPrincipalCheck(null)
+            else this.sessionStatus = 'anonymous'
+          }
+          else {
+            this.sessionStatus = 'offline'
+            if (this.user || !initialBootstrap || this.pendingPrincipalChange) {
+              this.finishPrincipalCheck(this.pendingPrincipalChange?.principalId ?? null, 'Не вдалося перевірити поточний сеанс. Перевірте з’єднання та спробуйте ще раз.')
             }
-            const user = await api.me()
-            if (current()) this.user = user
           }
         }
-        catch (cause: any) {
-          if (!current()) return
-          if (cause?.response?.status === 401 || cause?.response?.status === 403) this.clearSession()
-          else this.user = null // Require a fresh identity check after reconnecting; retain credentials for retry.
-        }
         finally {
-          if (current()) this.initialized = true
-          authInitPromise = null
+          this.initialSessionBootstrap = false
+          if (this.sessionRevision === requestRevision && principalRevision === this.principalTransitionRevision) this.initialized = true
         }
       })()
+      const trackedPromise = promise.finally(() => {
+        if (initPromises.get(this)?.promise === trackedPromise) initPromises.delete(this)
+      })
 
-      return authInitPromise
+      initPromises.set(this, { revision, principalRevision, promise: trackedPromise })
+      return trackedPromise
     },
-    async refreshSession() {
-      if (!this.refreshToken) return false
-      const revision = this.sessionRevision
-      const refreshToken = this.refreshToken
-      const current = () => revision === this.sessionRevision
-      if (refreshSessionPromise && refreshSessionRevision === revision) return refreshSessionPromise
-      refreshSessionRevision = revision
-
-      refreshSessionPromise = (async () => {
-        const config = useRuntimeConfig()
-        const apiBase = typeof config.public.apiBase === 'string' ? config.public.apiBase : ''
-        try {
-          if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Offline')
-          const tokens = await $fetch<{ access_token: string, refresh_token: string, token_type: string }>(
-            '/backoffice/auth/refresh',
-            {
-              baseURL: apiBase,
-              method: 'POST',
-              cache: 'no-store',
-              retry: 0,
-              body: { refresh_token: refreshToken },
-            },
-          )
-          if (!current()) return false
-          this.accessToken = tokens.access_token
-          this.refreshToken = tokens.refresh_token
-          return true
-        }
-        catch (cause: any) {
-          if (!current()) return false
-          if (cause?.response?.status !== 401 && cause?.response?.status !== 403) throw cause
-          if (current()) this.clearSession()
-          return false
-        }
-        finally {
-          if (refreshSessionRevision === revision) refreshSessionPromise = null
-        }
-      })()
-
-      return refreshSessionPromise
+    beginSessionRevalidation() {
+      this.beginPrincipalCheck(true, true)
     },
-    clearSession() {
-      this.sessionRevision++
-      this.accessToken = ''
-      this.refreshToken = ''
-      this.user = null
-      this.initialized = true
-    },
-    logout() {
-      this.clearSession()
-      if (import.meta.client) {
-        const selectedTheme = localStorage.getItem('soulcuts-backoffice-theme')
-        localStorage.removeItem('backoffice-auth')
-        if (selectedTheme === 'light' || selectedTheme === 'dark') {
-          localStorage.setItem('soulcuts-backoffice-theme', selectedTheme)
+    beginPrincipalCheck(requireConfirmation = false, force = false) {
+      if (!this.principalCheckInProgress || force) {
+        this.principalTransitionRevision++
+        this.principalCheckInProgress = true
+      }
+      if (requireConfirmation || this.pendingPrincipalChange) {
+        this.pendingPrincipalChange = {
+          status: 'checking',
+          principalId: this.pendingPrincipalChange?.principalId ?? null,
+          error: '',
         }
       }
-      return navigateTo('/login')
+    },
+    finishPrincipalCheck(principalId: number | null, error = '') {
+      const currentId = this.user?.id ?? null
+      this.principalCheckInProgress = false
+      if (principalId === currentId && !error) {
+        this.pendingPrincipalChange = null
+        return
+      }
+      this.pendingPrincipalChange = {
+        status: error ? 'error' : 'changed',
+        principalId,
+        error,
+      }
+    },
+    revalidateSession() {
+      return runSessionRevalidation(sessionTransitionOwner(), false, externalChange => this.performRevalidation(externalChange))
+    },
+    revalidateFromAnotherTab() {
+      return runSessionRevalidation(sessionTransitionOwner(), true, externalChange => this.performRevalidation(externalChange))
+    },
+    handlePrincipalContextChanged() {
+      return runSessionRevalidation(sessionTransitionOwner(), false, () => {
+        this.beginPrincipalCheck(true, true)
+        return this.loadSession()
+      })
+    },
+    async performRevalidation(externalChange: boolean) {
+      if (externalChange || this.user || this.initialized) this.beginPrincipalCheck(externalChange, externalChange)
+      await this.loadSession()
+    },
+    async acceptPendingPrincipalChange(): Promise<PrincipalChangeOutcome> {
+      const pending = this.pendingPrincipalChange
+      if (!pending || pending.status !== 'changed') return 'retry'
+
+      this.principalTransitionRevision++
+      this.principalCheckInProgress = true
+      this.pendingPrincipalChange = { ...pending, status: 'checking', error: '' }
+      try {
+        const principal = await runSessionTransition(sessionTransitionOwner(), async () => {
+          try {
+            return await useBackofficeApi().me()
+          }
+          catch (cause: any) {
+            if (cause?.response?.status === 401 || cause?.response?.status === 403) return null
+            throw cause
+          }
+        })
+        const principalId = principal?.id ?? null
+        if (principalId !== pending.principalId) {
+          this.finishPrincipalCheck(principalId, 'Сеанс змінився ще раз. Перевірте його перед переходом.')
+          return 'retry'
+        }
+        if (principalId === (this.user?.id ?? null)) {
+          this.sessionStatus = principal ? 'authenticated' : 'anonymous'
+          this.principalCheckInProgress = false
+          this.pendingPrincipalChange = null
+          return 'unchanged'
+        }
+        this.finishPrincipalCheck(principalId)
+        return 'changed'
+      }
+      catch {
+        this.finishPrincipalCheck(pending.principalId, 'Не вдалося перевірити поточний сеанс. Перевірте з’єднання та спробуйте ще раз.')
+        return 'retry'
+      }
+    },
+    clearSession(notifyTabs = true) {
+      this.sessionRevision++
+      this.principalTransitionRevision++
+      this.principalCheckInProgress = false
+      this.pendingPrincipalChange = null
+      this.initialSessionBootstrap = false
+      this.user = null
+      this.initialized = true
+      this.sessionStatus = 'anonymous'
+      if (notifyTabs) broadcastBackofficeSessionChange()
+    },
+    logout() {
+      return runSessionTransition(sessionTransitionOwner(), async () => {
+      const revision = this.sessionRevision
+      try {
+        await useBackofficeApi().deleteSession()
+      }
+      catch (cause: any) {
+        if (revision !== this.sessionRevision) return
+        if (cause?.response?.status === 401) {
+          this.clearSession()
+          return 'login' as const
+        }
+        this.sessionStatus = 'offline'
+        throw cause
+      }
+
+      if (revision !== this.sessionRevision) return
+      this.clearSession()
+      return 'login' as const
+      }).then(result => result === 'login' ? navigateTo('/login') : result)
     },
   },
 })

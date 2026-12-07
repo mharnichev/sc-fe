@@ -45,6 +45,12 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    devProxy: {
+      '/api/v1': {
+        target: process.env.NUXT_DEV_API_TARGET || 'http://127.0.0.1:8000/api/v1',
+        changeOrigin: false,
+      },
+    },
     publicAssets: [
       {
         dir: sharedBrandLogosPath,
@@ -54,6 +60,7 @@ export default defineNuxtConfig({
     ],
   },
   routeRules: {
+    '/cabinet/**': { headers: { 'Cache-Control': 'no-store' } },
     '/payment/**': { headers: { 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } },
     '/checkout/recover': { headers: { 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } },
     '/mock-fiscal-documents/**': { headers: { 'Referrer-Policy': 'no-referrer' } },

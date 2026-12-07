@@ -60,9 +60,9 @@ export function safeRequestBody(path: string, method: string, body: unknown): un
   const field = (key: string, rule: InputRule, required = false) => {
     if ((data[key] !== undefined && data[key] !== null) || required) data[key] = checkedInput(data[key], rule, required)
   }
-  if (method === 'POST' && /\/customers\/(?:auth\/(?:request-otp|verify-otp)|me\/phone-change\/(?:request-otp|confirm))$/.test(path)) {
+  if (method === 'POST' && /\/customers\/(?:auth\/(?:request-otp|verify-otp|verify-session)|me\/phone-change\/(?:request-otp|confirm))$/.test(path)) {
     field('phone', 'phone', true)
-    if (/verify-otp|confirm$/.test(path)) field('otp_code', 'otp', true)
+    if (/verify-otp|verify-session|confirm$/.test(path)) field('otp_code', 'otp', true)
   }
   if (path === '/public/customers/me' && method === 'PATCH') {
     field('name', 'name'); field('surname', 'name'); field('email', 'email'); field('notes', 'note')
@@ -89,7 +89,7 @@ export function requestCooldown(path: string, method: string): number {
   if (method === 'POST' && /\/customers\/(?:auth|me\/phone-change)\/request-otp$/.test(path)) return 30000
   if (method === 'POST' && path === '/public/feedback/email') return 30000
   if (method === 'POST' && /^\/public\/products\/\d+\/reviews$/.test(path)) return 15000
-  if ((method === 'POST' && /verify-otp$|\/phone-change\/confirm$/.test(path)) || (method === 'PATCH' && path === '/public/customers/me')) return 1000
+  if ((method === 'POST' && /verify-(?:otp|session)$|\/phone-change\/confirm$/.test(path)) || (method === 'PATCH' && path === '/public/customers/me')) return 1000
   return 0
 }
 

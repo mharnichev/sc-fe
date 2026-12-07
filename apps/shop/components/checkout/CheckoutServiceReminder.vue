@@ -89,7 +89,7 @@ const scheduleCheckpoint = () => {
 watch(() => props.active, active => { if (!active) resetTimer() }, { flush: 'sync' })
 watch(() => props.checkpointRevision, () => { if (props.checkpointRevision > 0) scheduleCheckpoint() })
 watch(() => [props.email, locale.value, cartFingerprint(cart.items)], invalidate)
-watch(() => [auth.sessionRevision, auth.accessToken, auth.customer?.id, auth.tokenType], () => {
+watch(() => [auth.sessionRevision, auth.customer?.id, auth.sessionStatus], () => {
   resetTimer()
   enabled.value = false
   dryRun.value = false

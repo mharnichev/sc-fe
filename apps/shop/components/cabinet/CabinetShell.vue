@@ -34,8 +34,13 @@ const activeNavPath = computed(() => navItems.value
   .sort((a, b) => b.to.length - a.to.length)[0]?.to)
 
 const logout = async () => {
-  auth.logout()
-  await navigateTo('/')
+  try {
+    await auth.logout()
+    await navigateTo('/')
+  }
+  catch {
+    // Keep the account open while the server session remains active.
+  }
 }
 </script>
 
@@ -66,7 +71,7 @@ const logout = async () => {
           <BaseIcon :name="item.icon" size="xxs" />
           <span><BaseHoverUnderlineText>{{ item.label }}</BaseHoverUnderlineText></span>
         </NuxtLink>
-        <button class="cabinet-shell__nav-link" type="button" @click="logout">
+        <button class="cabinet-shell__nav-link" type="button" :disabled="auth.logoutPending" @click="logout">
           <BaseIcon name="log-out-outline" size="xxs" />
           <span><BaseHoverUnderlineText>{{ terms.common.logOut }}</BaseHoverUnderlineText></span>
         </button>
@@ -74,8 +79,13 @@ const logout = async () => {
     </aside>
 
     <div class="cabinet-shell__content">
+      <p v-if="auth.error" class="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700" role="status">{{ auth.error }}</p>
       <div v-if="isHydrated && auth.isAuthenticated" class="cabinet-shell__panel">
         <slot />
+      </div>
+      <div v-else-if="auth.sessionStatus === 'offline'" class="cabinet-shell__panel cabinet-shell__auth" role="status">
+        <h1>{{ terms.auth.account }}</h1>
+        <p>Не вдалося перевірити сесію. Підключіться до інтернету й оновіть сторінку.</p>
       </div>
       <div v-else class="cabinet-shell__panel cabinet-shell__auth">
         <h1>{{ terms.auth.account }}</h1>

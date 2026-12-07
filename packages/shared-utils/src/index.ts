@@ -1,3 +1,14 @@
+export {
+  COOKIE_SESSION_TRANSITION_LOCK,
+  runSessionRevalidation,
+  runSessionBootstrap,
+  runSessionTransition,
+  SessionTransitionLockUnavailableError,
+  SessionTransitionLockTimeoutError,
+  SessionPrincipalContextChangedError,
+  type SessionCheck,
+} from './sessionTransitionGate'
+
 export const formatPrice = (value: string | number, currency = 'UAH') =>
   new Intl.NumberFormat('UAH', { style: 'currency', currency }).format(Number(value))
 

@@ -18,7 +18,7 @@ const deferred = () => {
 }
 const product = id => ({ id, name: `Product ${id}`, slug: `product-${id}`, price: '100', images: [], is_available_for_purchase: true })
 const customer = id => ({ id, name: `Customer ${id}`, phone: '+380990000001' })
-const session = id => ({ access_token: `fixture-${id}`, token_type: 'Bearer', customer: customer(id) })
+const session = id => ({ customer: customer(id), is_new_customer: false, attempts_left_today: 4 })
 const obsolete = error => error.name === 'ObsoleteCustomerSessionError' && error.statusCode === 401
 
 const setup = async (t, overrides = {}, storage = new Map()) => {
@@ -26,6 +26,10 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   pinia.setActivePinia(instance)
   t.after(() => pinia.disposePinia(instance))
   const calls = [], toasts = []
+  const broadcasts = []
+  const states = new Map()
+  const storeDefinitions = new Map()
+  const nuxtApp = {}
   let auth, cart, favorites, ready
   const domain = {
     getProduct: async () => product(1),
@@ -36,32 +40,184 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
     deleteServerCartItem: async () => {}, deleteWishlistItem: async () => {},
     ...overrides.domain,
   }
+  Object.defineProperty(globalThis, 'navigator', {
+    value: overrides.navigator || { locks: { request: async (_name, _options, callback) => callback() } },
+    configurable: true,
+  })
   Object.assign(globalThis, {
+    broadcastCustomerSessionChange: () => broadcasts.push(auth?.customer?.id ?? null),
     reportCommerceError: () => {},
-    defineStore: pinia.defineStore,
-    useState: (_key, init) => ({ value: init() }),
+    defineStore: (id, definition) => {
+      storeDefinitions.set(id, definition)
+      return pinia.defineStore(id, definition)
+    },
+    useNuxtApp: () => nuxtApp,
+    useState: (key, init) => {
+      if (!states.has(key)) states.set(key, { value: init() })
+      return states.get(key)
+    },
     useCustomerAuthStore: () => auth, useCartStore: () => cart, useFavoritesStore: () => favorites,
-    useApi: () => overrides.api || (async () => customer(auth.customer.id)),
+    useApi: () => overrides.api || (async path => {
+      if (path === '/public/customers/me' && !auth.customer) throw { statusCode: 401 }
+      return customer(auth.customer?.id ?? 1)
+    }),
     useCatalogDomain: () => domain,
     useShopLocale: () => ({ terms: { value: { basket: { unavailable: 'unavailable', updateFailed: 'failed', quantityLimit: 'limit' } } } }),
     useToastStore: () => ({ show: (...args) => toasts.push(args) }),
     isProductUnavailable: item => item.is_available_for_purchase === false || item.is_effectively_visible === false,
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
-    defineNuxtPlugin: fn => fn, onNuxtReady: fn => { ready = fn },
+    defineNuxtPlugin: fn => fn,
   })
-  const authModule = await importSource((await readFile(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8')).replace(/^import .*commerceTelemetry.*\n/m, ''))
+  Object.assign(globalThis, await importSource(await readFile(new URL('../../../packages/shared-utils/src/sessionTransitionGate.ts', import.meta.url), 'utf8')))
+  const authModule = await importSource((await readFile(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8'))
+    .replace(/^import .*commerceTelemetry.*\n/m, '')
+    .replace(/^import .*customerSessionSync.*\n/m, '')
+    .replace(/^import .*shared-utils.*\n/m, ''))
   const cartModule = await importSource((await readFile(new URL('../stores/cart.ts', import.meta.url), 'utf8')).replace(/^import .*(product-visibility|commerceTelemetry).*\n/gm, ''))
   const favoritesModule = await importSource((await readFile(new URL('../stores/favorites.ts', import.meta.url), 'utf8')).replace(/^import .*product-visibility.*\n/m, ''))
   auth = authModule.useCustomerAuthStore(instance)
   cart = cartModule.useCartStore(instance)
   favorites = favoritesModule.useFavoritesStore(instance)
-  return { auth, cart, favorites, domain, calls, toasts, storage, startPersistence: async () => {
+  return { auth, cart, favorites, domain, calls, toasts, broadcasts, storage, states, nuxtApp, authDefinition: storeDefinitions.get('customer-auth'), startPersistence: async () => {
     Object.assign(globalThis, await importSource(await readFile(new URL('../utils/product-presentation-refresh.ts', import.meta.url), 'utf8')))
     const plugin = await importSource((await readFile(new URL('../plugins/persist.client.ts', import.meta.url), 'utf8')).replace(/^import .*\n/gm, ''))
-    plugin.default()
+    plugin.default({ hook: (name, callback) => { assert.equal(name, 'app:mounted'); ready = callback } })
     ready()
+    await new Promise(resolve => setImmediate(resolve))
   } }
 }
+
+test('guest snapshots survive a 401 and checkout waits for the session check', async t => {
+  const checkSession = deferred()
+  const checkStarted = deferred()
+  const savedProduct = product(11)
+  const storage = new Map([
+    ['shop-cart', JSON.stringify({ ownerScope: 'guest', items: [{ product: savedProduct, quantity: 2 }] })],
+    ['shop-favorites', JSON.stringify({ ownerScope: 'guest', items: [11], products: [savedProduct] })],
+  ])
+  const { auth, cart, favorites, states, startPersistence } = await setup(t, {
+    api: () => { checkStarted.resolve(); return checkSession.promise },
+  }, storage)
+  const startup = startPersistence()
+  await checkStarted.promise
+  assert.equal(states.get('shop-persistence-ready').value, false)
+  assert.equal(cart.count, 2)
+  assert.deepEqual(favorites.items, [11])
+
+  checkSession.reject({ statusCode: 401 })
+  await startup
+  assert.equal(states.get('shop-persistence-ready').value, true)
+  assert.equal(auth.sessionStatus, 'anonymous')
+  assert.equal(auth.sessionRevision, 0)
+  assert.equal(cart.count, 2)
+  assert.deepEqual(favorites.items, [11])
+  assert.equal(JSON.parse(storage.get('shop-cart')).items[0].product.id, 11)
+  assert.deepEqual(JSON.parse(storage.get('shop-favorites')).items, [11])
+})
+
+test('cross-tab account changes keep shopper A mounted and track the latest principal without accepting it', async t => {
+  const first = deferred(), second = deferred(), third = deferred()
+  let checks = 0
+  const { auth, cart, favorites } = await setup(t, {
+    api: path => {
+      assert.equal(path, '/public/customers/me')
+      return ++checks === 1 ? first.promise : checks === 2 ? second.promise : third.promise
+    },
+  })
+  auth.setSession(session(1))
+  const sessionRevision = auth.sessionRevision
+  cart.ownerScope = favorites.ownerScope = 'customer:1'
+  cart.setItems([{ product: product(11), quantity: 3 }])
+  favorites.items = [11]
+
+  const staleCheck = auth.revalidateFromAnotherTab()
+  assert.equal(auth.isAuthenticated, true)
+  assert.equal(auth.customer.id, 1)
+  assert.equal(auth.pendingPrincipalChange.status, 'checking')
+  assert.equal(auth.sessionRevision, sessionRevision)
+  assert.equal(cart.count, 3)
+  assert.deepEqual(favorites.items, [11])
+  const latestCheck = auth.revalidateFromAnotherTab()
+  assert.equal(checks, 2)
+
+  first.resolve(customer(1))
+  await assert.rejects(staleCheck, obsolete)
+  second.resolve(customer(2))
+  await latestCheck
+
+  assert.equal(auth.customer.id, 1)
+  assert.equal(auth.pendingPrincipalChange.status, 'changed')
+  assert.equal(auth.pendingPrincipalChange.principalId, 2)
+  assert.equal(auth.sessionRevision, sessionRevision)
+  assert.equal(cart.ownerScope, 'customer:1')
+  assert.equal(cart.count, 3)
+  assert.deepEqual(favorites.items, [11])
+
+  const newestCheck = auth.revalidateFromAnotherTab()
+  assert.equal(checks, 3)
+  third.resolve(customer(3))
+  await newestCheck
+  assert.equal(auth.customer.id, 1)
+  assert.equal(auth.pendingPrincipalChange.principalId, 3)
+  assert.equal(cart.ownerScope, 'customer:1')
+  assert.equal(cart.count, 3)
+})
+
+test('an expired cross-tab session keeps the old page blocked until the user accepts the guest session', async t => {
+  const { auth, cart } = await setup(t, {
+    api: async path => {
+      assert.equal(path, '/public/customers/me')
+      throw { statusCode: 401 }
+    },
+  })
+  auth.setSession(session(1))
+  cart.ownerScope = 'customer:1'
+  cart.setItems([{ product: product(11), quantity: 3 }])
+
+  const sessionRevision = auth.sessionRevision
+  await assert.rejects(auth.revalidateFromAnotherTab(), error => error.statusCode === 401)
+  assert.equal(auth.isAuthenticated, true)
+  assert.equal(auth.customer.id, 1)
+  assert.equal(auth.pendingPrincipalChange.status, 'changed')
+  assert.equal(auth.pendingPrincipalChange.principalId, null)
+  assert.equal(auth.sessionRevision, sessionRevision)
+  assert.equal(cart.count, 3)
+  assert.equal(await auth.acceptPendingPrincipalChange(), 'changed')
+  assert.equal(auth.customer.id, 1)
+  assert.equal(auth.pendingPrincipalChange.principalId, null)
+  assert.equal(cart.count, 3)
+})
+
+test('cabinet route guard rechecks an existing customer before allowing protected content', async t => {
+  const { auth } = await setup(t)
+  auth.setSession(session(1))
+  let revalidations = 0
+  auth.revalidateSession = async () => {
+    revalidations++
+    auth.beginSessionRevalidation()
+    auth.sessionStatus = 'anonymous'
+  }
+  const opened = []
+  const source = (await readFile(new URL('../middleware/cabinet-auth.global.ts', import.meta.url), 'utf8'))
+    .replace('import.meta.server', 'false')
+    .replace('export default ', 'return ')
+  const run = new Function('defineNuxtRouteMiddleware', 'useNuxtApp', 'useCustomerAuthStore', 'useModalStore', 'navigateTo', 'abortNavigation', source)(
+    callback => callback,
+    () => ({ isHydrating: false }),
+    () => auth,
+    () => ({ openModal: (...args) => opened.push(args) }),
+    path => path,
+    () => 'aborted',
+  )
+
+  assert.equal(await run({ path: '/cabinet/orders', fullPath: '/cabinet/orders' }), 'aborted')
+  assert.equal(revalidations, 1)
+  assert.equal(auth.isAuthenticated, true)
+  assert.equal(auth.pendingPrincipalChange.status, 'checking')
+  assert.deepEqual(opened, [])
+  assert.equal(await run({ path: '/products', fullPath: '/products' }), 'aborted')
+  assert.equal(revalidations, 1)
+})
 
 for (const transition of ['logout', 'switch']) {
   test(`${transition} removes previous account cart and favorites`, async t => {
@@ -70,7 +226,7 @@ for (const transition of ['logout', 'switch']) {
     cart.ownerScope = favorites.ownerScope = 'customer:1'
     cart.setItems([{ product: product(11), quantity: 2 }])
     favorites.items = [11]; favorites.products = [product(11)]
-    if (transition === 'logout') auth.logout()
+    if (transition === 'logout') auth.clearSession()
     else auth.setSession(session(2))
     assert.equal(cart.count, 0)
     assert.equal(favorites.count, 0)
@@ -92,6 +248,31 @@ test('successful login merges genuine guest cart once, then uses the authoritati
   assert.deepEqual(calls, [['cart', 2, 11, 2]])
 })
 
+test('customer login notifies other tabs as soon as the cookie-backed identity is established', async t => {
+  const pendingMerge = deferred(), mergeStarted = deferred()
+  const { auth, cart, broadcasts } = await setup(t, {
+    api: async () => session(2),
+    domain: {
+      addServerCartItem: async (id, quantity) => {
+        mergeStarted.resolve()
+        await pendingMerge.promise
+        return { product: product(id), quantity }
+      },
+      mergeServerCart: async () => {
+        mergeStarted.resolve()
+        await pendingMerge.promise
+      },
+    },
+  })
+  cart.setItems([{ product: product(11), quantity: 2 }])
+
+  const login = auth.verifyOtp('+380990000001', '123456')
+  await mergeStarted.promise
+  assert.deepEqual(broadcasts, [2])
+  pendingMerge.resolve()
+  await login
+})
+
 for (const storeName of ['cart', 'favorites']) {
   for (const outcome of ['success', 'failure']) {
     test(`late ${storeName} sync ${outcome} cannot repopulate or alter a new account`, async t => {
@@ -100,7 +281,7 @@ for (const storeName of ['cart', 'favorites']) {
       const state = await setup(t, { domain: { [apiName]: () => pending.promise } })
       state.auth.setSession(session(1))
       const operation = state[storeName].syncFromServer()
-      state.auth.logout(); state.auth.setSession(session(2))
+      state.auth.clearSession(); state.auth.setSession(session(2))
       if (outcome === 'success') pending.resolve([{ product: product(11), product_id: 11, quantity: 2 }])
       else pending.reject(new Error('old account offline'))
       await operation
@@ -114,16 +295,16 @@ for (const storeName of ['cart', 'favorites']) {
 for (const action of ['fetchMe', 'updateProfile', 'verifyOtp']) {
   for (const outcome of ['success', 'failure']) {
     test(`late ${action} ${outcome} cannot replace or log out a newer session`, async t => {
-      const pending = deferred()
-      const { auth, calls } = await setup(t, { api: () => pending.promise })
+      const pending = deferred(), started = deferred()
+      const { auth, calls } = await setup(t, { api: () => { started.resolve(); return pending.promise } })
       auth.setSession(session(1))
       const operation = action === 'fetchMe' ? auth.fetchMe() : action === 'updateProfile' ? auth.updateProfile({ name: 'Changed' }) : auth.verifyOtp('+380990000001', '123456')
-      auth.logout(); auth.setSession(session(2))
+      await started.promise
+      auth.clearSession(); auth.setSession(session(2))
       const rejected = assert.rejects(operation, outcome === 'success' || action !== 'verifyOtp' ? obsolete : /old account offline/)
       if (outcome === 'success') pending.resolve(action === 'verifyOtp' ? session(1) : customer(1))
       else pending.reject(new Error('old account offline'))
       await rejected
-      assert.equal(auth.accessToken, 'fixture-2')
       assert.equal(auth.customer.id, 2)
       assert.equal(auth.error, '')
       assert.equal(calls.length, 0)
@@ -151,7 +332,7 @@ for (const storeName of ['cart', 'favorites']) {
     const operation = storeName === 'cart' ? state.cart.add(product(11)) : state.favorites.add(11, product(11))
     // Cart add first awaits its availability recheck.
     await new Promise(resolve => setImmediate(resolve))
-    state.auth.logout(); state.auth.setSession(session(2))
+    state.auth.clearSession(); state.auth.setSession(session(2))
     pending.resolve({ product: product(11), product_id: 11, quantity: 1 }); await operation
     assert.equal(state[storeName].items.length, 0)
     assert.deepEqual(state.toasts, [])
@@ -204,19 +385,27 @@ for (const legacy of [false, true]) {
     test(`${legacy ? 'legacy' : 'owned'} persistence cannot restore A cart after early ${transition}, including the next reload`, async t => {
       const owner = legacy ? {} : { ownerScope: 'customer:1' }
       const storage = new Map([
-        ['shop-customer-auth', JSON.stringify({ accessToken: 'fixture-1', tokenType: 'Bearer', customer: customer(1) })],
+        ['shop-customer-auth', JSON.stringify({ accessToken: 'legacy-secret', customer: customer(1) })],
         ['shop-cart', JSON.stringify({ ...owner, items: [{ product: product(11), quantity: 2 }] })],
         ['shop-favorites', JSON.stringify({ ...owner, items: [11], products: [product(11)] })],
       ])
       const first = await setup(t, {}, storage)
-      first.auth.hydrate(JSON.parse(storage.get('shop-customer-auth')))
-      if (transition === 'logout') first.auth.logout()
+      first.auth.setSession(session(1))
+      first.cart.ownerScope = 'customer:1'
+      first.favorites.ownerScope = 'customer:1'
+      if (transition === 'logout') first.auth.clearSession()
       else first.auth.setSession(session(2))
       await first.startPersistence()
+      assert.equal(storage.has('shop-customer-auth'), false)
       assert.equal(first.cart.count, 0)
       assert.equal(first.favorites.count, 0)
       assert.equal(JSON.parse(storage.get('shop-cart')).items.length, 0)
-      const second = await setup(t, {}, storage)
+      const second = await setup(t, transition === 'switch' ? {
+        api: async path => {
+          if (path === '/public/customers/me') return customer(2)
+          throw { statusCode: 401 }
+        },
+      } : {}, storage)
       await second.startPersistence()
       assert.equal(second.cart.count, 0)
       assert.equal(second.favorites.count, 0)

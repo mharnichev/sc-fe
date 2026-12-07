@@ -20,8 +20,8 @@ const loadCheckout = (uncertain = false) => {
   const context = vm.createContext({
     ...reminder,
     ...commerceTelemetry,
-    ref: value => ({ value }), computed: fn => ({ get value() { return fn() } }), watch() {},
-    onNuxtReady: fn => fn(), onBeforeUnmount() {},
+    ref: value => ({ value }), computed: fn => ({ get value() { return fn() } }), useState: () => ({ value: true }),
+    watch(source, callback, options) { if (options?.immediate) callback(source.value) }, onBeforeUnmount() {},
     sessionStorage: { getItem: key => stored.get(key) || null, setItem: (key, value) => stored.set(key, value), removeItem: key => stored.delete(key) },
     crypto: { randomUUID: () => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' },
     safeRequestBody,
@@ -29,7 +29,7 @@ const loadCheckout = (uncertain = false) => {
     readCheckoutConfirmation: () => null, saveCheckoutConfirmation() {},
     customerScope: { value: 'guest' }, autoPayOrderId: { value: null }, checkoutTotal: { value: '180.00' },
     promo: { quote: { value: { applied_code: 'SAVE10' } }, clearSaved() {} },
-    auth: { isAuthenticated: false, captureSession: () => () => true }, cart, state, form: { email: '', firstName: 'Fixture', lastName: 'Buyer', phoneNumber: '+380501234567', shippingStreet: '' },
+    auth: { isAuthenticated: false, sessionStatus: 'anonymous', captureSession: () => () => true }, cart, state, form: { email: '', firstName: 'Fixture', lastName: 'Buyer', phoneNumber: '+380501234567', shippingStreet: '' },
     selectedCity: { value: null }, selectedBranch: { value: null }, selectedStreet: { value: null },
     unavailableItems: { value: [] }, canSubmit: { value: true }, unavailableMessage: { value: 'unavailable' }, terms: { value: { checkout: { failed: 'failed' } } },
     domain: { async createOrder(body, key) {

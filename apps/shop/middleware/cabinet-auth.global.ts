@@ -1,51 +1,22 @@
-import type { ShopCustomerDto } from '@shared-types'
-
-interface CustomerAuthSnapshot {
-  accessToken?: string
-  tokenType?: string
-  customer?: ShopCustomerDto | null
-}
-
-const readCustomerAuthSnapshot = (): CustomerAuthSnapshot | null => {
-  const key = 'shop-customer-auth'
-  const stored = localStorage.getItem(key)
-  if (!stored) return null
-
-  try {
-    return JSON.parse(stored) as CustomerAuthSnapshot
-  }
-  catch {
-    localStorage.removeItem(key)
-    return null
-  }
-}
-
 export default defineNuxtRouteMiddleware(async (to) => {
-  if (!to.path.startsWith('/cabinet') || import.meta.server) return
+  if (import.meta.server) return
+
+  const auth = useCustomerAuthStore()
+  if (auth.pendingPrincipalChange) return abortNavigation()
+  if (!to.path.startsWith('/cabinet')) return
 
   const nuxtApp = useNuxtApp()
   const guardRoute = async () => {
-    const auth = useCustomerAuthStore()
-    let restoredFromStorage = false
-
-    if (!auth.accessToken) {
-      const snapshot = readCustomerAuthSnapshot()
-      if (snapshot) {
-        auth.hydrate(snapshot)
-        restoredFromStorage = true
-      }
+    try {
+      await auth.revalidateSession()
+    }
+    catch {
+      // Protected routes remain unavailable until the cookie session can be verified.
     }
 
-    if (restoredFromStorage && auth.accessToken) {
-      try {
-        await auth.fetchMe()
-      }
-      catch {
-        // fetchMe clears an expired or invalid persisted session.
-      }
-    }
-
+    if (auth.pendingPrincipalChange) return abortNavigation()
     if (auth.isAuthenticated) return
+    if (auth.sessionStatus === 'offline') return navigateTo('/')
 
     useModalStore().openModal('UserAuthModal', { redirectTo: to.fullPath })
     return navigateTo('/')

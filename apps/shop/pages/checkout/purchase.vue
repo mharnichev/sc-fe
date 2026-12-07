@@ -239,8 +239,9 @@ watch(() => auth.customer, customer => {
 interface PendingCheckout { key: string, body: CheckoutOrderRequest, scope: string, reminderKey?: string, expectedTotal?: number }
 const pendingIntent = ref<PendingCheckout | null>(null)
 const intentStorageKey = 'shop-checkout-intent-v1'
+const persistenceReady = useState<boolean>('shop-persistence-ready', () => false)
+const sessionReady = computed(() => persistenceReady.value && (auth.isAuthenticated || auth.sessionStatus === 'anonymous'))
 const retryAvailable = computed(() => sessionReady.value && pendingIntent.value?.scope === customerScope.value)
-const sessionReady = ref(false)
 const otherScopePending = ref(false)
 const cartMayClear = ref(false)
 const cartPreserved = ref(false)
@@ -268,7 +269,11 @@ const restoreConfirmation = () => {
   const id = typeof route.query.confirmation === 'string' ? Number(route.query.confirmation) : NaN
   try { state.order = readCheckoutConfirmation(sessionStorage, customerScope.value, id) } catch { state.order = null }
 }
-onNuxtReady(() => { sessionReady.value = true; restoreIntent(); if (!pendingIntent.value && !otherScopePending.value) restoreConfirmation() })
+watch(sessionReady, ready => {
+  if (!ready) return
+  restoreIntent()
+  if (!pendingIntent.value && !otherScopePending.value) restoreConfirmation()
+}, { immediate: true })
 watch([customerScope, () => auth.sessionRevision], ([_scope], [previousScope]) => {
   state.order = null
   autoPayOrderId.value = null
@@ -436,6 +441,10 @@ useSeo(
   </section>
 
   <section v-else class="checkout-page">
+    <div v-if="auth.sessionStatus === 'offline' && !sessionReady" class="checkout-card" role="status">
+      <p>{{ locale === 'uk' ? 'Не вдалося перевірити сесію. Спробуйте ще раз, щоб продовжити оформлення.' : 'We couldn’t verify your session. Try again to continue checkout.' }}</p>
+      <BaseButton :disabled="auth.loading" @click="auth.fetchMe().catch(() => {})">{{ deliveryText.retry }}</BaseButton>
+    </div>
     <p v-if="otherScopePending" class="checkout-card" role="status">{{ runtimeText.otherSession }}</p>
     <section v-if="retryAvailable" class="checkout-card" role="status">
       <p>{{ runtimeText.retryNotice }}</p>

@@ -25,7 +25,11 @@ async function setup(send, storage=new Map(), user={id:1,is_active:true,is_super
  const tab = testTabs.get(storage) || new Map()
  testTabs.set(storage,tab)
  Object.assign(globalThis,{sessionStorage:{getItem:k=>tab.get(k)??null,setItem:(k,v)=>tab.set(k,v)}})
- const auth=vue.reactive({user,accessToken:'token-A'}), calls=[]
+ const auth=vue.reactive({
+  user,
+  sessionRevision: 1,
+  get isAuthenticated() { return Boolean(this.user) },
+ }), calls=[]
  const api=async (path,options={})=>{calls.push({path,...options});return send(path,options)}
  Object.assign(globalThis,vue,monoUtils,orderSalesUtils,{useApi:()=>api,useAuthStore:()=>auth,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},window:{addEventListener(){},removeEventListener(){}},setTimeout:()=>1,clearTimeout:()=>{}})
  const js=compile(source.replace(/^import .*\n/gm,'').replace(/import\.meta\.client/g,'true'))
@@ -81,10 +85,10 @@ test('a duplicated view with a persisted intent resumes it instead of selecting 
  const f=await setup((path,options)=>base(path)||state({intent_id:options.body?.intent_id}));await start(f.sale);const identity=f.sale.saved.value.body.intent_id;f.stop()
  const g=await setup(path=>base(path)||state({intent_id:identity}),f.storage);await start(g.sale,9);assert.equal(g.calls.filter(c=>c.method==='POST').length,0);assert.equal(g.sale.saved.value.body.intent_id,identity);g.stop()
 })
-for(const change of ['token','inactive','rights'])test(`late checkout is fenced on ${change}`,async()=>{
+for(const change of ['session','inactive','rights'])test(`late checkout is fenced on ${change}`,async()=>{
  let finish;const response=new Promise(resolve=>{finish=resolve})
  const f=await setup(path=>base(path)||response);const pending=start(f.sale)
- if(change==='token')f.auth.accessToken='token-B'
+ if(change==='session')f.auth.sessionRevision++
  else if(change==='inactive')f.auth.user.is_active=false
  else {f.auth.user.is_superuser=false;f.auth.user.can_record_sales=false;f.auth.user.can_accept_qr_payments=false}
  await vue.nextTick();finish(state());await pending;assert.equal(f.sale.checkout.value,null);f.stop()
@@ -203,7 +207,7 @@ test('latest retail GET wins over an older response and late search cannot cross
  resolveNew({items:[{...offer,name:'new'}],total:1,page:1,page_size:20});await latest
  resolveOld({items:[{...offer,name:'old'}],total:1,page:1,page_size:20});await old
  assert.equal(f.sale.offers.value.items[0].name,'new')
- resolveOld=null;const late=f.sale.search('old actor');f.auth.accessToken='token-B';await f.sale.init()
+ resolveOld=null;const late=f.sale.search('old actor');f.auth.user={id:2,is_active:true,is_superuser:true};f.auth.sessionRevision++;await f.sale.init()
  resolveOld({items:[offer],total:1,page:1,page_size:20});await late
  assert.equal(f.sale.offers.value.items.length,0);f.stop()
 })

@@ -369,7 +369,7 @@ const recordPayment = async () => {
   if (generation === orderContext && !paymentCommand.intent.value && paymentCommand.error.value) await reloadSales()
 }
 const canUseHandover = computed(() => !!order.value && String(order.value.id) === orderId.value && (isBarber.value
-  ? isPosSale.value && !order.value.simulation && (masterMonoHandoverAllowed.value || !!handoverCommand.intent.value) && !!auth.user?.is_active && !!auth.accessToken && auth.user.can_record_sales === true && auth.user.can_accept_qr_payments === true
+  ? isPosSale.value && !order.value.simulation && (masterMonoHandoverAllowed.value || !!handoverCommand.intent.value) && !!auth.user?.is_active && auth.isAuthenticated && auth.user.can_record_sales === true && auth.user.can_accept_qr_payments === true
   : !!order.value.simulation))
 const handover = async () => {
   if (!canUseHandover.value || !order.value || (!order.value.sales_actions?.can_handover && !handoverCommand.intent.value) || commandBusy.value) return

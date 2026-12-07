@@ -43,6 +43,8 @@ test('API body validation covers feedback, auth, review and checkout without mut
   assert.throws(() => safeRequestBody('/public/feedback/email', 'POST', { name: 'А', email: 'a@b.co', text: 'Доброго дня!' }))
   assert.throws(() => safeRequestBody('/public/products/1/reviews', 'POST', { rating: 6, comment: 'Добре!' }))
   assert.throws(() => safeRequestBody('/public/customers/auth/verify-otp', 'POST', { phone: '+380991234567', otp_code: '1234' }))
+  assert.throws(() => safeRequestBody('/public/customers/auth/verify-session', 'POST', { phone: '+380991234567', otp_code: '1234' }))
+  assert.deepEqual(plain(safeRequestBody('/public/customers/auth/verify-session', 'POST', { phone: '+380991234567', otp_code: '123456' })), { phone: '+380991234567', otp_code: '123456' })
   const order = { firstName: '  Олег ', lastName: 'Іваненко', phoneNumber: '+380991234567', comment: 'Доставка ввечері' }
   const safe = safeRequestBody('/public/orders', 'POST', order)
   assert.equal(safe.firstName, 'Олег')
@@ -50,6 +52,7 @@ test('API body validation covers feedback, auth, review and checkout without mut
   assert.equal(JSON.stringify(safeRequestBody('/public/orders', 'POST', safe)), JSON.stringify(safe))
   assert.equal(exports.requestCooldown('/public/feedback/email', 'POST'), 30000)
   assert.equal(exports.requestCooldown('/public/customers/me/phone-change/request-otp', 'POST'), 30000)
+  assert.equal(exports.requestCooldown('/public/customers/auth/verify-session', 'POST'), 1000)
   assert.equal(exports.requestCooldown('/public/orders', 'POST'), 0)
 })
 
@@ -61,13 +64,14 @@ test('quantity normalization rejects NaN/infinity and fractions and clamps bound
   assert.equal(boundedInteger(99, 1, 5), 5)
 })
 
-test('API hook enforces shared cooldowns, sanitizes queries and preserves legacy retry intents', () => {
+test('API hook enforces shared cooldowns, sanitizes queries and preserves legacy retry intents', async () => {
   const states = new Map()
   const apiExports = {}
   const apiSource = readFileSync(new URL('../composables/useApi.ts', import.meta.url), 'utf8')
-    .replace(/^import .*\n/, '').replaceAll('import.meta.client', 'true').replaceAll('import.meta.server', 'false')
+    .replace(/^import .*\n/gm, '').replaceAll('import.meta.client', 'true').replaceAll('import.meta.server', 'false')
   vm.runInNewContext(compile(apiSource), {
     ...exports, exports: apiExports, Headers, Date,
+    SessionPrincipalContextChangedError: class SessionPrincipalContextChangedError extends Error {},
     useRuntimeConfig: () => ({ public: { apiBase: '/api' } }),
     useCustomerAuthStore: () => ({}),
     useState: (key, init) => { if (!states.has(key)) states.set(key, { value: init() }); return states.get(key) },
@@ -76,19 +80,19 @@ test('API hook enforces shared cooldowns, sanitizes queries and preserves legacy
   })
   const first = apiExports.useApi(), second = apiExports.useApi()
   const body = { name: 'Олег', email: 'a@b.co', text: 'Допоможіть із замовленням, будь ласка.' }
-  first.onRequest({ request: '/public/feedback/email', options: { method: 'POST', body } })
-  assert.throws(() => second.onRequest({ request: '/public/feedback/email', options: { method: 'POST', body } }))
+  await first.onRequest({ request: '/public/feedback/email', options: { method: 'POST', body } })
+  await assert.rejects(second.onRequest({ request: '/public/feedback/email', options: { method: 'POST', body } }), /Зачекайте/)
   const options = { query: { q: '<b>shampoo</b>' } }
-  first.onRequest({ request: '/public/products/search', options })
+  await first.onRequest({ request: '/public/products/search', options })
   assert.equal(options.query.q, 'shampoo')
   const order = { firstName: ' Олег ', lastName: 'Іваненко', phoneNumber: '+380991234567' }
   const original = { method: 'POST', body: order }
-  first.onRequest({ request: '/public/orders', options: original })
+  await first.onRequest({ request: '/public/orders', options: original })
   assert.equal(original.body, order)
   assert.equal(original.body.firstName, ' Олег ')
   const safe = safeRequestBody('/public/orders', 'POST', order)
   const retry = { method: 'POST', body: safe }
-  first.onRequest({ request: '/public/orders', options: retry })
+  await first.onRequest({ request: '/public/orders', options: retry })
   assert.equal(retry.body, safe)
 })
 

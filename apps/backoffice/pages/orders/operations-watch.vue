@@ -25,15 +25,15 @@ interface OperationsWatch {
 }
 
 const auth = useAuthStore()
-const api = useApi({ refreshOnUnauthorized: false })
+const api = useApi({ logoutOnUnauthorized: false })
 const snapshot = shallowRef<OperationsWatch | null>(null)
 const loading = ref(false)
 const error = ref('')
-const identity = () => JSON.stringify([auth.user?.id, auth.sessionRevision, auth.accessToken])
+const identity = () => JSON.stringify([auth.user?.id, auth.sessionRevision])
 let generation = 0
 let active = true
 const refresh = async () => {
-  if (!auth.user?.id || !auth.accessToken || loading.value || !active) return
+  if (!auth.user?.id || !auth.isAuthenticated || loading.value || !active) return
   const started = ++generation
   const session = identity()
   const current = () => active && started === generation && session === identity()
@@ -73,7 +73,7 @@ watch(identity, () => {
   snapshot.value = null
   error.value = ''
   loading.value = false
-  if (import.meta.client && auth.user?.id && auth.accessToken) void refresh()
+  if (import.meta.client && auth.user?.id && auth.isAuthenticated) void refresh()
 }, { immediate: true, flush: 'sync' })
 onBeforeUnmount(() => { active = false; generation++ })
 const reasons: Record<string, string> = {
@@ -113,7 +113,7 @@ const counts = computed(() => Object.entries(snapshot.value?.counts || {}).sort(
   <main class="space-y-6" :aria-busy="loading || undefined">
     <header class="flex items-center justify-between gap-4">
       <h1 class="text-2xl font-semibold text-ui-primary">Операційний нагляд магазину</h1>
-      <BaseButton type="button" variant="icon" :disabled="loading || !auth.user || !auth.accessToken" title="Оновити спостереження" aria-label="Оновити спостереження" @click="refresh">
+      <BaseButton type="button" variant="icon" :disabled="loading || !auth.user || !auth.isAuthenticated" title="Оновити спостереження" aria-label="Оновити спостереження" @click="refresh">
         <ArrowPathIcon class="h-5 w-5" :class="{ 'animate-spin': loading }" aria-hidden="true" />
       </BaseButton>
     </header>

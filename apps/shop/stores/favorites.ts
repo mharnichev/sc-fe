@@ -54,6 +54,7 @@ export const useFavoritesStore = defineStore('favorites', {
       const auth = useCustomerAuthStore()
       const toast = useToastStore()
       if (!auth.isAuthenticated) {
+        if (this.ownerScope.startsWith('customer:')) return
         this.items = this.items.filter(item => item !== id)
         this.products = this.products.filter(item => item.id !== id)
         toast.show(
@@ -99,10 +100,11 @@ export const useFavoritesStore = defineStore('favorites', {
       }
     },
     async remove(id: number) {
+      const auth = useCustomerAuthStore()
+      if (!auth.isAuthenticated && this.ownerScope.startsWith('customer:')) return
       this.items = this.items.filter(item => item !== id)
       this.products = this.products.filter(product => product.id !== id)
 
-      const auth = useCustomerAuthStore()
       if (!auth.isAuthenticated) return
       const isCurrentSession = auth.captureSession()
 

@@ -622,7 +622,7 @@ export const useCatalogDomain = () => {
   }
 
   const getCategoryTree = () =>
-    auth.accessToken ? fetchCategoryTree() : getGuestReferences().categoryTree(fetchCategoryTree)
+    auth.isAuthenticated ? fetchCategoryTree() : getGuestReferences().categoryTree(fetchCategoryTree)
 
   const getCategoryProducts = async (categorySlug: string, query: CatalogQuery = {}) => {
     const response = await api<PaginatedResponse<PublicProductDto>>(
@@ -684,7 +684,7 @@ export const useCatalogDomain = () => {
   }
 
   const getBrands = (options: { hasActiveProducts?: boolean } = {}) => {
-    if (auth.accessToken) return fetchBrands(options)
+    if (auth.isAuthenticated) return fetchBrands(options)
 
     const references = getGuestReferences()
     const load = options.hasActiveProducts ? references.activeBrands : references.allBrands

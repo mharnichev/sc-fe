@@ -51,7 +51,7 @@ for (const archived of [false, true]) {
     assert.equal(write.path.split('/').at(-1), archived ? 'deactivate-archived-invoice' : 'deactivate-unpaid')
     assert.equal(write.options.body.expected_revision, 7)
     assert.equal(write.options.retry, 0)
-    assert.equal(write.settings.refreshOnUnauthorized, false)
+    assert.equal(write.settings.logoutOnUnauthorized, false)
     assert.equal(view.outcome.value, 'confirmed')
     assert.equal(view.events[0][0], 'changed')
   })

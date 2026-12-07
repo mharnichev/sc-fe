@@ -35,7 +35,7 @@ const error = computed(() => ['rate_limited', 'error'].includes(feedback.value) 
 const unavailable = ref(false)
 const remaining = computed(() => Math.max(0, Math.ceil((deadline.value - now.value) / 1000)))
 const realShipments = computed(() => props.shipments?.some(s => !s.simulation && s.carrier === 'nova_poshta'))
-const session = () => `${props.orderId}:${auth.customer?.id}:${auth.sessionRevision}:${auth.accessToken}`
+const session = () => `${props.orderId}:${auth.customer?.id}:${auth.sessionRevision}`
 const storageKey = () => `shop-tracking-cooldown:${auth.customer?.id}:${props.orderId}`
 let generation = 0
 let clock: ReturnType<typeof setInterval> | undefined

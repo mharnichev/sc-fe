@@ -8,6 +8,7 @@ import {
   SunIcon,
 } from '@heroicons/vue/24/outline'
 import logoScUrl from '@/assets/svg/logo_sc.svg?url'
+import { safeInternalRedirectPath } from '~/utils/safeRedirect'
 
 definePageMeta({ layout: false })
 
@@ -18,10 +19,7 @@ const toast = useBaseToastNotification()
 const form = reactive({ email: '', password: '' })
 const pending = ref(false)
 const passwordVisible = ref(false)
-const loginRedirectPath = computed(() => {
-  const redirect = route.query.redirect
-  return typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/'
-})
+const loginRedirectPath = computed(() => safeInternalRedirectPath(route.query.redirect))
 
 const submit = async () => {
   if (pending.value) return
@@ -33,7 +31,9 @@ const submit = async () => {
     const message =
       typeof cause === 'object' && cause && 'data' in cause && typeof cause.data === 'object' && cause.data && 'detail' in cause.data
         ? String(cause.data.detail)
-        : (navigator.onLine ? 'Не вдалося увійти. Перевірте дані та з’єднання.' : 'Немає з’єднання. Підключіться до інтернету й спробуйте ще раз.')
+        : typeof cause === 'object' && cause && 'name' in cause && ['SessionTransitionLockUnavailableError', 'SessionTransitionLockTimeoutError'].includes(String(cause.name)) && 'message' in cause
+          ? String(cause.message)
+          : (navigator.onLine ? 'Не вдалося увійти. Перевірте дані та з’єднання.' : 'Немає з’єднання. Підключіться до інтернету й спробуйте ще раз.')
     toast.error(message)
   } finally {
     pending.value = false
@@ -70,6 +70,9 @@ const submit = async () => {
             Ласкаво просимо до адмін-панелі Soul Cuts
           </h3>
         </div>
+        <p v-if="auth.sessionStatus === 'offline'" class="rounded-xl bg-amber-100/10 px-4 py-3 text-sm text-amber-100" role="status">
+          Не вдалося перевірити сесію. Перевірте з’єднання й спробуйте ще раз.
+        </p>
         <div class="space-y-2">
           <label for="login-email" class="text-sm font-medium text-white/68">Email</label>
           <div class="relative">

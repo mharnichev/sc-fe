@@ -27,7 +27,7 @@ const formatDate = (value: string) => {
 }
 
 let generation = 0
-const sessionIdentity = () => `${auth.customer?.id}:${auth.sessionRevision}:${auth.accessToken}`
+const sessionIdentity = () => `${auth.customer?.id}:${auth.sessionRevision}`
 const loadOrders = async (nextPage = pagination.page) => {
   if (!auth.isAuthenticated || state.loading) return
   const current = ++generation

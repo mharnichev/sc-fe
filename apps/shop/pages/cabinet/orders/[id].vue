@@ -50,7 +50,7 @@ const addressLines = computed(() => {
 })
 
 let generation = 0
-const sessionIdentity = () => `${auth.customer?.id}:${auth.sessionRevision}:${auth.accessToken}`
+const sessionIdentity = () => `${auth.customer?.id}:${auth.sessionRevision}`
 const loadOrder = async () => {
   const current = ++generation
   if (!auth.isAuthenticated) { order.value = null; state.loading = false; return }

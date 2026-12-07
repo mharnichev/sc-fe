@@ -20,10 +20,10 @@ const waiting = (patch = {}) => snapshot({ status: 'waiting', attempt_id: 1, pag
 // Real Vue watchers and the actual composable/component script; all HTTP, storage and navigation are isolated.
 function fixture({ authenticated = false, autoStart = true, hidden = false } = {}) {
   const props = vue.reactive({ orderId: 42, guestToken: authenticated ? undefined : 'fixture-capability', autoStart })
-  const auth = vue.reactive({ isAuthenticated: authenticated, customer: authenticated ? { id: 10 } : null,
-    accessToken: authenticated ? 'fixture-access' : null, sessionRevision: 0 })
+  const auth = vue.reactive({ isAuthenticated: authenticated, customer: authenticated ? { id: 10 } : null, sessionStatus: authenticated ? 'authenticated' : 'anonymous',
+    sessionRevision: 0 })
   auth.captureSession = () => {
-    const identity = () => JSON.stringify([auth.isAuthenticated, auth.customer?.id, auth.accessToken, auth.sessionRevision])
+    const identity = () => JSON.stringify([auth.isAuthenticated, auth.customer?.id, auth.sessionRevision])
     const captured = identity()
     return () => captured === identity()
   }
@@ -75,7 +75,7 @@ function wireCheckout(f, { total = '10.00', navigationOutcome } = {}) {
   const context = vm.createContext({
     ...vue, auth: f.auth, state, autoPayOrderId,
     customerScope: vue.computed(() => f.auth.isAuthenticated ? `customer:${f.auth.customer.id}` : 'guest'),
-    watch() {}, onNuxtReady: fn => fn(), onBeforeUnmount: f.onDispose,
+    useState: () => vue.ref(true), watch(source, callback, options) { if (options?.immediate) callback(source.value) }, onBeforeUnmount: f.onDispose,
     sessionStorage: { getItem: key => f.stored.get(key) ?? null, setItem: (key, value) => f.stored.set(key, value), removeItem: key => f.stored.delete(key) },
     route: { query: {} }, router: { replace: query => { navigationCalls.push(query); f.navigate(); return navigation } },
     readCheckoutConfirmation: () => null, saveCheckoutConfirmation() {},
@@ -139,8 +139,8 @@ test('expected 10.00 and returned 10.01 keep confirmation but require an explici
 test('a later navigation or identity change invalidates an explicit post-confirmation arm', async t => {
   for (const invalidate of [f => f.navigate(), f => { f.auth.sessionRevision++ },
     f => { const token = f.props.guestToken; f.props.guestToken = 'replacement'; f.props.guestToken = token },
-    f => { const token = f.auth.accessToken; f.auth.accessToken = 'replacement'; f.auth.accessToken = token },
-    f => { f.props.guestToken = 'replacement' }, f => { f.auth.accessToken = 'replacement' }, f => f.destroy()]) {
+    f => { f.auth.isAuthenticated = true; f.auth.customer = { id: 20 }; f.auth.sessionRevision++ },
+    f => { f.props.guestToken = 'replacement' }, f => f.destroy()]) {
     const f = fixture({ autoStart: false }); t.after(f.destroy)
     await f.mount()
     const checkout = wireCheckout(f)
@@ -240,7 +240,7 @@ test('navigation attempt, hidden document and replaced stored capability block a
 
 test('an in-flight auto-start cannot redirect after navigation, logout, session rotation or capability replacement', async t => {
   for (const invalidate of [f => f.navigate(), f => f.destroy(),
-    f => { f.auth.sessionRevision++ }, f => { f.auth.isAuthenticated = false; f.auth.accessToken = null; f.auth.customer = null },
+    f => { f.auth.sessionRevision++ }, f => { f.auth.isAuthenticated = false; f.auth.customer = null; f.auth.sessionRevision++ },
     f => { f.props.guestToken = 'replacement' }, f => { f.props.orderId = 99 }]) {
     const f = fixture({ authenticated: true }); t.after(f.destroy)
     await f.mount(); f.calls[0].resolve(snapshot()); await flush()

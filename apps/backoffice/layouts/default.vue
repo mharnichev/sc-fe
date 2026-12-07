@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const auth = useAuthStore()
 const sidebarCollapsed = ref(false)
-const shellReady = computed(() => Boolean(auth.initialized && auth.accessToken && auth.user))
+const shellReady = computed(() => Boolean(auth.initialized && auth.isAuthenticated && auth.user))
 </script>
 
 <template>

@@ -4,14 +4,14 @@ const customer = { id: 10, name: 'Synthetic', surname: 'Buyer', email: 'fixture@
 const order = { id: 321, status: 'pending', created_at: '2026-10-17T12:00:00Z', subtotal_amount: '100', total_amount: '100', discount_amount: '0', item_count: 1, items: [], payment_status: 'unpaid', payment_method: 'cashOnDelivery', shipments: [] }
 
 for (const width of [390, 1440]) {
-  test(`cabinet keeps one shell across all child pages at ${width}px`, async ({ page, baseURL }) => {
+  test(`cabinet keeps one shell across all child pages at ${width}px`, async ({ page, context, baseURL }) => {
     const origin = new URL(baseURL!).origin
     const mutations: string[] = []
     const external: string[] = []
     await page.setViewportSize({ width, height: 900 })
-    await page.addInitScript(customer => {
-      localStorage.setItem('shop-customer-auth', JSON.stringify({ accessToken: 'synthetic-cabinet', tokenType: 'Bearer', customer }))
-    }, customer)
+    await context.addCookies([
+      { name: '__Host-fixture-session', value: 'synthetic-cabinet', url: 'https://127.0.0.1', httpOnly: true, secure: true, sameSite: 'Lax' },
+    ])
     await page.route('**/*', async route => {
       const request = route.request(), url = new URL(request.url())
       const mockApi = ['127.0.0.1', 'localhost'].includes(url.hostname) && url.pathname.includes('/api/v1/')
@@ -23,7 +23,11 @@ for (const width of [390, 1440]) {
         mutations.push(url.pathname)
         await route.fulfill({ status: 405, json: {} }); return
       }
-      if (url.pathname.endsWith('/public/customers/me')) { await route.fulfill({ json: customer }); return }
+      if (url.pathname.endsWith('/public/customers/me')) {
+        const cookies = await request.headerValue('cookie')
+        await route.fulfill(cookies?.includes('__Host-fixture-session=synthetic-cabinet') ? { json: customer } : { status: 401, json: {} })
+        return
+      }
       if (url.pathname.endsWith('/public/orders/me/321')) { await route.fulfill({ json: order }); return }
       if (url.pathname.endsWith('/public/orders/me')) { await route.fulfill({ json: { items: [order], total: 11, page: Number(url.searchParams.get('page')) || 1, page_size: 10 } }); return }
       await route.fulfill({ json: { items: [], total: 0, enabled: false } })
@@ -105,7 +109,10 @@ test('unauthenticated cabinet entry redirects safely without private requests', 
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url())
     if (url.pathname.includes('/api/v1/')) {
-      if (request.method() !== 'GET' || /\/orders\/me|\/customers\/(me|cart|favorites)/.test(url.pathname)) privateRequests.push(url.pathname)
+      if (url.pathname.endsWith('/public/customers/me') && request.method() === 'GET') {
+        await route.fulfill({ status: 401, json: {} }); return
+      }
+      if (request.method() !== 'GET' || /\/orders\/me|\/customers\/(me|cart|wishlist)/.test(url.pathname)) privateRequests.push(url.pathname)
       await route.fulfill({ json: { items: [], total: 0, enabled: false } }); return
     }
     if (url.origin !== origin) { await route.abort(); return }
