@@ -228,11 +228,17 @@ const { data, pending, error, refresh } = await useAsyncData(
 
 const replaceBooking = (booking: Booking) => {
   if (!data.value) return
-  data.value.bookings = normalizeItems(data.value.bookings).map(item => item.id === booking.id ? booking : item)
+  data.value = {
+    ...data.value,
+    bookings: normalizeItems(data.value.bookings).map(item => item.id === booking.id ? booking : item),
+  }
 }
 const removeBooking = (id: number) => {
   if (!data.value) return
-  data.value.bookings = normalizeItems(data.value.bookings).filter(item => item.id !== id)
+  data.value = {
+    ...data.value,
+    bookings: normalizeItems(data.value.bookings).filter(item => item.id !== id),
+  }
 }
 const reconciliation = useBookingReconciliation(selected, {
   load: id => isAdmin.value ? api.adminGetBooking(id) : api.getMyBooking(id),

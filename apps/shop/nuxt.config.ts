@@ -66,6 +66,8 @@ export default defineNuxtConfig({
   typescript: {
     strict: true,
     typeCheck: true,
+    // Keep the storefront's existing index-access checks across the Nuxt upgrade.
+    tsConfig: { compilerOptions: { noUncheckedIndexedAccess: false } },
   },
   imports: {
     dirs: ['composables', 'domain', 'stores'],

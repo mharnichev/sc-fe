@@ -1,8 +1,8 @@
-FROM node:20-alpine AS build
+FROM node:26-alpine AS build
 
 WORKDIR /repo
 
-RUN corepack enable
+RUN npm install --global pnpm@9.12.3
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages ./packages
@@ -11,7 +11,7 @@ COPY apps/shop ./apps/shop
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @apps/shop build
 
-FROM node:20-alpine AS runtime
+FROM node:26-alpine AS runtime
 
 ENV NODE_ENV=production
 ENV NITRO_HOST=0.0.0.0
