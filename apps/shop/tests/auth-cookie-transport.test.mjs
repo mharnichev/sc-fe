@@ -201,6 +201,38 @@ test('a late successful A response is discarded and the request is not replayed 
   assert.equal(requests, 1)
 })
 
+test('silent same-principal renewal leaves an in-flight customer response valid', async () => {
+  let releaseBusiness, markBusinessStarted
+  const businessStarted = new Promise(resolve => { markBusinessStarted = resolve })
+  const businessResponse = new Promise(resolve => { releaseBusiness = resolve })
+  const auth = {
+    customer: { id: 42 }, sessionStatus: 'authenticated', sessionRevision: 6, principalTransitionRevision: 11,
+    pendingPrincipalChange: null, principalCheckInProgress: false,
+    handlePrincipalContextChanged: async () => {},
+  }
+  const api = makeApi(auth, async (request, options) => {
+    if (String(request).includes('/session/renew')) {
+      assert.equal(options.body.recent_user_activity, true)
+      return { expires_at: '2027-01-01T00:00:00Z', absolute_expires_at: '2027-12-01T00:00:00Z', renew_after: '2026-12-08T00:00:00Z' }
+    }
+    markBusinessStarted()
+    return businessResponse
+  })
+  const business = api('/public/customers/me/orders', { method: 'GET' })
+  await businessStarted
+  const renewal = await api('/public/customers/auth/session/renew', {
+    method: 'POST',
+    body: { recent_user_activity: true },
+    retry: 0,
+  })
+  assert.equal(renewal.absolute_expires_at, '2027-12-01T00:00:00Z')
+  releaseBusiness({ items: [{ id: 17 }] })
+  assert.deepEqual(await business, { items: [{ id: 17 }] })
+  assert.equal(auth.sessionRevision, 6)
+  assert.equal(auth.principalTransitionRevision, 11)
+  assert.equal(api.getDispatchCount(), 2)
+})
+
 test('pending principal change blocks commerce requests and permits only an unbound /me check', async () => {
   const auth = {
     customer: { id: 1 }, sessionStatus: 'authenticated', sessionRevision: 4, principalTransitionRevision: 8,

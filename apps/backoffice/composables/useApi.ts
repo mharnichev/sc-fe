@@ -1,10 +1,11 @@
 import { SessionPrincipalContextChangedError } from '@shared-utils'
 import type { SessionRequestSnapshot } from '~/types/principalChange'
+import type { ApiSessionPolicy } from '~/types/apiSessionPolicy'
 
 const sessionSnapshots = new WeakMap<object, SessionRequestSnapshot>()
 const getSessionSnapshot = (options: object) => sessionSnapshots.get(options)
 
-export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
+export const useApi = (settings: ApiSessionPolicy = {}) => {
   const config = useRuntimeConfig()
   const auth = useAuthStore()
   const apiBase = typeof config.public.apiBase === 'string' ? config.public.apiBase : ''
@@ -100,7 +101,7 @@ export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
     }
     catch (cause: any) {
       const detail = cause?.data?.detail ?? cause?.response?._data?.detail
-      if (cause?.response?.status === 409 && detail === 'principal_context_changed') {
+      if (cause?.response?.status === 409 && detail === 'principal_context_changed' && settings.revalidateOnPrincipalConflict !== false) {
         void auth.handlePrincipalContextChanged().catch(() => {})
         throw cause
       }

@@ -1,30 +1,106 @@
-import { listenForBackofficeSessionChanges } from '~/utils/sessionSync'
+import { runSessionTransition } from '@shared-utils'
+import type { AdminSessionRenewalResponse, AdminSessionRenewalWatchState } from '~/types/sessionRenewal'
+import { broadcastBackofficeSessionRenewed, listenForBackofficeSessionChanges } from '~/utils/sessionSync'
+import { createAdminSessionRenewalCoordinator } from '~/utils/sessionRenewal'
 
-export default defineNuxtPlugin(() => {
+const INTERACTION_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'wheel'] as const
+
+export default defineNuxtPlugin(nuxtApp => {
   const auth = useAuthStore()
   const route = useRoute()
-  let lastFocusCheckAt = 0
+  const canInteract = () => document.visibilityState === 'visible' && document.hasFocus()
+  const renewalApi = useApi({
+    logoutOnUnauthorized: false,
+    revalidateOnPrincipalConflict: false,
+  })
 
-  const refreshAfterSessionChange = async () => {
-    await auth.revalidateFromAnotherTab()
-    if (auth.pendingPrincipalChange) return
-    if (!auth.isAuthenticated && route.path !== '/login') await navigateTo('/login')
+  const renewal = createAdminSessionRenewalCoordinator({
+    getSnapshot: () => ({
+      principalId: auth.user?.id ?? null,
+      sessionRevision: auth.sessionRevision,
+      authenticated: auth.isAuthenticated,
+      blocked: Boolean(auth.pendingPrincipalChange || auth.principalCheckInProgress),
+    }),
+    renew: (principalId, recentUserActivity) => renewalApi<AdminSessionRenewalResponse>('/backoffice/auth/session/renew', {
+      method: 'POST',
+      body: { recent_user_activity: recentUserActivity },
+      cache: 'no-store',
+      retry: 0,
+      timeout: 8000,
+      headers: { 'X-Expected-Principal': `admin:${principalId}` },
+    }),
+    withTransitionLock: operation => runSessionTransition(nuxtApp, operation),
+    revalidate: () => nuxtApp.runWithContext(() => auth.handlePrincipalContextChanged()),
+    broadcastRenewed: broadcastBackofficeSessionRenewed,
+    canInteract,
+  })
+
+  const syncAuthState = (state: AdminSessionRenewalWatchState, previous?: AdminSessionRenewalWatchState) => {
+    if (!auth.isAuthenticated || !auth.user) {
+      renewal.stop()
+      return
+    }
+    if (state.blocked) {
+      renewal.pause()
+      return
+    }
+    const principalChanged = !previous || state.principalId !== previous.principalId || state.sessionRevision !== previous.sessionRevision
+    if (principalChanged) void renewal.start()
+    else void renewal.syncMetadata()
   }
 
-  const refreshWhenVisible = () => {
-    if (document.visibilityState !== 'visible') return
-    const now = Date.now()
-    if (now - lastFocusCheckAt < 1500) return
-    lastFocusCheckAt = now
-    void auth.revalidateSession().then(() => {
-      if (auth.pendingPrincipalChange) return
-      if (!auth.isAuthenticated && route.path !== '/login') return navigateTo('/login')
-    }).catch(() => {
-      if (!auth.pendingPrincipalChange && route.path !== '/login') void navigateTo('/login')
-    })
+  const revalidateGuestSession = async () => {
+    try {
+      await nuxtApp.runWithContext(() => auth.revalidateFromAnotherTab())
+    }
+    catch {
+      // The store keeps the current principal unavailable until a later check succeeds.
+    }
+    if (!auth.pendingPrincipalChange && !auth.isAuthenticated && route.path !== '/login') await navigateTo('/login')
   }
 
-  listenForBackofficeSessionChanges(() => { void refreshAfterSessionChange() })
-  window.addEventListener('focus', refreshWhenVisible)
-  document.addEventListener('visibilitychange', refreshWhenVisible)
+  watch(
+    () => ({
+      principalId: auth.user?.id ?? null,
+      sessionRevision: auth.sessionRevision,
+      blocked: Boolean(auth.pendingPrincipalChange || auth.principalCheckInProgress),
+    }),
+    syncAuthState,
+    { immediate: true },
+  )
+
+  listenForBackofficeSessionChanges(type => {
+    if (type === 'backoffice-session-renewed') {
+      if (canInteract()) void renewal.syncMetadata()
+      return
+    }
+
+    if (auth.isAuthenticated) {
+      void renewal.checkAfterSessionSignal()
+      return
+    }
+    void revalidateGuestSession()
+  })
+
+  const noteTrustedActivity = (event: Event) => {
+    if (!event.isTrusted || !canInteract()) return
+    void renewal.noteUserActivity()
+  }
+
+  for (const eventName of INTERACTION_EVENTS) {
+    document.addEventListener(eventName, noteTrustedActivity, { capture: true, passive: true })
+  }
+
+  const noteTrustedWake = (event: Event) => {
+    if (!event.isTrusted || !canInteract()) return
+    void renewal.syncMetadata()
+  }
+  window.addEventListener('focus', noteTrustedWake)
+  document.addEventListener('visibilitychange', noteTrustedWake)
+
+  const syncAfterOnline = () => {
+    if (canInteract()) void renewal.syncMetadata()
+  }
+  window.addEventListener('online', syncAfterOnline)
+
 })
