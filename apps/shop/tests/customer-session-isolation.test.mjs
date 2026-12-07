@@ -476,6 +476,114 @@ test('an expired cookie keeps the browser cart and merges it when the same shopp
   assert.equal(cart.count, 8)
 })
 
+test('offline reload then confirmed anonymous session restores carryover when the same shopper logs in', async t => {
+  const storage = new Map([
+    ['shop-cart', JSON.stringify({
+      ownerScope: 'guest',
+      items: [{ product: product(11), quantity: 3, carriedFrom: { scope: 'customer:1', guestQuantity: 0, pendingMerge: false } }],
+    })],
+  ])
+  const offline = await setup(t, {
+    api: async path => {
+      assert.equal(path, '/public/customers/me')
+      throw new Error('offline')
+    },
+  }, storage)
+
+  await offline.startPersistence()
+  assert.equal(offline.auth.sessionStatus, 'offline')
+  assert.equal(offline.cart.ownerScope, 'guest')
+  const firstReloadSnapshot = JSON.parse(storage.get('shop-cart'))
+  assert.equal(firstReloadSnapshot.ownerScope, 'guest')
+  assert.equal(firstReloadSnapshot.items[0].carriedFrom.scope, 'customer:1')
+  assert.equal(firstReloadSnapshot.items[0].carriedFrom.pendingMerge, false)
+
+  let serverQuantity = 5
+  const submitted = []
+  const confirmedAnonymous = await setup(t, {
+    api: async path => {
+      if (path === '/public/customers/me') throw { statusCode: 401 }
+      if (path === '/public/customers/auth/verify-session') return session(1)
+      throw new Error(`Unexpected API request: ${path}`)
+    },
+    domain: {
+      mergeServerCart: async items => {
+        submitted.push(items)
+        for (const item of items) {
+          if (item.product_id === 11) serverQuantity = Math.max(serverQuantity, item.quantity)
+        }
+      },
+      getServerCart: async () => [{ product: product(11), quantity: serverQuantity }],
+    },
+  }, storage)
+  await confirmedAnonymous.startPersistence()
+
+  assert.equal(confirmedAnonymous.auth.sessionStatus, 'anonymous')
+  assert.equal(confirmedAnonymous.cart.items[0].carriedFrom.scope, 'customer:1')
+  assert.equal(confirmedAnonymous.cart.items[0].carriedFrom.pendingMerge, true)
+  await confirmedAnonymous.auth.verifyOtp('+380990000001', '123456')
+
+  assert.deepEqual(submitted, [[{ product_id: 11, quantity: 3 }]])
+  assert.equal(confirmedAnonymous.cart.ownerScope, 'customer:1')
+  assert.equal(confirmedAnonymous.cart.count, 5)
+})
+
+test('valid A bootstrap replaces a carried snapshot with A server cart without merging it', async t => {
+  const storage = new Map([
+    ['shop-cart', JSON.stringify({
+      ownerScope: 'guest',
+      items: [{ product: product(11), quantity: 3, carriedFrom: { scope: 'customer:1', guestQuantity: 0, pendingMerge: false } }],
+    })],
+  ])
+  const merges = []
+  const { auth, cart, startPersistence } = await setup(t, {
+    api: async path => {
+      assert.equal(path, '/public/customers/me')
+      return customer(1)
+    },
+    domain: {
+      mergeServerCart: async items => merges.push(items),
+      getServerCart: async () => [{ product: product(11), quantity: 5 }],
+    },
+  }, storage)
+
+  await startPersistence()
+
+  assert.equal(auth.customer.id, 1)
+  assert.deepEqual(merges, [])
+  assert.equal(cart.ownerScope, 'customer:1')
+  assert.equal(cart.count, 5)
+})
+
+test('B login never receives persisted A carryover after anonymous confirmation', async t => {
+  const storage = new Map([
+    ['shop-cart', JSON.stringify({
+      ownerScope: 'guest',
+      items: [{ product: product(11), quantity: 3, carriedFrom: { scope: 'customer:1', guestQuantity: 0, pendingMerge: false } }],
+    })],
+  ])
+  const merges = []
+  const { auth, cart, startPersistence } = await setup(t, {
+    api: async path => {
+      if (path === '/public/customers/me') throw { statusCode: 401 }
+      if (path === '/public/customers/auth/verify-session') return session(2)
+      throw new Error(`Unexpected API request: ${path}`)
+    },
+    domain: {
+      mergeServerCart: async items => merges.push(items),
+      getServerCart: async () => [{ product: product(12), quantity: 1 }],
+    },
+  }, storage)
+
+  await startPersistence()
+  assert.equal(cart.items[0].carriedFrom.pendingMerge, true)
+  await auth.verifyOtp('+380990000001', '123456')
+
+  assert.deepEqual(merges, [])
+  assert.equal(cart.ownerScope, 'customer:2')
+  assert.deepEqual(cart.items.map(({ product: item, quantity }) => [item.id, quantity]), [[12, 1]])
+})
+
 test('a valid cookie reload reads the current account cart without restoring older cached quantities', async t => {
   const storage = new Map([
     ['shop-cart', JSON.stringify({ ownerScope: 'customer:1', items: [{ product: product(11), quantity: 5 }] })],

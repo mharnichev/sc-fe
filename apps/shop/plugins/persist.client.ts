@@ -33,6 +33,16 @@ export default defineNuxtPlugin(nuxtApp => {
     const unscopedOwner = legacyGuest ? 'guest' : undefined
     const cartSnapshot = readSnapshot<typeof cart.$state>('shop-cart')
     const cachedAccountScope = scope === 'guest' && cartSnapshot?.ownerScope?.startsWith('customer:') ? cartSnapshot.ownerScope : null
+    const allowConfirmedAnonymousCarryovers = () => {
+      if (customerAuth.sessionStatus !== 'anonymous') return
+
+      const sourceScopes = new Set<string>()
+      if (cachedAccountScope) sourceScopes.add(cachedAccountScope)
+      for (const item of cart.items) {
+        if (item.carriedFrom?.scope) sourceScopes.add(item.carriedFrom.scope)
+      }
+      for (const sourceScope of sourceScopes) cart.allowCarryoverMerge(sourceScope)
+    }
     if (cartSnapshot && (cartSnapshot.ownerScope || unscopedOwner) === scope) {
       cart.$patch({ items: cartSnapshot.items || [], ownerScope: scope })
     }
@@ -73,9 +83,7 @@ export default defineNuxtPlugin(nuxtApp => {
     void customerAuth.fetchMe().then(async () => {
       if (scope === 'guest' || !customerAuth.isAuthenticated) return
       await Promise.allSettled([cart.syncFromServer(), favorites.syncFromServer()])
-    }).catch(() => {
-      if (cachedAccountScope && customerAuth.sessionStatus === 'anonymous') cart.allowCarryoverMerge(cachedAccountScope)
-    }).finally(() => { persistenceReady.value = true })
+    }).catch(allowConfirmedAnonymousCarryovers).finally(() => { persistenceReady.value = true })
   }
 
   // Restore guest data before the cabinet guard can establish a cookie session.
