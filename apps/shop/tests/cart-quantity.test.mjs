@@ -9,11 +9,14 @@ const product = () => ({ id: 1, slug: 'available-product', name: 'Product', pric
 const loadStore = ({ authenticated = false, getProduct = async () => product(), captureSession = () => () => true, ...domain } = {}) => {
   const toasts = [], reports = []
   const syncWatchers = new Set()
+  let currentCustomerId = 42
+  let isAuthenticated = authenticated
   const context = vm.createContext({
+    commerceHttpStatus: error => error.statusCode ?? error.response?.status,
     reportCommerceError: step => reports.push(step),
-    useCustomerAuthStore: () => ({ isAuthenticated: authenticated, customer: authenticated ? { id: 42 } : null, captureSession }),
+    useCustomerAuthStore: () => ({ get isAuthenticated() { return isAuthenticated }, get customer() { return isAuthenticated ? { id: currentCustomerId } : null }, captureSession }),
     useShopLocale: () => ({ terms: { value: { basket: { unavailable: 'unavailable', quantityLimit: 'limit', updateFailed: 'failed' } } } }),
-    useCatalogDomain: () => ({ getProduct, ...domain }),
+    useCatalogDomain: () => ({ getProduct, addServerCartItem: async id => ({ product: { ...product(), id }, quantity: 1 }), ...domain }),
     useToastStore: () => ({ show: (...args) => toasts.push(args) }),
     isProductUnavailable: p => p.is_available_for_purchase === false || p.is_effectively_visible === false,
     watch: (_source, callback) => {
@@ -22,6 +25,8 @@ const loadStore = ({ authenticated = false, getProduct = async () => product(), 
     },
     defineStore: (_name, options) => {
       const store = options.state()
+      if (authenticated) store.ownerScope = 'customer:42'
+      store.$patch = patch => typeof patch === 'function' ? patch(store) : Object.assign(store, patch)
       let syncing = store.syncing
       Object.defineProperty(store, 'syncing', {
         get: () => syncing,
@@ -39,7 +44,7 @@ const loadStore = ({ authenticated = false, getProduct = async () => product(), 
     compilerOptions: { module: ts.ModuleKind.None },
   }).outputText
   vm.runInContext(script + '\nglobalThis.result = useCartStore()', context)
-  return { store: context.result, toasts, syncWatchers, reports }
+  return { store: context.result, toasts, syncWatchers, reports, setAuth: (value, customerId = 42) => { isAuthenticated = value; currentCustomerId = customerId } }
 }
 
 test('unknown public stock does not cap available product at one; guest limit stays ten', async () => {
@@ -194,7 +199,7 @@ for (const nextScope of ['guest', 'customer:2']) {
     const requested = []
     const oldRequest = new Promise(resolve => { finishOld = resolve })
     const second = { ...product(), id: 2, slug: 'actor-b-product' }
-    const { store, syncWatchers } = loadStore({
+    const { store, syncWatchers, setAuth } = loadStore({ authenticated: true,
       captureSession: () => { const captured = revision; return () => captured === revision },
       getProduct: slug => { requested.push(slug); return slug === product().slug ? oldRequest : Promise.resolve(second) },
     })
@@ -203,6 +208,7 @@ for (const nextScope of ['guest', 'customer:2']) {
     await new Promise(resolve => setImmediate(resolve))
     const staleQueued = store.toggle({ ...product(), id: 3, slug: 'stale-queued' })
     revision++
+    setAuth(nextScope === 'customer:2', 2)
     store.prepareSession(nextScope)
     const current = store.toggle(second)
     await new Promise(resolve => setImmediate(resolve))
@@ -220,7 +226,7 @@ for (const nextScope of ['guest', 'customer:2']) {
 }
 
 test('session reset cancels a sync wait and removes its watcher immediately', async () => {
-  const { store, syncWatchers } = loadStore()
+  const { store, syncWatchers } = loadStore({ authenticated: true })
   store.syncing = true
   const stale = store.toggle(product())
   await new Promise(resolve => setImmediate(resolve))
@@ -237,7 +243,7 @@ test('session reset cancels a sync wait and removes its watcher immediately', as
 test('session reset releases the active same-card toggle before its old transport settles', async () => {
   let revision = 1, finishOld, requests = 0, pending = false
   const oldTransport = new Promise(resolve => { finishOld = resolve })
-  const { store } = loadStore({
+  const { store } = loadStore({ authenticated: true,
     captureSession: () => { const captured = revision; return () => captured === revision },
     getProduct: () => ++requests === 1 ? oldTransport : Promise.resolve(product()),
   })

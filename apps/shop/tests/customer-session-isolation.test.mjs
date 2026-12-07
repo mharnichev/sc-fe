@@ -32,8 +32,9 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   const nuxtApp = {}
   let auth, cart, favorites, ready
   const domain = {
-    getProduct: async () => product(1),
+    getProduct: async slug => product(Number(slug.split('-').at(-1))),
     getServerCart: async () => [],
+    mergeServerCart: async items => { calls.push(['merge', auth.customer.id, items]) },
     getWishlist: async () => [],
     addServerCartItem: async (id, quantity) => { calls.push(['cart', auth.customer.id, id, quantity]); return { product: product(id), quantity } },
     addWishlistItem: async id => { calls.push(['favorite', auth.customer.id, id]); return { product: product(id), product_id: id } },
@@ -46,6 +47,7 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   })
   Object.assign(globalThis, {
     broadcastCustomerSessionChange: () => broadcasts.push(auth?.customer?.id ?? null),
+    commerceHttpStatus: error => error.statusCode ?? error.response?.status,
     reportCommerceError: () => {},
     defineStore: (id, definition) => {
       storeDefinitions.set(id, definition)
@@ -186,6 +188,31 @@ test('an expired cross-tab session keeps the old page blocked until the user acc
   assert.equal(auth.customer.id, 1)
   assert.equal(auth.pendingPrincipalChange.principalId, null)
   assert.equal(cart.count, 3)
+  assert.equal(cart.ownerScope, 'guest')
+})
+
+test('an active expired session restores its cart and max-merges it when the same shopper returns', async t => {
+  const { auth, cart, calls } = await setup(t, {
+    api: async path => {
+      if (path === '/public/customers/me') throw { statusCode: 401 }
+      return session(1)
+    },
+    domain: {
+      getServerCart: async () => [{ product: product(11), quantity: 5 }],
+    },
+  })
+  auth.setSession(session(1))
+  cart.ownerScope = 'customer:1'
+  cart.setItems([{ product: product(11), quantity: 3 }])
+
+  await assert.rejects(auth.revalidateFromAnotherTab(), error => error.statusCode === 401)
+  assert.equal(cart.ownerScope, 'guest')
+  assert.equal(cart.count, 3)
+  await auth.verifyOtp('+380990000001', '123456')
+
+  assert.deepEqual(calls, [['merge', 1, [{ product_id: 11, quantity: 3 }]]])
+  assert.equal(cart.ownerScope, 'customer:1')
+  assert.equal(cart.count, 5)
 })
 
 test('cabinet route guard rechecks an existing customer before allowing protected content', async t => {
@@ -220,7 +247,7 @@ test('cabinet route guard rechecks an existing customer before allowing protecte
 })
 
 for (const transition of ['logout', 'switch']) {
-  test(`${transition} removes previous account cart and favorites`, async t => {
+  test(`${transition} clears account favorites and only logout keeps the current browser cart`, async t => {
     const { auth, cart, favorites } = await setup(t)
     auth.setSession(session(1))
     cart.ownerScope = favorites.ownerScope = 'customer:1'
@@ -228,7 +255,7 @@ for (const transition of ['logout', 'switch']) {
     favorites.items = [11]; favorites.products = [product(11)]
     if (transition === 'logout') auth.clearSession()
     else auth.setSession(session(2))
-    assert.equal(cart.count, 0)
+    assert.equal(cart.count, transition === 'logout' ? 2 : 0)
     assert.equal(favorites.count, 0)
     assert.equal(favorites.products.length, 0)
     assert.equal(cart.ownerScope, transition === 'logout' ? 'guest' : 'customer:2')
@@ -241,11 +268,74 @@ test('successful login merges genuine guest cart once, then uses the authoritati
   } })
   cart.setItems([{ product: product(11), quantity: 2 }])
   await auth.verifyOtp('+380990000001', '123456')
-  assert.deepEqual(calls, [['cart', 2, 11, 2]])
+  assert.deepEqual(calls, [['merge', 2, [{ product_id: 11, quantity: 2 }]]])
   assert.equal(cart.ownerScope, 'customer:2')
   assert.equal(favorites.ownerScope, 'customer:2')
-  await cart.mergeAnonymousIntoServer()
-  assert.deepEqual(calls, [['cart', 2, 11, 2]])
+  await cart.syncFromServer()
+  assert.equal(calls.length, 1)
+})
+
+test('an expired cookie keeps the browser cart and merges it when the same shopper returns', async t => {
+  const storage = new Map([
+    ['shop-cart', JSON.stringify({ ownerScope: 'customer:1', items: [{ product: product(11), quantity: 3 }, { product: product(12), quantity: 2 }] })],
+  ])
+  const { auth, cart, calls, startPersistence } = await setup(t, {
+    api: async path => {
+      if (path.endsWith('/me')) throw { statusCode: 401 }
+      return session(1)
+    },
+    domain: { getServerCart: async () => [{ product: product(11), quantity: 6 }, { product: product(12), quantity: 2 }] },
+  }, storage)
+  await startPersistence()
+  assert.equal(auth.isAuthenticated, false)
+  assert.equal(cart.count, 5)
+  await cart.add(product(11), 1)
+  await auth.verifyOtp('+380990000001', '123456')
+  assert.deepEqual(calls, [['merge', 1, [{ product_id: 11, quantity: 4 }, { product_id: 12, quantity: 2 }]]])
+  assert.equal(cart.count, 8)
+})
+
+test('a valid cookie reload reads the current account cart without restoring older cached quantities', async t => {
+  const storage = new Map([
+    ['shop-cart', JSON.stringify({ ownerScope: 'customer:1', items: [{ product: product(11), quantity: 5 }] })],
+  ])
+  const { cart, calls, startPersistence } = await setup(t, {
+    api: async () => customer(1),
+    domain: { getServerCart: async () => [{ product: product(11), quantity: 2 }] },
+  }, storage)
+  await startPersistence()
+  assert.deepEqual(calls, [])
+  assert.equal(cart.count, 2)
+})
+
+test('switching to a different shopper merges only their guest selections', async t => {
+  const { auth, cart, calls } = await setup(t, { api: async () => session(2) })
+  auth.setSession(session(1))
+  cart.ownerScope = 'customer:1'
+  cart.setItems([{ product: product(11), quantity: 3 }, { product: product(12), quantity: 2 }])
+  await auth.logout()
+  await cart.update(11, 5)
+  await cart.update(11, 4)
+  await cart.add(product(13), 2)
+  await auth.verifyOtp('+380990000001', '123456')
+  assert.deepEqual(calls, [['merge', 2, [{ product_id: 11, quantity: 1 }, { product_id: 13, quantity: 2 }]]])
+})
+
+test('a live 401 retains cart contents and pending writes retry only for the same shopper', async t => {
+  let fail = true
+  const retries = []
+  const { auth, cart } = await setup(t, { api: async () => session(1), domain: {
+    mergeServerCart: async items => { retries.push(items); if (fail) throw { statusCode: 401 } },
+    getServerCart: async () => [{ product: product(11), quantity: 4 }],
+  } })
+  cart.setItems([{ product: product(11), quantity: 4 }])
+  await assert.rejects(auth.verifyOtp('+380990000001', '123456'), obsolete)
+  assert.equal(auth.isAuthenticated, false)
+  assert.equal(cart.count, 4)
+  fail = false
+  await auth.verifyOtp('+380990000001', '123456')
+  assert.deepEqual(retries, [[{ product_id: 11, quantity: 4 }], [{ product_id: 11, quantity: 4 }]])
+  assert.equal(cart.count, 4)
 })
 
 test('customer login notifies other tabs as soon as the cookie-backed identity is established', async t => {
@@ -329,6 +419,7 @@ for (const storeName of ['cart', 'favorites']) {
     const apiName = storeName === 'cart' ? 'addServerCartItem' : 'addWishlistItem'
     const state = await setup(t, { domain: { [apiName]: () => pending.promise } })
     state.auth.setSession(session(1))
+    if (storeName === 'cart') state.cart.ownerScope = 'customer:1'
     const operation = storeName === 'cart' ? state.cart.add(product(11)) : state.favorites.add(11, product(11))
     // Cart add first awaits its availability recheck.
     await new Promise(resolve => setImmediate(resolve))
@@ -338,17 +429,17 @@ for (const storeName of ['cart', 'favorites']) {
     assert.deepEqual(state.toasts, [])
   })
 
-  test(`${storeName} guest merge stops before a second write after an account switch`, async t => {
+  test(`${storeName} guest merge cannot transfer already submitted items to another shopper`, async t => {
     const pending = deferred(), writes = []
-    const apiName = storeName === 'cart' ? 'addServerCartItem' : 'addWishlistItem'
+    const apiName = storeName === 'cart' ? 'mergeServerCart' : 'addWishlistItem'
     const state = await setup(t, { domain: { [apiName]: id => { writes.push(id); return pending.promise } } })
     state.cart.setItems([{ product: product(11), quantity: 2 }, { product: product(12), quantity: 1 }])
     state.favorites.items = [11, 12]
     state.auth.setSession(session(1))
-    const operation = state[storeName].mergeAnonymousIntoServer()
+    const operation = storeName === 'cart' ? state.cart.syncFromServer() : state.favorites.mergeAnonymousIntoServer()
     state.auth.setSession(session(2))
     pending.resolve({ product: product(11), quantity: 2 }); await operation
-    assert.deepEqual(writes, [11])
+    assert.deepEqual(writes, storeName === 'cart' ? [[{ product_id: 11, quantity: 2 }, { product_id: 12, quantity: 1 }]] : [11])
     assert.equal(state[storeName].items.length, 0)
   })
 }
@@ -382,7 +473,7 @@ test('obsolete completion cannot unlock a new account cart request', async t => 
 
 for (const legacy of [false, true]) {
   for (const transition of ['logout', 'switch']) {
-    test(`${legacy ? 'legacy' : 'owned'} persistence cannot restore A cart after early ${transition}, including the next reload`, async t => {
+    test(`${legacy ? 'unscoped legacy' : 'owned'} snapshot follows guest visibility rules after early ${transition} and reload`, async t => {
       const owner = legacy ? {} : { ownerScope: 'customer:1' }
       const storage = new Map([
         ['shop-customer-auth', JSON.stringify({ accessToken: 'legacy-secret', customer: customer(1) })],
@@ -397,9 +488,10 @@ for (const legacy of [false, true]) {
       else first.auth.setSession(session(2))
       await first.startPersistence()
       assert.equal(storage.has('shop-customer-auth'), false)
-      assert.equal(first.cart.count, 0)
+      const expectedQuantity = !legacy && transition === 'logout' ? 2 : 0
+      assert.equal(first.cart.count, expectedQuantity)
       assert.equal(first.favorites.count, 0)
-      assert.equal(JSON.parse(storage.get('shop-cart')).items.length, 0)
+      assert.equal(JSON.parse(storage.get('shop-cart')).items.length, expectedQuantity ? 1 : 0)
       const second = await setup(t, transition === 'switch' ? {
         api: async path => {
           if (path === '/public/customers/me') return customer(2)
@@ -407,7 +499,7 @@ for (const legacy of [false, true]) {
         },
       } : {}, storage)
       await second.startPersistence()
-      assert.equal(second.cart.count, 0)
+      assert.equal(second.cart.count, expectedQuantity)
       assert.equal(second.favorites.count, 0)
       assert.equal(second.cart.ownerScope, transition === 'logout' ? 'guest' : 'customer:2')
     })
@@ -430,7 +522,7 @@ test('direct replacement session resets obsolete OTP loading state', async t => 
 
 test('OTP verification cannot report successful old-account login after its merge was interrupted', async t => {
   const pending = deferred()
-  const { auth, cart } = await setup(t, { api: async () => session(1), domain: { addServerCartItem: () => pending.promise } })
+  const { auth, cart } = await setup(t, { api: async () => session(1), domain: { mergeServerCart: () => pending.promise } })
   cart.setItems([{ product: product(11), quantity: 2 }])
   const operation = auth.verifyOtp('+380990000001', '123456')
   await new Promise(resolve => setImmediate(resolve))

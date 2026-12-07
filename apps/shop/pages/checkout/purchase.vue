@@ -44,6 +44,7 @@ const form = reactive({
   comment: '',
 })
 const customerScope = computed(() => auth.isAuthenticated ? `customer:${auth.customer?.id}` : 'guest')
+const cartAwaitingSync = computed(() => auth.isAuthenticated && cart.ownerScope !== customerScope.value)
 const promo = useCheckoutPromo(
   () => cart.items.map(item => ({ productId: item.product.id, quantity: item.quantity })),
   () => form.phoneNumber,
@@ -211,6 +212,7 @@ const canSubmit = computed(() =>
     cart.items.length
     && sessionReady.value
     && !otherScopePending.value
+    && !cartAwaitingSync.value
     && !cart.syncing
     && promo.ready.value
     && !cart.hasUnavailableItems
@@ -444,6 +446,10 @@ useSeo(
     <div v-if="auth.sessionStatus === 'offline' && !sessionReady" class="checkout-card" role="status">
       <p>{{ locale === 'uk' ? 'Не вдалося перевірити сесію. Спробуйте ще раз, щоб продовжити оформлення.' : 'We couldn’t verify your session. Try again to continue checkout.' }}</p>
       <BaseButton :disabled="auth.loading" @click="auth.fetchMe().catch(() => {})">{{ deliveryText.retry }}</BaseButton>
+    </div>
+    <div v-if="cartAwaitingSync && cart.error" class="checkout-card" role="status">
+      <p>{{ runtimeMessage(cart.error) }}</p>
+      <BaseButton :disabled="cart.syncing" @click="cart.syncFromServer().catch(() => {})">{{ deliveryText.retry }}</BaseButton>
     </div>
     <p v-if="otherScopePending" class="checkout-card" role="status">{{ runtimeText.otherSession }}</p>
     <section v-if="retryAvailable" class="checkout-card" role="status">

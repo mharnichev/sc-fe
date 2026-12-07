@@ -143,7 +143,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
         const cart = useCartStore()
         const favorites = useFavoritesStore()
         await Promise.allSettled([
-          cart.mergeAnonymousIntoServer(),
+          cart.syncFromServer(),
           favorites.mergeAnonymousIntoServer(),
         ])
         assertAuthenticatedSession()
@@ -248,7 +248,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
 
             const assertAuthenticatedSession = captureCustomerSession(this)
             await Promise.allSettled([
-              useCartStore().mergeAnonymousIntoServer(),
+              useCartStore().syncFromServer(),
               useFavoritesStore().mergeAnonymousIntoServer(),
             ])
             assertAuthenticatedSession()
@@ -294,7 +294,16 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       return runSessionRevalidation(sessionTransitionOwner(), false, externalChange => this.performRevalidation(externalChange))
     },
     revalidateFromAnotherTab() {
-      return runSessionRevalidation(sessionTransitionOwner(), true, externalChange => this.performRevalidation(externalChange))
+      return runSessionRevalidation(sessionTransitionOwner(), true, async externalChange => {
+        const hadCustomer = Boolean(this.customer)
+        try {
+          return await this.performRevalidation(externalChange)
+        }
+        catch (error) {
+          if (hadCustomer && this.sessionStatus === 'anonymous') this.clearSession(false)
+          throw error
+        }
+      })
     },
     handlePrincipalContextChanged() {
       return runSessionRevalidation(sessionTransitionOwner(), false, () => {

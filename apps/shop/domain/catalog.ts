@@ -701,11 +701,22 @@ export const useCatalogDomain = () => {
     api<void>(`/public/products/${productId}/reviews/${reviewId}`, { method: 'DELETE' })
 
   const getServerCart = async () => {
-    const response = await api<PaginatedResponse<PublicCartItem>>('/public/customers/cart', {
-      query: { page_size: 100 },
-    })
+    const items: PublicCartItem[] = []
+    for (let page = 1; ; page++) {
+      const response = await api<PaginatedResponse<PublicCartItem>>('/public/customers/cart', { query: { page, page_size: 100 } })
+      items.push(...response.items)
+      if (items.length >= response.total || response.items.length < 100) break
+    }
 
-    return response.items.map(item => mapCartItem(item, resolveAssetUrl))
+    return items.map(item => mapCartItem(item, resolveAssetUrl))
+  }
+
+  const mergeServerCart = async (items: Pick<PublicCartItem, 'product_id' | 'quantity'>[]) => {
+    for (let start = 0; start < items.length; start += 100) {
+      await api<void>('/public/customers/cart/merge', {
+        method: 'POST', body: { items: items.slice(start, start + 100) }, retry: 0,
+      })
+    }
   }
 
   const addServerCartItem = async (productId: number, quantity = 1) =>
@@ -770,6 +781,7 @@ export const useCatalogDomain = () => {
     createProductReview,
     deleteProductReview,
     getServerCart,
+    mergeServerCart,
     addServerCartItem,
     deleteServerCartItem,
     getWishlist,
