@@ -14,10 +14,10 @@
     "@dobrodesk/widget": "0.3.2",
     "@heroicons/vue": "^2.1.5",
     "@nuxtjs/tailwindcss": "^6.12.1",
-    "@pinia/nuxt": "^0.5.5",
+    "@pinia/nuxt": "^0.11.3",
     "@shared-types": "workspace:*",
     "@shared-utils": "workspace:*",
-    "nuxt": "^3.21.7",
-    "pinia": "^2.2.4"
+    "nuxt": "~4.6.4",
+    "pinia": "^3.0.4"
   }
 }

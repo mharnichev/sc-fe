@@ -50,7 +50,10 @@ const renderMarkdown = (markdown: string) => {
 
   markdown.split('\n').forEach((line) => {
     const heading = line.match(/^(#{1,2})\s+(.+)$/)
+    const headingLevel = heading?.[1]?.length
+    const headingText = heading?.[2]
     const listItem = line.match(/^-\s+(.+)$/)
+    const listItemText = listItem?.[1]
 
     if (!line.trim()) {
       flushParagraph()
@@ -58,11 +61,10 @@ const renderMarkdown = (markdown: string) => {
       return
     }
 
-    if (heading) {
+    if (headingLevel !== undefined && headingText !== undefined) {
       flushParagraph()
       closeList()
-      const level = heading[1].length
-      output.push(`<h${level}>${renderInline(heading[2])}</h${level}>`)
+      output.push(`<h${headingLevel}>${renderInline(headingText)}</h${headingLevel}>`)
       return
     }
 
@@ -73,13 +75,13 @@ const renderMarkdown = (markdown: string) => {
       return
     }
 
-    if (listItem) {
+    if (listItemText !== undefined) {
       flushParagraph()
       if (!listOpen) {
         output.push('<ul>')
         listOpen = true
       }
-      output.push(`<li>${renderInline(listItem[1])}</li>`)
+      output.push(`<li>${renderInline(listItemText)}</li>`)
       return
     }
 
