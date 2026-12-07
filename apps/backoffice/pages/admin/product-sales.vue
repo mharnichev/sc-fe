@@ -59,7 +59,7 @@ const open = async (id: number, reread = false) => {
  } finally { if (v === detailGeneration) detailBusy.value = false }
 }
 const readDetail = async (id: number) => await open(id, true) ? detail.value : null
-watch(()=>[auth.user?.id,auth.accessToken,auth.user?.is_active,auth.user?.is_superuser],()=>{generation++;detailGeneration++;rows.value={items:[],total:0,page:1,page_size:20};detail.value=null;detailBusy.value=false;void load()},{immediate:true,flush:'sync'})
+watch(()=>[auth.user?.id,auth.sessionRevision,auth.user?.is_active,auth.user?.is_superuser],()=>{generation++;detailGeneration++;rows.value={items:[],total:0,page:1,page_size:20};detail.value=null;detailBusy.value=false;void load()},{immediate:true,flush:'sync'})
 onScopeDispose(()=>{generation++;detailGeneration++})
 </script>
 <template>

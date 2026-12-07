@@ -36,9 +36,9 @@ const code = computed(() => props.paymentUrl ? qrMockCode(props.paymentUrl) : nu
 const failedImages = ref<number[]>([]), printBusy = ref(false), printError = ref('')
 let printGeneration = 0
 const blobs = new Set<string>(), popups = new Set<Window>()
-watch(() => [props.checkout.checkout_id, auth.user?.id, auth.accessToken], () => { printGeneration++; popups.forEach(p => p.close()); popups.clear(); blobs.forEach(url => URL.revokeObjectURL(url)); blobs.clear(); printBusy.value = false; printError.value = '' }, { flush: 'sync' })
+watch(() => [props.checkout.checkout_id, auth.user?.id, auth.sessionRevision], () => { printGeneration++; popups.forEach(p => p.close()); popups.clear(); blobs.forEach(url => URL.revokeObjectURL(url)); blobs.clear(); printBusy.value = false; printError.value = '' }, { flush: 'sync' })
 onScopeDispose(() => { printGeneration++; popups.forEach(p => p.close()); blobs.forEach(url => URL.revokeObjectURL(url)) })
-const canPrint = computed(() => !props.error && !!auth.user?.is_active && !!auth.accessToken && props.checkout.payment.status === 'paid' && props.checkout.receipt.status === 'accepted' && props.checkout.receipt.pdf_url === `/api/v1/backoffice/master-mono/orders/${props.checkout.order_id}/receipt/pdf`)
+const canPrint = computed(() => !props.error && !!auth.user?.is_active && auth.isAuthenticated && props.checkout.payment.status === 'paid' && props.checkout.receipt.status === 'accepted' && props.checkout.receipt.pdf_url === `/api/v1/backoffice/master-mono/orders/${props.checkout.order_id}/receipt/pdf`)
 const print = async () => {
   if (!canPrint.value || printBusy.value) return
   const generation = printGeneration, orderId = props.checkout.order_id

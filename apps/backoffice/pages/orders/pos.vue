@@ -9,7 +9,7 @@ import { posCanAddOffer, posDiscountLabels, posMoney } from '~/composables/usePo
 const sale = usePosSale()
 const auth = useAuthStore()
 const { isBarber } = useBackofficeAccess()
-const canViewOwnHistory = computed(() => !!auth.accessToken && !!auth.user?.is_active
+const canViewOwnHistory = computed(() => auth.isAuthenticated && !!auth.user?.is_active
   && (auth.user.is_superuser || (auth.user.can_record_sales === true && auth.user.can_accept_qr_payments === true)))
 const heading = ref<HTMLElement | null>(null)
 const searchPanel = ref<InstanceType<typeof PosSaleSearch> | null>(null)
@@ -75,7 +75,7 @@ const request = computed(() => ({
   promotion_id: promotionId.value,
 }))
 const canPay = computed(() => !!quote.value && sale.allowed.value && !sale.saved.value && !paying.value)
-watch(() => [auth.user?.id, auth.accessToken], clearCart, { flush: 'sync' })
+watch(() => [auth.user?.id, auth.sessionRevision], clearCart, { flush: 'sync' })
 watch(() => sale.checkout.value?.checkout_id, id => { if (id) clearCart() })
 
 function clearCart() {

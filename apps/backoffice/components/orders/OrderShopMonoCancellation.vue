@@ -6,7 +6,7 @@ const props = defineProps<{ order: OrderResponse }>()
 const emit = defineEmits<{ changed: [] }>()
 const auth = useAuthStore()
 const readApi = useApi()
-const writeApi = useApi({ refreshOnUnauthorized: false })
+const writeApi = useApi({ logoutOnUnauthorized: false })
 
 interface CancellationState {
   order_id: number

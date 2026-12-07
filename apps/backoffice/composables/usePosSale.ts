@@ -84,8 +84,8 @@ export const usePosSale = () => {
   let generation = 0, searchGeneration = 0, timer: ReturnType<typeof setTimeout> | undefined
   let storageSnapshot: string | null = null, selectionToken: string | null = null
   let initFlight: Promise<void> | null = null, readFlight: Promise<void> | null = null
-  const scope = computed(() => auth.user?.id && auth.user.is_active && auth.accessToken ? `sc-pos:v1:${auth.user.id}` : '')
-  const session = computed(() => JSON.stringify([scope.value, auth.accessToken, auth.user?.is_superuser, auth.user?.can_record_sales, auth.user?.can_accept_qr_payments]))
+  const scope = computed(() => auth.user?.id && auth.user.is_active && auth.isAuthenticated ? `sc-pos:v1:${auth.user.id}` : '')
+  const session = computed(() => JSON.stringify([scope.value, auth.sessionRevision, auth.user?.is_superuser, auth.user?.can_record_sales, auth.user?.can_accept_qr_payments]))
   const access = computed(() => !!scope.value && capabilities.value?.mode === 'mono_checkbox' && capabilities.value.can_search && !!auth.user?.is_active && (auth.user.is_superuser || (auth.user.can_record_sales === true && auth.user.can_accept_qr_payments === true)) && !storageFault.value)
   const allowed = computed(() => access.value && capabilities.value?.can_start === true && !otherSelection.value)
   const selectionKey = () => `${scope.value}:selection`

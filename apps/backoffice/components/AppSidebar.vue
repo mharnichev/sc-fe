@@ -37,6 +37,7 @@ const emit = defineEmits<{
 }>()
 
 const auth = useAuthStore()
+const toast = useBaseToastNotification()
 const catalogEditable = computed(() => canManageCatalog(auth.user))
 const route = useRoute()
 const api = useBackofficeApi()
@@ -176,10 +177,15 @@ onBeforeUnmount(() => {
   desktopMedia?.removeEventListener('change', closeDesktopMenu)
 })
 
-const logout = () => {
+const logout = async () => {
   if (!auth.user) return
-  auth.logout()
-  menuOpen.value = false
+  try {
+    await auth.logout()
+    menuOpen.value = false
+  }
+  catch {
+    toast.error('Не вдалося завершити сесію. Перевірте з’єднання та спробуйте ще раз.')
+  }
 }
 </script>
 

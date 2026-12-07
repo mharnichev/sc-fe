@@ -1,4 +1,4 @@
-export const useApi = (settings: { refreshOnUnauthorized?: boolean } = {}) => {
+export const useApi = (settings: { logoutOnUnauthorized?: boolean } = {}) => {
   const config = useRuntimeConfig()
   const auth = useAuthStore()
   const apiBase = typeof config.public.apiBase === 'string' ? config.public.apiBase : ''
@@ -9,15 +9,11 @@ export const useApi = (settings: { refreshOnUnauthorized?: boolean } = {}) => {
   const rawApi = $fetch.create({
     baseURL: apiBase,
     cache: 'no-store',
+    credentials: 'same-origin',
     retry: 0,
     onRequest({ options }) {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         throw new Error('Немає з’єднання. Зміни не надіслано. Підключіться до інтернету та перевірте дані перед повторною спробою.')
-      }
-      if (auth.accessToken) {
-        const headers = new Headers(options.headers || {})
-        headers.set('Authorization', `Bearer ${auth.accessToken}`)
-        options.headers = headers
       }
     },
   })
@@ -30,27 +26,11 @@ export const useApi = (settings: { refreshOnUnauthorized?: boolean } = {}) => {
       return await rawApi<T>(request, options)
     }
     catch (cause: any) {
-      if (settings.refreshOnUnauthorized === false || !current() || cause?.response?.status !== 401 || !auth.refreshToken) {
-        throw cause
+      if (settings.logoutOnUnauthorized !== false && current() && cause?.response?.status === 401) {
+        auth.clearSession()
+        await navigateTo('/login')
       }
-
-      if (!await auth.refreshSession()) {
-        const expiredSession = auth.sessionRevision === sessionRevision + 1
-          && !auth.accessToken && !auth.refreshToken && !auth.user
-        if (current() || expiredSession) await auth.logout()
-        throw cause
-      }
-      if (!current()) throw cause
-
-      try {
-        return await rawApi<T>(request, options)
-      }
-      catch (retryCause: any) {
-        if (current() && retryCause?.response?.status === 401) {
-          await auth.logout()
-        }
-        throw retryCause
-      }
+      throw cause
     }
   }) as ApiFetch
 

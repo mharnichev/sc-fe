@@ -7,9 +7,9 @@ import type { SalesIntent } from '~/utils/orderSales'
 const props = defineProps<{ sale: PosSaleDetail; reading: boolean; readDetail: (id: number) => Promise<PosSaleDetail | null> }>()
 type CloseRequest = { expected_revision: number }
 type CloseResult = { order_id: number; revision: number; status: 'cancelled' }
-const api = useApi({ refreshOnUnauthorized: false })
+const api = useApi({ logoutOnUnauthorized: false })
 const auth = useAuthStore()
-const actor = computed(() => auth.user?.is_active && auth.user.is_superuser && auth.accessToken ? auth.user.id : null)
+const actor = computed(() => auth.user?.is_active && auth.user.is_superuser && auth.isAuthenticated ? auth.user.id : null)
 const keyFor = (userId: number, orderId: number) => salesIntentStorageKey(userId, 'pos-close-expired-unpaid', String(orderId))
 const scope = computed(() => actor.value ? keyFor(actor.value, props.sale.order_id) : '')
 const pending = shallowRef<SalesIntent<CloseRequest> | null>(null)
@@ -66,10 +66,10 @@ const run = async () => {
   if (!userId || props.reading || busy.value || storageError.value) return
   const shown = props.sale
   const startedScope = scope.value
-  const session = auth.sessionRevision, token = auth.accessToken
+  const session = auth.sessionRevision
   const shownKey = pending.value?.key
   const allowSubmit = maySubmit.value
-  const current = () => active && startedScope === scope.value && auth.sessionRevision === session && auth.accessToken === token
+  const current = () => active && startedScope === scope.value && auth.sessionRevision === session
   feedback.value = ''
   if (!navigator.locks) {
     feedback.value = 'Відкрийте продаж в актуальному браузері для безпечної перевірки.'

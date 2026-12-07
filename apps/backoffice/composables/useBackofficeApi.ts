@@ -59,9 +59,12 @@ export interface TokenResponse {
 }
 
 export interface AdminUser {
+  can_accept_qr_payments?: boolean
   can_manage_fiscal_settings?: boolean
   can_fiscalize_sales?: boolean
   can_fiscalize_returns?: boolean
+  can_post_inventory?: boolean
+  can_record_sales?: boolean
   id: number
   email: string
   full_name?: string | null
@@ -1203,6 +1206,7 @@ export interface CalendarBookingFilters extends CalendarRangeFilters {
 
 export const useBackofficeApi = () => {
   const api = useApi()
+  const sessionApi = useApi({ logoutOnUnauthorized: false })
   const config = useRuntimeConfig()
   const apiBase = typeof config.public.apiBase === 'string' ? config.public.apiBase : ''
   const normalizePageSize = (pageSize: number) => Math.min(Math.max(pageSize, 1), 100)
@@ -1452,7 +1456,26 @@ export const useBackofficeApi = () => {
       },
     })
 
-  const me = () => api<AdminUser>('/backoffice/auth/me')
+  const createSession = (username: string, password: string) =>
+    $fetch<void>('/backoffice/auth/session', {
+      baseURL: apiBase,
+      method: 'POST',
+      body: { username, password },
+      credentials: 'same-origin',
+      cache: 'no-store',
+      retry: 0,
+    })
+
+  const deleteSession = () =>
+    $fetch<void>('/backoffice/auth/session', {
+      baseURL: apiBase,
+      method: 'DELETE',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      retry: 0,
+    })
+
+  const me = () => sessionApi<AdminUser>('/backoffice/auth/me', { cache: 'no-store' })
 
   const getProducts = (
     page = 1,
@@ -2830,6 +2853,8 @@ export const useBackofficeApi = () => {
 
   return {
     login,
+    createSession,
+    deleteSession,
     me,
     getProducts,
     getProduct,

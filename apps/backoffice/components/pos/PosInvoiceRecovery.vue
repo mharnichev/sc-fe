@@ -4,7 +4,7 @@ import type { PosInvoiceRecovery } from '~/types/posSale'
 import { closedPosAttachmentKey, salesErrorDetail } from '~/utils/orderSales'
 
 const props = defineProps<{ orderId: number; revision: number; recovery: PosInvoiceRecovery; reading?: boolean; readSale: () => Promise<boolean> }>()
-const api = useApi({ refreshOnUnauthorized: false })
+const api = useApi({ logoutOnUnauthorized: false })
 const auth = useAuthStore()
 const { formatDateTime } = useBookingFormatting()
 const draft = ref('')
@@ -23,7 +23,7 @@ const pendingRevision = computed(() => pending.value?.expected_revision)
 const requiresRead = computed(() => needsFreshRead.value || rejectedRevision.value === props.revision)
 const isAllowed = computed(() => {
   const user = auth.user
-  return props.recovery.can_attach === true && !!user?.is_active && !!auth.accessToken
+  return props.recovery.can_attach === true && !!user?.is_active && auth.isAuthenticated
     && (user.is_superuser || (user.can_manage_fiscal_settings === true && !user.master_id && !['barber', 'master'].includes(user.role || '')))
     && Number.isSafeInteger(props.revision) && props.revision > 0
 })
@@ -44,9 +44,9 @@ const read = async () => {
 const attach = async () => {
   if (!canAttach.value) return
   const orderId = props.orderId, revision = props.revision, submittedInvoice = invoice.value
-  const actor = auth.user?.id, token = auth.accessToken
+  const actor = auth.user?.id, sessionRevision = auth.sessionRevision
   if (!actor) return
-  const sameSession = () => actor === auth.user?.id && token === auth.accessToken && orderId === props.orderId
+  const sameSession = () => actor === auth.user?.id && sessionRevision === auth.sessionRevision && orderId === props.orderId
   let reread: 'fresh' | 'newer' | undefined, rejectCandidate = false
   failure.value = ''
   if (!navigator.locks) {

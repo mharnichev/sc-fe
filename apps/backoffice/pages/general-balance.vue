@@ -161,7 +161,7 @@ function handleAccessError(error: unknown) {
 }
 
 async function loadEntries() {
-  if (!canAccessShopBalance(auth.user) || !auth.accessToken) return
+  if (!canAccessShopBalance(auth.user) || !auth.isAuthenticated) return
   const version = ++loadVersion
   records.value = {}
   loadError.value = ''
@@ -195,7 +195,7 @@ async function loadEntries() {
 }
 
 async function saveEntry() {
-  if (!canAccessShopBalance(auth.user) || !auth.accessToken || saving.value || loading.value || !granted.value) return
+  if (!canAccessShopBalance(auth.user) || !auth.isAuthenticated || saving.value || loading.value || !granted.value) return
   const adminId = auth.user?.id
   formError.value = ''
   notice.value = ''

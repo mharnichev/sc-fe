@@ -1,155 +1,100 @@
-let authInitPromise: Promise<void> | null = null
-let refreshSessionPromise: Promise<boolean> | null = null
-let refreshSessionRevision = -1
+import type { AdminUser } from '~/composables/useBackofficeApi'
+
+type SessionStatus = 'checking' | 'authenticated' | 'anonymous' | 'offline'
+
+const initPromises = new WeakMap<object, Promise<void>>()
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
-    accessToken: '',
-    refreshToken: '',
-    user: null as null | {
-      id: number
-      email: string
-      full_name?: string | null
-      role?: string | null
-      master_id?: number | null
-      is_active: boolean
-      can_manage_fiscal_settings?: boolean
-      can_fiscalize_sales?: boolean
-      can_fiscalize_returns?: boolean
-      can_accept_qr_payments?: boolean
-      can_record_sales?: boolean
-      can_post_inventory?: boolean
-      is_superuser: boolean
-      created_at: string
-      updated_at: string
-    },
+    user: null as AdminUser | null,
     initialized: false,
     sessionRevision: 0,
+    sessionStatus: 'checking' as SessionStatus,
   }),
+  getters: {
+    isAuthenticated: state => Boolean(state.user),
+  },
   actions: {
     async login(email: string, password: string) {
       this.clearSession()
       const revision = this.sessionRevision
-      const assertCurrent = () => {
-        if (revision !== this.sessionRevision) throw new Error('Backoffice session changed')
-      }
+      const isCurrentSession = () => revision === this.sessionRevision
       const api = useBackofficeApi()
+
       try {
-        const tokens = await api.login(email, password)
-        assertCurrent()
-        this.accessToken = tokens.access_token
-        this.refreshToken = tokens.refresh_token
+        await api.createSession(email, password)
+        if (!isCurrentSession()) throw new Error('Backoffice session changed')
+
         const user = await api.me()
-        assertCurrent()
+        if (!isCurrentSession()) throw new Error('Backoffice session changed')
+
         this.user = user
+        this.sessionStatus = 'authenticated'
         this.initialized = true
       }
       catch (error) {
-        if (revision === this.sessionRevision) this.clearSession()
+        if (isCurrentSession()) this.clearSession()
         throw error
       }
     },
     async init() {
-      if (this.initialized) return
-      if (authInitPromise) return authInitPromise
-      const revision = this.sessionRevision
-      const current = () => revision === this.sessionRevision
-      authInitPromise = (async () => {
-        try {
-          if (!this.accessToken && !await this.refreshSession()) {
-            if (current()) this.user = null
-            return
-          }
-          if (!current()) return
+      if (this.initialized && this.sessionStatus !== 'offline') return
+      const existing = initPromises.get(this)
+      if (existing) return existing
 
-          const api = useBackofficeApi()
-          try {
-            const user = await api.me()
-            if (current()) this.user = user
-          }
-          catch (cause: any) {
-            if (!current()) return
-            if (cause?.response?.status !== 401 && cause?.response?.status !== 403) throw cause
-            const refreshed = await this.refreshSession()
-            if (!current()) return
-            if (!refreshed) {
-              this.clearSession()
-              return
-            }
-            const user = await api.me()
-            if (current()) this.user = user
-          }
+      const revision = this.sessionRevision
+      const isCurrentSession = () => revision === this.sessionRevision
+      const promise = (async () => {
+        try {
+          const user = await useBackofficeApi().me()
+          if (!isCurrentSession()) return
+          this.user = user
+          this.sessionStatus = 'authenticated'
         }
         catch (cause: any) {
-          if (!current()) return
-          if (cause?.response?.status === 401 || cause?.response?.status === 403) this.clearSession()
-          else this.user = null // Require a fresh identity check after reconnecting; retain credentials for retry.
+          if (!isCurrentSession()) return
+          if (cause?.response?.status === 401 || cause?.response?.status === 403) {
+            this.user = null
+            this.sessionStatus = 'anonymous'
+          }
+          else {
+            this.sessionStatus = 'offline'
+          }
         }
         finally {
-          if (current()) this.initialized = true
-          authInitPromise = null
+          if (isCurrentSession()) this.initialized = true
         }
       })()
+      const trackedPromise = promise.finally(() => {
+        if (initPromises.get(this) === trackedPromise) initPromises.delete(this)
+      })
 
-      return authInitPromise
-    },
-    async refreshSession() {
-      if (!this.refreshToken) return false
-      const revision = this.sessionRevision
-      const refreshToken = this.refreshToken
-      const current = () => revision === this.sessionRevision
-      if (refreshSessionPromise && refreshSessionRevision === revision) return refreshSessionPromise
-      refreshSessionRevision = revision
-
-      refreshSessionPromise = (async () => {
-        const config = useRuntimeConfig()
-        const apiBase = typeof config.public.apiBase === 'string' ? config.public.apiBase : ''
-        try {
-          if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Offline')
-          const tokens = await $fetch<{ access_token: string, refresh_token: string, token_type: string }>(
-            '/backoffice/auth/refresh',
-            {
-              baseURL: apiBase,
-              method: 'POST',
-              cache: 'no-store',
-              retry: 0,
-              body: { refresh_token: refreshToken },
-            },
-          )
-          if (!current()) return false
-          this.accessToken = tokens.access_token
-          this.refreshToken = tokens.refresh_token
-          return true
-        }
-        catch (cause: any) {
-          if (!current()) return false
-          if (cause?.response?.status !== 401 && cause?.response?.status !== 403) throw cause
-          if (current()) this.clearSession()
-          return false
-        }
-        finally {
-          if (refreshSessionRevision === revision) refreshSessionPromise = null
-        }
-      })()
-
-      return refreshSessionPromise
+      initPromises.set(this, trackedPromise)
+      return trackedPromise
     },
     clearSession() {
       this.sessionRevision++
-      this.accessToken = ''
-      this.refreshToken = ''
       this.user = null
       this.initialized = true
+      this.sessionStatus = 'anonymous'
     },
-    logout() {
-      this.clearSession()
-      if (import.meta.client) {
-        const selectedTheme = localStorage.getItem('soulcuts-backoffice-theme')
-        localStorage.removeItem('backoffice-auth')
-        if (selectedTheme === 'light' || selectedTheme === 'dark') {
-          localStorage.setItem('soulcuts-backoffice-theme', selectedTheme)
-        }
+    async logout() {
+      const revision = this.sessionRevision
+      try {
+        await useBackofficeApi().deleteSession()
       }
+      catch (cause: any) {
+        if (revision !== this.sessionRevision) return
+        if (cause?.response?.status === 401) {
+          this.clearSession()
+          return navigateTo('/login')
+        }
+        this.sessionStatus = 'offline'
+        throw cause
+      }
+
+      if (revision !== this.sessionRevision) return
+      this.clearSession()
       return navigateTo('/login')
     },
   },

@@ -36,7 +36,7 @@ interface Reconciliation {
 }
 
 const props = defineProps<{ orderId: number, revision?: number, refreshToken?: number }>()
-const api = useApi({ refreshOnUnauthorized: false })
+const api = useApi({ logoutOnUnauthorized: false })
 const auth = useAuthStore()
 const { formatMoney, formatDateTime } = useBookingFormatting()
 const state = shallowRef<Reconciliation | null>(null)
