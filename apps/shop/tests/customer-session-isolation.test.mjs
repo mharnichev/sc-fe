@@ -275,6 +275,38 @@ test('successful login merges genuine guest cart once, then uses the authoritati
   assert.equal(calls.length, 1)
 })
 
+test('a rejected cart merge preserves guest rows for a successful retry', async t => {
+  let mergeAttempts = 0
+  let serverReads = 0
+  const submitted = []
+  const serverItems = [{ product: product(11), quantity: 4 }, { product: product(12), quantity: 1 }]
+  const { auth, cart } = await setup(t, { api: async () => session(1), domain: {
+    mergeServerCart: async items => {
+      submitted.push(items)
+      mergeAttempts++
+      if (mergeAttempts === 1) throw { statusCode: 409 }
+    },
+    getServerCart: async () => { serverReads++; return serverItems },
+  } })
+  cart.setItems([{ product: product(11), quantity: 2 }, { product: product(12), quantity: 1 }])
+
+  await auth.verifyOtp('+380990000001', '123456')
+
+  assert.equal(cart.ownerScope, 'guest')
+  assert.deepEqual(cart.items.map(({ product: item, quantity }) => [item.id, quantity]), [[11, 2], [12, 1]])
+  assert.equal(serverReads, 0)
+
+  await cart.syncFromServer()
+
+  assert.deepEqual(submitted, [
+    [{ product_id: 11, quantity: 2 }, { product_id: 12, quantity: 1 }],
+    [{ product_id: 11, quantity: 2 }, { product_id: 12, quantity: 1 }],
+  ])
+  assert.equal(serverReads, 1)
+  assert.equal(cart.ownerScope, 'customer:1')
+  assert.deepEqual(cart.items.map(({ product: item, quantity }) => [item.id, quantity]), [[11, 4], [12, 1]])
+})
+
 test('an expired cookie keeps the browser cart and merges it when the same shopper returns', async t => {
   const storage = new Map([
     ['shop-cart', JSON.stringify({ ownerScope: 'customer:1', items: [{ product: product(11), quantity: 3 }, { product: product(12), quantity: 2 }] })],
