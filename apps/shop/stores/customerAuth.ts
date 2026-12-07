@@ -4,6 +4,7 @@ import type {
 } from '@shared-types'
 import type { CustomerSessionResponseDto } from '~/types/customerAuth'
 import { reportCommerceError } from '~/utils/commerceTelemetry'
+import { broadcastCustomerSessionChange } from '~/utils/customerSessionSync'
 
 type SessionStatus = 'checking' | 'authenticated' | 'anonymous' | 'offline'
 
@@ -70,6 +71,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       this.error = ''
       this.sessionStatus = 'authenticated'
       this.prepareAccountState(true)
+      broadcastCustomerSessionChange()
     },
     async requestOtp(phone: string) {
       const isCurrentSession = this.captureSession()
@@ -190,6 +192,34 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       meRequests.set(this, { revision: initialRevision, promise: trackedPromise })
       return trackedPromise
     },
+    beginSessionRevalidation() {
+      this.sessionRevision++
+      this.customer = null
+      this.loading = false
+      this.logoutPending = false
+      this.error = ''
+      this.sessionStatus = 'checking'
+    },
+    async revalidateSession() {
+      if (this.sessionStatus !== 'checking') {
+        const hadCustomer = Boolean(this.customer)
+        this.beginSessionRevalidation()
+        try {
+          await this.fetchMe()
+        }
+        catch (error) {
+          if (hadCustomer && !this.customer) broadcastCustomerSessionChange()
+          throw error
+        }
+        return this.customer
+      }
+
+      return this.fetchMe()
+    },
+    async revalidateFromAnotherTab() {
+      this.beginSessionRevalidation()
+      return this.fetchMe()
+    },
     async updateProfile(body: CustomerProfilePatch) {
       const assertCurrentSession = captureCustomerSession(this)
       const api = useApi()
@@ -232,7 +262,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       this.customer = customer
       return customer
     },
-    clearSession() {
+    clearSession(notifyTabs = true) {
       this.sessionRevision++
       this.customer = null
       this.loading = false
@@ -240,6 +270,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       this.error = ''
       this.sessionStatus = 'anonymous'
       this.prepareAccountState()
+      if (notifyTabs) broadcastCustomerSessionChange()
     },
     async logout() {
       const revision = this.sessionRevision

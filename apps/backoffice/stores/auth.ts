@@ -1,8 +1,9 @@
 import type { AdminUser } from '~/composables/useBackofficeApi'
+import { broadcastBackofficeSessionChange } from '~/utils/sessionSync'
 
 type SessionStatus = 'checking' | 'authenticated' | 'anonymous' | 'offline'
 
-const initPromises = new WeakMap<object, Promise<void>>()
+const initPromises = new WeakMap<object, { revision: number, promise: Promise<void> }>()
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -16,7 +17,7 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     async login(email: string, password: string) {
-      this.clearSession()
+      this.clearSession(false)
       const revision = this.sessionRevision
       const isCurrentSession = () => revision === this.sessionRevision
       const api = useBackofficeApi()
@@ -31,16 +32,17 @@ export const useAuthStore = defineStore('auth', {
         this.user = user
         this.sessionStatus = 'authenticated'
         this.initialized = true
+        broadcastBackofficeSessionChange()
       }
       catch (error) {
-        if (isCurrentSession()) this.clearSession()
+        if (isCurrentSession()) this.clearSession(false)
         throw error
       }
     },
     async init() {
       if (this.initialized && this.sessionStatus !== 'offline') return
       const existing = initPromises.get(this)
-      if (existing) return existing
+      if (existing?.revision === this.sessionRevision) return existing.promise
 
       const revision = this.sessionRevision
       const isCurrentSession = () => revision === this.sessionRevision
@@ -54,8 +56,10 @@ export const useAuthStore = defineStore('auth', {
         catch (cause: any) {
           if (!isCurrentSession()) return
           if (cause?.response?.status === 401 || cause?.response?.status === 403) {
+            const hadUser = Boolean(this.user)
             this.user = null
             this.sessionStatus = 'anonymous'
+            if (hadUser) broadcastBackofficeSessionChange()
           }
           else {
             this.sessionStatus = 'offline'
@@ -66,17 +70,36 @@ export const useAuthStore = defineStore('auth', {
         }
       })()
       const trackedPromise = promise.finally(() => {
-        if (initPromises.get(this) === trackedPromise) initPromises.delete(this)
+        if (initPromises.get(this)?.promise === trackedPromise) initPromises.delete(this)
       })
 
-      initPromises.set(this, trackedPromise)
+      initPromises.set(this, { revision, promise: trackedPromise })
       return trackedPromise
     },
-    clearSession() {
+    beginSessionRevalidation() {
+      this.sessionRevision++
+      this.user = null
+      this.initialized = false
+      this.sessionStatus = 'checking'
+    },
+    async revalidateSession() {
+      if (this.sessionStatus === 'checking') return this.init()
+
+      const hadUser = Boolean(this.user)
+      this.beginSessionRevalidation()
+      await this.init()
+      if (hadUser && !this.user) broadcastBackofficeSessionChange()
+    },
+    async revalidateFromAnotherTab() {
+      this.beginSessionRevalidation()
+      return this.init()
+    },
+    clearSession(notifyTabs = true) {
       this.sessionRevision++
       this.user = null
       this.initialized = true
       this.sessionStatus = 'anonymous'
+      if (notifyTabs) broadcastBackofficeSessionChange()
     },
     async logout() {
       const revision = this.sessionRevision

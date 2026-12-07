@@ -26,6 +26,7 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   pinia.setActivePinia(instance)
   t.after(() => pinia.disposePinia(instance))
   const calls = [], toasts = []
+  const broadcasts = []
   const states = new Map()
   let auth, cart, favorites, ready
   const domain = {
@@ -38,6 +39,7 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
     ...overrides.domain,
   }
   Object.assign(globalThis, {
+    broadcastCustomerSessionChange: () => broadcasts.push(auth?.customer?.id ?? null),
     reportCommerceError: () => {},
     defineStore: pinia.defineStore,
     useState: (key, init) => {
@@ -56,13 +58,13 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
     defineNuxtPlugin: fn => fn,
   })
-  const authModule = await importSource((await readFile(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8')).replace(/^import .*commerceTelemetry.*\n/m, ''))
+  const authModule = await importSource((await readFile(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8')).replace(/^import .*commerceTelemetry.*\n/m, '').replace(/^import .*customerSessionSync.*\n/m, ''))
   const cartModule = await importSource((await readFile(new URL('../stores/cart.ts', import.meta.url), 'utf8')).replace(/^import .*(product-visibility|commerceTelemetry).*\n/gm, ''))
   const favoritesModule = await importSource((await readFile(new URL('../stores/favorites.ts', import.meta.url), 'utf8')).replace(/^import .*product-visibility.*\n/m, ''))
   auth = authModule.useCustomerAuthStore(instance)
   cart = cartModule.useCartStore(instance)
   favorites = favoritesModule.useFavoritesStore(instance)
-  return { auth, cart, favorites, domain, calls, toasts, storage, states, startPersistence: async () => {
+  return { auth, cart, favorites, domain, calls, toasts, broadcasts, storage, states, startPersistence: async () => {
     Object.assign(globalThis, await importSource(await readFile(new URL('../utils/product-presentation-refresh.ts', import.meta.url), 'utf8')))
     const plugin = await importSource((await readFile(new URL('../plugins/persist.client.ts', import.meta.url), 'utf8')).replace(/^import .*\n/gm, ''))
     plugin.default({ hook: (name, callback) => { assert.equal(name, 'app:mounted'); ready = callback } })
@@ -99,6 +101,86 @@ test('guest snapshots survive a 401 and checkout waits for the session check', a
   assert.deepEqual(JSON.parse(storage.get('shop-favorites')).items, [11])
 })
 
+test('a newer cross-tab session check invalidates an older response before it can restore another shopper', async t => {
+  const first = deferred(), second = deferred()
+  let checks = 0
+  const { auth, cart, favorites } = await setup(t, {
+    api: path => {
+      assert.equal(path, '/public/customers/me')
+      return ++checks === 1 ? first.promise : second.promise
+    },
+  })
+  auth.setSession(session(1))
+  cart.ownerScope = favorites.ownerScope = 'customer:1'
+  cart.setItems([{ product: product(11), quantity: 3 }])
+  favorites.items = [11]
+
+  const staleCheck = auth.revalidateFromAnotherTab()
+  assert.equal(auth.isAuthenticated, false)
+  assert.equal(cart.count, 3)
+  assert.deepEqual(favorites.items, [11])
+  await cart.add(product(12))
+  await favorites.remove(11)
+  assert.equal(cart.count, 3)
+  assert.deepEqual(favorites.items, [11])
+  const latestCheck = auth.revalidateFromAnotherTab()
+  assert.equal(checks, 2)
+
+  first.resolve(customer(1))
+  await assert.rejects(staleCheck, obsolete)
+  second.resolve(customer(2))
+  await latestCheck
+
+  assert.equal(auth.customer.id, 2)
+  assert.equal(cart.ownerScope, 'customer:2')
+  assert.equal(cart.count, 0)
+  assert.deepEqual(favorites.items, [])
+})
+
+test('an expired cross-tab session hides the customer but retains their visible cart', async t => {
+  const { auth, cart } = await setup(t, {
+    api: async path => {
+      assert.equal(path, '/public/customers/me')
+      throw { statusCode: 401 }
+    },
+  })
+  auth.setSession(session(1))
+  cart.ownerScope = 'customer:1'
+  cart.setItems([{ product: product(11), quantity: 3 }])
+
+  await assert.rejects(auth.revalidateFromAnotherTab(), error => error.statusCode === 401)
+  assert.equal(auth.isAuthenticated, false)
+  assert.equal(auth.sessionStatus, 'anonymous')
+  assert.equal(cart.count, 3)
+})
+
+test('cabinet route guard rechecks an existing customer before allowing protected content', async t => {
+  const { auth } = await setup(t)
+  auth.setSession(session(1))
+  let revalidations = 0
+  auth.revalidateSession = async () => {
+    revalidations++
+    auth.beginSessionRevalidation()
+    auth.sessionStatus = 'anonymous'
+  }
+  const opened = []
+  const source = (await readFile(new URL('../middleware/cabinet-auth.global.ts', import.meta.url), 'utf8'))
+    .replace('import.meta.server', 'false')
+    .replace('export default ', 'return ')
+  const run = new Function('defineNuxtRouteMiddleware', 'useNuxtApp', 'useCustomerAuthStore', 'useModalStore', 'navigateTo', source)(
+    callback => callback,
+    () => ({ isHydrating: false }),
+    () => auth,
+    () => ({ openModal: (...args) => opened.push(args) }),
+    path => path,
+  )
+
+  assert.equal(await run({ path: '/cabinet/orders', fullPath: '/cabinet/orders' }), '/')
+  assert.equal(revalidations, 1)
+  assert.equal(auth.isAuthenticated, false)
+  assert.equal(opened[0][0], 'UserAuthModal')
+})
+
 for (const transition of ['logout', 'switch']) {
   test(`${transition} removes previous account cart and favorites`, async t => {
     const { auth, cart, favorites } = await setup(t)
@@ -126,6 +208,31 @@ test('successful login merges genuine guest cart once, then uses the authoritati
   assert.equal(favorites.ownerScope, 'customer:2')
   await cart.mergeAnonymousIntoServer()
   assert.deepEqual(calls, [['cart', 2, 11, 2]])
+})
+
+test('customer login notifies other tabs as soon as the cookie-backed identity is established', async t => {
+  const pendingMerge = deferred(), mergeStarted = deferred()
+  const { auth, cart, broadcasts } = await setup(t, {
+    api: async () => session(2),
+    domain: {
+      addServerCartItem: async (id, quantity) => {
+        mergeStarted.resolve()
+        await pendingMerge.promise
+        return { product: product(id), quantity }
+      },
+      mergeServerCart: async () => {
+        mergeStarted.resolve()
+        await pendingMerge.promise
+      },
+    },
+  })
+  cart.setItems([{ product: product(11), quantity: 2 }])
+
+  const login = auth.verifyOtp('+380990000001', '123456')
+  await mergeStarted.promise
+  assert.deepEqual(broadcasts, [2])
+  pendingMerge.resolve()
+  await login
 })
 
 for (const storeName of ['cart', 'favorites']) {

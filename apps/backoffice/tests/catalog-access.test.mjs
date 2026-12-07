@@ -25,7 +25,7 @@ test('actual global middleware denies direct catalog URLs after loading the auth
   const source = (await read('../middleware/auth.global.ts')).replace(/^import .*\n/gm, '').replace('export default ', 'return ')
   let user, initialized = false
   const run = new Function('defineNuxtRouteMiddleware', 'useAuthStore', 'navigateTo', 'canManageCatalog', 'isCatalogManagementPath', 'safeInternalRedirectPath', compile(source))(
-    fn => fn, () => ({ get isAuthenticated() { return Boolean(this.user) }, get user() { return initialized ? user : { role: 'admin' } }, init: async () => { initialized = true } }),
+    fn => fn, () => ({ get isAuthenticated() { return Boolean(this.user) }, get user() { return initialized ? user : { role: 'admin' } }, revalidateSession: async () => { initialized = true } }),
     destination => destination, canManageCatalog, isCatalogManagementPath, safeInternalRedirectPath,
   )
   for (const actor of masterActors) {
@@ -40,6 +40,19 @@ test('actual global middleware denies direct catalog URLs after loading the auth
     user = actor
     assert.equal(await run({ path: '/products/8', fullPath: '/products/8', query: {} }), undefined)
   }
+})
+
+test('protected backoffice routes reject cached identity when session revalidation expires', async () => {
+  const source = (await read('../middleware/auth.global.ts')).replace(/^import .*\n/gm, '').replace('export default ', 'return ')
+  let user = { id: 1, role: 'admin', is_superuser: true }
+  const auth = { get user() { return user }, get isAuthenticated() { return Boolean(user) }, revalidateSession: async () => { user = null } }
+  const run = new Function('defineNuxtRouteMiddleware', 'useAuthStore', 'navigateTo', 'canManageCatalog', 'isCatalogManagementPath', 'safeInternalRedirectPath', compile(source))(
+    fn => fn, () => auth, destination => destination, canManageCatalog, isCatalogManagementPath, safeInternalRedirectPath,
+  )
+
+  const result = await run({ path: '/orders', fullPath: '/orders', query: {} })
+  assert.equal(result.path, '/login')
+  assert.equal(auth.isAuthenticated, false)
 })
 
 test('processed display projections win while originals and editable gallery remain unchanged', () => {

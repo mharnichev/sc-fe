@@ -4,17 +4,15 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const nuxtApp = useNuxtApp()
   const guardRoute = async () => {
     const auth = useCustomerAuthStore()
-    if (!auth.isAuthenticated || auth.sessionStatus === 'offline') {
-      try {
-        await auth.fetchMe()
-      }
-      catch {
-        // A 401 clears an expired cookie; network errors preserve this tab's in-memory identity.
-      }
+    try {
+      await auth.revalidateSession()
+    }
+    catch {
+      // Protected routes remain unavailable until the cookie session can be verified.
     }
 
     if (auth.isAuthenticated) return
-    if (auth.sessionStatus === 'offline') return
+    if (auth.sessionStatus === 'offline') return navigateTo('/')
 
     useModalStore().openModal('UserAuthModal', { redirectTo: to.fullPath })
     return navigateTo('/')

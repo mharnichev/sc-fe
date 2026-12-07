@@ -6,11 +6,12 @@ import ts from 'typescript'
 
 const compile = code => ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.None } }).outputText
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no }); return { promise, resolve, reject } }
-const authSource = readFileSync(new URL('../stores/auth.ts', import.meta.url), 'utf8').replace('export const useAuthStore', 'const useAuthStore')
+const authSource = readFileSync(new URL('../stores/auth.ts', import.meta.url), 'utf8').replace(/^import .*sessionSync.*\n/m, '').replace('export const useAuthStore', 'const useAuthStore')
 const apiSource = readFileSync(new URL('../composables/useApi.ts', import.meta.url), 'utf8').replace('export const useApi', 'const useApi')
 
 const loadAuth = api => {
-  const context = vm.createContext({ useBackofficeApi: () => api, navigateTo: async path => path })
+  const broadcasts = []
+  const context = vm.createContext({ useBackofficeApi: () => api, navigateTo: async path => path, broadcastBackofficeSessionChange: () => broadcasts.push('changed') })
   context.exports = {}
   context.makeStore = definition => {
     const store = definition.state()
@@ -24,6 +25,7 @@ const loadAuth = api => {
   }
   vm.runInContext(compile(authSource), context)
   context.auth = context.makeStore(context.authDefinition)
+  context.broadcasts = broadcasts
   return context
 }
 
@@ -117,6 +119,32 @@ test('concurrent startup checks stay scoped to each store instance', async () =>
   await Promise.all([one, two])
   assert.equal(firstStore.user.id, 1)
   assert.equal(secondStore.user.id, 2)
+})
+
+test('a newer cross-tab check invalidates an older response before it can restore a different admin', async () => {
+  const first = deferred(), second = deferred()
+  let requests = 0
+  const context = loadAuth({ me: () => (++requests === 1 ? first.promise : second.promise) })
+  const auth = context.auth
+  auth.user = { id: 1, email: 'a@example.invalid' }
+  auth.initialized = true
+  auth.sessionStatus = 'authenticated'
+
+  const staleCheck = auth.revalidateFromAnotherTab()
+  assert.equal(auth.user, null)
+  assert.equal(auth.initialized, false)
+  const latestCheck = auth.revalidateFromAnotherTab()
+  assert.equal(requests, 2)
+
+  first.resolve({ id: 1, email: 'a@example.invalid' })
+  await staleCheck
+  assert.equal(auth.user, null)
+  second.resolve({ id: 2, email: 'b@example.invalid' })
+  await latestCheck
+
+  assert.equal(auth.user.id, 2)
+  assert.equal(auth.sessionStatus, 'authenticated')
+  assert.deepEqual(context.broadcasts, [])
 })
 
 test('logout clears the local identity only after server revocation succeeds', async () => {
