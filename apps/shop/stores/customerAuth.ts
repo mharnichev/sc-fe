@@ -43,6 +43,8 @@ const captureCustomerSession = (state: CustomerAuthState) => {
   }
 }
 
+const sessionTransitionOwner = () => useNuxtApp()
+
 const meRequests = new WeakMap<object, { revision: number, principalRevision: number, promise: Promise<ShopCustomerDto | null> }>()
 
 export const useCustomerAuthStore = defineStore('customer-auth', {
@@ -116,7 +118,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       const isRequestSession = this.captureSession()
       this.loading = true
       this.error = ''
-      return runSessionTransition(this, async () => {
+      return runSessionTransition(sessionTransitionOwner(), async () => {
       if (!isRequestSession()) {
         throw Object.assign(new Error('Customer session changed. Sign in again.'), {
           name: 'ObsoleteCustomerSessionError', statusCode: 401,
@@ -167,7 +169,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       })
     },
     fetchMe() {
-      return runSessionRevalidation(this, false, externalChange => this.performRevalidation(externalChange))
+      return runSessionRevalidation(sessionTransitionOwner(), false, externalChange => this.performRevalidation(externalChange))
     },
     async performRevalidation(externalChange: boolean) {
       if (externalChange || this.customer || !this.initialSessionBootstrap) this.beginPrincipalCheck(externalChange, externalChange)
@@ -289,13 +291,13 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       this.beginPrincipalCheck(true, true)
     },
     revalidateSession() {
-      return runSessionRevalidation(this, false, externalChange => this.performRevalidation(externalChange))
+      return runSessionRevalidation(sessionTransitionOwner(), false, externalChange => this.performRevalidation(externalChange))
     },
     revalidateFromAnotherTab() {
-      return runSessionRevalidation(this, true, externalChange => this.performRevalidation(externalChange))
+      return runSessionRevalidation(sessionTransitionOwner(), true, externalChange => this.performRevalidation(externalChange))
     },
     handlePrincipalContextChanged() {
-      return runSessionRevalidation(this, false, () => {
+      return runSessionRevalidation(sessionTransitionOwner(), false, () => {
         this.beginPrincipalCheck(true, true)
         return this.fetchMeDirect()
       })
@@ -308,7 +310,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       this.principalCheckInProgress = true
       this.pendingPrincipalChange = { ...pending, status: 'checking', error: '' }
       try {
-        const principal = await runSessionTransition(this, async () => {
+        const principal = await runSessionTransition(sessionTransitionOwner(), async () => {
           try {
             return await useApi()<ShopCustomerDto>('/public/customers/me', { cache: 'no-store', retry: 0, timeout: 5000 })
           }
@@ -396,7 +398,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       if (notifyTabs) broadcastCustomerSessionChange()
     },
     logout() {
-      return runSessionTransition(this, async () => {
+      return runSessionTransition(sessionTransitionOwner(), async () => {
       const revision = this.sessionRevision
       const isCurrentSession = () => revision === this.sessionRevision
       this.logoutPending = true

@@ -6,6 +6,7 @@ import { broadcastBackofficeSessionChange } from '~/utils/sessionSync'
 type SessionStatus = 'checking' | 'authenticated' | 'anonymous' | 'offline'
 
 const initPromises = new WeakMap<object, { revision: number, principalRevision: number, promise: Promise<void> }>()
+const sessionTransitionOwner = () => useNuxtApp()
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -23,7 +24,7 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     login(email: string, password: string) {
-      return runSessionTransition(this, async () => {
+      return runSessionTransition(sessionTransitionOwner(), async () => {
       this.clearSession(false)
       const revision = this.sessionRevision
       const isCurrentSession = () => revision === this.sessionRevision
@@ -48,7 +49,7 @@ export const useAuthStore = defineStore('auth', {
       })
     },
     init() {
-      return runSessionRevalidation(this, false, externalChange => {
+      return runSessionRevalidation(sessionTransitionOwner(), false, externalChange => {
         if (this.initialized && this.sessionStatus !== 'offline' && !externalChange) return Promise.resolve()
         return this.performRevalidation(externalChange)
       })
@@ -140,13 +141,13 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     revalidateSession() {
-      return runSessionRevalidation(this, false, externalChange => this.performRevalidation(externalChange))
+      return runSessionRevalidation(sessionTransitionOwner(), false, externalChange => this.performRevalidation(externalChange))
     },
     revalidateFromAnotherTab() {
-      return runSessionRevalidation(this, true, externalChange => this.performRevalidation(externalChange))
+      return runSessionRevalidation(sessionTransitionOwner(), true, externalChange => this.performRevalidation(externalChange))
     },
     handlePrincipalContextChanged() {
-      return runSessionRevalidation(this, false, () => {
+      return runSessionRevalidation(sessionTransitionOwner(), false, () => {
         this.beginPrincipalCheck(true, true)
         return this.loadSession()
       })
@@ -163,7 +164,7 @@ export const useAuthStore = defineStore('auth', {
       this.principalCheckInProgress = true
       this.pendingPrincipalChange = { ...pending, status: 'checking', error: '' }
       try {
-        const principal = await runSessionTransition(this, async () => {
+        const principal = await runSessionTransition(sessionTransitionOwner(), async () => {
           try {
             return await useBackofficeApi().me()
           }
@@ -203,7 +204,7 @@ export const useAuthStore = defineStore('auth', {
       if (notifyTabs) broadcastBackofficeSessionChange()
     },
     logout() {
-      return runSessionTransition(this, async () => {
+      return runSessionTransition(sessionTransitionOwner(), async () => {
       const revision = this.sessionRevision
       try {
         await useBackofficeApi().deleteSession()
