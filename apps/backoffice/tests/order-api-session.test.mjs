@@ -17,7 +17,8 @@ const apiSource = readFileSync(new URL('../composables/useApi.ts', import.meta.u
 
 const loadAuth = (api, locks = { request: async (_name, _options, callback) => callback() }) => {
   const broadcasts = []
-  const context = vm.createContext({ AbortController, setTimeout, clearTimeout, queueMicrotask, navigator: { locks }, useBackofficeApi: () => api, navigateTo: async path => path, broadcastBackofficeSessionChange: () => broadcasts.push('changed') })
+  const nuxtApp = {}
+  const context = vm.createContext({ AbortController, setTimeout, clearTimeout, queueMicrotask, navigator: { locks }, useNuxtApp: () => nuxtApp, useBackofficeApi: () => api, navigateTo: async path => path, broadcastBackofficeSessionChange: () => broadcasts.push('changed') })
   context.exports = {}
   context.makeStore = definition => {
     const store = definition.state()
@@ -32,6 +33,7 @@ const loadAuth = (api, locks = { request: async (_name, _options, callback) => c
   vm.runInContext(compile(`${transitionSource}\n${authSource}`), context)
   context.auth = context.makeStore(context.authDefinition)
   context.broadcasts = broadcasts
+  context.nuxtApp = nuxtApp
   return context
 }
 
@@ -142,6 +144,33 @@ test('login establishes an HttpOnly cookie session and restores identity through
   assert.equal(context.auth.sessionStatus, 'authenticated')
   assert.equal('accessToken' in context.auth, false)
   assert.equal('refreshToken' in context.auth, false)
+})
+
+test('session revalidation from another store wrapper waits for admin login to finish', async () => {
+  const events = []
+  let context, revalidation
+  const user = { id: 8, email: 'b@example.invalid', is_active: true, is_superuser: false }
+  const api = {
+    createSession: async () => {
+      events.push('login-start')
+      revalidation = context.authDefinition.actions.revalidateSession.call(context.revalidationStore)
+    },
+    me: async () => { events.push(events.includes('login-me') ? 'revalidation-me' : 'login-me'); return user },
+  }
+  context = loadAuth(api)
+  const wrap = () => new Proxy(context.auth, {
+    get: (target, key) => Reflect.get(target, key, target),
+    set: (target, key, value) => Reflect.set(target, key, value, target),
+  })
+  const loginStore = wrap()
+  context.revalidationStore = wrap()
+  assert.notEqual(loginStore, context.revalidationStore)
+
+  await context.authDefinition.actions.login.call(loginStore, 'b@example.invalid', 'fixture-only')
+  await revalidation
+  assert.deepEqual(events, ['login-start', 'login-me', 'revalidation-me'])
+  assert.equal(context.auth.user.id, 8)
+  assert.equal(context.auth.pendingPrincipalChange, null)
 })
 
 test('startup checks /me; an offline check preserves only this tab’s current identity', async () => {

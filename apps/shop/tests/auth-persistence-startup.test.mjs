@@ -16,6 +16,7 @@ const setup = async ({ api, legacySnapshot = true, existingSession = false } = {
   pinia.setActivePinia(instance)
   const calls = []
   const storage = new Map()
+  const nuxtApp = {}
   if (legacySnapshot) storage.set('shop-customer-auth', JSON.stringify({ accessToken: 'legacy-secret', tokenType: 'Bearer', customer }))
 
   const cart = {
@@ -39,6 +40,7 @@ const setup = async ({ api, legacySnapshot = true, existingSession = false } = {
     useState: (_key, init) => ({ value: init() }),
     defineStore: pinia.defineStore,
     defineNuxtPlugin: plugin => plugin,
+    useNuxtApp: () => nuxtApp,
     useCartStore: () => cart,
     useFavoritesStore: () => favorites,
     useApi: () => async path => {

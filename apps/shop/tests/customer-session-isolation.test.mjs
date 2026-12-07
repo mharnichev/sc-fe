@@ -28,6 +28,8 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   const calls = [], toasts = []
   const broadcasts = []
   const states = new Map()
+  const storeDefinitions = new Map()
+  const nuxtApp = {}
   let auth, cart, favorites, ready
   const domain = {
     getProduct: async () => product(1),
@@ -45,7 +47,11 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   Object.assign(globalThis, {
     broadcastCustomerSessionChange: () => broadcasts.push(auth?.customer?.id ?? null),
     reportCommerceError: () => {},
-    defineStore: pinia.defineStore,
+    defineStore: (id, definition) => {
+      storeDefinitions.set(id, definition)
+      return pinia.defineStore(id, definition)
+    },
+    useNuxtApp: () => nuxtApp,
     useState: (key, init) => {
       if (!states.has(key)) states.set(key, { value: init() })
       return states.get(key)
@@ -72,7 +78,7 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   auth = authModule.useCustomerAuthStore(instance)
   cart = cartModule.useCartStore(instance)
   favorites = favoritesModule.useFavoritesStore(instance)
-  return { auth, cart, favorites, domain, calls, toasts, broadcasts, storage, states, startPersistence: async () => {
+  return { auth, cart, favorites, domain, calls, toasts, broadcasts, storage, states, nuxtApp, authDefinition: storeDefinitions.get('customer-auth'), startPersistence: async () => {
     Object.assign(globalThis, await importSource(await readFile(new URL('../utils/product-presentation-refresh.ts', import.meta.url), 'utf8')))
     const plugin = await importSource((await readFile(new URL('../plugins/persist.client.ts', import.meta.url), 'utf8')).replace(/^import .*\n/gm, ''))
     plugin.default({ hook: (name, callback) => { assert.equal(name, 'app:mounted'); ready = callback } })
