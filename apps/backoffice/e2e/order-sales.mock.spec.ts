@@ -167,8 +167,11 @@ test('mobile quick POS preserves photos, stock guards and anonymous quantity-one
   expect(submitted[0].body).toEqual({ intent_id: intent, items: [{ product_id: 8, quantity: 1 }], promo_code: null, promotion_id: null, quote_revision: 'a'.repeat(64), currency: 'UAH' })
   expect(submitted[0].key).toMatch(/^[0-9a-f-]{36}$/)
   await page.reload()
+  await expect(page.getByLabel('Знайти товар', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Поточний продаж · Відкрити', exact: true }).click()
   await expect(page.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
   await expect(page).toHaveURL(/orders\/pos$/)
+  await page.getByText('Товари · 1', { exact: true }).click()
   await expect.poll(() => page.locator('[aria-label="Поточний продаж"]').locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   expect(submitted).toHaveLength(1)
   for (const width of [320, 360, 390]) {
@@ -176,7 +179,7 @@ test('mobile quick POS preserves photos, stock guards and anonymous quantity-one
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   }
   await expect(page.getByRole('button', { name: 'Товар видано', exact: true })).toHaveCount(0)
-  await page.screenshot({ path: '/tmp/sc-pos-20261106/legacy-suite-quick-pos-mobile.png', fullPage: true })
+  await page.screenshot({ path: test.info().outputPath('legacy-suite-quick-pos-mobile.png'), fullPage: true })
 })
 
 

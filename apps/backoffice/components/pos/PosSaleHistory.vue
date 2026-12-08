@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  ArrowUturnLeftIcon, BanknotesIcon, CheckCircleIcon, ChevronDownIcon, FunnelIcon,
+  ArrowUturnLeftIcon, BanknotesIcon, CheckCircleIcon, ChevronDownIcon,
   ClockIcon, ExclamationTriangleIcon, ListBulletIcon, MagnifyingGlassIcon, MinusCircleIcon, ReceiptPercentIcon,
   ShoppingBagIcon, XCircleIcon,
 } from '@heroicons/vue/24/outline'
@@ -23,27 +23,47 @@ const sorts = [
   { value: 'amount_desc', label: 'Від більшої суми' },
   { value: 'amount_asc', label: 'Від меншої суми' },
 ]
-type HistoryFilters = { scope: (typeof scopes)[number]['value']; sort: string; q: string }
-const defaultFilters: HistoryFilters = { scope: 'all', sort: 'newest', q: '' }
-const filters = shallowRef(defaultFilters)
-const draft = ref({ ...defaultFilters })
-const filtersOpen = ref(false)
-const activeFilters = computed(() => Number(filters.value.scope !== defaultFilters.scope)
-  + Number(filters.value.sort !== defaultFilters.sort) + Number(Boolean(filters.value.q)))
-
-const openFilters = (event: MouseEvent) => {
-  if (event.currentTarget instanceof HTMLButtonElement) event.currentTarget.focus()
-  draft.value = { ...filters.value }
-  filtersOpen.value = true
+type HistoryFilters = { scope: (typeof scopes)[number]['value']; sort: string; q: string; dateFrom: string; dateTo: string; orderStatus: string }
+const defaultFilters: HistoryFilters = { scope: 'all', sort: 'newest', q: '', dateFrom: '', dateTo: '', orderStatus: '' }
+const orderStatuses = [
+  { value: '', label: 'Усі' }, { value: 'pending', label: 'Очікує' }, { value: 'confirmed', label: 'Підтверджено' },
+  { value: 'paid', label: 'Оплачено' }, { value: 'completed', label: 'Завершено' }, { value: 'cancelled', label: 'Скасовано' },
+]
+const route = useRoute(), router = useRouter()
+const queryText = (key: string) => typeof route.query[key] === 'string' ? route.query[key] as string : ''
+const initialFilters = { ...defaultFilters }
+const initialScope = scopes.find(option => option.value === queryText('my_scope'))
+if (initialScope) initialFilters.scope = initialScope.value
+if (sorts.some(option => option.value === queryText('my_sort'))) initialFilters.sort = queryText('my_sort')
+initialFilters.q = queryText('my_q').trim().slice(0, 120)
+if (/^\d{4}-\d{2}-\d{2}$/.test(queryText('my_date_from'))) initialFilters.dateFrom = queryText('my_date_from')
+if (/^\d{4}-\d{2}-\d{2}$/.test(queryText('my_date_to'))) initialFilters.dateTo = queryText('my_date_to')
+if (initialFilters.dateFrom && initialFilters.dateTo && initialFilters.dateFrom > initialFilters.dateTo) {
+  initialFilters.dateFrom = ''; initialFilters.dateTo = ''
 }
+if (orderStatuses.some(option => option.value === queryText('my_order_status'))) initialFilters.orderStatus = queryText('my_order_status')
+const filters = shallowRef(initialFilters)
+const draft = ref({ ...initialFilters })
+const invalidPeriod = computed(() => Boolean(draft.value.dateFrom && draft.value.dateTo && draft.value.dateFrom > draft.value.dateTo))
+const activeFilters = computed(() => Number(filters.value.scope !== defaultFilters.scope)
+  + Number(filters.value.sort !== defaultFilters.sort) + Number(Boolean(filters.value.q))
+  + Number(Boolean(filters.value.dateFrom || filters.value.dateTo)) + Number(Boolean(filters.value.orderStatus)))
 
 const resetFilters = () => { draft.value = { ...defaultFilters } }
 
-const applyFilters = () => {
-  const next = { ...draft.value, q: draft.value.q.trim() }
+const applyFilters = async () => {
+  if (invalidPeriod.value) return
+  const next = { ...draft.value, q: draft.value.q.trim().slice(0, 120) }
   const current = filters.value
-  filtersOpen.value = false
-  if (next.scope !== current.scope || next.sort !== current.sort || next.q !== current.q) filters.value = next
+  const query = { ...route.query }
+  for (const [key, value] of Object.entries({ my_scope: next.scope === 'all' ? '' : next.scope,
+    my_sort: next.sort === 'newest' ? '' : next.sort, my_q: next.q, my_date_from: next.dateFrom,
+    my_date_to: next.dateTo, my_order_status: next.orderStatus })) {
+    if (value) query[key] = value
+    else delete query[key]
+  }
+  await router.replace({ query })
+  if (JSON.stringify(next) !== JSON.stringify(current)) filters.value = next
 }
 
 const pageSize = 20
@@ -91,9 +111,9 @@ const outcome = (entry: PosSaleSummary): StateMark => {
       : { label: 'Скасовано', tone: 'neutral', icon: XCircleIcon }
   }
   if (entry.payment_status === 'failed' || entry.payment_status === 'reversed') return payment[entry.payment_status]
-  if (entry.receipt_status === 'failed') return { label: 'Помилка чека', tone: 'danger', icon: XCircleIcon }
+  if (entry.receipt_status === 'failed') return { label: entry.payment_status === 'paid' ? 'Оплачено · помилка чека' : 'Помилка чека', tone: 'danger', icon: XCircleIcon }
   if (entry.status === 'requires_review' || entry.receipt_status === 'requires_review' || entry.payment_status === 'unknown') {
-    return { label: 'Потрібна звірка', tone: 'warning', icon: ExclamationTriangleIcon }
+    return { label: entry.payment_status === 'paid' ? 'Оплачено · потрібна звірка' : 'Потрібна звірка', tone: 'warning', icon: ExclamationTriangleIcon }
   }
   if (entry.order_status === 'completed' && entry.handover_status === 'handed_over') return { label: 'Завершено', tone: 'success', icon: CheckCircleIcon }
   if (entry.payment_status === 'paid') {
@@ -112,7 +132,7 @@ const cards = computed(() => rows.value.map(entry => ({
   mark: outcome(entry),
   stages: [
     { ...(payment[entry.payment_status] ?? unknown), categoryIcon: BanknotesIcon, title: 'Оплата' },
-    { ...(receipt[entry.receipt_status] ?? unknown), categoryIcon: ReceiptPercentIcon, title: 'Чек Checkbox' },
+    { ...(receipt[entry.receipt_status] ?? unknown), categoryIcon: ReceiptPercentIcon, title: 'Фіскальний чек' },
     { ...(handover[entry.handover_status] ?? unknown), categoryIcon: ShoppingBagIcon, title: 'Видача' },
   ],
 })))
@@ -125,7 +145,9 @@ const load = async (next = 1) => {
   error.value = ''
   try {
     const result = await api<PosPage<PosSaleSummary>>('/backoffice/pos/my-sales', {
-      query: { scope: filters.value.scope, sort: filters.value.sort, q: filters.value.q || undefined, page: next, page_size: pageSize },
+      query: { scope: filters.value.scope, sort: filters.value.sort, q: filters.value.q || undefined,
+        date_from: filters.value.dateFrom || undefined, date_to: filters.value.dateTo || undefined,
+        order_status: filters.value.orderStatus || undefined, page: next, page_size: pageSize },
       retry: 0,
       cache: 'no-store',
     })
@@ -182,7 +204,7 @@ const open = async (entry: PosSaleSummary) => {
       notice.value = `Продаж #${entry.order_id}: ${outcome(latest).label}. Список оновлено.`
       await nextTick()
       const active = document.activeElement
-      if (!filtersOpen.value && focusedCard && !focused?.isConnected
+      if (!document.activeElement?.closest('[role="dialog"]') && focusedCard && !focused?.isConnected
         && (!active || active === document.body || active === document.documentElement)) {
         noticeField.value?.focus()
       }
@@ -202,57 +224,38 @@ onScopeDispose(() => { generation++; detailGeneration++ })
 
 <template>
   <BaseCard as="section" aria-label="Мої продажі" padding="sm" class="space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <BaseButton type="button" variant="neutral" size="lg" class="!px-3" aria-haspopup="dialog"
-        :aria-expanded="filtersOpen" :aria-label="activeFilters ? `Фільтри, застосовано ${activeFilters}` : undefined" @click="openFilters">
-        <FunnelIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
-        Фільтри
-        <BaseBadge v-if="activeFilters" tone="accent" aria-hidden="true">{{ activeFilters }}</BaseBadge>
-      </BaseButton>
-      <p v-if="rows.length" aria-live="polite" class="text-xs text-ui-secondary">Показано {{ rows.length }} з {{ total }}</p>
-    </div>
-    <BaseModal v-model="filtersOpen" compact max-width-class="max-w-md" aria-label="Фільтри продажів">
-      <template #head="{ close }">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-lg font-semibold">Фільтри продажів</h2>
-          <ModalCloseButton class="!min-h-11 !min-w-11" @click="close" />
-        </div>
+    <BaseFilterPanel
+      compact-mobile-actions clear-keeps-open
+      :active-count="activeFilters"
+      :apply-disabled="invalidPeriod"
+      aria-label="Фільтри продажів" mobile-title="Фільтри продажів"
+      apply-label="Застосувати" clear-label="Скинути"
+      @apply="applyFilters" @clear="resetFilters"
+    >
+      <BaseInput v-model="draft.q" type="search" label="Пошук продажів" placeholder="Товар, артикул, №" maxlength="120" autocomplete="off">
+        <template #icon><MagnifyingGlassIcon class="h-4 w-4" aria-hidden="true" /></template>
+      </BaseInput>
+      <BaseSelect v-model="draft.scope" label="Статус продажу" :options="[...scopes]" inline-menu />
+      <BaseSelect v-model="draft.orderStatus" label="Статус замовлення" :options="orderStatuses" inline-menu />
+      <BaseDateRange v-model:date-from="draft.dateFrom" v-model:date-to="draft.dateTo" from-label="Продажі з" to-label="Продажі до" />
+      <BaseSelect v-model="draft.sort" label="Сортування" :options="sorts" inline-menu />
+      <template #summary>
+        <p v-if="invalidPeriod" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">Дата початку має бути раніше або збігатися з датою завершення.</p>
+        <p class="text-xs text-ui-secondary">Дати створення продажу за Києвом, включно з обома днями.</p>
+        <p v-if="rows.length" aria-live="polite" class="text-xs text-ui-secondary">Показано {{ rows.length }} з {{ total }}</p>
       </template>
-      <template #body>
-        <form class="space-y-4" @submit.prevent="applyFilters">
-          <BaseInput v-model="draft.q" type="search" label="Пошук продажів" placeholder="Товар, артикул, №"
-            maxlength="120" autocomplete="off" input-class="base-control px-3 py-2 text-base">
-            <template #icon><MagnifyingGlassIcon class="h-4 w-4" aria-hidden="true" /></template>
-          </BaseInput>
-          <fieldset class="space-y-1.5">
-            <legend class="text-sm font-medium">Статус продажу</legend>
-            <div class="grid grid-cols-2 gap-1.5">
-              <BaseButton v-for="option in scopes" :key="option.value" type="button" size="lg"
-                :variant="draft.scope === option.value ? 'outline' : 'ghost'"
-                :aria-pressed="draft.scope === option.value" class="!gap-1.5 !px-2" @click="draft.scope = option.value">
-                <component :is="option.icon" class="h-4 w-4 shrink-0" aria-hidden="true" />{{ option.label }}
-              </BaseButton>
-            </div>
-          </fieldset>
-          <BaseSelect v-model="draft.sort" label="Сортування" :options="sorts" inline-menu />
-          <div class="grid grid-cols-2 gap-2 border-t border-ui pt-3">
-            <BaseButton type="button" variant="neutral" size="lg" class="!px-2" @click="resetFilters">Скинути</BaseButton>
-            <BaseButton type="submit" variant="primary" size="lg" class="pos-history-apply !px-2">Застосувати</BaseButton>
-          </div>
-        </form>
-      </template>
-    </BaseModal>
+    </BaseFilterPanel>
 
     <p v-if="notice" ref="noticeField" role="status" tabindex="-1" class="rounded-lg border border-ui p-2 text-sm text-ui-secondary">{{ notice }}</p>
     <BaseLoader v-if="loading && !rows.length" label="Завантажуємо мої продажі" />
-    <p v-if="error" role="alert" class="text-sm text-ui-warning">{{ error }}</p>
+    <p v-if="error" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ error }}</p>
     <BaseButton v-if="error" type="button" variant="neutral" size="lg" @click="load(page + 1)">Спробувати ще раз</BaseButton>
-    <BaseEmptyState v-if="!error && !loading && !rows.length" :title="filters.scope !== defaultFilters.scope || filters.q ? 'За цими умовами продажів немає' : 'Продажів поки немає'" compact />
+    <BaseEmptyState v-if="!error && !loading && !rows.length" :title="filters.scope !== defaultFilters.scope || filters.q || filters.dateFrom || filters.dateTo || filters.orderStatus ? 'За цими умовами продажів немає' : 'Продажів поки немає'" compact />
 
-    <BaseCard v-for="{ entry, mark, stages } in cards" :key="entry.order_id" as="article" padding="sm" class="history-card space-y-2.5 !rounded-xl" :data-tone="mark.tone" data-pos-history-card>
+    <BaseCard v-for="{ entry, mark, stages } in cards" :key="entry.order_id" as="article" padding="sm" class="space-y-3" data-pos-history-card>
       <div class="flex items-start justify-between gap-2">
         <div class="flex min-w-0 items-center gap-2">
-          <span class="history-card-icon grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-ui text-ui-primary">
+          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-ui text-ui-primary">
             <component :is="mark.icon" class="h-5 w-5" aria-hidden="true" />
           </span>
           <div class="min-w-0">
@@ -268,12 +271,12 @@ onScopeDispose(() => { generation++; detailGeneration++ })
       </p>
       <BaseBadge :tone="mark.tone" class="max-w-full !whitespace-normal">{{ mark.label }}</BaseBadge>
       <dl class="grid gap-1 min-[520px]:grid-cols-3 min-[520px]:gap-1.5">
-        <div v-for="stage in stages" :key="stage.title" class="history-stage flex min-w-0 items-center justify-between gap-1.5 rounded-lg border border-ui px-2 py-1.5 min-[520px]:block">
+        <div v-for="stage in stages" :key="stage.title" class="flex min-w-0 items-center justify-between gap-1.5 rounded-lg border border-ui px-2 py-1.5 min-[520px]:block">
           <dt class="flex min-w-0 items-center gap-1 text-xs text-ui-secondary">
             <component :is="stage.categoryIcon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{{ stage.title }}
           </dt>
-          <dd class="history-stage-value flex min-w-0 items-center gap-1 text-xs font-semibold min-[520px]:mt-1" :data-tone="stage.tone">
-            <component :is="stage.icon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span class="min-w-0 [overflow-wrap:anywhere]">{{ stage.label }}</span>
+          <dd class="flex min-w-0 items-center gap-1 text-xs font-semibold min-[520px]:mt-1">
+            <BaseBadge :tone="stage.tone" class="max-w-full !whitespace-normal"><component :is="stage.icon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{{ stage.label }}</BaseBadge>
           </dd>
         </div>
       </dl>
@@ -284,10 +287,10 @@ onScopeDispose(() => { generation++; detailGeneration++ })
       </div>
       <div v-if="selected === entry.order_id" class="space-y-2 border-t border-ui pt-2">
         <BaseLoader v-if="detailLoading" label="Перечитуємо продаж" />
-        <p v-if="detailError" role="alert" class="text-sm text-ui-warning">{{ detailError }}</p>
+        <p v-if="detailError" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ detailError }}</p>
         <p v-if="detail && posExpiredClosure(detail)" class="text-sm text-ui-secondary">Рахунок прострочено, оплату не отримано.</p>
-        <p v-else-if="detail?.blocking_reasons.includes('master_mono_closed_conflict')" class="text-sm text-ui-warning">Нові дані про оплату потребують звірки.</p>
-        <p v-if="resumeError" role="alert" class="text-sm text-ui-warning">{{ resumeError }}</p>
+        <p v-else-if="detail?.blocking_reasons.includes('master_mono_closed_conflict')" class="ui-status-warning rounded-xl p-3 text-sm">Нові дані про оплату потребують звірки.</p>
+        <p v-if="resumeError" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ resumeError }}</p>
         <BaseButton v-if="detail && !terminal(entry)" type="button" variant="neutral" size="lg" block :disabled="!canResume && entry.checkout_id !== currentCheckoutId" @click="emit('resume', entry)">Продовжити цей продаж</BaseButton>
         <p v-if="detail && !terminal(entry) && !canResume && entry.checkout_id !== currentCheckoutId" class="text-xs text-ui-secondary">Спочатку завершіть дію з поточним продажем або звільніть кошик.</p>
       </div>
@@ -295,28 +298,3 @@ onScopeDispose(() => { generation++; detailGeneration++ })
     <BaseButton v-if="!error && page > 0 && page * pageSize < total" type="button" variant="neutral" size="lg" block :loading="loading" @click="load(page + 1)">Показати ще</BaseButton>
   </BaseCard>
 </template>
-
-<style scoped>
-html:not([data-backoffice-theme='light']) .pos-history-apply {
-  --bo-on-action: var(--bo-page);
-}
-.history-card {
-  --sale-accent: var(--bo-info);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--sale-accent) 8%, var(--bo-surface)), var(--bo-surface) 72%);
-  box-shadow: none;
-}
-.history-card[data-tone='neutral'] { --sale-accent: var(--bo-text-secondary); }
-.history-card[data-tone='success'] { --sale-accent: var(--bo-success); }
-.history-card[data-tone='warning'] { --sale-accent: var(--bo-warning); }
-.history-card[data-tone='danger'] { --sale-accent: var(--bo-danger); }
-.history-card-icon { background: color-mix(in srgb, var(--sale-accent) 12%, var(--bo-surface)); }
-.history-stage { background: color-mix(in srgb, var(--bo-text-primary) 3%, var(--bo-surface)); }
-.history-stage-value[data-tone='success'] { color: var(--bo-success-text); }
-.history-stage-value[data-tone='warning'] { color: var(--bo-warning-text); }
-.history-stage-value[data-tone='danger'] { color: var(--bo-danger-text); }
-.history-stage-value[data-tone='info'] { color: var(--bo-info-text); }
-
-@media (prefers-contrast: more), (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .history-card, .history-card-icon, .history-stage { background: var(--bo-surface); }
-}
-</style>

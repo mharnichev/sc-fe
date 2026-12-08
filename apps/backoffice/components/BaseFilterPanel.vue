@@ -11,6 +11,9 @@ const props = withDefaults(defineProps<{
   loading?: boolean
   loadingOverlayLabel?: string
   disabled?: boolean
+  applyDisabled?: boolean
+  compactMobileActions?: boolean
+  clearKeepsOpen?: boolean
   applyLabel?: string
   clearLabel?: string
   showClear?: boolean
@@ -45,6 +48,7 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
+  open: []
   apply: []
   clear: []
 }>()
@@ -109,6 +113,7 @@ const openMobilePanel = async () => {
   if (closeTimer) clearTimeout(closeTimer)
   closeTimer = null
   mobileClosing.value = false
+  emit('open')
   mobileOpen.value = true
   await nextTick()
   const initialTarget = formRef.value?.querySelector<HTMLElement>('[autofocus]')
@@ -176,6 +181,7 @@ onBeforeUnmount(() => {
 
 const handleSubmit = () => {
   if (unavailable.value) return
+  if (props.applyDisabled) return
   emit('apply')
   closeMobilePanel()
 }
@@ -183,7 +189,7 @@ const handleSubmit = () => {
 const handleClear = () => {
   if (unavailable.value) return
   emit('clear')
-  closeMobilePanel()
+  if (!props.clearKeepsOpen) closeMobilePanel()
 }
 </script>
 
@@ -291,8 +297,10 @@ const handleClear = () => {
                 </div>
 
                 <div
-                  class="base-filter-panel__actions flex flex-col gap-3 sm:flex-row sm:flex-wrap xl:justify-end"
-                  :class="actionsClass"
+                  class="base-filter-panel__actions"
+                  :class="[actionsClass, compactMobileActions && mobileVisible
+                    ? 'grid grid-flow-col auto-cols-fr gap-2'
+                    : 'flex flex-col gap-3 sm:flex-row sm:flex-wrap xl:justify-end']"
                 >
                   <slot
                     name="actions"
@@ -305,8 +313,9 @@ const handleClear = () => {
                       type="submit"
                       variant="primary"
                       class="w-full sm:w-auto"
+                      :class="compactMobileActions && mobileVisible ? '!min-h-11' : undefined"
                       :loading="loading"
-                      :disabled="disabled"
+                      :disabled="disabled || applyDisabled"
                       :loading-label="applyLabel"
                     >
                       <FunnelIcon class="h-4 w-4" aria-hidden="true" />
@@ -317,6 +326,7 @@ const handleClear = () => {
                       type="button"
                       variant="neutral"
                       class="w-full sm:w-auto"
+                      :class="compactMobileActions && mobileVisible ? '!min-h-11' : undefined"
                       :disabled="unavailable"
                       @click="handleClear"
                     >

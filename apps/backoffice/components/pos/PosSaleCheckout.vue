@@ -1,23 +1,18 @@
 <script setup lang="ts">
-import { CheckCircleIcon, PhotoIcon, ArrowPathIcon, DocumentTextIcon, ClockIcon, QrCodeIcon, ShoppingBagIcon, CreditCardIcon, ReceiptPercentIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import { CheckCircleIcon, PhotoIcon, ArrowPathIcon, DocumentTextIcon, ClockIcon, QrCodeIcon, ShoppingBagIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import type { PosCheckout } from '~/types/posSale'
 import { posBlockingReasons, posExpiredClosure, posMoney, posRefundClosed } from '~/composables/usePosSale'
 import { qrMockCode } from '~/utils/qrMock'
 const props = defineProps<{ checkout: PosCheckout; paymentUrl: string | null; automatic: boolean; canStartNew: boolean; startNewIssue: string; busy: boolean; canHandover: boolean; canRead: boolean; canVerifyInvoice: boolean; canViewHistory: boolean; canDefer: boolean; deferSale: () => Promise<boolean>; readState: () => Promise<boolean>; error: string }>()
 const paymentLabels: Record<PosCheckout['payment']['status'], string> = {
   not_started: 'Не розпочато', pending: 'Очікує оплати', processing: 'Обробляється',
-  paid: 'Підтверджена', failed: 'Помилка оплати', expired: 'Рахунок прострочено',
+  paid: 'Оплачено', failed: 'Помилка оплати', expired: 'Рахунок прострочено',
   reversed: 'Платіж повернено', unknown: 'Стан не підтверджено',
 }
 const receiptLabels: Record<PosCheckout['receipt']['status'], string> = {
   not_requested: 'Ще не запитано', pending: 'Очікує Checkbox', accepted: 'Готовий',
   failed: 'Помилка Checkbox', requires_review: 'Потребує перевірки',
 }
-const paymentTone = computed(() => props.checkout.payment.status === 'paid' ? 'success'
-  : ['unknown', 'failed', 'expired', 'reversed'].includes(props.checkout.payment.status) ? 'warning' : 'info')
-const receiptTone = computed(() => props.checkout.receipt.status === 'accepted' ? 'success'
-  : ['failed', 'requires_review'].includes(props.checkout.receipt.status) ? 'warning'
-    : props.checkout.receipt.status === 'pending' ? 'info' : 'neutral')
 const review = computed(() => props.checkout.status === 'requires_review' || ['unknown','failed','expired','reversed'].includes(props.checkout.payment.status))
 const expiredClosed = computed(() => posExpiredClosure(props.checkout))
 const refundClosed = computed(() => posRefundClosed(props.checkout))
@@ -55,7 +50,7 @@ const print = async () => {
 }
 </script>
 <template>
-  <BaseCard as="section" padding="sm" class="space-y-2.5" aria-label="Поточний продаж">
+  <BaseCard as="section" class="space-y-4" aria-label="Поточний продаж">
     <header class="flex flex-wrap items-start justify-between gap-2">
       <div>
         <p class="ui-eyebrow text-xs uppercase tracking-[0.16em]">Продаж #{{ checkout.order_id }}</p>
@@ -81,31 +76,19 @@ const print = async () => {
       </svg>
       <figcaption class="mt-3 text-sm text-ui-secondary">Клієнт сканує QR і сплачує через mono</figcaption>
     </figure>
-    <dl class="grid grid-cols-2 gap-2">
-      <BaseCard variant="subtle" padding="sm" class="min-w-0 !rounded-xl">
-        <dt class="mb-1 flex items-center gap-1 text-xs text-ui-secondary"><CreditCardIcon class="h-4 w-4" aria-hidden="true" />Оплата</dt>
-        <dd><BaseBadge :tone="paymentTone" class="max-w-full !whitespace-normal">{{ paymentLabels[checkout.payment.status] || 'Стан не підтверджено' }}</BaseBadge></dd>
-      </BaseCard>
-      <BaseCard variant="subtle" padding="sm" class="min-w-0 !rounded-xl">
-        <dt class="mb-1 flex items-center gap-1 text-xs text-ui-secondary"><ReceiptPercentIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Чек Checkbox</dt>
-        <dd><BaseBadge :tone="receiptTone" class="max-w-full !whitespace-normal">{{ receiptLabels[checkout.receipt.status] || 'Стан не підтверджено' }}</BaseBadge></dd>
-      </BaseCard>
-    </dl>
-    <p v-if="checkout.status === 'completed' && checkout.handover.status === 'handed_over'" role="status" class="flex items-center justify-center gap-2 font-semibold text-ui-success"><CheckCircleIcon class="h-6 w-6" aria-hidden="true" />Продаж завершено. Товар видано.</p>
-    <p v-else-if="closedConflict" role="status" class="ui-status-warning rounded-xl p-3 text-sm">Продаж скасовано. Нові дані про оплату потребують звірки.</p>
-    <p v-else-if="checkout.payment.status === 'paid' && checkout.receipt.status !== 'accepted'" role="status" class="ui-status-info rounded-xl p-3 text-sm">Оплату підтверджено. {{ checkout.receipt.status === 'failed' || checkout.receipt.status === 'requires_review' ? 'Не вдалося підтвердити чек.' : 'Очікуємо чек.' }} Повторно платити не потрібно. Видача поки недоступна.</p>
-    <div v-else-if="review && !expiredClosed && !refundClosed" role="status" class="ui-status-warning space-y-1 rounded-xl p-3 text-sm">
-      <p class="font-semibold">{{ canVerifyInvoice ? 'Рахунок mono очікує перевірки' : unconfirmedInvoice ? 'Не вдалося підтвердити рахунок mono' : 'Стан оплати потребує уточнення' }}</p>
-      <template v-if="!canVerifyInvoice">
-        <p v-for="reason in reasons" :key="reason">{{ reason }}</p>
-        <p v-if="!reasons.length && !checkout.payment.invoice_id">Рахунок mono не прив’язано до цього продажу.</p>
+    <BaseCard variant="subtle" padding="sm" class="space-y-2 text-center" aria-live="polite">
+      <div v-if="checkout.payment.status === 'paid'" class="flex justify-center"><BaseBadge tone="success" size="md"><CheckCircleIcon class="h-5 w-5" aria-hidden="true" />Оплачено</BaseBadge></div>
+      <p v-else-if="!expiredClosed && !refundClosed" class="font-medium">{{ paymentLabels[checkout.payment.status] || 'Стан не підтверджено' }}</p>
+      <p v-if="checkout.status === 'completed' && checkout.handover.status === 'handed_over'" role="status" class="font-semibold">Продаж завершено. Товар видано.</p>
+      <p v-else-if="closedConflict" role="status" class="ui-status-warning rounded-xl p-3 text-sm">Продаж скасовано. Нові дані про оплату потребують звірки.</p>
+      <template v-else-if="checkout.payment.status === 'paid' && checkout.receipt.status !== 'accepted'">
+        <p role="status" class="font-medium">Очікуємо чек</p>
+        <p class="text-sm text-ui-secondary">Повторно платити не потрібно. Видача поки недоступна.</p>
       </template>
-      <p>Не просіть клієнта платити повторно.</p>
-    </div>
-    <p v-else-if="unavailableQr && !error" role="status" class="ui-status-warning rounded-xl p-3 text-sm">QR для оплати поки недоступний. Перечитайте стан цього продажу.</p>
-    <p v-else-if="canHandover" role="status" class="text-center font-medium">Оплату та чек підтверджено. Передайте товар клієнту.</p>
-    <BaseLoader v-else-if="code && ['pending', 'processing'].includes(checkout.payment.status)" inline size="sm" label="Очікуємо підтвердження оплати mono…" class="w-full py-2 text-ui-secondary" />
-    <p v-else-if="!expiredClosed && !refundClosed" role="status" class="text-center text-sm text-ui-secondary">{{ code ? 'Очікуємо підтвердження оплати…' : 'Перевіряємо стан цього самого продажу…' }}</p>
+      <div v-else-if="canHandover" role="status" class="flex justify-center"><BaseBadge tone="success" size="md">Можна видати товар</BaseBadge></div>
+      <p v-else-if="review && !expiredClosed && !refundClosed" role="status" class="ui-status-warning rounded-xl p-3 text-sm">{{ canVerifyInvoice ? 'Рахунок mono очікує перевірки' : unconfirmedInvoice ? 'Не вдалося підтвердити рахунок mono' : 'Стан оплати потребує уточнення' }}. Не просіть клієнта платити повторно.</p>
+      <p v-else-if="unavailableQr && !error" role="status" class="ui-status-warning rounded-xl p-3 text-sm">QR для оплати поки недоступний. Перечитайте стан цього продажу.</p>
+    </BaseCard>
     <BaseButton v-if="canVerifyInvoice" variant="primary" size="lg" block :loading="busy" @click="emit('verifyInvoice')"><ArrowPathIcon class="h-4 w-4" aria-hidden="true" />Перевірити рахунок mono</BaseButton>
     <BaseButton v-if="canRead && checkout.status === 'prepared' && !checkout.payment.invoice_id && checkout.actions.can_resume && !checkout.actions.can_verify_invoice" variant="neutral" size="lg" block :loading="busy" @click="emit('resume')">Продовжити підготовку рахунку</BaseButton>
     <BaseButton v-if="canHandover" variant="primary" size="lg" block :loading="busy" @click="emit('handover')">Товар видано</BaseButton>
@@ -134,10 +117,17 @@ const print = async () => {
       <NuxtLink v-if="canViewHistory && review" :to="{ path: '/admin/product-sales', query: { q: String(checkout.order_id) } }" class="inline-flex min-h-11 items-center text-sm text-ui-secondary underline underline-offset-4">{{ checkout.invoice_recovery?.can_attach && checkout.actions.can_recover_invoice ? 'Звірити рахунок у продажах товарів' : 'Знайти в історії продажів' }}</NuxtLink>
       <BaseButton v-if="canPrint && checkout.status === 'completed'" variant="neutral" size="lg" :loading="printBusy" @click="print"><DocumentTextIcon class="h-5 w-5" aria-hidden="true" />Відкрити чек</BaseButton>
     </div>
+    <details class="border-t border-ui pt-2">
+      <summary class="min-h-11 cursor-pointer py-3 text-sm text-ui-secondary">Деталі оплати та чека</summary>
+      <div class="space-y-2 text-sm text-ui-secondary">
+        <p>Оплата: {{ paymentLabels[checkout.payment.status] }} · Чек: {{ receiptLabels[checkout.receipt.status] }}</p>
+        <p v-for="reason in reasons" :key="reason">{{ reason }}</p>
     <PosInvoiceRecovery v-if="!canViewHistory && canRead && !error && checkout.invoice_recovery && !checkout.payment.invoice_id" :order-id="checkout.order_id" :revision="checkout.revision" :reading="busy" :read-sale="readState" :recovery="{ ...checkout.invoice_recovery, can_attach: checkout.invoice_recovery.can_attach && checkout.actions.can_recover_invoice }" />
+      </div>
+    </details>
     <p v-if="printError" role="alert" class="ui-status-danger rounded-xl p-3 text-sm">{{ printError }}</p>
-    <section class="space-y-2 border-t border-ui pt-3" aria-label="Товари продажу">
-      <h3 class="flex items-center gap-2 text-sm font-semibold"><ShoppingBagIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />Товари</h3>
+    <details class="space-y-2 border-t border-ui pt-2" aria-label="Товари продажу">
+      <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold"><ShoppingBagIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />Товари · {{ checkout.items.length }}</summary>
       <ul class="divide-y divide-ui">
         <li v-for="(item, index) in checkout.items" :key="index" class="flex items-center gap-3 py-2">
           <img v-if="item.image_url && !failedImages.includes(item.product_id)" :src="assetUrl(item.image_url)" alt="" class="h-10 w-10 shrink-0 rounded-lg bg-ui-subtle object-contain" @error="failedImages.push(item.product_id)">
@@ -149,6 +139,6 @@ const print = async () => {
           <p class="shrink-0 text-sm tabular-nums">{{ posMoney(item.total_minor) }}</p>
         </li>
       </ul>
-    </section>
+    </details>
   </BaseCard>
 </template>
