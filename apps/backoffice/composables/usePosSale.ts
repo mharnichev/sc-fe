@@ -351,7 +351,7 @@ export const usePosSale = () => {
     initFlight = request; void request.finally(() => { if (current(v)) initFlight = null }); return request
   }
   const search = async (query: string, page = 1) => {
-    if (!access.value || checkout.value || saved.value) return
+    if (!access.value) return
     const v = generation, request = ++searchGeneration
     searchBusy.value = true; searchError.value = ''
     try { const result = await read<PosPage<PosOffer>>('/products', { q: query.slice(0,120), page, page_size: 20 }); if (current(v) && request === searchGeneration) offers.value = result }

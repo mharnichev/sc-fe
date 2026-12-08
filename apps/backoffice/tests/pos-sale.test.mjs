@@ -652,3 +652,17 @@ test('confirmed full refund before handover releases the saved checkout for anot
  assert.equal(fixture.calls.filter(call => call.method === 'POST').length, 1)
  fixture.stop()
 })
+
+test('catalog remains readable with a current checkout without replacing its persisted intent', async () => {
+ const f=await setup((path,options)=>base(path)||(path.endsWith('/products')?{items:[offer],total:1,page:1,page_size:20}:state({intent_id:options.body?.intent_id})))
+ await start(f.sale)
+ const saved=f.storage.get('sc-pos:v1:1'), checkout=f.sale.checkout.value
+ await f.sale.search('another product')
+ assert.equal(f.sale.offers.value.items[0].id,offer.id)
+ assert.equal(f.calls.filter(call=>call.path.endsWith('/products')).length,1)
+ await start(f.sale)
+ assert.equal(f.calls.filter(call=>call.method==='POST').length,1)
+ assert.equal(f.sale.checkout.value,checkout)
+ assert.equal(f.storage.get('sc-pos:v1:1'),saved)
+ f.stop()
+})
