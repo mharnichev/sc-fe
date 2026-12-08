@@ -72,7 +72,7 @@ jobs:
         if: matrix.app == 'backoffice'
         run: >-
           pnpm --filter @apps/backoffice exec playwright test --config playwright.calendar-mock.config.ts
-          --grep 'gap between|bulk selection skips|close an existing|fresh server schedule|open tab embeds|manual booking open-time tab'
+          --grep 'gap between|bulk selection skips|close an existing|fresh server schedule|open tab embeds|manual booking open-time tab|partial failure retains|unchanged retry reconciles'
           --retries=0
       - name: Verify POS and sales against the exact backoffice image
         if: matrix.app == 'backoffice'
