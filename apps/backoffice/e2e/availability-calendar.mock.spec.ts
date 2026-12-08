@@ -242,7 +242,7 @@ test('open tab embeds the shared picker and returns to other tabs', async ({ pag
   await expect(page.getByRole('heading', { name: 'Новий інтервал', exact: true })).toBeVisible()
   await page.getByRole('radio', { name: 'Відкрити', exact: true }).click()
   await expect(dialogFor(page)).toBeVisible()
-  await expect(dialogFor(page).locator('[data-selected-date]')).toHaveCount(0)
+  await expect(dialogFor(page).locator('[data-selected-date]')).toHaveCount(1)
   await expect(dialogFor(page).locator('[data-existing-date="2026-10-25"]')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Новий інтервал', exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(1)
@@ -271,7 +271,7 @@ const existingDayWindows: ScheduleWindow[] = [
   { id: 72, master_id: 13, start_at: '2026-10-27T12:00:00Z', end_at: '2026-10-27T18:00:00Z' },
 ]
 
-test('existing working day is visible and cannot be added again, including bulk selection', async ({ page }) => {
+test('existing working day is visible and bulk selection skips it', async ({ page }) => {
   const writes = await setup(page, [], false, false, { existing: existingDayWindows })
   const date = dialogFor(page).locator('[data-date="2026-10-27"]')
   await expect(date).toHaveClass(/is-existing/)
@@ -284,6 +284,21 @@ test('existing working day is visible and cannot be added again, including bulk 
   expect(writes).toHaveLength(0)
 })
 
+test('opens the gap between two existing windows on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const writes = await setup(page, [], false, false, { existing: existingDayWindows })
+  await select(page, '2026-10-27')
+  const dialog = dialogFor(page)
+  await dialog.getByLabel('Початок для всіх', { exact: true }).fill('13:00')
+  await dialog.getByLabel('Завершення для всіх', { exact: true }).fill('14:00')
+  await dialog.getByRole('button', { name: 'Застосувати до обраних' }).click()
+  await dialog.getByRole('button', { name: /Відкрити 1/ }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(writes).toHaveLength(1)
+  expect(Date.parse(writes[0].start_at)).toBe(Date.parse(existingDayWindows[0].end_at))
+  expect(Date.parse(writes[0].end_at)).toBe(Date.parse(existingDayWindows[1].start_at))
+})
+
 test('close an existing day, then allow opening it again without deleting bookings', async ({ page }) => {
   const deletes: string[] = []
   const writes = await setup(page, [], false, false, { existing: existingDayWindows, deletes })
@@ -292,7 +307,6 @@ test('close an existing day, then allow opening it again without deleting bookin
   await expect(dialogFor(page).locator('[data-date="2026-10-27"]')).not.toHaveClass(/is-existing/)
   expect(deletes).toEqual(['/api/v1/backoffice/masters/me/availability/71', '/api/v1/backoffice/masters/me/availability/72'])
   expect(writes).toHaveLength(0)
-  await select(page, '2026-10-27')
   await expect(dialogFor(page).locator('[data-selected-date="2026-10-27"]')).toBeVisible()
 })
 
