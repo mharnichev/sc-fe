@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 
-test.use({ reducedMotion: 'reduce' })
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+})
 
 test('admin history filters survive pagination, details and reload on the old URL', async ({ page, browserName }, testInfo) => {
   const user = { email: 'synthetic@example.test', id: 18, is_active: true, is_superuser: true, role: 'admin', can_record_sales: true, can_accept_qr_payments: true }

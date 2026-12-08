@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
-const posMobile = process.env.POS_MOBILE_WEBKIT === '1'
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {}
+const posMobile = env.POS_MOBILE_WEBKIT === '1'
 const port = posMobile ? 6117 : 6073
 const apiBase = posMobile ? '/api/v1' : 'http://127.0.0.1:9/api/v1'
 const baseURL = `http://127.0.0.1:${port}`
