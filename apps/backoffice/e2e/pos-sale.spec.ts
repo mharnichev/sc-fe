@@ -1385,7 +1385,7 @@ test('linked barber retains promo input and rejects legacy prices', async ({ pag
   await expect(page.getByRole('button', { name: 'Додати: Legacy' })).toBeDisabled()
   expect(fixture.requests.filter(r => r.path === '/checkouts')).toHaveLength(0)
 })
-for (const role of ['master', 'admin'] as const) for (const width of [390, 1440]) {
+for (const role of ['master', 'admin'] as const) for (const width of [320, 375, 390, 1440]) {
   test(`simple POS entry and saved checkout keep search first: ${role} ${width}`, async ({ page }, testInfo) => {
     const fixture = await setup(page, { role })
     await page.setViewportSize({ width, height: 900 })
@@ -1405,7 +1405,12 @@ for (const role of ['master', 'admin'] as const) for (const width of [390, 1440]
     await page.getByRole('button', { name: 'До пошуку товарів', exact: true }).click()
     await expect(page.getByLabel('Знайти товар', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Поточний продаж · Відкрити', exact: true })).toBeVisible()
+    const searched = page.waitForResponse(response => {
+      const url = new URL(response.url())
+      return url.pathname.endsWith('/pos/products') && url.searchParams.get('q') === 'Reuzel' && response.ok()
+    })
     await page.getByLabel('Знайти товар', { exact: true }).fill('Reuzel')
+    await (await searched).finished()
     await expect(page.getByRole('button', { name: 'Додати: Reuzel Blue', exact: true })).toBeDisabled()
     expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(saved)
     await page.reload()

@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 
-test('admin history filters survive pagination, details and reload on the old URL', async ({ page }, testInfo) => {
+test.use({ reducedMotion: 'reduce' })
+
+test('admin history filters survive pagination, details and reload on the old URL', async ({ page, browserName }, testInfo) => {
   const user = { email: 'synthetic@example.test', id: 18, is_active: true, is_superuser: true, role: 'admin', can_record_sales: true, can_accept_qr_payments: true }
   const requests: URL[] = []
   const sale = { order_id: 7001, checkout_id: null, intent_id: null, created_at: '2026-12-08T10:00:00Z', employee: { user_id: 17, master_id: 42, display_name: 'Тестовий майстер' }, items: [{ product_id: 1, name: 'Тестовий товар', quantity: 2, unit_minor: 15000, total_minor: 30000 }], amount_minor: 30000, currency: 'UAH', order_status: 'paid', status: 'paid_receipt_pending', payment_status: 'paid', receipt_status: 'pending', handover_status: 'not_ready', source: 'quick_pos' }
@@ -12,29 +14,53 @@ test('admin history filters survive pagination, details and reload on the old UR
     if (url.pathname.endsWith('/pos/sales/7001')) return route.fulfill({ json: { ...sale, revision: 1, blocking_reasons: [], payment: { status: 'paid', confirmed_at: null }, receipt: { status: 'pending', recorded_at: null }, handover: { status: 'not_ready', handed_over_at: null, actor_user_id: null }, actions: {} } })
     return route.fulfill({ json: { items: [], total: 0, page: 1, page_size: 20 } })
   })
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/admin/product-sales?q=товар&employee_user_id=17&date_from=2026-12-01&date_to=2026-12-08&keep=1')
-  for (const width of [375, 767, 768, 1279, 1280]) {
-    await page.setViewportSize({ width, height: 844 })
-    await expect(page.getByRole('table', { name: 'Історія реальних POS-продажів' })).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    if (width < 768) await expect(page.getByRole('button', { name: /^Фільтри/ })).toBeVisible()
-    else await expect(page.getByLabel('Пошук продажу')).toBeVisible()
+  // Desktop breakpoint transitions are covered by Chromium; WebKit opens each phone width directly.
+  if (browserName === 'chromium') {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/admin/product-sales?q=товар&employee_user_id=17&date_from=2026-12-01&date_to=2026-12-08&keep=1')
+    for (const width of [375, 767, 768, 1279, 1280]) {
+      await page.setViewportSize({ width, height: 844 })
+      await expect(page.getByRole('table', { name: 'Історія реальних POS-продажів' })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      if (width < 768) await expect(page.getByRole('button', { name: /^Фільтри/ })).toBeVisible()
+      else await expect(page.getByLabel('Пошук продажу')).toBeVisible()
+    }
   }
-  await page.setViewportSize({ width: 390, height: 844 })
-  if (await page.getByRole('button', { name: /^Фільтри/ }).isVisible()) await page.getByRole('button', { name: /^Фільтри/ }).click()
-  const filters = page.locator('[data-testid=base-filter-panel]').filter({visible:true})
+  const filters = page.getByTestId('base-filter-panel')
+  const apply = filters.getByRole('button', { name: 'Застосувати', exact: true })
+  const clear = filters.getByRole('button', { name: 'Очистити', exact: true })
+  for (const width of [320, 375, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/admin/product-sales?q=товар&employee_user_id=17&date_from=2026-12-01&date_to=2026-12-08&keep=1')
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+    await page.getByTestId('base-filter-trigger').click()
+    await expect(apply).toBeVisible()
+    await expect(clear).toBeVisible()
+    const [first, second] = await apply.or(clear).evaluateAll(controls => controls.map(control => {
+      const { top, left, right } = control.getBoundingClientRect()
+      return { top, left, right, height: (control as HTMLElement).offsetHeight }
+    }))
+    expect(Math.abs(first!.top - second!.top)).toBeLessThan(1)
+    expect(first!.right).toBeLessThan(second!.left)
+    expect(second!.right).toBeLessThanOrEqual(width)
+    expect(first!.height).toBeGreaterThanOrEqual(44)
+    expect(second!.height).toBeGreaterThanOrEqual(44)
+  }
   await expect(filters.getByLabel('Пошук продажу')).toHaveValue('товар')
   await expect(filters.getByLabel('ID працівника')).toHaveValue('17')
   await filters.getByLabel('ID працівника').fill('abc')
-  await expect(filters.getByRole('button', { name: 'Застосувати', exact: true })).toBeDisabled()
+  await expect(apply).toBeDisabled()
   await expect(filters.getByRole('alert')).toHaveText('Вкажіть додатний цілий ID працівника.')
   await filters.getByLabel('Пошук продажу').press('Enter')
   await expect(filters).toBeVisible()
   await filters.getByLabel('ID працівника').fill('17')
-  await expect(filters.getByRole('button', { name: 'Застосувати', exact: true })).toBeEnabled()
+  await expect(apply).toBeEnabled()
+  const previousQuery = requests.length
+  await filters.getByLabel('Пошук продажу').fill('Reuzel')
+  expect(requests).toHaveLength(previousQuery)
   await page.screenshot({ path: testInfo.outputPath('admin-foundation-filters-390.png'), fullPage: true, animations: 'disabled' })
   await filters.getByRole('button', { name: 'Застосувати', exact: true }).click()
+  await expect.poll(() => requests.at(-1)?.searchParams.get('q')).toBe('Reuzel')
   await page.getByRole('button', { name: 'Далі', exact: true }).click()
   await expect.poll(() => requests.at(-1)?.searchParams.get('page')).toBe('2')
   await expect(page).toHaveURL(/keep=1/)
@@ -63,13 +89,14 @@ test('personal history intersects period and order status on the server before p
     if (url.pathname.includes('/pos/sales')) adminRequests.push(url.pathname)
     return route.fulfill({ json: { items: [], total: 0, page: 1, page_size: 20 } })
   })
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/orders/pos?my_date_from=2026-12-01&my_date_to=2026-12-08&my_order_status=paid&my_scope=active&keep=1')
   await page.getByRole('tab', { name: 'Мої продажі' }).click()
   await expect.poll(() => queries.at(-1)?.get('date_from')).toBe('2026-12-01')
   expect(queries.at(-1)?.get('date_to')).toBe('2026-12-08')
   expect(queries.at(-1)?.get('order_status')).toBe('paid')
   expect(queries.at(-1)?.get('scope')).toBe('active')
-  if (await page.getByRole('button', { name: /^Фільтри/ }).isVisible()) await page.getByRole('button', { name: /^Фільтри/ }).click()
+  await page.getByTestId('base-filter-trigger').click()
   const dialog = page.locator('[data-testid=base-filter-panel]').filter({visible:true})
   await expect(dialog.getByLabel('Продажі з', { exact: true })).toBeVisible()
   await dialog.getByLabel('Пошук продажів').fill('Reuzel')
