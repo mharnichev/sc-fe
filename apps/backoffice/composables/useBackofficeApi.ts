@@ -1,5 +1,5 @@
 import type { MonoPaymentUrlSource } from '~/types/posSale'
-import type { AdminSessionRenewalResponse } from '~/types/sessionRenewal'
+import type { AdminSessionLoginResponse, AdminSessionRenewalResponse, AdminTotpSetupResponse } from '~/types/sessionRenewal'
 import type {
   CustomerSegment, SegmentList, SegmentCreate, SegmentUpdate, SegmentMemberQuery,
   SegmentPreviewRequest, SegmentPreviewResponse, CampaignAudiencePreview,
@@ -53,29 +53,51 @@ import { parseReviewMetricsResponse } from '~/utils/reviews'
 import { createInventoryIdempotencyKey } from '~/utils/inventory'
 import type { NewMasterCampaignInput, CampaignReadiness, CampaignOfferAnalytics, CampaignQueueProgress } from '~/types/newMaster'
 
-export interface TokenResponse {
-  access_token: string
-  refresh_token: string
-  token_type: string
-}
-
 export interface AdminUser {
   can_accept_qr_payments?: boolean
+  can_manage_admin_users?: boolean
   can_manage_fiscal_settings?: boolean
   can_fiscalize_sales?: boolean
   can_fiscalize_returns?: boolean
   can_post_inventory?: boolean
   can_record_sales?: boolean
+  can_manage_shipments?: boolean
   id: number
   email: string
   full_name?: string | null
   role?: string | null
   master_id?: number | null
   is_active: boolean
+  is_locked?: boolean
   is_superuser: boolean
+  totp_enabled?: boolean
+  totp_required?: boolean
   created_at: string
   updated_at: string
 }
+
+export interface AdminAccountCreatePayload {
+  email: string
+  password: string
+  can_manage_admin_users?: boolean
+  is_superuser?: boolean
+  can_post_inventory?: boolean
+  can_accept_qr_payments?: boolean
+  can_record_sales?: boolean
+  can_manage_shipments?: boolean
+  can_fiscalize_returns?: boolean
+  can_fiscalize_sales?: boolean
+  can_manage_fiscal_settings?: boolean
+}
+
+export type AdminDelegablePermission =
+  | 'can_post_inventory'
+  | 'can_accept_qr_payments'
+  | 'can_record_sales'
+  | 'can_manage_shipments'
+  | 'can_fiscalize_returns'
+  | 'can_fiscalize_sales'
+  | 'can_manage_fiscal_settings'
 
 export interface UploadAsset {
   id: number
@@ -1444,21 +1466,8 @@ export const useBackofficeApi = () => {
     return body
   }
 
-  const login = (email: string, password: string) =>
-    $fetch<TokenResponse>('/backoffice/auth/login', {
-      baseURL: apiBase,
-      method: 'POST',
-      body: new URLSearchParams({
-        username: email,
-        password,
-      }),
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-    })
-
   const createSession = (username: string, password: string) =>
-    $fetch<AdminSessionRenewalResponse>('/backoffice/auth/session', {
+    $fetch<AdminSessionLoginResponse>('/backoffice/auth/session', {
       baseURL: apiBase,
       method: 'POST',
       body: { username, password },
@@ -1466,6 +1475,52 @@ export const useBackofficeApi = () => {
       cache: 'no-store',
       retry: 0,
     })
+
+  const verifySessionTotp = (code: string) =>
+    $fetch<AdminSessionLoginResponse>('/backoffice/auth/session/verify-totp', {
+      baseURL: apiBase,
+      method: 'POST',
+      body: { code },
+      credentials: 'same-origin',
+      cache: 'no-store',
+      retry: 0,
+    })
+
+  const beginSessionTotpSetup = () =>
+    $fetch<AdminTotpSetupResponse>('/backoffice/auth/session/totp/setup', {
+      baseURL: apiBase,
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      retry: 0,
+    })
+
+  const confirmSessionTotpSetup = (code: string) =>
+    $fetch<AdminSessionLoginResponse>('/backoffice/auth/session/totp/setup/confirm', {
+      baseURL: apiBase,
+      method: 'POST',
+      body: { code },
+      credentials: 'same-origin',
+      cache: 'no-store',
+      retry: 0,
+    })
+
+  const listAdminUsers = () => sessionApi<AdminUser[]>('/backoffice/admin-users', { cache: 'no-store' })
+
+  const createAdminUser = (payload: AdminAccountCreatePayload) =>
+    sessionApi<AdminUser>('/backoffice/admin-users', { method: 'POST', body: payload })
+
+  const resetAdminPassword = (adminId: number, password: string) =>
+    sessionApi<void>(`/backoffice/admin-users/${adminId}/password-reset`, { method: 'POST', body: { password } })
+
+  const lockAdminUser = (adminId: number) =>
+    sessionApi<AdminUser>(`/backoffice/admin-users/${adminId}/lock`, { method: 'POST' })
+
+  const unlockAdminUser = (adminId: number) =>
+    sessionApi<AdminUser>(`/backoffice/admin-users/${adminId}/unlock`, { method: 'POST' })
+
+  const resetAdminTotp = (adminId: number) =>
+    sessionApi<AdminUser>(`/backoffice/admin-users/${adminId}/totp-reset`, { method: 'POST' })
 
   const deleteSession = () =>
     sessionApi<void>('/backoffice/auth/session', {
@@ -2852,8 +2907,16 @@ export const useBackofficeApi = () => {
     })
 
   return {
-    login,
     createSession,
+    verifySessionTotp,
+    beginSessionTotpSetup,
+    confirmSessionTotpSetup,
+    listAdminUsers,
+    createAdminUser,
+    resetAdminPassword,
+    lockAdminUser,
+    unlockAdminUser,
+    resetAdminTotp,
     deleteSession,
     me,
     getProducts,

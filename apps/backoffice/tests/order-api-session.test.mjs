@@ -172,6 +172,68 @@ test('login establishes an HttpOnly cookie session and restores identity through
   assert.equal('refreshToken' in context.auth, false)
 })
 
+test('required authenticator login stays anonymous until the challenge is verified', async () => {
+  const calls = []
+  const user = { id: 4, email: 'mfa@example.invalid', is_active: true, is_superuser: false }
+  const authenticated = {
+    next_step: 'authenticated',
+    server_time: new Date().toISOString(),
+    access_expires_at: new Date(Date.now() + 4 * 60 * 1000).toISOString(),
+    idle_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+    absolute_expires_at: new Date(Date.now() + 30 * 86400000).toISOString(),
+    session_generation: 'd'.repeat(32),
+  }
+  const api = {
+    createSession: async (...args) => { calls.push(['createSession', ...args]); return { next_step: 'totp_code', challenge_expires_at: new Date(Date.now() + 300000).toISOString() } },
+    verifySessionTotp: async code => { calls.push(['verifySessionTotp', code]); return authenticated },
+    me: async () => { calls.push(['me']); return user },
+  }
+  const context = loadAuth(api)
+
+  const challenged = await context.auth.login('mfa@example.invalid', 'fixture-password')
+  assert.equal(challenged.nextStep, 'totp_code')
+  assert.equal(context.auth.user, null)
+  assert.equal(context.auth.sessionStatus, 'anonymous')
+  const verified = await context.auth.verifyTotp('123456')
+  assert.equal(verified.nextStep, 'authenticated')
+  assert.deepEqual(calls, [
+    ['createSession', 'mfa@example.invalid', 'fixture-password'],
+    ['verifySessionTotp', '123456'],
+    ['me'],
+  ])
+  assert.equal(context.auth.user, user)
+  assert.equal(context.auth.sessionStatus, 'authenticated')
+})
+
+test('required authenticator enrollment completes before creating an admin session', async () => {
+  const calls = []
+  const user = { id: 5, email: 'setup@example.invalid', is_active: true, is_superuser: false }
+  const authenticated = {
+    next_step: 'authenticated',
+    server_time: new Date().toISOString(),
+    access_expires_at: new Date(Date.now() + 4 * 60 * 1000).toISOString(),
+    idle_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+    absolute_expires_at: new Date(Date.now() + 30 * 86400000).toISOString(),
+    session_generation: 'e'.repeat(32),
+  }
+  const api = {
+    createSession: async () => ({ next_step: 'totp_setup', challenge_expires_at: new Date(Date.now() + 300000).toISOString() }),
+    beginSessionTotpSetup: async () => { calls.push('begin setup'); return { secret: 'JBSWY3DPEHPK3PXP', otpauth_uri: 'otpauth://totp/Soul%20Cuts:test' } },
+    confirmSessionTotpSetup: async code => { calls.push(['confirm setup', code]); return authenticated },
+    me: async () => { calls.push('me'); return user },
+  }
+  const context = loadAuth(api)
+
+  const challenged = await context.auth.login('setup@example.invalid', 'fixture-password')
+  assert.equal(challenged.nextStep, 'totp_setup')
+  assert.equal(challenged.setupSecret, 'JBSWY3DPEHPK3PXP')
+  assert.equal(context.auth.user, null)
+  const verified = await context.auth.confirmTotpSetup('654321')
+  assert.equal(verified.nextStep, 'authenticated')
+  assert.deepEqual(calls, ['begin setup', ['confirm setup', '654321'], 'me'])
+  assert.equal(context.auth.user, user)
+})
+
 test('session revalidation from another store wrapper waits for admin login to finish', async () => {
   const events = []
   let context, revalidation

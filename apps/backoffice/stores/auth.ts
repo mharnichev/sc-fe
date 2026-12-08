@@ -3,6 +3,14 @@ import type { PendingPrincipalChange, PrincipalChangeOutcome } from '~/types/pri
 import { runSessionBootstrap, runSessionRevalidation, runSessionTransition } from '@shared-utils'
 import { broadcastBackofficeSessionChange } from '~/utils/sessionSync'
 import { clearAdminSessionAccessLease, clearPendingAdminRefreshId, setAdminSessionAccessLease, updateAdminSessionServerTime } from '~/utils/sessionRefreshState'
+import type { AdminAuthenticatedSessionResponse } from '~/types/sessionRenewal'
+
+type LoginNextStep = 'authenticated' | 'totp_code' | 'totp_setup'
+
+interface LoginActionResult {
+  nextStep: LoginNextStep
+  setupSecret?: string
+}
 
 type SessionStatus = 'checking' | 'authenticated' | 'anonymous' | 'offline'
 
@@ -24,7 +32,7 @@ export const useAuthStore = defineStore('auth', {
     isAuthenticated: state => Boolean(state.user),
   },
   actions: {
-    login(email: string, password: string) {
+    login(email: string, password: string): Promise<LoginActionResult> {
       return runSessionTransition(sessionTransitionOwner(), async () => {
       this.clearSession(false, true)
       const revision = this.sessionRevision
@@ -34,23 +42,55 @@ export const useAuthStore = defineStore('auth', {
       try {
         const sessionMetadata = await api.createSession(email, password)
         if (!isCurrentSession()) throw new Error('Backoffice session changed')
-        clearAdminSessionAccessLease()
-        clearPendingAdminRefreshId()
-        updateAdminSessionServerTime(sessionMetadata.server_time)
-
-        const user = await useApi({ logoutOnUnauthorized: false, sessionTransitionHeld: true, allowUnboundSessionBootstrap: true })<AdminUser>('/backoffice/auth/me', { cache: 'no-store' })
-        if (!isCurrentSession()) throw new Error('Backoffice session changed')
-
-        this.user = user
-        setAdminSessionAccessLease(user.id, sessionMetadata)
-        this.sessionStatus = 'authenticated'
-        this.initialized = true
-        broadcastBackofficeSessionChange()
+        if (sessionMetadata.next_step === 'totp_code') return { nextStep: 'totp_code' }
+        if (sessionMetadata.next_step === 'totp_setup') {
+          const setup = await api.beginSessionTotpSetup()
+          if (!isCurrentSession()) throw new Error('Backoffice session changed')
+          return { nextStep: 'totp_setup', setupSecret: setup.secret }
+        }
+        await this.completeLogin(sessionMetadata, isCurrentSession)
+        return { nextStep: 'authenticated' }
       }
       catch (error) {
         if (isCurrentSession()) this.clearSession(false, true)
         throw error
       }
+      })
+    },
+    async completeLogin(sessionMetadata: AdminAuthenticatedSessionResponse, isCurrentSession: () => boolean) {
+      clearAdminSessionAccessLease()
+      clearPendingAdminRefreshId()
+      updateAdminSessionServerTime(sessionMetadata.server_time)
+
+      const user = await useApi({ logoutOnUnauthorized: false, sessionTransitionHeld: true, allowUnboundSessionBootstrap: true })<AdminUser>('/backoffice/auth/me', { cache: 'no-store' })
+      if (!isCurrentSession()) throw new Error('Backoffice session changed')
+
+      this.user = user
+      setAdminSessionAccessLease(user.id, sessionMetadata)
+      this.sessionStatus = 'authenticated'
+      this.initialized = true
+      broadcastBackofficeSessionChange()
+    },
+    verifyTotp(code: string): Promise<LoginActionResult> {
+      return runSessionTransition(sessionTransitionOwner(), async () => {
+        const revision = this.sessionRevision
+        const isCurrentSession = () => revision === this.sessionRevision
+        const sessionMetadata = await useBackofficeApi().verifySessionTotp(code)
+        if (!isCurrentSession()) throw new Error('Backoffice session changed')
+        if (sessionMetadata.next_step !== 'authenticated') throw new Error('Unexpected two-factor response')
+        await this.completeLogin(sessionMetadata, isCurrentSession)
+        return { nextStep: 'authenticated' }
+      })
+    },
+    confirmTotpSetup(code: string): Promise<LoginActionResult> {
+      return runSessionTransition(sessionTransitionOwner(), async () => {
+        const revision = this.sessionRevision
+        const isCurrentSession = () => revision === this.sessionRevision
+        const sessionMetadata = await useBackofficeApi().confirmSessionTotpSetup(code)
+        if (!isCurrentSession()) throw new Error('Backoffice session changed')
+        if (sessionMetadata.next_step !== 'authenticated') throw new Error('Unexpected two-factor response')
+        await this.completeLogin(sessionMetadata, isCurrentSession)
+        return { nextStep: 'authenticated' }
       })
     },
     init() {

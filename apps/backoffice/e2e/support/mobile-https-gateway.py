@@ -21,7 +21,13 @@ async def forward(path: str, request: Request):
         return FileResponse(checklist, media_type='text/html')
     if path.startswith('api/'):
         allowed = (
-            path in {'api/v1/backoffice/auth/login', 'api/v1/backoffice/auth/refresh'} and request.method == 'POST'
+            path == 'api/v1/backoffice/auth/session' and request.method in {'POST', 'DELETE'}
+            or path in {
+                'api/v1/backoffice/auth/session/renew',
+                'api/v1/backoffice/auth/session/verify-totp',
+                'api/v1/backoffice/auth/session/totp/setup',
+                'api/v1/backoffice/auth/session/totp/setup/confirm',
+            } and request.method == 'POST'
             or path == 'api/v1/backoffice/auth/me' and request.method == 'GET'
             or path.startswith('api/v1/backoffice/inventory/') and request.method in {'GET', 'POST', 'PUT'}
             or (path == 'api/v1/backoffice/products' or path.startswith('api/v1/backoffice/products/')) and request.method == 'GET'

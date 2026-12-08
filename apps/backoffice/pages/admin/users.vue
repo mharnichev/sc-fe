@@ -1,0 +1,247 @@
+<script setup lang="ts">
+import type { AdminDelegablePermission, AdminUser } from '~/composables/useBackofficeApi'
+
+const api = useBackofficeApi()
+const auth = useAuthStore()
+const toast = useBaseToastNotification()
+const { apiErrorMessage } = useBookingFormatting()
+const canManageUsers = computed(() => Boolean(auth.user?.is_superuser || auth.user?.can_manage_admin_users))
+const isSuperuser = computed(() => Boolean(auth.user?.is_superuser))
+const adminPermissionOptions: ReadonlyArray<{ key: AdminDelegablePermission, label: string }> = [
+  { key: 'can_post_inventory', label: 'Склад' },
+  { key: 'can_accept_qr_payments', label: 'Приймання QR-оплат' },
+  { key: 'can_record_sales', label: 'Продажі' },
+  { key: 'can_manage_shipments', label: 'Відправлення' },
+  { key: 'can_fiscalize_returns', label: 'Фіскалізація повернень' },
+  { key: 'can_fiscalize_sales', label: 'Фіскалізація продажів' },
+  { key: 'can_manage_fiscal_settings', label: 'Параметри фіскалізації' },
+]
+const createForm = reactive({
+  email: '',
+  password: '',
+  canManageAdminUsers: false,
+  isSuperuser: false,
+  permissions: Object.fromEntries(adminPermissionOptions.map(({ key }) => [key, false])) as Record<AdminDelegablePermission, boolean>,
+})
+const resetPassword = reactive({ adminId: null as number | null, value: '' })
+const actionTarget = ref<AdminUser | null>(null)
+const actionType = ref<'lock' | 'unlock' | 'totp-reset' | null>(null)
+const saving = ref(false)
+
+const { data: users, pending, error, refresh } = await useAsyncData(
+  'backoffice-admin-users',
+  () => canManageUsers.value ? api.listAdminUsers() : Promise.resolve([] as AdminUser[]),
+)
+
+const confirmOpen = computed({
+  get: () => Boolean(actionTarget.value && actionType.value),
+  set: (value: boolean) => {
+    if (!value) {
+      actionTarget.value = null
+      actionType.value = null
+    }
+  },
+})
+
+const requestAction = (user: AdminUser, action: 'lock' | 'unlock' | 'totp-reset') => {
+  actionTarget.value = user
+  actionType.value = action
+}
+
+const canGrantPermission = (permission: AdminDelegablePermission) =>
+  isSuperuser.value || Boolean(auth.user?.[permission])
+
+const accountPermissions = (user: AdminUser) => {
+  if (user.is_superuser) return 'Повний доступ'
+  const permissions = adminPermissionOptions
+    .filter(({ key }) => user[key])
+    .map(({ label }) => label)
+  return permissions.length ? permissions.join(', ') : 'Без спеціальних прав'
+}
+
+const actionTitle = computed(() => {
+  if (actionType.value === 'lock') return 'Заблокувати адміністратора?'
+  if (actionType.value === 'unlock') return 'Розблокувати адміністратора?'
+  return 'Скинути Google Authenticator?'
+})
+
+const actionMessage = computed(() => {
+  const email = actionTarget.value?.email ?? ''
+  if (actionType.value === 'lock') return `Обліковий запис ${email} буде заблоковано, а його активні сеанси завершаться.`
+  if (actionType.value === 'unlock') return `Обліковий запис ${email} знову зможе входити.`
+  return `Ключ 2FA для ${email} буде видалено, а активні сеанси завершаться. Якщо для нього обов’язкова 2FA, під час наступного входу її доведеться налаштувати знову.`
+})
+
+const submitCreate = async () => {
+  if (!canManageUsers.value || saving.value) return
+  saving.value = true
+  try {
+    await api.createAdminUser({
+      email: createForm.email,
+      password: createForm.password,
+      can_manage_admin_users: isSuperuser.value && createForm.canManageAdminUsers,
+      is_superuser: isSuperuser.value && createForm.isSuperuser,
+      ...createForm.permissions,
+    })
+    createForm.email = ''
+    createForm.password = ''
+    createForm.canManageAdminUsers = false
+    createForm.isSuperuser = false
+    for (const { key } of adminPermissionOptions) createForm.permissions[key] = false
+    await refresh()
+    toast.success('Адміністратора створено.')
+  } catch (cause) {
+    toast.error(apiErrorMessage(cause, 'Не вдалося створити адміністратора.'))
+  } finally {
+    saving.value = false
+  }
+}
+
+const submitPasswordReset = async (user: AdminUser) => {
+  if (!resetPassword.value || saving.value) return
+  saving.value = true
+  try {
+    await api.resetAdminPassword(user.id, resetPassword.value)
+    resetPassword.adminId = null
+    resetPassword.value = ''
+    await refresh()
+    toast.success('Пароль змінено. Активні сеанси завершено.')
+  } catch (cause) {
+    toast.error(apiErrorMessage(cause, 'Не вдалося змінити пароль.'))
+  } finally {
+    saving.value = false
+  }
+}
+
+const confirmAction = async () => {
+  const user = actionTarget.value
+  const action = actionType.value
+  if (!user || !action || saving.value) return
+  saving.value = true
+  try {
+    if (action === 'lock') await api.lockAdminUser(user.id)
+    else if (action === 'unlock') await api.unlockAdminUser(user.id)
+    else await api.resetAdminTotp(user.id)
+    confirmOpen.value = false
+    await refresh()
+    toast.success(action === 'lock' ? 'Обліковий запис заблоковано.' : action === 'unlock' ? 'Обліковий запис розблоковано.' : 'Google Authenticator скинуто.')
+  } catch (cause) {
+    toast.error(apiErrorMessage(cause, 'Не вдалося змінити налаштування адміністратора.'))
+  } finally {
+    saving.value = false
+  }
+}
+
+const accountRole = (user: AdminUser) => user.is_superuser ? 'Суперадміністратор' : user.can_manage_admin_users ? 'Керування адміністраторами' : 'Адміністратор'
+</script>
+
+<template>
+  <div class="space-y-6">
+    <header class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-semibold text-ui-primary">Адміністратори</h1>
+        <p class="mt-1 max-w-2xl text-sm text-ui-secondary">Облікові записи, примусова 2FA та аварійне блокування.</p>
+      </div>
+    </header>
+
+    <p v-if="!canManageUsers" class="rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm text-ui-primary" role="alert">
+      Для цієї сторінки потрібен дозвіл на керування адміністраторами.
+    </p>
+
+    <BaseCard v-if="canManageUsers" padding="md" class="space-y-4">
+      <div>
+        <h2 class="text-lg font-semibold text-ui-primary">Створити обліковий запис</h2>
+        <p class="mt-1 text-sm text-ui-secondary">Початковий пароль має містити щонайменше 12 символів.</p>
+      </div>
+      <form class="grid gap-3 md:grid-cols-[minmax(12rem,1fr)_minmax(12rem,1fr)_auto]" @submit.prevent="submitCreate">
+        <BaseInput v-model="createForm.email" type="email" autocomplete="off" required maxlength="255" placeholder="Email" aria-label="Email адміністратора" />
+        <BaseInput v-model="createForm.password" type="password" autocomplete="new-password" required minlength="12" maxlength="128" placeholder="Початковий пароль" aria-label="Початковий пароль" />
+        <BaseButton type="submit" :loading="saving" loading-label="Створення..." class="min-h-11 rounded-xl px-5">Створити</BaseButton>
+      </form>
+      <div v-if="isSuperuser" class="flex flex-wrap gap-x-6 gap-y-3 text-sm text-ui-secondary">
+        <label class="flex min-h-11 items-center gap-2">
+          <input v-model="createForm.canManageAdminUsers" type="checkbox" class="h-4 w-4 accent-current">
+          Дозволити керувати адміністраторами
+        </label>
+        <label class="flex min-h-11 items-center gap-2">
+          <input v-model="createForm.isSuperuser" type="checkbox" class="h-4 w-4 accent-current">
+          Суперадміністратор
+        </label>
+      </div>
+      <fieldset class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-ui-secondary">
+        <legend class="mb-1 font-medium text-ui-primary">Права нового адміністратора</legend>
+        <label v-for="permission in adminPermissionOptions" v-show="canGrantPermission(permission.key)" :key="permission.key" class="flex min-h-11 items-center gap-2">
+          <input v-model="createForm.permissions[permission.key]" type="checkbox" class="h-4 w-4 accent-current">
+          {{ permission.label }}
+        </label>
+        <p v-if="!adminPermissionOptions.some(({ key }) => canGrantPermission(key))" class="w-full text-xs">
+          Ви можете створювати облікові записи без додаткових прав.
+        </p>
+      </fieldset>
+    </BaseCard>
+
+    <p v-if="canManageUsers && error" class="text-sm text-rose-600" role="alert">Не вдалося завантажити список адміністраторів.</p>
+    <BaseTable
+      v-if="canManageUsers"
+      caption="Облікові записи адміністраторів"
+      min-width="58rem"
+      :loading="pending"
+      :empty="!users?.length"
+      empty-title="Адміністраторів не знайдено"
+    >
+          <template #head>
+            <tr>
+              <th>Обліковий запис</th>
+              <th>Роль і стан</th>
+              <th>Права</th>
+              <th>Двоетапна перевірка</th>
+              <th>Дії</th>
+            </tr>
+          </template>
+            <tr v-for="user in users" :key="user.id" class="border-b border-ui last:border-b-0">
+              <td class="align-top">
+                <p class="font-medium text-ui-primary">{{ user.email }}</p>
+                <p class="mt-1 text-xs text-ui-secondary">ID {{ user.id }}</p>
+              </td>
+              <td class="align-top text-ui-secondary">
+                <p>{{ accountRole(user) }}</p>
+                <p class="mt-1" :class="user.is_locked ? 'text-rose-600' : user.is_active ? 'text-emerald-600' : 'text-amber-600'">
+                  {{ user.is_locked ? 'Заблокований' : user.is_active ? 'Активний' : 'Неактивний' }}
+                </p>
+              </td>
+              <td class="max-w-xs align-top text-xs text-ui-secondary">{{ accountPermissions(user) }}</td>
+              <td class="align-top text-ui-secondary">
+                <p>{{ user.totp_enabled ? 'Google Authenticator підключено' : 'Не налаштовано' }}</p>
+                <p class="mt-1">{{ user.totp_required ? 'Обов’язкова' : 'Не обов’язкова' }}</p>
+              </td>
+              <td class="align-top">
+                <div class="flex flex-wrap justify-end gap-2">
+                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="user.id === auth.user?.id" @click="resetPassword.adminId = resetPassword.adminId === user.id ? null : user.id; resetPassword.value = ''">
+                    Пароль
+                  </BaseButton>
+                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="user.id === auth.user?.id" @click="requestAction(user, user.is_locked ? 'unlock' : 'lock')">
+                    {{ user.is_locked ? 'Розблокувати' : 'Заблокувати' }}
+                  </BaseButton>
+                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="user.id === auth.user?.id || !user.totp_enabled" @click="requestAction(user, 'totp-reset')">
+                    Скинути 2FA
+                  </BaseButton>
+                </div>
+                <form v-if="resetPassword.adminId === user.id" class="mt-3 flex justify-end gap-2" @submit.prevent="submitPasswordReset(user)">
+                  <BaseInput v-model="resetPassword.value" type="password" autocomplete="new-password" minlength="12" maxlength="128" required placeholder="Новий пароль" :aria-label="`Новий пароль для ${user.email}`" />
+                  <BaseButton type="submit" :loading="saving" loading-label="Збереження..." class="min-h-11 shrink-0 rounded-xl px-3 text-xs">Зберегти</BaseButton>
+                </form>
+              </td>
+            </tr>
+    </BaseTable>
+
+    <ConfirmActionModal
+      v-model="confirmOpen"
+      :title="actionTitle"
+      :message="actionMessage"
+      :confirm-label="actionType === 'lock' ? 'Заблокувати' : actionType === 'unlock' ? 'Розблокувати' : 'Скинути 2FA'"
+      :pending="saving"
+      :destructive="actionType !== 'unlock'"
+      @confirm="confirmAction"
+    />
+  </div>
+</template>

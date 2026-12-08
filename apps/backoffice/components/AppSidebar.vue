@@ -84,6 +84,9 @@ const barberShopLinks = computed(() => [
         { label: 'Сповіщення', to: '/messaging/notifications', icon: ChatBubbleLeftRightIcon },
       ]
     : []),
+  ...(auth.user?.is_active && (auth.user.is_superuser || auth.user.can_manage_admin_users)
+    ? [{ label: 'Адміністратори', to: '/admin/users', icon: UsersIcon }]
+    : []),
 ])
 
 const onlineStoreLinks = computed(() => [
