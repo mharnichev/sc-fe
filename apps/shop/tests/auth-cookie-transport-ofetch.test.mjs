@@ -30,6 +30,7 @@ const makeApi = (dispatch, authOverrides = {}, runtime = {}) => {
   const calls = []
   const leases = []
   const binds = []
+  const clears = []
   const stateValues = new Map()
   const localValues = new Map()
   const refreshIds = []
@@ -93,6 +94,7 @@ const makeApi = (dispatch, authOverrides = {}, runtime = {}) => {
     window: { localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, crypto: { randomUUID: () => 'refresh-test' } },
     useCustomerAuthStore: () => auth,
     clearPendingCustomerRefreshId: id => refreshIds.push(['clear', id]),
+    clearCustomerSessionAccessLease: clearShared => clears.push(clearShared),
     getCustomerSessionAccessLease: principalId => runtime.accessLease?.principalId === principalId ? runtime.accessLease : null,
     getCustomerSessionClockNow: () => Date.now(),
     getPendingCustomerRefreshId: () => '00000000-0000-4000-8000-000000000001',
@@ -104,7 +106,7 @@ const makeApi = (dispatch, authOverrides = {}, runtime = {}) => {
     $fetch: fetch,
   })
   vm.runInContext(compile(source) + '\nglobalThis.api = useApi()', context)
-  return { api: globalThisMock.api, calls, auth, leases, binds, refreshIds, context, owner }
+  return { api: globalThisMock.api, calls, auth, leases, binds, clears, refreshIds, context, owner }
 }
 
 const installSessionGate = harness => {
@@ -200,6 +202,13 @@ test('a fresh cookie profile response adopts matching shared renewal metadata be
   assert.equal(harness.calls[0].request.endsWith('/public/customers/me'), true)
   assert.deepEqual(harness.leases, [{ principalId: 42, response: metadata, publish: false }])
   assert.deepEqual(harness.binds, [])
+})
+
+test('successful customer logout clears the local access lease', async () => {
+  const harness = makeApi(async () => ({ body: {} }))
+
+  await harness.api('/public/customers/auth/logout', { method: 'POST' })
+  assert.deepEqual(harness.clears, [undefined])
 })
 
 test('revalidation renewal does not wait behind a login transition waiting on that check', async () => {

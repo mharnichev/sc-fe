@@ -27,6 +27,7 @@ const makeApi = (dispatch, runtime = {}) => {
   const calls = []
   const leases = []
   const binds = []
+  const clears = []
   const stateValues = new Map()
   const localValues = new Map()
   const auth = {
@@ -86,6 +87,7 @@ const makeApi = (dispatch, runtime = {}) => {
     useState: (key, init) => { if (!stateValues.has(key)) stateValues.set(key, { value: init() }); return stateValues.get(key) },
     useAuthStore: () => auth,
     clearPendingAdminRefreshId: id => {},
+    clearAdminSessionAccessLease: clearShared => clears.push(clearShared),
     getAdminSessionAccessLease: principalId => runtime.accessLease?.principalId === principalId ? runtime.accessLease : null,
     getAdminSessionClockNow: () => Date.now(),
     getPendingAdminRefreshId: () => '00000000-0000-4000-8000-000000000002',
@@ -97,7 +99,7 @@ const makeApi = (dispatch, runtime = {}) => {
     $fetch: fetch,
   })
   vm.runInContext(compile(source) + '\nglobalThis.api = useApi()', context)
-  return { api: globalThisMock.api, calls, auth, leases, binds, context, owner }
+  return { api: globalThisMock.api, calls, auth, leases, binds, clears, context, owner }
 }
 
 const installSessionGate = harness => {
@@ -193,6 +195,13 @@ test('a fresh admin profile response adopts matching shared renewal metadata bef
   assert.equal(harness.calls[0].request.endsWith('/backoffice/auth/me'), true)
   assert.deepEqual(harness.leases, [{ principalId: 42, response: metadata, publish: false }])
   assert.deepEqual(harness.binds, [])
+})
+
+test('successful admin logout clears the local access lease', async () => {
+  const harness = makeApi(async () => ({ body: {} }))
+
+  await harness.api('/backoffice/auth/session', { method: 'DELETE' })
+  assert.deepEqual(harness.clears, [undefined])
 })
 
 test('an admin request is discarded if its principal changes while it waits for the refresh lock', async () => {

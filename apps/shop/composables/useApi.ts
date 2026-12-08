@@ -3,7 +3,7 @@ import type { SessionRequestSnapshot } from '~/types/principalChange'
 import type { ApiErrorEnvelope, ApiFetchFailure, ApiRequestSessionContext, ApiSessionPolicy } from '~/types/apiSessionPolicy'
 import { getSessionRevalidationTransition, SessionPrincipalContextChangedError, runSessionTransition } from '@shared-utils'
 import type { CustomerSessionRenewalResponse } from '~/types/customerSessionRenewal'
-import { bindCustomerSessionAccessLease, clearPendingCustomerRefreshId, getCustomerSessionAccessLease, getCustomerSessionClockNow, getPendingCustomerRefreshId, getSharedCustomerSessionRenewalMetadata, hasRecentTrustedSessionActivity, setCustomerSessionAccessLease, updateCustomerSessionServerTime } from '~/utils/sessionRefreshState'
+import { bindCustomerSessionAccessLease, clearCustomerSessionAccessLease, clearPendingCustomerRefreshId, getCustomerSessionAccessLease, getCustomerSessionClockNow, getPendingCustomerRefreshId, getSharedCustomerSessionRenewalMetadata, hasRecentTrustedSessionActivity, setCustomerSessionAccessLease, updateCustomerSessionServerTime } from '~/utils/sessionRefreshState'
 
 const VISITOR_ID_STORAGE_KEY = 'shop-visitor-id'
 const CUSTOMER_SESSION_RENEWAL_PATH = '/public/customers/auth/session/renew'
