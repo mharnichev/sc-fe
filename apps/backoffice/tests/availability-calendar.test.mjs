@@ -81,15 +81,18 @@ test('opening reads date and slot time after the complete reactive parent prop b
   } finally { f.stop() }
 })
 
-test('batched opening focuses an existing day without creating a draft', async () => {
+test('batched opening selects the requested interval on an existing day without saving', async () => {
   const f = fixture({ props: { active: false, initialDate: undefined }, api: { adminGetAvailability: async () => [existingWindow(42)] } })
   try {
     f.props.active = true
     f.props.initialDate = '2026-10-26'
+    f.props.initialStartTime = '17:00'
+    f.props.initialEndTime = '18:00'
     await vue.nextTick(); await vue.nextTick()
     assert.equal(f.focusedDate.value, '2026-10-26')
     assert.equal(f.existingWindows.value[0].id, 42)
-    assert.equal(f.drafts.value.length, 0)
+    assert.deepEqual(f.drafts.value.map(day => [day.date, day.start, day.end]), [['2026-10-26', '17:00', '18:00']])
+    assert.equal(f.calls.length, 0)
   } finally { f.stop() }
 })
 

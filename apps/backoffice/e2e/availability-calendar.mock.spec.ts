@@ -5,7 +5,7 @@ test.use({ locale: 'uk-UA', timezoneId: 'Europe/Kyiv' })
 const staff = { id: 13, email: 'calendar@example.test', role: 'barber', master_id: 13, is_active: true, is_superuser: false }
 
 type ScheduleWindow = { id: number; master_id: number; start_at: string; end_at: string }
-type ScheduleOptions = { masters?: Array<{ id: number; first_name_uk: string; last_name_uk: string }>; existing?: ScheduleWindow[]; deletes?: string[]; failLoad?: boolean; failedDeletes?: number[] }
+type ScheduleOptions = { masters?: Array<{ id: number; first_name_uk: string; last_name_uk: string }>; existing?: ScheduleWindow[]; deletes?: string[]; failLoad?: boolean; loseFirstWriteResponse?: boolean; failedDeletes?: number[] }
 
 async function setup(page: Page, failures: string[] = [], admin = false, fromBookings = false, options: ScheduleOptions = {}) {
   const windows = [...(options.existing || [])]
@@ -33,6 +33,7 @@ async function setup(page: Page, failures: string[] = [], admin = false, fromBoo
       if (failures.includes(body.start_at.slice(0, 10))) return route.fulfill({ status: 409, json: { detail: 'Цей інтервал уже відкритий.' } })
       const window = { id: 100 + writes.length, master_id: body.master_id || 13, ...body }
       windows.push(window)
+      if (options.loseFirstWriteResponse && writes.length === 1) return route.abort('connectionreset')
       return route.fulfill({ json: window })
     }
     if (request.method() !== 'GET') return route.fulfill({ status: 403, json: { detail: 'Unexpected fixture mutation' } })
@@ -123,6 +124,17 @@ test('partial failure retains only failed days for retry', async ({ page }) => {
   await dialogFor(page).getByRole('button', { name: /Відкрити 1/ }).click()
   await expect(dialogFor(page)).toHaveCount(0)
   expect(writes.map(w => w.start_at.slice(0, 10))).toEqual(['2026-10-25', '2026-10-27', '2026-10-27'])
+})
+
+test('unchanged retry reconciles a committed interval after a lost response', async ({ page }) => {
+  const writes = await setup(page, [], false, false, { loseFirstWriteResponse: true })
+  await select(page, '2026-10-27')
+  const save = dialogFor(page).getByRole('button', { name: /Відкрити 1/ })
+  await save.click()
+  await expect(dialogFor(page).getByText(/Не збережено днів/)).toBeVisible()
+  await save.click()
+  await expect(dialogFor(page)).toHaveCount(0)
+  expect(writes).toHaveLength(1)
 })
 
 test('invalid individual time prevents every write', async ({ page }) => {
