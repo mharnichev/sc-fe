@@ -2,6 +2,7 @@
 import {
   CalendarDaysIcon,
   CheckCircleIcon,
+  EyeIcon,
   FunnelIcon,
   LanguageIcon,
   NoSymbolIcon,
@@ -29,6 +30,7 @@ const { apiErrorMessage, formatDateTime, normalizeItems, normalizeTotal } = useB
 const page = ref(1)
 const pageSize = 100
 const filters = reactive({ search: '', is_active: '' })
+const draft = reactive({ ...filters })
 const activeFilterCount = computed(() => [filters.search.trim(), filters.is_active].filter(Boolean).length)
 const editing = ref<Promotion | null>(null)
 const promotionModalOpen = ref(false)
@@ -114,17 +116,15 @@ const handlePromotionModalUpdate = (value: boolean) => {
 }
 
 const applyFilters = async () => {
+  Object.assign(filters, draft)
   const shouldRefreshImmediately = page.value === 1
   page.value = 1
   if (shouldRefreshImmediately) await refresh()
 }
 
-const clearFilters = async () => {
-  const shouldRefreshImmediately = page.value === 1
-  filters.search = ''
-  filters.is_active = ''
-  page.value = 1
-  if (shouldRefreshImmediately) await refresh()
+const clearFilters = () => {
+  draft.search = ''
+  draft.is_active = ''
 }
 
 const toggleContextItems = computed(() => {
@@ -215,15 +215,15 @@ const confirmDeletePromotion = async () => {
     </div>
 
     <section class="grid gap-3 sm:grid-cols-3">
-      <article class="rounded-[1.25rem] border border-slate-200 bg-white p-4 shadow-sm xl:rounded-[1.5rem]">
+      <article class="rounded-[0.625rem] border border-slate-200 bg-white p-4 shadow-sm xl:rounded-[0.75rem]">
         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Усього</p>
         <p class="mt-2 text-2xl font-semibold text-slate-900">{{ total }}</p>
       </article>
-      <article class="rounded-[1.25rem] border border-slate-200 bg-white p-4 shadow-sm xl:rounded-[1.5rem]">
+      <article class="rounded-[0.625rem] border border-slate-200 bg-white p-4 shadow-sm xl:rounded-[0.75rem]">
         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Активні</p>
         <p class="mt-2 text-2xl font-semibold text-emerald-700">{{ activeCount }}</p>
       </article>
-      <article class="rounded-[1.25rem] border border-slate-200 bg-white p-4 shadow-sm xl:rounded-[1.5rem]">
+      <article class="rounded-[0.625rem] border border-slate-200 bg-white p-4 shadow-sm xl:rounded-[0.75rem]">
         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Неактивні</p>
         <p class="mt-2 text-2xl font-semibold text-slate-700">{{ inactiveCount }}</p>
       </article>
@@ -234,15 +234,18 @@ const confirmDeletePromotion = async () => {
       :active-count="activeFilterCount"
       mobile-title="Фільтри акцій"
       padding="sm"
-      fields-class="md:grid-cols-[minmax(0,1fr)_180px]"
+      fields-class="md:grid-cols-[minmax(0,1fr)_16rem]"
+      @open="Object.assign(draft, filters)"
       @apply="applyFilters"
       @clear="clearFilters"
     >
-      <BaseInput v-model="filters.search" placeholder="Пошук за кодом або назвою" aria-label="Пошук акцій за кодом або назвою" />
-      <BaseSelect v-model="filters.is_active" :options="activeStatusOptions" aria-label="Статус акції" menu-class="z-[220]" />
+      <BaseInput v-model="draft.search" placeholder="Пошук за кодом або назвою" aria-label="Пошук акцій за кодом або назвою" />
+      <BaseSelect v-model="draft.is_active" :options="activeStatusOptions" aria-label="Статус акції" menu-class="z-[220]">
+        <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
     </BaseFilterPanel>
 
-    <section class="space-y-3 rounded-[1.25rem] border border-slate-200 bg-white p-3 shadow-sm xl:space-y-4 xl:rounded-[1.5rem] xl:p-4">
+    <section class="space-y-3 rounded-[0.625rem] border border-slate-200 bg-white p-3 shadow-sm xl:space-y-4 xl:rounded-[0.75rem] xl:p-4">
       <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600 xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
         {{ apiErrorMessage(error, 'Не вдалося завантажити акції з /backoffice/promotions.') }}
       </p>

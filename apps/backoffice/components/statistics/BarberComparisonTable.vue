@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { EyeIcon } from '@heroicons/vue/24/outline'
 import type { BarberComparisonItem } from '~/composables/useBackofficeApi'
 
 defineProps<{
@@ -15,7 +16,7 @@ const topServiceName = (row: BarberComparisonItem) =>
 </script>
 
 <template>
-  <section class="statistics-comparison rounded-[1.25rem] border p-3 shadow-sm xl:rounded-[1.75rem] xl:p-4">
+  <section class="statistics-comparison rounded-[0.625rem] border p-3 shadow-sm xl:rounded-[0.875rem] xl:p-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 class="text-base font-semibold xl:text-lg">Порівняння майстрів</h2>
@@ -47,7 +48,7 @@ const topServiceName = (row: BarberComparisonItem) =>
               <th>Клієнти з візитом</th>
               <th>Середній чек</th>
               <th>Популярна послуга</th>
-              <th>Деталі</th>
+              <th scope="col" class="statistics-comparison-actions"><span class="sr-only">Деталі</span></th>
             </tr>
       </template>
             <tr
@@ -61,12 +62,13 @@ const topServiceName = (row: BarberComparisonItem) =>
               <td class="text-ui-secondary">{{ row.unique_clients }}</td>
               <td class="text-ui-secondary">{{ formatMoney(row.average_check) }}</td>
               <td class="text-ui-secondary">{{ topServiceName(row) }}</td>
-              <td>
+              <td class="statistics-comparison-actions">
                 <NuxtLink
                   :to="`/admin/statistics/barbers/${row.barber.id}`"
-                  class="base-button base-button--neutral min-h-9 px-3 py-1.5 text-sm"
+                  class="base-button base-button--neutral h-11 w-11 p-0"
+                  :aria-label="`Переглянути статистику майстра: ${barberName(row.barber)}`"
                 >
-                  Переглянути
+                  <EyeIcon class="h-4 w-4" aria-hidden="true" />
                 </NuxtLink>
               </td>
             </tr>
@@ -108,6 +110,12 @@ const topServiceName = (row: BarberComparisonItem) =>
 
 .statistics-comparison-skeleton {
   background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+
+.statistics-comparison :deep(.statistics-comparison-actions) {
+  width: 1%;
+  padding-inline: 0.25rem;
+  white-space: nowrap;
 }
 
 .statistics-comparison-link {

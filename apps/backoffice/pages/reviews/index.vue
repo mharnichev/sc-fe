@@ -362,7 +362,7 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
                 <td class="text-right">
                   <div class="flex items-center justify-end gap-2">
                     <BaseButton v-if="isAdmin && review.moderation_status === 'pending'" type="button" variant="success" size="sm" :loading="approvingIds.includes(review.id)" loading-label="Схвалення відгуку" :aria-label="`Схвалити відгук ${safeBookingReference(review.booking_reference)}`" @click="approveReview(review)"><CheckIcon class="h-4 w-4" aria-hidden="true" />Схвалити</BaseButton>
-                    <NuxtLink :to="`/reviews/${review.id}`" class="base-button base-button--neutral min-h-9 gap-2 px-3 py-2 text-xs"><EyeIcon class="h-4 w-4" />Деталі</NuxtLink>
+                    <NuxtLink :to="`/reviews/${review.id}`" class="base-button base-button--neutral h-11 w-11 shrink-0 p-0" :aria-label="`Деталі відгуку #${review.id}`"><EyeIcon class="h-4 w-4" aria-hidden="true" /></NuxtLink>
                   </div>
                   <p v-if="approvalErrors[String(review.id)]" class="mt-1 max-w-64 text-xs text-ui-danger" role="alert">{{ approvalErrors[String(review.id)] }}</p>
                 </td>

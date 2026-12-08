@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCircleIcon, NoSymbolIcon, PencilIcon, PlusIcon } from '@heroicons/vue/24/outline'
+import { CheckCircleIcon, EyeIcon, NoSymbolIcon, PencilIcon, PlusIcon } from '@heroicons/vue/24/outline'
 import { initials } from '@shared-utils'
 import type { Master } from '~/composables/useBackofficeApi'
 import type { MasterRatingStatistics } from '~/types/reviews'
@@ -16,6 +16,7 @@ const { canReviewMasterRegistrations } = useBackofficeAccess()
 const page = ref(1)
 const pageSize = 100
 const filters = reactive({ search: '', is_active: '' })
+const draft = reactive({ ...filters })
 const activeFilterCount = computed(() => [filters.search.trim(), filters.is_active].filter(Boolean).length)
 const activeStatusOptions = [
   { value: '', label: 'Будь-яка доступність' },
@@ -163,18 +164,15 @@ const confirmToggleMaster = async () => {
 
 const applyFilters = async () => {
   if (!canManageMasters.value) return
+  Object.assign(filters, draft)
   const shouldRefreshImmediately = page.value === 1
   page.value = 1
   if (shouldRefreshImmediately) await refresh()
 }
 
-const clearFilters = async () => {
-  if (!canManageMasters.value) return
-  const shouldRefreshImmediately = page.value === 1
-  filters.search = ''
-  filters.is_active = ''
-  page.value = 1
-  if (shouldRefreshImmediately) await refresh()
+const clearFilters = () => {
+  draft.search = ''
+  draft.is_active = ''
 }
 </script>
 
@@ -216,12 +214,15 @@ const clearFilters = async () => {
       mobile-title="Фільтри майстрів"
       :disabled="!canManageMasters"
       padding="lg"
-      fields-class="md:grid-cols-[minmax(0,1fr)_180px]"
+      fields-class="md:grid-cols-[minmax(0,1fr)_16rem]"
+      @open="Object.assign(draft, filters)"
       @apply="applyFilters"
       @clear="clearFilters"
     >
-      <BaseInput v-model="filters.search" placeholder="Пошук майстрів" aria-label="Пошук майстрів" :disabled="!canManageMasters" />
-      <BaseSelect v-model="filters.is_active" :options="activeStatusOptions" aria-label="Доступність для запису" menu-class="z-[220]" :disabled="!canManageMasters" />
+      <BaseInput v-model="draft.search" placeholder="Пошук майстрів" aria-label="Пошук майстрів" :disabled="!canManageMasters" />
+      <BaseSelect v-model="draft.is_active" :options="activeStatusOptions" aria-label="Доступність для запису" menu-class="z-[220]" :disabled="!canManageMasters">
+        <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
     </BaseFilterPanel>
 
     <BaseCard v-if="canManageMasters" as="section" padding="lg" class="space-y-5">
@@ -234,6 +235,36 @@ const clearFilters = async () => {
       <BaseEmptyState v-else-if="!masters.length" compact title="Майстрів не знайдено" />
       <div v-else class="divide-y divide-ui">
         <article v-for="master in masters" :key="master.id" class="grid gap-3 py-4 md:grid-cols-[1fr_auto] md:items-center">
+          <div class="flex items-center justify-end gap-2 md:col-span-2" role="group" :aria-label="`Дії для майстра ${masterName(master)}`">
+            <NuxtLink class="base-button base-button--neutral min-h-8 px-3 py-1.5 text-xs" :to="`/masters/${master.id}/services`">Послуги</NuxtLink>
+            <BaseButton
+              variant="primary"
+              class="h-9 w-9 !p-0"
+              aria-label="Редагувати майстра"
+              title="Редагувати"
+              @click="editMaster(master)"
+            >
+              <PencilIcon class="h-4 w-4" aria-hidden="true" />
+              <span class="sr-only">Редагувати</span>
+            </BaseButton>
+            <BaseButton
+              :variant="isMasterActive(master) ? 'danger-icon' : 'success'"
+              class="h-9 w-9 !p-0"
+              :disabled="!canManageMasters"
+              :aria-label="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
+              :title="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
+              @click="openToggleMasterConfirm(master)"
+            >
+              <template v-if="isMasterActive(master)">
+                <NoSymbolIcon class="h-4 w-4" aria-hidden="true" />
+                <span class="sr-only">Закрити запис</span>
+              </template>
+              <template v-else>
+                <CheckCircleIcon class="h-4 w-4" aria-hidden="true" />
+                <span class="sr-only">Відкрити запис</span>
+              </template>
+            </BaseButton>
+          </div>
           <div class="flex items-start gap-3">
             <img
               v-if="masterImageUrl(master)"
@@ -283,34 +314,6 @@ const clearFilters = async () => {
             <BaseBadge :tone="isMasterTelegramConnected(master) ? 'info' : 'neutral'">
               {{ isMasterTelegramConnected(master) ? 'TG підключено' : 'немає TG' }}
             </BaseBadge>
-            <NuxtLink class="base-button base-button--neutral min-h-8 px-3 py-1.5 text-xs" :to="`/masters/${master.id}/services`">Послуги</NuxtLink>
-            <BaseButton
-              variant="icon"
-              class="h-8 w-8"
-              aria-label="Редагувати майстра"
-              title="Редагувати"
-              @click="editMaster(master)"
-            >
-              <PencilIcon class="h-4 w-4" aria-hidden="true" />
-              <span class="sr-only">Редагувати</span>
-            </BaseButton>
-            <BaseButton
-              variant="icon"
-              class="h-8 w-8"
-              :disabled="!canManageMasters"
-              :aria-label="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
-              :title="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
-              @click="openToggleMasterConfirm(master)"
-            >
-              <template v-if="isMasterActive(master)">
-                <NoSymbolIcon class="h-4 w-4" aria-hidden="true" />
-                <span class="sr-only">Закрити запис</span>
-              </template>
-              <template v-else>
-                <CheckCircleIcon class="h-4 w-4" aria-hidden="true" />
-                <span class="sr-only">Відкрити запис</span>
-              </template>
-            </BaseButton>
           </div>
         </article>
       </div>

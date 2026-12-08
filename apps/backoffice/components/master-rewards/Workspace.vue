@@ -141,7 +141,7 @@ const recover = async () => { if (await command.execute(undefined, true)) { noti
       <p v-if="command.error.value" role="alert" class="break-words text-sm text-ui-danger">{{ command.error.value }}</p>
       <p v-if="error" role="alert" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{{ error }}</p>
       <p v-if="notice" role="status" class="text-sm text-ui-secondary">{{ notice }}</p>
-      <RewardPeriodFilter v-if="admin" :from="range.from" :to="range.to" :disabled="locked || previewBusy" @apply="applyRange" />
+      <RewardPeriodFilter v-if="admin" standard :loading="loading" :from="range.from" :to="range.to" :disabled="locked || previewBusy" @apply="applyRange" />
       <template v-else>
         <BaseCard padding="sm" class="space-y-2">
           <h2 class="hidden items-center gap-2 text-sm font-semibold md:flex"><FunnelIcon class="h-4 w-4" aria-hidden="true" />Фільтри</h2>

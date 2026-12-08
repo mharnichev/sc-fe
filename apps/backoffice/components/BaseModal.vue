@@ -54,10 +54,14 @@ const unlockDocumentScroll = () => {
 import { useId } from 'vue'
 
 const props = withDefaults(defineProps<{
+  compact?: boolean
+  bodyClass?: string
+  dialogId?: string
+  inline?: boolean
   modelValue: boolean
   maxWidthClass?: string
   fillHeight?: boolean
-  compact?: boolean
+  layerClass?: string
   bottomSheet?: boolean
   ariaLabel?: string
   ariaLabelledby?: string
@@ -65,6 +69,7 @@ const props = withDefaults(defineProps<{
   closeOnEscape?: boolean
 }>(), {
   maxWidthClass: 'max-w-3xl',
+  layerClass: 'z-[300]',
   fillHeight: false,
   ariaLabel: 'Діалогове вікно',
   closeOnBackdrop: true,
@@ -125,7 +130,7 @@ const focusInitialElement = () => {
   const target = panel.querySelector<HTMLElement>('[autofocus]')
     || panel.querySelector<HTMLElement>(focusableSelector)
     || panel
-  target.focus()
+  target.focus({ preventScroll: true })
 }
 
 const handleKeydown = (event: KeyboardEvent) => {
@@ -166,7 +171,7 @@ watch(
       focusInitialElement()
     } else {
       await nextTick()
-      previousFocusedElement.value?.focus()
+      previousFocusedElement.value?.focus({ preventScroll: true })
       previousFocusedElement.value = null
     }
   },
@@ -179,19 +184,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
+  <slot v-if="inline" name="body" :close="close" />
+  <Teleport v-else to="body">
     <Transition name="base-modal" appear @before-enter="prepareEnter" @before-leave="prepareLeave">
     <div
       v-if="modelValue"
-      class="base-modal__backdrop fixed inset-0 z-[300] flex items-end justify-center overflow-hidden overscroll-none px-0 py-0 backdrop-blur-md"
-      :class="bottomSheet ? '' : 'sm:items-center sm:px-4 sm:py-6'"
+      class="base-modal__backdrop fixed inset-0 flex items-end justify-center overflow-hidden overscroll-none px-0 py-0 backdrop-blur-md"
+      :class="[layerClass, bottomSheet ? '' : 'sm:items-center sm:px-4 sm:py-6']"
       @click.self="closeOnBackdrop && close()"
       @keydown="handleKeydown"
     >
       <section
         ref="panelRef"
-        class="backoffice-modal-panel base-modal__panel liquid-glass flex w-full flex-col overflow-hidden rounded-t-[1.5rem]"
-        :class="[maxWidthClass, bottomSheet ? 'base-modal__panel--sheet' : 'sm:rounded-[1.75rem]', { 'base-modal__panel--fill': fillHeight, 'base-modal__panel--compact': compact && !fillHeight && !bottomSheet }]"
+        class="backoffice-modal-panel base-modal__panel liquid-glass flex w-full flex-col overflow-hidden rounded-t-[0.75rem]"
+        :class="[maxWidthClass, bottomSheet ? 'base-modal__panel--sheet' : 'sm:rounded-[0.875rem]', { 'base-modal__panel--fill': fillHeight, 'base-modal__panel--compact': compact && !fillHeight && !bottomSheet }]"
+        :id="dialogId"
         role="dialog"
         aria-modal="true"
         :aria-label="ariaLabelledby ? undefined : ariaLabel"
@@ -202,7 +209,7 @@ onBeforeUnmount(() => {
           <slot name="head" :close="close" :title-id="titleId" />
         </header>
 
-        <div v-if="$slots.body" class="min-h-0 flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]" :class="compact ? 'p-3 sm:px-5' : 'px-4 py-5 sm:px-6'">
+        <div v-if="$slots.body" :class="bodyClass || ['min-h-0 flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]', compact ? 'p-3 sm:px-5' : 'px-4 py-5 sm:px-6']">
           <slot name="body" :close="close" />
         </div>
       </section>
@@ -213,20 +220,22 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .base-modal__panel { height: 95dvh; max-height: 95dvh; }
-.base-modal__panel--compact { height: auto; }
 .base-modal__panel--sheet > :last-child:not(.base-modal__header) {
   padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
-.base-modal-enter-active, .base-modal-leave-active { transition: opacity 200ms ease; }
+.base-modal-enter-active, .base-modal-leave-active { transition: opacity 240ms ease; }
 .base-modal-enter-active .base-modal__panel, .base-modal-leave-active .base-modal__panel {
   transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .base-modal-enter-from, .base-modal-leave-to { opacity: 0; }
+.base-modal-enter-to .base-modal__panel--sheet,
+.base-modal-leave-from .base-modal__panel--sheet { transform: translateY(0); }
 .base-modal-enter-from .base-modal__panel { transform: translateY(18px) scale(0.99); }
 .base-modal-leave-to .base-modal__panel { transform: translateY(8px) scale(0.995); }
 .base-modal-enter-from .base-modal__panel--sheet,
 .base-modal-leave-to .base-modal__panel--sheet { transform: translateY(100%); }
 .base-modal-leave-active { pointer-events: none; }
+.base-modal__panel--compact { height: auto; }
 @media (min-width: 640px) {
   .base-modal__panel:not(.base-modal__panel--sheet) { height: auto; max-height: calc(100dvh - 3rem); }
   .base-modal__panel--fill:not(.base-modal__panel--sheet) { height: calc(100dvh - 3rem); }

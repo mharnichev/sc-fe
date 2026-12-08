@@ -260,7 +260,7 @@ test('revoked access suppresses QR and all handover actions',async({page})=>{
  const f=await setup(page,{manualRefresh:true});await page.goto('/orders/pos');await select(page);await expect(page.getByRole('img',{name:'QR для оплати mono'})).toBeVisible();f.revoke();await page.getByRole('button',{name:'Оновити стан',exact:true}).click();await expect(page.getByText(/Доступ до продажу втрачено/)).toBeVisible();await expect(page.getByRole('img',{name:'QR для оплати mono'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Товар видано',exact:true})).toHaveCount(0)
 })
 test('admin history preserves multi-item quantities and sends server filters before paging',async({page})=>{
- const f=await setup(page,{role:'admin'});await page.goto('/admin/product-sales');await expect(page.getByRole('table',{name:'Історія реальних POS-продажів'})).toBeVisible();await expect(page.getByText('Reuzel Blue × 2',{exact:true})).toBeVisible();await page.getByLabel('Пошук продажу').fill('Reuzel');await page.getByLabel('Статус замовлення',{exact:true}).click();await page.getByRole('option',{name:'Завершено',exact:true}).click();await page.getByRole('button',{name:'Застосувати фільтри'}).click();await expect.poll(()=>f.requests.filter(r=>r.path==='/sales'&&r.query.get('order_status')==='completed').length).toBe(1);await page.getByRole('button',{name:'Далі',exact:true}).click();await expect.poll(()=>f.requests.filter(r=>r.path==='/sales'&&r.query.get('page')==='2'&&r.query.get('order_status')==='completed').length).toBe(1);await page.getByRole('button',{name:'Деталі продажу #7001'}).click();const dialog=page.getByRole('dialog',{name:'Деталі продажу'});await expect(dialog.getByText('Існуючий реальний mono-продаж · Лише перегляд',{exact:true})).toBeVisible();await expect(dialog.getByText('Reuzel Green · 3 шт.',{exact:true})).toBeVisible();expect(f.requests.every(r=>r.method==='GET')).toBe(true)
+ const f=await setup(page,{role:'admin'});await page.goto('/admin/product-sales');await expect(page.getByRole('table',{name:'Історія реальних POS-продажів'})).toBeVisible();await expect(page.getByText('Reuzel Blue × 2',{exact:true})).toBeVisible();await page.getByLabel('Пошук продажу').fill('Reuzel');await page.getByLabel('Статус замовлення',{exact:true}).click();await page.getByRole('option',{name:'Завершено',exact:true}).click();await page.getByRole('button',{name:'Застосувати',exact:true}).click();await expect.poll(()=>f.requests.filter(r=>r.path==='/sales'&&r.query.get('order_status')==='completed').length).toBe(1);await page.getByRole('button',{name:'Далі',exact:true}).click();await expect.poll(()=>f.requests.filter(r=>r.path==='/sales'&&r.query.get('page')==='2'&&r.query.get('order_status')==='completed').length).toBe(1);await page.getByRole('button',{name:'Деталі продажу #7001'}).click();const dialog=page.getByRole('dialog',{name:'Деталі продажу'});await expect(dialog.getByText('Існуючий реальний mono-продаж · Лише перегляд',{exact:true})).toBeVisible();await expect(dialog.getByText('Reuzel Green · 3 шт.',{exact:true})).toBeVisible();expect(f.requests.every(r=>r.method==='GET')).toBe(true)
 })
 test('master cannot fetch admin history',async({page})=>{
  const f=await setup(page);await page.goto('/admin/product-sales');await expect(page).toHaveURL(/orders\/pos/);expect(f.requests.some(r=>r.path.startsWith('/sales'))).toBe(false)
@@ -274,6 +274,8 @@ for(const theme of ['light','dark'])for(const role of ['master','admin'] as cons
 
 test('admin date filters and narrow read-only history are usable without page overflow',async({page},testInfo)=>{
  const f=await setup(page,{role:'admin'});await page.setViewportSize({width:320,height:900});await page.goto('/admin/product-sales')
+ await page.getByTestId('base-filter-trigger').click()
+ await expect(page.getByRole('dialog', { name: 'Фільтри продажів товарів' })).toBeVisible()
  await page.getByLabel('ID працівника',{exact:true}).fill('17')
  await page.getByLabel('Продажі з',{exact:true}).click()
  const start=page.getByRole('dialog',{name:'Продажі з',exact:true})
@@ -282,7 +284,7 @@ test('admin date filters and narrow read-only history are usable without page ov
  await start.getByRole('button',{name:'5',exact:true}).first().click()
  await page.getByLabel('Продажі до',{exact:true}).click()
  await page.getByRole('dialog',{name:'Продажі до',exact:true}).getByRole('button',{name:'6',exact:true}).first().click()
- await page.getByRole('button',{name:'Застосувати фільтри'}).click()
+ await page.getByRole('button',{name:'Застосувати',exact:true}).click()
  await expect.poll(()=>f.requests.filter(r=>r.path==='/sales'&&r.query.get('employee_user_id')==='17'&&r.query.has('date_from')&&r.query.has('date_to')).length).toBe(1)
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBe(0)
  await page.screenshot({path:test.info().outputPath('admin-history-320.png'),fullPage:true})
@@ -311,7 +313,7 @@ test('debounced typing and Enter produce one retail GET, never a checkout POST',
 })
 test('leading-zero POS camera uses only exact lean retail lookup plus UPC fallback, without cost DTO',async({page})=>{
  const f=await setup(page);const retail:string[]=[],leaks:string[]=[]
- await page.route('**/inventory/**',route=>{leaks.push(route.request().url());return route.fulfill({json:{barcode:'0123456789012',purchase_unit_cost:'12.34'}})})
+ await page.route('**/api/v1/**/inventory/**',route=>{leaks.push(route.request().url());return route.fulfill({json:{barcode:'0123456789012',purchase_unit_cost:'12.34'}})})
  await page.route('**/pos/products?**',route=>{const url=new URL(route.request().url());retail.push(url.searchParams.get('q')!);return route.fulfill({json:{items:[{...offer,barcode:url.searchParams.get('q')==='0123456789012'?'other':'123456789012'}],total:1,page:1,page_size:Number(url.searchParams.get('page_size'))}})})
  await page.addInitScript(()=>{
   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}})
@@ -943,7 +945,7 @@ test('admin expired close confirms the canonical sale after a lost success and s
   await page.goto('/admin/product-sales')
   await page.getByLabel('Статус замовлення', { exact: true }).click()
   await page.getByRole('option', { name: 'Очікує', exact: true }).click()
-  await page.getByRole('button', { name: 'Застосувати фільтри' }).click()
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   const dialog = await fixture.open(page)
   await expect(dialog.getByText(/Резерв звільниться, лише якщо/)).toBeVisible()
   await dialog.getByRole('button', { name: closeButton }).click()

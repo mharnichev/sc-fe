@@ -94,3 +94,26 @@ test('a master cannot access general balance or request its entries', async ({ p
   expect(api.requests).toEqual([])
   expect(api.writes).toEqual([])
 })
+
+
+test('applying only the kind filter after saving retains the journal month returned by the API', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const api = await mockApi(page, [])
+  await page.route('**/shop-balance/entries', route => route.request().method() === 'POST'
+    ? route.fulfill({ json: { ...entry('expense', 1000), entry_date: '2026-11-30' } })
+    : route.fallback())
+  await page.goto('/general-balance')
+  await expect.poll(() => api.requests).toEqual(['2026-12'])
+  await page.getByRole('button', { name: 'Додати запис', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: 'Опис', exact: true }).fill('Мок-запис')
+  await dialog.getByRole('textbox', { name: 'Сума, грн', exact: true }).fill('10')
+  await dialog.getByRole('button', { name: 'Зберегти', exact: true }).click()
+  await expect.poll(() => api.requests).toEqual(['2026-12', '2026-11'])
+  const panel = page.getByTestId('base-filter-panel')
+  await panel.getByRole('button', { name: /^Тип /i }).click()
+  await page.getByRole('option', { name: 'Витрата', exact: true }).click()
+  await panel.getByRole('button', { name: 'Застосувати', exact: true }).click()
+  await expect(panel.getByRole('textbox', { name: 'Місяць журналу' })).toHaveValue(/листопад 2026/i)
+  expect(api.requests).toEqual(['2026-12', '2026-11'])
+})

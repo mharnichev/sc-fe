@@ -1,3 +1,5 @@
+import type { BookingStatus } from '~/composables/useBackofficeApi'
+
 export type DashboardDecimal = string | number
 
 export interface DashboardDatePeriod {
@@ -347,7 +349,17 @@ export interface DashboardActionSignal {
   recommended_backoffice_route: string
 }
 
+export interface DashboardCreatedBooking {
+  id: number
+  created_at: string
+  start_at: string
+  source: 'web' | 'backoffice' | 'telegram' | 'unknown'
+  status: BookingStatus
+}
+
 export interface AdminDashboardResponse {
+  created_bookings_total?: number
+  created_bookings?: DashboardCreatedBooking[]
   period: DashboardPeriodMetadata
   executive: DashboardExecutiveMetrics
   capacity_and_leakage: DashboardCapacityLeakage
@@ -1133,6 +1145,19 @@ export const parseAdminDashboardResponse = (value: unknown): AdminDashboardRespo
     ]) {
       numberAt(service[key], `services.${index}.${key}`)
     }
+  }
+
+  if (response.created_bookings_total !== undefined || response.created_bookings !== undefined) {
+    nonNegativeIntegerAt(response.created_bookings_total, 'created_bookings_total')
+    arrayAt(response.created_bookings, 'created_bookings').forEach((value, index) => {
+      const path = `created_bookings.${index}`
+      const booking = recordAt(value, path)
+      nonNegativeIntegerAt(booking.id, `${path}.id`)
+      isoDateTimeAt(booking.created_at, `${path}.created_at`)
+      isoDateTimeAt(booking.start_at, `${path}.start_at`)
+      literalAt(booking.source, ['web', 'backoffice', 'telegram', 'unknown'], `${path}.source`)
+      literalAt(booking.status, ['pending', 'confirmed', 'cancelled', 'completed'], `${path}.status`)
+    })
   }
 
   funnelAt(response.booking_funnel, 'booking_funnel')

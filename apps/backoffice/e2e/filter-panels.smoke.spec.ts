@@ -538,12 +538,11 @@ test.describe('migrated filter panels', () => {
         await trigger.click()
         const panelId = await trigger.getAttribute('aria-controls')
         expect(panelId).toBeTruthy()
-        const panel = page.locator(`#${panelId}`)
+        const panel = page.getByRole('dialog')
         await expect(panel).toBeVisible()
-        await expect(panel).toHaveAttribute('role', 'dialog')
+        await expect(panel).toHaveAttribute('id', panelId!)
         if (route === '/products') {
-          const panelBox = await panel.boundingBox()
-          expect(panelBox?.height).toBeCloseTo(844 * 0.9, 0)
+          await expect.poll(async () => (await panel.boundingBox())?.height).toBeCloseTo(844 * 0.95, 0)
         }
         await expect(panel.getByRole('button').first()).toBeVisible()
         await panel.getByRole('button', { name: 'Закрити фільтри' }).click()
@@ -554,18 +553,24 @@ test.describe('migrated filter panels', () => {
 })
 
 test('brands: search filters by name and exposes active mobile state', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await installBackend(page)
   await page.goto('/brands')
   const panel = page.getByTestId('base-filter-panel')
   const search = panel.getByLabel('Пошук брендів за назвою')
 
   await expect(page.getByRole('heading', { name: 'Тестовий бренд' })).toBeVisible()
+  const trigger = page.getByTestId('base-filter-trigger')
+  await trigger.click()
   await search.fill('відсутній')
   await panel.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect(page.getByText('Брендів не знайдено')).toBeVisible()
   await expect(page.getByTestId('base-filter-trigger')).toHaveAttribute('data-active', 'true')
 
+  await trigger.click()
   await panel.getByRole('button', { name: 'Очистити', exact: true }).click()
+  await expect(page.getByText('Брендів не знайдено')).toBeVisible()
+  await panel.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Тестовий бренд' })).toBeVisible()
 })
 
@@ -672,6 +677,9 @@ test('products: Apply, Enter, pagination reset and Clear keep the request contra
 
   before = apiRequests(requests, '/backoffice/products').length
   await panel.getByRole('button', { name: 'Очистити', exact: true }).click()
+  await expect(search).toHaveValue('')
+  expect(apiRequests(requests, '/backoffice/products')).toHaveLength(before)
+  await panel.getByRole('button', { name: 'Застосувати', exact: true }).click()
   requestUrl = await assertSingleRequest(requests, '/backoffice/products', before)
   expect(requestUrl.searchParams.get('page')).toBe('1')
   expect(requestUrl.searchParams.has('search')).toBe(false)
@@ -782,28 +790,26 @@ test('reviews: list filter Apply and Clear reset pagination and query parameters
   await expect.poll(() => new URL(page.url()).searchParams.get('moderation_status')).toBeNull()
 })
 
-test('statistics: month selection auto-applies and refresh preserves parameters', async ({ page }) => {
+test('statistics: month selection waits for Apply and refresh preserves parameters', async ({ page }) => {
   const requests: Request[] = []
   await installBackend(page, requests)
   await page.goto('/admin/statistics')
   const panel = page.getByTestId('base-filter-panel')
-  const refreshButton = panel.getByRole('button', { name: 'Оновити', exact: true })
-  await expect(refreshButton).toBeEnabled()
-  await expect.poll(() => apiRequests(requests, '/backoffice/statistics/admin/monthly').length).toBeGreaterThanOrEqual(1)
-
-  const beforeSelection = apiRequests(requests, '/backoffice/statistics/admin/monthly').length
-  await panel.locator('.base-select__trigger').first().click()
-  await page.getByRole('option', { name: 'Січень', exact: true }).click()
-  await expect.poll(() => apiRequests(requests, '/backoffice/statistics/admin/monthly').length).toBe(beforeSelection + 1)
-  let requestUrl = new URL(apiRequests(requests, '/backoffice/statistics/admin/monthly').at(-1)!.url())
-  expect(requestUrl.searchParams.get('month')).toBe('1')
-
-  const beforeRefresh = apiRequests(requests, '/backoffice/statistics/admin/monthly').length
-  await refreshButton.click()
-  await expect.poll(() => apiRequests(requests, '/backoffice/statistics/admin/monthly').length).toBe(beforeRefresh + 1)
-  requestUrl = new URL(apiRequests(requests, '/backoffice/statistics/admin/monthly').at(-1)!.url())
-  expect(requestUrl.searchParams.get('month')).toBe('1')
-  expect(requestUrl.searchParams.get('year')).toMatch(/^20\d{2}$/)
+  const apply = panel.getByRole('button', { name: 'Застосувати', exact: true })
+  await expect(apply).toBeEnabled()
+  const before = apiRequests(requests, '/backoffice/statistics/admin/monthly').length
+  expect(before).toBeGreaterThanOrEqual(1)
+  await panel.getByLabel('Місяць', { exact: true }).click()
+  await page.getByRole('button', { name: /^січень$/i }).click()
+  expect(apiRequests(requests, '/backoffice/statistics/admin/monthly')).toHaveLength(before)
+  await apply.click()
+  const selected = await assertSingleRequest(requests, '/backoffice/statistics/admin/monthly', before)
+  expect(selected.searchParams.get('month')).toBe('1')
+  await expect(apply).toBeEnabled()
+  await apply.click()
+  const refreshed = await assertSingleRequest(requests, '/backoffice/statistics/admin/monthly', before + 1)
+  expect(refreshed.searchParams.get('month')).toBe('1')
+  expect(refreshed.searchParams.get('year')).toBe(selected.searchParams.get('year'))
 })
 
 const noSlotMaster = { master_id: 7, master_name: 'Андрій Віканов', unique_sessions: 3, observations: 58, contexts: 52, checked_dates: 28, date_from: '2026-09-01', date_to: '2026-09-28', last_observed_at: '2026-09-28T12:00:00Z', unattributed_observations: 0 }
@@ -881,6 +887,7 @@ test('no slots: changing master discards pending details and forwards new filter
   await panel.locator('.base-select__trigger').filter({hasText: 'Усі майстри'}).click()
   const filtered = page.waitForRequest(request => request.url().includes('/statistics/admin/dashboard?') && new URL(request.url()).searchParams.get('master_id') === '7')
   await page.getByRole('option').filter({hasText: 'Тест Майстер'}).click()
+  await panel.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await filtered
   await expect(section.getByRole('button', {name: 'Розгорнути спроби: Андрій Віканов'})).toHaveAttribute('aria-expanded', 'false')
   await pending!.fulfill({json: attemptsResponse})
@@ -921,33 +928,82 @@ test('no slots: checks without session identifiers remain inspectable without in
   await expect(section).toContainText('Дата не визначена')
 })
 
-test('balance filter dropdowns return Tab focus to the modal', async ({ page }) => {
-  const user = { ...adminUser, email: 'admin.generated@example.com' }
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.addInitScript(user => localStorage.setItem('backoffice-auth', JSON.stringify({
-    accessToken: 'fixture',
-    refreshToken: '',
-    user,
-  })), user)
-  await page.route('**/api/v1/**', route => {
-    const url = new URL(route.request().url())
-    if (url.pathname.endsWith('/auth/me')) return route.fulfill({ json: user })
-    if (url.pathname.endsWith('/shop-balance/entries')) return route.fulfill({ json: [] })
-    return route.fulfill({ json: responseFor(url, route.request().method()) })
-  })
+for (const width of [390, 1440]) {
+  test(`balance filter dropdowns return Tab focus to the filter at ${width}px`, async ({ page }) => {
+    const user = { ...adminUser, email: 'admin.generated@example.com' }
+    await page.setViewportSize({ width, height: 844 })
+    await page.addInitScript(user => localStorage.setItem('backoffice-auth', JSON.stringify({
+      accessToken: 'fixture',
+      refreshToken: '',
+      user,
+    })), user)
+    await page.route('**/api/v1/**', route => {
+      const url = new URL(route.request().url())
+      if (url.pathname.endsWith('/auth/me')) return route.fulfill({ json: user })
+      if (url.pathname.endsWith('/shop-balance/entries')) return route.fulfill({ json: [] })
+      return route.fulfill({ json: responseFor(url, route.request().method()) })
+    })
 
-  await page.goto('/general-balance')
-  await page.getByRole('button', { name: 'Фільтри', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Фільтри загального балансу' })
-  const type = dialog.getByRole('button', { name: 'Тип Усі типи' })
-  for (const [tab, nextField] of [['Tab', /Сортування/], ['Shift+Tab', /День/]] as const) {
-    await type.focus()
-    await page.keyboard.press('ArrowDown')
-    await expect(page.getByRole('option', { name: 'Усі типи' })).toBeFocused()
-    await page.keyboard.press(tab)
-    await expect(page.getByRole('listbox')).toBeHidden()
-    await expect(type).toBeFocused()
-    await page.keyboard.press(tab)
-    await expect(dialog.getByRole('button', { name: nextField })).toBeFocused()
+    await page.goto('/general-balance')
+    if (width === 390) await page.getByTestId('base-filter-trigger').click()
+    const panel = width === 390
+      ? page.getByRole('dialog', { name: 'Фільтри загального балансу' })
+      : page.getByRole('form', { name: 'Фільтри загального балансу' })
+    const type = panel.getByRole('button', { name: 'Тип Усі типи' })
+    for (const [tab, nextField] of [['Tab', /Сортування/], ['Shift+Tab', /День/]] as const) {
+      await type.focus()
+      await page.keyboard.press('ArrowDown')
+      await expect(page.getByRole('option', { name: 'Усі типи' })).toBeFocused()
+      await page.keyboard.press(tab)
+      await expect(page.getByRole('listbox')).toBeHidden()
+      await expect(type).toBeFocused()
+      await page.keyboard.press(tab)
+      await expect(panel.getByRole('button', { name: nextField })).toBeFocused()
+    }
+  })
+}
+
+
+test('created bookings support legacy API, newest first, paging and the applied master', async ({ page }) => {
+  await installBackend(page)
+  const statuses = ['pending', 'confirmed', 'completed', 'cancelled']
+  const rows = Array.from({ length: 13 }, (_, index) => ({
+    id: index + 1, status: statuses[index % statuses.length], source: 'web',
+    created_at: new Date(Date.UTC(2026, 8, 2, index)).toISOString(), start_at: '2026-09-03T09:00:00Z',
+  }))
+  rows.reverse()
+  rows[0] = { ...rows[0]!, id: 101, created_at: '2026-09-02T12:00:00.123456Z' }
+  rows[1] = { ...rows[1]!, id: 102, created_at: '2026-09-02T12:00:00.123455Z' }
+  let mode: 'legacy' | 'rows' = 'legacy'
+  const queries: URLSearchParams[] = []
+  await page.route('**/backoffice/statistics/admin/dashboard?*', route => {
+    const query = new URL(route.request().url()).searchParams
+    queries.push(query)
+    const entries = query.has('master_id') ? [] : rows
+    return route.fulfill({ json: { ...dashboardFixture, ...(mode === 'rows' && {
+      created_bookings_total: entries.length, created_bookings: entries,
+    }) } })
+  })
+  const url = '/admin/dashboards/barbershop?preset=custom&date_from=2026-09-01&date_to=2026-09-04'
+  const section = page.getByRole('region', { name: 'Створені записи за період' })
+  await page.goto(url)
+  await expect(section.getByText('Дані про створені записи недоступні')).toBeVisible()
+  mode = 'rows'
+  await page.reload()
+  await expect(section.locator('tbody tr')).toHaveCount(10)
+  await expect(section.locator('tbody tr').first().getByRole('link', { name: 'Відкрити запис #101' })).toHaveAttribute('href', /booking_id=101/)
+  await expect(section.getByText('Сайт').first()).toBeVisible()
+  for (const status of ['Очікує', 'Підтверджено', 'Завершено', 'Скасовано']) {
+    await expect(section.getByText(status, { exact: false }).first()).toBeVisible()
   }
+  await section.getByRole('button', { name: 'Наступна сторінка' }).click()
+  await expect(section.locator('tbody tr')).toHaveCount(3)
+  const filters = page.getByTestId('base-filter-panel')
+  await filters.locator('.base-select__trigger').filter({ hasText: 'Усі майстри' }).click()
+  await page.getByRole('option').filter({ hasText: 'Тест Майстер' }).click()
+  expect(queries.some(query => query.has('master_id'))).toBe(false)
+  await filters.getByRole('button', { name: 'Застосувати', exact: true }).click()
+  await expect(section.getByText('Усього записів: 0')).toBeVisible()
+  await expect(section.getByText('За вибраний період записів не створено')).toBeVisible()
+  expect(queries.at(-1)?.get('master_id')).toBe('7')
 })

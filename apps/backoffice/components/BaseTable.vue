@@ -34,7 +34,7 @@ const attrsStyle = computed(() => attrs.style)
 
 <template>
   <div
-    class="w-full min-w-0 max-w-full overflow-hidden rounded-[1.5rem] border border-ui bg-ui-surface"
+    class="w-full min-w-0 max-w-full overflow-hidden rounded-[8px] border border-ui bg-ui-surface"
     :class="wrapperClass"
     :aria-busy="loading || undefined"
   >

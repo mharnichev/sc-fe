@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCircleIcon, LanguageIcon, NoSymbolIcon, PencilIcon, PlusIcon, TagIcon } from '@heroicons/vue/24/outline'
+import { CheckCircleIcon, EyeIcon, LanguageIcon, NoSymbolIcon, PencilIcon, PlusIcon, TagIcon } from '@heroicons/vue/24/outline'
 import type { BaseService } from '~/composables/useBackofficeApi'
 
 definePageMeta({
@@ -28,6 +28,7 @@ const {
 const page = ref(1)
 const pageSize = 100
 const filters = reactive({ search: '', is_active: '' })
+const draft = reactive({ ...filters })
 const activeFilterCount = computed(() => [filters.search.trim(), filters.is_active].filter(Boolean).length)
 const activeStatusOptions = [
   { value: '', label: 'Будь-який статус' },
@@ -128,17 +129,15 @@ const deleteService = async (service: BaseService) => {
 }
 
 const applyFilters = async () => {
+  Object.assign(filters, draft)
   const shouldRefreshImmediately = page.value === 1
   page.value = 1
   if (shouldRefreshImmediately) await refresh()
 }
 
-const clearFilters = async () => {
-  const shouldRefreshImmediately = page.value === 1
-  filters.search = ''
-  filters.is_active = ''
-  page.value = 1
-  if (shouldRefreshImmediately) await refresh()
+const clearFilters = () => {
+  draft.search = ''
+  draft.is_active = ''
 }
 </script>
 
@@ -160,12 +159,15 @@ const clearFilters = async () => {
       :active-count="activeFilterCount"
       mobile-title="Фільтри послуг"
       padding="sm"
-      fields-class="md:grid-cols-[minmax(0,1fr)_180px]"
+      fields-class="md:grid-cols-[minmax(0,1fr)_16rem]"
+      @open="Object.assign(draft, filters)"
       @apply="applyFilters"
       @clear="clearFilters"
     >
-      <BaseInput v-model="filters.search" placeholder="Пошук базових послуг" aria-label="Пошук базових послуг" />
-      <BaseSelect v-model="filters.is_active" :options="activeStatusOptions" aria-label="Статус базової послуги" menu-class="z-[220]" />
+      <BaseInput v-model="draft.search" placeholder="Пошук базових послуг" aria-label="Пошук базових послуг" />
+      <BaseSelect v-model="draft.is_active" :options="activeStatusOptions" aria-label="Статус базової послуги" menu-class="z-[220]">
+        <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
     </BaseFilterPanel>
 
     <BaseCard as="section" padding="sm" class="space-y-3 xl:space-y-4">
