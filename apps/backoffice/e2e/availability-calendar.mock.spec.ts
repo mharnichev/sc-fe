@@ -294,9 +294,7 @@ test('opens the gap between two existing windows on mobile', async ({ page }) =>
   await dialog.getByRole('button', { name: 'Застосувати до обраних' }).click()
   await dialog.getByRole('button', { name: /Відкрити 1/ }).click()
   await expect(dialog).toHaveCount(0)
-  expect(writes).toHaveLength(1)
-  expect(Date.parse(writes[0].start_at)).toBe(Date.parse(existingDayWindows[0].end_at))
-  expect(Date.parse(writes[0].end_at)).toBe(Date.parse(existingDayWindows[1].start_at))
+  expect(writes).toEqual([{ start_at: '2026-10-27T11:00:00.000Z', end_at: '2026-10-27T12:00:00.000Z' }])
 })
 
 test('close an existing day, then allow opening it again without deleting bookings', async ({ page }) => {
