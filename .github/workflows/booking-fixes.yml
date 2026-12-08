@@ -68,6 +68,12 @@ jobs:
         env:
           BOOKING_TEST_APP: ${{ matrix.app }}
         run: pnpm --filter @apps/backoffice exec playwright test --config playwright.booking-fixes.config.ts
+      - name: Verify calendar interval changes against the exact backoffice image
+        if: matrix.app == 'backoffice'
+        run: >-
+          pnpm --filter @apps/backoffice exec playwright test --config playwright.calendar-mock.config.ts
+          --grep 'gap between|bulk selection skips|close an existing|fresh server schedule|open tab embeds|manual booking open-time tab'
+          --retries=0
       - name: Verify POS and sales against the exact backoffice image
         if: matrix.app == 'backoffice'
         run: pnpm --filter @apps/backoffice exec playwright test --config playwright.sales-mock.config.ts --retries=0

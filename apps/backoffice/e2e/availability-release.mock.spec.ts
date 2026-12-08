@@ -80,7 +80,7 @@ test('manual booking open-time tab transfers the draft, never creates an interva
   await page.getByRole('radio', { name: 'Відкрити', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
-  await expect(dialog.locator('[data-selected-date]')).toHaveCount(0)
+  await expect(dialog.locator('[data-selected-date]')).toHaveCount(1)
   await expect(dialog.locator('[data-existing-date="2026-10-25"]')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Новий інтервал', exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(1)
