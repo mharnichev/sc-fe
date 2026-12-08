@@ -178,22 +178,43 @@ const clearFilters = () => {
 
 <template>
   <div class="space-y-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <p class="ui-eyebrow text-sm uppercase tracking-[0.3em]">Адмін</p>
-        <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Майстри</h1>
+    <div class="grid grid-cols-2 items-center gap-2 md:grid-cols-1 md:gap-4">
+      <div class="contents md:flex md:flex-wrap md:items-start md:justify-between md:gap-4">
+        <div class="col-span-2">
+          <p class="ui-eyebrow text-sm uppercase tracking-[0.3em]">Адмін</p>
+          <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Майстри</h1>
+        </div>
+        <BaseButton
+          v-if="canManageMasters"
+          type="button"
+          variant="create"
+          size="lg"
+          class="max-md:h-11 max-md:min-h-0 w-full px-2 text-xs md:w-auto"
+          @click="openCreateMaster"
+        >
+          <PlusIcon class="h-4 w-4" aria-hidden="true" />
+          Створити майстра
+        </BaseButton>
       </div>
-      <BaseButton
+
+      <BaseFilterPanel
         v-if="canManageMasters"
-        type="button"
-        variant="create"
-        size="lg"
-        class="w-full sm:w-auto"
-        @click="openCreateMaster"
+        class="min-w-0 [&_.base-filter-panel__mobile-trigger]:!h-11 [&_.base-filter-panel__mobile-trigger]:!w-full [&_.base-filter-panel__mobile-trigger]:!px-2 [&_.base-filter-panel__mobile-status]:hidden"
+        :loading="pending"
+        :active-count="activeFilterCount"
+        mobile-title="Фільтри майстрів"
+        :disabled="!canManageMasters"
+        padding="lg"
+        fields-class="md:grid-cols-[minmax(0,1fr)_16rem]"
+        @open="Object.assign(draft, filters)"
+        @apply="applyFilters"
+        @clear="clearFilters"
       >
-        <PlusIcon class="h-4 w-4" aria-hidden="true" />
-        Створити майстра
-      </BaseButton>
+        <BaseInput v-model="draft.search" placeholder="Пошук майстрів" aria-label="Пошук майстрів" :disabled="!canManageMasters" />
+        <BaseSelect v-model="draft.is_active" :options="activeStatusOptions" aria-label="Доступність для запису" menu-class="z-[220]" :disabled="!canManageMasters">
+          <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+        </BaseSelect>
+      </BaseFilterPanel>
     </div>
 
     <p v-if="!canReviewMasterRegistrations" class="ui-status-warning rounded-2xl px-4 py-3 text-sm">
@@ -206,24 +227,6 @@ const clearFilters = () => {
       @open-master="openApprovedMaster"
       @approved="canManageMasters && refresh()"
     />
-
-    <BaseFilterPanel
-      v-if="canManageMasters"
-      :loading="pending"
-      :active-count="activeFilterCount"
-      mobile-title="Фільтри майстрів"
-      :disabled="!canManageMasters"
-      padding="lg"
-      fields-class="md:grid-cols-[minmax(0,1fr)_16rem]"
-      @open="Object.assign(draft, filters)"
-      @apply="applyFilters"
-      @clear="clearFilters"
-    >
-      <BaseInput v-model="draft.search" placeholder="Пошук майстрів" aria-label="Пошук майстрів" :disabled="!canManageMasters" />
-      <BaseSelect v-model="draft.is_active" :options="activeStatusOptions" aria-label="Доступність для запису" menu-class="z-[220]" :disabled="!canManageMasters">
-        <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
-      </BaseSelect>
-    </BaseFilterPanel>
 
     <BaseCard v-if="canManageMasters" as="section" padding="lg" class="space-y-5">
       <p v-if="error" class="ui-status-danger rounded-2xl px-4 py-3 text-sm">

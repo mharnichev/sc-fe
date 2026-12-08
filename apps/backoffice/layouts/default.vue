@@ -14,7 +14,6 @@ const shellReady = computed(() => Boolean(auth.initialized && auth.accessToken &
       <AppSidebar v-model:collapsed="sidebarCollapsed" />
       <main class="min-w-0 overflow-y-auto px-1 pt-4 pb-28 sm:pt-6 xl:px-2 xl:py-7">
         <div class="mx-auto w-full max-w-[1680px]">
-          <div class="mb-2 flex justify-end"><AppInstallHelp /></div>
           <slot />
         </div>
       </main>

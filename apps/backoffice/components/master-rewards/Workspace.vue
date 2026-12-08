@@ -134,14 +134,17 @@ const recover = async () => { if (await command.execute(undefined, true)) { noti
 </script>
 <template>
   <div class="rewards-workspace mx-auto max-w-6xl space-y-4" data-private="true" data-sentry-mask>
-    <header class="flex flex-wrap items-center justify-between gap-3"><div><h1 class="flex items-center gap-2 text-2xl font-semibold"><GiftIcon class="h-6 w-6" aria-hidden="true" />{{ admin ? 'Винагороди майстрів' : 'Мої продажі та винагорода' }}</h1><p v-if="admin" class="mt-2 text-sm text-ui-secondary">Внутрішній ручний облік продажів товарів. Гроші передаються поза системою.</p></div><BaseButton v-if="admin" variant="neutral" size="lg" :disabled="loading || previewBusy || command.busy.value" @click="load"><ArrowPathIcon class="h-5 w-5" aria-hidden="true" />Оновити</BaseButton></header>
+    <header class="flex flex-wrap items-center justify-between gap-3"><div><h1 class="flex items-center gap-2 text-2xl font-semibold"><GiftIcon class="h-6 w-6" aria-hidden="true" />{{ admin ? 'Винагороди майстрів' : 'Мої продажі та винагорода' }}</h1><p v-if="admin" class="mt-2 text-sm text-ui-secondary">Внутрішній ручний облік продажів товарів. Гроші передаються поза системою.</p></div></header>
     <p v-if="!permitted" role="alert" class="rounded-xl bg-amber-50 p-4 text-amber-900">Немає доступу. Керування доступне лише активному адміністратору з правами superuser.</p>
     <template v-else>
       <div v-if="command.saved.value" role="status" class="space-y-3 rounded-xl bg-amber-50 p-4 text-amber-900"><p>Результат команди «{{ command.saved.value.kind }}» не підтверджено. Нові дії заблоковано. Відновлення перевірить збережений результат або повторить той самий запит без зміни складу та суми.</p><BaseButton variant="primary" size="lg" :loading="command.busy.value" @click="recover">Відновити збережену операцію</BaseButton></div>
       <p v-if="command.error.value" role="alert" class="break-words text-sm text-ui-danger">{{ command.error.value }}</p>
       <p v-if="error" role="alert" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{{ error }}</p>
       <p v-if="notice" role="status" class="text-sm text-ui-secondary">{{ notice }}</p>
-      <RewardPeriodFilter v-if="admin" standard :loading="loading" :from="range.from" :to="range.to" :disabled="locked || previewBusy" @apply="applyRange" />
+      <div v-if="admin" class="grid grid-cols-2 items-center gap-2 md:gap-3">
+        <BaseButton variant="neutral" size="sm" class="h-11 w-full min-w-0 px-2 md:w-auto md:justify-self-end" :disabled="loading || previewBusy || command.busy.value" @click="load"><ArrowPathIcon class="h-4 w-4" aria-hidden="true" />Оновити</BaseButton>
+        <RewardPeriodFilter standard class="min-w-0 md:col-span-2 [&_.base-filter-panel__mobile-trigger]:!h-11 [&_.base-filter-panel__mobile-trigger]:!w-full [&_.base-filter-panel__mobile-trigger]:!px-2 [&_.base-filter-panel__mobile-status]:hidden" :loading="loading" :from="range.from" :to="range.to" :disabled="locked || previewBusy" @apply="applyRange" />
+      </div>
       <template v-else>
         <BaseCard padding="sm" class="space-y-2">
           <h2 class="hidden items-center gap-2 text-sm font-semibold md:flex"><FunnelIcon class="h-4 w-4" aria-hidden="true" />Фільтри</h2>

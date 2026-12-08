@@ -78,7 +78,6 @@ onBeforeMount(() => {
 onBeforeUnmount(() => viewport?.removeEventListener('change', syncViewport))
 const hasActiveFilters = computed(() => props.active ?? props.activeCount > 0)
 const mobileStatusLabel = computed(() => {
-  if (!hasActiveFilters.value) return 'Не застосовано'
   return props.activeCount > 0 ? `Активні: ${props.activeCount}` : 'Активні'
 })
 const mobileAccessibleLabel = computed(() =>
@@ -136,7 +135,8 @@ const handleClear = () => {
       </span>
       <span
         class="base-filter-panel__mobile-status rounded-full px-2 py-0.5 text-xs font-semibold"
-        :class="hasActiveFilters ? 'base-filter-panel__mobile-status--active' : 'base-filter-panel__mobile-status--inactive'"
+        v-if="hasActiveFilters"
+        :class="'base-filter-panel__mobile-status--active'"
       >
         {{ mobileStatusLabel }}
       </span>
@@ -241,11 +241,6 @@ const handleClear = () => {
 .base-filter-panel__mobile-status--active {
   background: color-mix(in srgb, var(--bo-success) 18%, transparent);
   color: var(--bo-success-text) !important;
-}
-
-.base-filter-panel__mobile-status--inactive {
-  background: var(--bo-control);
-  color: var(--bo-text-muted) !important;
 }
 
 .base-filter-panel__active-dot {

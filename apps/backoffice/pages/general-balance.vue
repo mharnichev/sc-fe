@@ -313,50 +313,52 @@ onScopeDispose(() => {
 
 <template>
   <div v-if="canAccessShopBalance(auth.user)" class="space-y-3 sm:space-y-4">
-    <header class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-lg font-semibold sm:text-2xl">Загальний баланс</h1>
-      <BaseButton v-if="granted" variant="primary" size="sm" class="w-full md:w-auto" :disabled="loading || saving" @click="openEntryForm()">
-        <PlusIcon class="h-4 w-4" aria-hidden="true" />
-        Додати запис
-      </BaseButton>
-    </header>
+    <div class="grid grid-cols-2 gap-2 md:grid-cols-1 md:gap-3">
+      <header class="contents md:flex md:flex-wrap md:items-center md:justify-between md:gap-3">
+        <h1 class="col-span-2 text-lg font-semibold sm:text-2xl">Загальний баланс</h1>
+        <BaseButton v-if="granted" variant="primary" size="sm" class="h-11 w-full min-w-0 px-2 md:h-auto md:w-auto md:px-3" :disabled="loading || saving" @click="openEntryForm()">
+          <PlusIcon class="h-4 w-4" aria-hidden="true" />
+          Додати запис
+        </BaseButton>
+      </header>
 
-    <BaseFilterPanel
-      v-if="granted"
-      class="[&_.base-filter-panel__mobile-trigger]:w-full"
-      fields-class="filter-columns-fluid"
-      aria-label="Фільтри загального балансу"
-      mobile-title="Фільтри загального балансу"
-      :loading="loading"
-      :disabled="saving"
-      :apply-disabled="!monthPattern.test(draft.month)"
-      :active-count="[month !== dayFormat.format(new Date()).slice(0, 7), comparison, day, filterKind, sort !== 'newest'].filter(Boolean).length"
-      :show-clear="false"
-      @open="Object.assign(draft, filterValues())"
-      @apply="applyFilters"
-    >
-      <BaseCalendar :model-value="draft.month" label="Місяць журналу" menu-class="min-w-56" mode="month" placeholder="Оберіть місяць" input-class="base-control w-full py-2 pr-1 text-xs sm:text-sm" min="2000-01" max="2099-12" :disabled="saving"
-        @update:model-value="draft.month = String($event ?? ''); draft.day = ''" />
-      <BaseCalendar :model-value="draft.comparison" label="Порівняння" menu-class="right-0 min-w-56" mode="month" placeholder="Оберіть місяць" input-class="base-control w-full py-2 pr-1 text-xs sm:text-sm" min="2000-01" max="2099-12" :disabled="saving"
-        @update:model-value="draft.comparison = String($event ?? '')" />
-      <BaseButton v-if="draft.comparison" type="button" variant="outline" size="sm" :disabled="saving" @click="draft.comparison = ''">
-        Прибрати порівняння
-      </BaseButton>
-      <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="draft.day" @update:model-value="draft.day = String($event ?? '')" label="День" :options="[{ value: '', label: 'Усі дні' }, ...days.map(value => ({ value, label: value }))]">
-        <template #icon><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" /></template>
-      </BaseSelect>
-      <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="draft.kind" @update:model-value="draft.kind = String($event ?? '')" label="Тип" :options="[
-        { value: '', label: 'Усі типи' },
-        { value: 'income', label: 'Дохід' }, { value: 'expense', label: 'Витрата' },
-      ]">
-        <template #icon><FunnelIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
-      </BaseSelect>
-      <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="draft.sort" @update:model-value="draft.sort = String($event ?? '')" label="Сортування" :options="[
-        { value: 'newest', label: 'Спочатку нові' }, { value: 'oldest', label: 'Спочатку старі' },
-      ]">
-        <template #icon><ArrowsUpDownIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
-      </BaseSelect>
-    </BaseFilterPanel>
+      <BaseFilterPanel
+        v-if="granted"
+        class="min-w-0 [&_.base-filter-panel__mobile-trigger]:!h-11 [&_.base-filter-panel__mobile-trigger]:!min-h-11 [&_.base-filter-panel__mobile-trigger]:!w-full [&_.base-filter-panel__mobile-trigger]:!px-2 [&_.base-filter-panel__mobile-status]:hidden"
+        fields-class="filter-columns-fluid"
+        aria-label="Фільтри загального балансу"
+        mobile-title="Фільтри загального балансу"
+        :loading="loading"
+        :disabled="saving"
+        :apply-disabled="!monthPattern.test(draft.month)"
+        :active-count="[month !== dayFormat.format(new Date()).slice(0, 7), comparison, day, filterKind, sort !== 'newest'].filter(Boolean).length"
+        :show-clear="false"
+        @open="Object.assign(draft, filterValues())"
+        @apply="applyFilters"
+      >
+        <BaseCalendar :model-value="draft.month" label="Місяць журналу" menu-class="min-w-56" mode="month" placeholder="Оберіть місяць" input-class="base-control w-full py-2 pr-1 text-xs sm:text-sm" min="2000-01" max="2099-12" :disabled="saving"
+          @update:model-value="draft.month = String($event ?? ''); draft.day = ''" />
+        <BaseCalendar :model-value="draft.comparison" label="Порівняння" menu-class="right-0 min-w-56" mode="month" placeholder="Оберіть місяць" input-class="base-control w-full py-2 pr-1 text-xs sm:text-sm" min="2000-01" max="2099-12" :disabled="saving"
+          @update:model-value="draft.comparison = String($event ?? '')" />
+        <BaseButton v-if="draft.comparison" type="button" variant="outline" size="sm" :disabled="saving" @click="draft.comparison = ''">
+          Прибрати порівняння
+        </BaseButton>
+        <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="draft.day" @update:model-value="draft.day = String($event ?? '')" label="День" :options="[{ value: '', label: 'Усі дні' }, ...days.map(value => ({ value, label: value }))]">
+          <template #icon><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" /></template>
+        </BaseSelect>
+        <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="draft.kind" @update:model-value="draft.kind = String($event ?? '')" label="Тип" :options="[
+          { value: '', label: 'Усі типи' },
+          { value: 'income', label: 'Дохід' }, { value: 'expense', label: 'Витрата' },
+        ]">
+          <template #icon><FunnelIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+        </BaseSelect>
+        <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="draft.sort" @update:model-value="draft.sort = String($event ?? '')" label="Сортування" :options="[
+          { value: 'newest', label: 'Спочатку нові' }, { value: 'oldest', label: 'Спочатку старі' },
+        ]">
+          <template #icon><ArrowsUpDownIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+        </BaseSelect>
+      </BaseFilterPanel>
+    </div>
 
     <p v-if="notice" role="status">{{ notice }}</p>
 

@@ -143,32 +143,35 @@ const clearFilters = () => {
 
 <template>
   <div class="space-y-4 xl:space-y-5">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p class="ui-eyebrow text-xs uppercase tracking-[0.22em] xl:text-sm xl:tracking-[0.3em]">Послуги</p>
-        <h1 class="mt-1 text-2xl font-semibold text-ui-primary xl:mt-2 xl:text-3xl">Базові послуги</h1>
+    <div class="grid grid-cols-2 items-center gap-2 md:grid-cols-1 md:gap-4">
+      <div class="contents md:flex md:flex-wrap md:items-start md:justify-between md:gap-3">
+        <div class="col-span-2">
+          <p class="ui-eyebrow text-xs uppercase tracking-[0.22em] xl:text-sm xl:tracking-[0.3em]">Послуги</p>
+          <h1 class="mt-1 text-2xl font-semibold text-ui-primary xl:mt-2 xl:text-3xl">Базові послуги</h1>
+        </div>
+        <BaseButton type="button" variant="create" size="sm" class="w-full max-md:h-11 max-md:gap-1 max-md:px-2 max-md:text-center md:w-auto" @click="openCreateService">
+          <PlusIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Створити базову послугу</span>
+        </BaseButton>
       </div>
-      <BaseButton type="button" variant="create" size="sm" class="w-full sm:w-auto" @click="openCreateService">
-        <PlusIcon class="h-4 w-4" aria-hidden="true" />
-        Створити базову послугу
-      </BaseButton>
-    </div>
 
-    <BaseFilterPanel
-      :loading="pending"
-      :active-count="activeFilterCount"
-      mobile-title="Фільтри послуг"
-      padding="sm"
-      fields-class="md:grid-cols-[minmax(0,1fr)_16rem]"
-      @open="Object.assign(draft, filters)"
-      @apply="applyFilters"
-      @clear="clearFilters"
-    >
-      <BaseInput v-model="draft.search" placeholder="Пошук базових послуг" aria-label="Пошук базових послуг" />
-      <BaseSelect v-model="draft.is_active" :options="activeStatusOptions" aria-label="Статус базової послуги" menu-class="z-[220]">
-        <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
-      </BaseSelect>
-    </BaseFilterPanel>
+      <BaseFilterPanel
+        class="min-w-0 [&_.base-filter-panel__mobile-trigger]:!h-11 [&_.base-filter-panel__mobile-trigger]:!w-full [&_.base-filter-panel__mobile-trigger]:!px-2 [&_.base-filter-panel__mobile-status]:hidden"
+        :loading="pending"
+        :active-count="activeFilterCount"
+        mobile-title="Фільтри послуг"
+        padding="sm"
+        fields-class="md:grid-cols-[minmax(0,1fr)_16rem]"
+        @open="Object.assign(draft, filters)"
+        @apply="applyFilters"
+        @clear="clearFilters"
+      >
+        <BaseInput v-model="draft.search" placeholder="Пошук базових послуг" aria-label="Пошук базових послуг" />
+        <BaseSelect v-model="draft.is_active" :options="activeStatusOptions" aria-label="Статус базової послуги" menu-class="z-[220]">
+          <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+        </BaseSelect>
+      </BaseFilterPanel>
+    </div>
 
     <BaseCard as="section" padding="sm" class="space-y-3 xl:space-y-4">
       <p v-if="error" class="ui-status-danger rounded-xl px-3 py-2 text-xs xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
