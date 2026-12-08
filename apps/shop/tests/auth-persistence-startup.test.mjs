@@ -37,6 +37,9 @@ const setup = async ({ api, legacySnapshot = true, existingSession = false } = {
   Object.assign(globalThis, {
     reportCommerceError: () => {},
     broadcastCustomerSessionChange: () => {},
+    clearCustomerSessionAccessLease: () => {},
+    clearPendingCustomerRefreshId: () => {},
+    setCustomerSessionAccessLease: () => {},
     useState: (_key, init) => ({ value: init() }),
     defineStore: pinia.defineStore,
     defineNuxtPlugin: plugin => plugin,
@@ -59,6 +62,7 @@ const setup = async ({ api, legacySnapshot = true, existingSession = false } = {
   const authSource = (await readFile(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8'))
     .replace(/^import .*commerceTelemetry.*\n/m, '')
     .replace(/^import .*customerSessionSync.*\n/m, '')
+    .replace(/^import .*sessionRefreshState.*\n/m, '')
     .replace(/^import .*shared-utils.*\n/m, '')
   const { useCustomerAuthStore } = await importSource(authSource)
   const auth = useCustomerAuthStore(instance)

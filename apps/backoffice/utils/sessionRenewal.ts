@@ -1,19 +1,21 @@
 import type { AdminSessionLease, AdminSessionRenewalOptions, AdminSessionRenewalResponse, AdminSessionRenewalResult, AdminSessionRenewalSnapshot, AdminSessionSignalCheck, SessionRenewalError } from '~/types/sessionRenewal'
 
 const RECENT_ACTIVITY_MS = 5 * 60 * 1000
+const PROACTIVE_REFRESH_WINDOW_MS = 30 * 1000
+const MIN_REFRESH_TIMER_DELAY_MS = 1000
 const RETRY_DELAYS_MS = [1000, 5000, 15000, 60000]
 const SESSION_SIGNAL_RETRY_DELAYS_MS = [1000, 5000, 15000, 30000]
-const DUE_BUT_UNCHANGED_RETRY_MS = 60 * 60 * 1000
 
 const parseLease = (response: AdminSessionRenewalResponse): AdminSessionLease => {
-  const expiresAt = Date.parse(response.expires_at)
+  const serverTime = Date.parse(response.server_time)
+  const accessExpiresAt = Date.parse(response.access_expires_at)
+  const idleExpiresAt = Date.parse(response.idle_expires_at)
   const absoluteExpiresAt = Date.parse(response.absolute_expires_at)
-  const renewAfter = response.renew_after === null ? null : Date.parse(response.renew_after)
-  if (!Number.isFinite(expiresAt) || !Number.isFinite(absoluteExpiresAt) || absoluteExpiresAt < expiresAt
-    || (renewAfter !== null && (!Number.isFinite(renewAfter) || renewAfter > expiresAt))) {
+  if (!Number.isFinite(serverTime) || !Number.isFinite(accessExpiresAt) || !Number.isFinite(idleExpiresAt) || !Number.isFinite(absoluteExpiresAt)
+    || accessExpiresAt > idleExpiresAt || idleExpiresAt > absoluteExpiresAt) {
     throw new Error('Invalid admin session renewal metadata.')
   }
-  return { expiresAt, absoluteExpiresAt, renewAfter }
+  return { accessExpiresAt, idleExpiresAt, absoluteExpiresAt }
 }
 
 const getHttpStatus = (error: unknown) => {
@@ -27,7 +29,6 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
   const clearTimer = options.clearTimer ?? (timer => clearTimeout(timer))
   const maxTimerDelay = 2_147_483_647
   let timer: ReturnType<typeof setTimeout> | null = null
-  let expiryTimer: ReturnType<typeof setTimeout> | null = null
   let currentKey = ''
   let lease: AdminSessionLease | null = null
   let lastUserActivityAt = 0
@@ -51,11 +52,6 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
     timer = null
   }
 
-  const clearExpiryTimer = () => {
-    if (expiryTimer !== null) clearTimer(expiryTimer)
-    expiryTimer = null
-  }
-
   const clearSessionSignalRetry = () => {
     if (sessionSignalRetryTimer !== null) clearTimer(sessionSignalRetryTimer)
     sessionSignalRetryTimer = null
@@ -74,7 +70,6 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
     const key = snapshot.authenticated && snapshot.principalId !== null ? keyOf(snapshot) : ''
     if (key === currentKey) return
     clearTimerIfSet()
-    clearExpiryTimer()
     currentKey = key
     lease = null
     lastUserActivityAt = 0
@@ -88,7 +83,6 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
     if (revalidatedSessionKey === key) return
     revalidatedSessionKey = key
     clearTimerIfSet()
-    clearExpiryTimer()
     void options.revalidate().catch(() => {})
   }
 
@@ -118,29 +112,13 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
 
   const scheduleLease = (snapshot: AdminSessionRenewalSnapshot) => {
     clearTimerIfSet()
-    clearExpiryTimer()
     if (!isCurrent(snapshot) || !lease) return
 
-    const expiresAt = lease.expiresAt
-    const scheduleExpiryCheck = () => {
-      const delay = Math.min(maxTimerDelay, Math.max(0, expiresAt - now()))
-      expiryTimer = setTimer(() => {
-        expiryTimer = null
-        if (!isCurrent(snapshot) || lease?.expiresAt !== expiresAt) return
-        if (now() < expiresAt) {
-          scheduleExpiryCheck()
-          return
-        }
-        void requestRenewal(false, false, false, true)
-      }, delay)
-    }
-    scheduleExpiryCheck()
-
-    if (lease.renewAfter === null || lease.renewAfter >= lease.expiresAt || lease.renewAfter <= now() || !canExtendNow()) return
-    const delay = Math.min(maxTimerDelay, Math.max(0, lease.renewAfter - now()))
+    if (!options.canInteract()) return
+    const delay = Math.min(maxTimerDelay, Math.max(MIN_REFRESH_TIMER_DELAY_MS, lease.accessExpiresAt - PROACTIVE_REFRESH_WINDOW_MS - now()))
     timer = setTimer(() => {
       timer = null
-      if (canExtendNow()) void requestRenewal(true, true)
+      if (options.canInteract()) void requestRenewal(canExtendNow(), true)
     }, delay)
   }
 
@@ -164,7 +142,7 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
         const previousRenewal = inFlight
         return previousRenewal.catch(() => {}).then(() => {
           if (!isCurrent(snapshot)) return 'stale'
-          if (lease !== null && lease.expiresAt > now()) return 'success'
+          if (lease !== null && lease.accessExpiresAt > now()) return 'success'
           return requestRenewal(false, false, false, true)
         })
       }
@@ -183,26 +161,16 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
     const requestSignalRevision = sessionSignalRevision
     const operation = options.withTransitionLock(async () => {
       if (!isCurrent(snapshot)) return 'stale'
-      const currentLease = lease
       const response = await options.renew(snapshot.principalId!, recentUserActivity)
       if (!isCurrent(snapshot) || requestSignalRevision !== sessionSignalRevision) return 'stale'
 
       const nextLease = parseLease(response)
       lease = nextLease
-      const extended = currentLease !== null && nextLease.expiresAt > currentLease.expiresAt
       retryIndex = 0
       retryAt = 0
 
-      if (nextLease.expiresAt <= now()) {
-        revalidateOnce(snapshot)
-        return 'guarded'
-      }
-
-      if (extended && announce) options.broadcastRenewed()
+      if (announce) options.broadcastRenewed()
       scheduleLease(snapshot)
-      if (nextLease.renewAfter !== null && nextLease.renewAfter <= now() && !extended) {
-        if (recentUserActivity && canExtendNow()) scheduleRetry(snapshot, DUE_BUT_UNCHANGED_RETRY_MS)
-      }
       return 'success'
     })
 
@@ -309,11 +277,7 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
         queuedActivity = true
         return enqueueSessionSignalCheck(false)
       }
-      if (lease?.renewAfter === null) {
-        if (lease.expiresAt <= now()) revalidateOnce(snapshot)
-        return Promise.resolve()
-      }
-      if (!lease || lease.renewAfter <= now()) return requestRenewal(true, true)
+      if (!lease || lease.accessExpiresAt <= now() + PROACTIVE_REFRESH_WINDOW_MS) return requestRenewal(true, true)
       scheduleLease(snapshot)
       return Promise.resolve()
     },
@@ -331,12 +295,10 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
     },
     pause() {
       clearTimerIfSet()
-      clearExpiryTimer()
       clearSessionSignalRetry()
     },
     stop() {
       clearTimerIfSet()
-      clearExpiryTimer()
       clearSessionSignalRetry()
       sessionSignalRevision++
       sessionSignalPending = false

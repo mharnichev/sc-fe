@@ -2,6 +2,7 @@ import { runSessionTransition } from '@shared-utils'
 import type { CustomerSessionRenewalResponse, CustomerSessionRenewalWatchState } from '~/types/customerSessionRenewal'
 import { broadcastCustomerSessionRenewed, listenForCustomerSessionChanges } from '~/utils/customerSessionSync'
 import { createCustomerSessionRenewalCoordinator } from '~/utils/customerSessionRenewal'
+import { clearCustomerSessionAccessLease, getCustomerSessionAccessLease, getCustomerSessionClockNow, getSharedCustomerSessionRenewalMetadata, recordTrustedSessionActivity } from '~/utils/sessionRefreshState'
 
 const INTERACTION_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'wheel'] as const
 
@@ -20,18 +21,25 @@ export default defineNuxtPlugin(nuxtApp => {
       authenticated: auth.isAuthenticated,
       blocked: Boolean(auth.pendingPrincipalChange || auth.principalCheckInProgress),
     }),
-    renew: (principalId, recentUserActivity) => renewalApi<CustomerSessionRenewalResponse>('/public/customers/auth/session/renew', {
-      method: 'POST',
-      body: { recent_user_activity: recentUserActivity },
-      cache: 'no-store',
-      retry: 0,
-      timeout: 8000,
-      headers: { 'X-Expected-Principal': `customer:${principalId}` },
-    }),
+    renew: async (principalId, recentUserActivity) => {
+      const currentLease = getCustomerSessionAccessLease(principalId)
+      const sharedMetadata = currentLease
+        ? getSharedCustomerSessionRenewalMetadata(currentLease.sessionGeneration)
+        : null
+      if (sharedMetadata) return sharedMetadata
+      return renewalApi<CustomerSessionRenewalResponse>('/public/customers/auth/session/renew', {
+        method: 'POST',
+        body: { recent_user_activity: recentUserActivity },
+        cache: 'no-store',
+        retry: 0,
+        headers: { 'X-Expected-Principal': `customer:${principalId}` },
+      })
+    },
     withTransitionLock: operation => runSessionTransition(nuxtApp, operation),
     revalidate: () => nuxtApp.runWithContext(() => auth.handlePrincipalContextChanged()),
     broadcastRenewed: broadcastCustomerSessionRenewed,
     canInteract,
+    now: getCustomerSessionClockNow,
   })
 
   const syncAuthState = (state: CustomerSessionRenewalWatchState, previous?: CustomerSessionRenewalWatchState) => {
@@ -65,6 +73,7 @@ export default defineNuxtPlugin(nuxtApp => {
       return
     }
 
+    clearCustomerSessionAccessLease()
     if (auth.isAuthenticated) {
       void renewal.checkAfterSessionSignal()
       return
@@ -74,6 +83,7 @@ export default defineNuxtPlugin(nuxtApp => {
 
   const noteTrustedActivity = (event: Event) => {
     if (!event.isTrusted || !canInteract()) return
+    recordTrustedSessionActivity()
     void renewal.noteUserActivity()
   }
 

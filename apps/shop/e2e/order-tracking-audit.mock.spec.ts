@@ -160,9 +160,23 @@ test('switching accounts discards a late successful response from the previous o
   await page.locator('.purchase-history__details').click()
   await expect.poll(() => pending).toBe(true)
   await page.evaluate(() => {
-    type Store = { setSession: (session: { access_token: string, token_type: string, customer: { id: number, phone: string } }) => void }
+    type Store = { setSession: (session: {
+      customer: { id: number, phone: string }
+      is_new_customer: boolean
+      attempts_left_today: number
+      session_generation: string
+      server_time: string
+      access_expires_at: string
+      idle_expires_at: string
+      absolute_expires_at: string
+    }) => void }
     const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__: { config: { globalProperties: { $pinia: { _s: Map<string, Store> }, $router: { push: (path: string) => Promise<unknown> } } } } }).__vue_app__
-    app.config.globalProperties.$pinia._s.get('customer-auth')!.setSession({ access_token: 'fixture-second', token_type: 'Bearer', customer: { id: 43, phone: '+380990000002' } })
+    app.config.globalProperties.$pinia._s.get('customer-auth')!.setSession({
+      customer: { id: 43, phone: '+380990000002' },
+      is_new_customer: false, attempts_left_today: 4, session_generation: 'f'.repeat(32),
+      server_time: new Date().toISOString(), access_expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
+      idle_expires_at: new Date(Date.now() + 30 * 86400_000).toISOString(), absolute_expires_at: new Date(Date.now() + 365 * 86400_000).toISOString(),
+    })
     return app.config.globalProperties.$router.push('/cabinet/orders/322')
   })
   await expect(page.getByText('CURRENT_CUSTOMER_PRODUCT', { exact: true })).toBeVisible()

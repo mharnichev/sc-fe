@@ -6,8 +6,9 @@ import ts from 'typescript'
 
 const source = readFileSync(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8')
 const sessionTransitionSource = readFileSync(new URL('../../../packages/shared-utils/src/sessionTransitionGate.ts', import.meta.url), 'utf8').replace(/^export (const|class) /gm, '$1 ')
-const loadStore = (api, locks = { request: async (_name, _options, callback) => callback() }) => {
+const loadStore = (api, locks = { request: async (_name, _options, callback) => callback() }, commerceStores = {}) => {
   const nuxtApp = {}
+  const apiPolicies = []
   const context = vm.createContext({
     navigator: { locks },
     AbortController,
@@ -17,9 +18,12 @@ const loadStore = (api, locks = { request: async (_name, _options, callback) => 
     useNuxtApp: () => nuxtApp,
     reportCommerceError: () => {},
     broadcastCustomerSessionChange: () => {},
-    useApi: () => api,
-    useCartStore: () => ({ prepareSession() {}, syncFromServer: async () => {}, mergeAnonymousIntoServer: async () => {} }),
-    useFavoritesStore: () => ({ prepareSession() {}, syncFromServer: async () => {}, mergeAnonymousIntoServer: async () => {} }),
+    clearCustomerSessionAccessLease: () => {},
+    clearPendingCustomerRefreshId: () => {},
+    setCustomerSessionAccessLease: () => {},
+    useApi: policy => { apiPolicies.push(policy); return api },
+    useCartStore: () => commerceStores.cart ?? ({ prepareSession() {}, syncFromServer: async () => {}, mergeAnonymousIntoServer: async () => {} }),
+    useFavoritesStore: () => commerceStores.favorites ?? ({ prepareSession() {}, syncFromServer: async () => {}, mergeAnonymousIntoServer: async () => {} }),
     defineStore: (_name, options) => {
       const store = options.state()
       for (const [name, action] of Object.entries(options.actions)) store[name] = action.bind(store)
@@ -31,10 +35,12 @@ const loadStore = (api, locks = { request: async (_name, _options, callback) => 
     .replace(/^import .*commerceTelemetry.*\n/m, '')
     .replace(/^import .*customerSessionSync.*\n/m, '')
     .replace(/^import .*shared-utils.*\n/m, '')
+    .replace(/^import .*sessionRefreshState.*\n/m, '')
     .replace('export const', 'const')
   vm.runInContext(ts.transpileModule(`${sessionTransitionSource}\n${storeSource}`, {
     compilerOptions: { module: ts.ModuleKind.None },
   }).outputText.replace(/Object\.defineProperty\(exports[^\n]+\n/g, '') + '\nglobalThis.result = useCustomerAuthStore()', context)
+  context.result.apiPolicies = apiPolicies
   return context.result
 }
 
@@ -58,6 +64,53 @@ test('phone change uses the cookie session and keeps that session active', async
   assert.equal('accessToken' in store, false)
   assert.equal('tokenType' in store, false)
   assert.equal(store.customer, customer)
+  assert.deepEqual(JSON.parse(JSON.stringify(store.apiPolicies.at(-1))), { sessionTransitionHeld: true })
+})
+
+test('OTP cart and favorites reconciliation runs after the cookie lock and preserves local rows on 409', async () => {
+  let lockHeld = false
+  let store
+  const localRows = [{ product_id: 11, quantity: 3 }]
+  const lock = { request: async (_name, _options, callback) => {
+    lockHeld = true
+    try { return await callback() }
+    finally { lockHeld = false }
+  } }
+  const assertPostLoginPrincipal = () => {
+    assert.equal(lockHeld, false)
+    assert.equal(store.customer.id, 7)
+    assert.equal(store.sessionRevision, 1)
+  }
+  const cart = {
+    prepareSession() {},
+    items: localRows,
+    async syncFromServer() { assertPostLoginPrincipal(); throw { response: { status: 409 } } },
+  }
+  const favorites = {
+    prepareSession() {},
+    async mergeAnonymousIntoServer() { assertPostLoginPrincipal(); throw { response: { status: 409 } } },
+  }
+  store = loadStore(async url => {
+    assert.equal(lockHeld, true)
+    assert.equal(url, '/public/customers/auth/verify-session')
+    return {
+      customer: { id: 7, phone: '+380990001234' },
+      is_new_customer: false,
+      attempts_left_today: 4,
+      server_time: '2026-12-08T12:00:00Z',
+      access_expires_at: '2026-12-08T12:15:00Z',
+      idle_expires_at: '2026-12-08T12:30:00Z',
+      absolute_expires_at: '2027-12-08T12:00:00Z',
+    }
+  }, lock, { cart, favorites })
+
+  await store.verifyOtp('+380990001234', '123456')
+
+  assert.equal(lockHeld, false)
+  assert.equal(store.customer.id, 7)
+  assert.equal(store.sessionStatus, 'authenticated')
+  assert.equal(store.error, '')
+  assert.deepEqual(cart.items, localRows)
 })
 
 test('ordinary PATCH strips phone even from an untyped caller', async () => {

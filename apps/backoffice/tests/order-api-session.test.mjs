@@ -9,16 +9,19 @@ const deferred = () => { let resolve, reject; const promise = new Promise((yes, 
 const transitionSource = readFileSync(new URL('../../../packages/shared-utils/src/sessionTransitionGate.ts', import.meta.url), 'utf8').replace(/^export (const|class) /gm, '$1 ')
 const authSource = readFileSync(new URL('../stores/auth.ts', import.meta.url), 'utf8')
   .replace(/^import .*sessionSync.*\n/m, '')
+  .replace(/^import .*sessionRefreshState.*\n/m, '')
   .replace(/^import .*shared-utils.*\n/m, '')
   .replace('export const useAuthStore', 'const useAuthStore')
 const apiSource = readFileSync(new URL('../composables/useApi.ts', import.meta.url), 'utf8')
   .replace(/^import .*shared-utils.*\n/m, '')
+  .replace(/^import .*sessionRefreshState.*\n/m, '')
+  .replaceAll('import.meta.client', 'true')
   .replace('export const useApi', 'const useApi')
 
 const loadAuth = (api, locks = { request: async (_name, _options, callback) => callback() }) => {
   const broadcasts = []
   const nuxtApp = {}
-  const context = vm.createContext({ AbortController, setTimeout, clearTimeout, queueMicrotask, navigator: { locks }, useNuxtApp: () => nuxtApp, useBackofficeApi: () => api, navigateTo: async path => path, broadcastBackofficeSessionChange: () => broadcasts.push('changed') })
+  const context = vm.createContext({ AbortController, setTimeout, clearTimeout, queueMicrotask, navigator: { locks }, useNuxtApp: () => nuxtApp, useBackofficeApi: () => api, useApi: () => async () => api.me(), navigateTo: async path => path, broadcastBackofficeSessionChange: () => broadcasts.push('changed'), clearAdminSessionAccessLease: () => {}, clearPendingAdminRefreshId: () => {}, setAdminSessionAccessLease: () => {}, updateAdminSessionServerTime: () => {} })
   context.exports = {}
   context.makeStore = definition => {
     const store = definition.state()
@@ -39,14 +42,30 @@ const loadAuth = (api, locks = { request: async (_name, _options, callback) => c
 
 const loadApi = ({ auth, request, navigator = undefined }) => {
   const redirects = []
+  const nuxtApp = {}
   const context = vm.createContext({
     Headers,
     URL,
+    AbortController,
+    document: { visibilityState: 'visible', hasFocus: () => true },
     SessionPrincipalContextChangedError: class SessionPrincipalContextChangedError extends Error { constructor() { super(); this.name = 'SessionPrincipalContextChangedError' } },
     exports: {},
-    navigator: navigator || { onLine: true },
+    navigator: navigator || { onLine: true, locks: { request: async (_name, _options, callback) => callback() } },
+    useNuxtApp: () => nuxtApp,
+    runSessionTransition: async (_owner, operation) => operation(),
+    getSessionRevalidationTransition: () => null,
     useRuntimeConfig: () => ({ public: { apiBase: '/api/v1' } }),
     useAuthStore: () => auth,
+    getAdminSessionAccessLease: () => null,
+    getAdminSessionClockNow: () => Date.now(),
+    getPendingAdminRefreshId: () => '00000000-0000-4000-8000-000000000003',
+    getSharedAdminSessionRenewalMetadata: () => null,
+    hasRecentTrustedSessionActivity: () => false,
+    bindAdminSessionAccessLease: () => null,
+    setAdminSessionAccessLease: () => null,
+    clearAdminSessionAccessLease: () => {},
+    clearPendingAdminRefreshId: () => {},
+    updateAdminSessionServerTime: () => {},
     navigateTo: async path => { redirects.push(path); return path },
     $fetch: { create: config => async (url, options = {}) => {
       const merged = { ...config, ...options }
@@ -132,8 +151,15 @@ test('a late successful response for A is rejected after A→B begins, with no r
 test('login establishes an HttpOnly cookie session and restores identity through /me', async () => {
   const calls = []
   const user = { id: 3, email: 'fixture@example.invalid', is_active: true, is_superuser: false }
+  const sessionMetadata = {
+    server_time: new Date().toISOString(),
+    access_expires_at: new Date(Date.now() + 4 * 60 * 1000).toISOString(),
+    idle_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+    absolute_expires_at: new Date(Date.now() + 30 * 86400000).toISOString(),
+    session_generation: 'a'.repeat(32),
+  }
   const api = {
-    createSession: async (...args) => { calls.push(['createSession', ...args]) },
+    createSession: async (...args) => { calls.push(['createSession', ...args]); return sessionMetadata },
     me: async () => { calls.push(['me']); return user },
   }
   const context = loadAuth(api)
@@ -154,6 +180,7 @@ test('session revalidation from another store wrapper waits for admin login to f
     createSession: async () => {
       events.push('login-start')
       revalidation = context.authDefinition.actions.revalidateSession.call(context.revalidationStore)
+      return { server_time: new Date().toISOString(), access_expires_at: new Date(Date.now() + 4 * 60 * 1000).toISOString(), idle_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), absolute_expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), session_generation: 'b'.repeat(32) }
     },
     me: async () => { events.push(events.includes('login-me') ? 'revalidation-me' : 'login-me'); return user },
   }
@@ -286,6 +313,7 @@ test('a principal mismatch raised during login waits until the locked transition
       const revision = context.auth.sessionRevision
       mismatch = context.auth.handlePrincipalContextChanged()
       assert.equal(context.auth.sessionRevision, revision)
+      return { server_time: new Date().toISOString(), access_expires_at: new Date(Date.now() + 4 * 60 * 1000).toISOString(), idle_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), absolute_expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), session_generation: 'c'.repeat(32) }
     },
     me: async () => { calls.push('me'); return userB },
   }

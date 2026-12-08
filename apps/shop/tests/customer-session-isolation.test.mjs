@@ -72,6 +72,9 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   })
   Object.assign(globalThis, {
     broadcastCustomerSessionChange: () => broadcasts.push(auth?.customer?.id ?? null),
+    clearCustomerSessionAccessLease: () => {},
+    clearPendingCustomerRefreshId: () => {},
+    setCustomerSessionAccessLease: () => {},
     commerceHttpStatus: error => error.statusCode ?? error.response?.status,
     reportCommerceError: () => {},
     defineStore: (id, definition) => {
@@ -99,6 +102,7 @@ const setup = async (t, overrides = {}, storage = new Map()) => {
   const authModule = await importSource((await readFile(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8'))
     .replace(/^import .*commerceTelemetry.*\n/m, '')
     .replace(/^import .*customerSessionSync.*\n/m, '')
+    .replace(/^import .*sessionRefreshState.*\n/m, '')
     .replace(/^import .*shared-utils.*\n/m, ''))
   const cartModule = await importSource((await readFile(new URL('../stores/cart.ts', import.meta.url), 'utf8')).replace(/^import .*(product-visibility|commerceTelemetry).*\n/gm, ''))
   const favoritesModule = await importSource((await readFile(new URL('../stores/favorites.ts', import.meta.url), 'utf8')).replace(/^import .*product-visibility.*\n/m, ''))
