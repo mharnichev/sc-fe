@@ -15,11 +15,17 @@ const deferred = () => {
   const promise = new Promise((accept, fail) => { resolve = accept; reject = fail })
   return { promise, resolve, reject }
 }
-const metadata = (now, { expiresIn = 7 * 86400000, renewIn = 0, absoluteIn = 30 * 86400000 } = {}) => ({
-  expires_at: new Date(now + expiresIn).toISOString(),
-  absolute_expires_at: new Date(now + absoluteIn).toISOString(),
-  renew_after: renewIn === null ? null : new Date(now + renewIn).toISOString(),
-})
+const metadata = (now, { expiresIn = 7 * 86400000, renewIn = 0, absoluteIn = 30 * 86400000 } = {}) => {
+  const accessIn = renewIn === null ? expiresIn : Math.max(1000, renewIn + 30000)
+  const idleIn = Math.max(expiresIn, accessIn + 60000)
+  return {
+    session_generation: 'c'.repeat(32),
+    server_time: new Date(now).toISOString(),
+    access_expires_at: new Date(now + accessIn).toISOString(),
+    idle_expires_at: new Date(now + idleIn).toISOString(),
+    absolute_expires_at: new Date(now + Math.max(absoluteIn, idleIn + 60000)).toISOString(),
+  }
+}
 const createTimers = now => {
   let nextId = 0
   const timers = new Map()
@@ -126,7 +132,7 @@ for (const app of [
       renew: async (principalId, recentUserActivity) => {
         calls.push({ principalId, recentUserActivity })
         if (offline) throw new Error('offline')
-        return metadata(now.value, { renewIn: 10000 })
+        return metadata(now.value, { renewIn: 10 * 60 * 1000 })
       },
       withTransitionLock: operation => {
         if (lockFailures > 0) {
@@ -288,6 +294,15 @@ for (const app of [
       createCustomerSessionRenewalCoordinator: options => createCoordinator({ ...options, setTimer: () => 1, clearTimer: () => {} }),
       createAdminSessionRenewalCoordinator: options => createCoordinator({ ...options, setTimer: () => 1, clearTimer: () => {} }),
       runSessionTransition: (_app, operation) => operation(),
+      clearCustomerSessionAccessLease() {},
+      clearAdminSessionAccessLease() {},
+      getCustomerSessionAccessLease: () => null,
+      getAdminSessionAccessLease: () => null,
+      getSharedCustomerSessionRenewalMetadata: () => null,
+      getSharedAdminSessionRenewalMetadata: () => null,
+      getCustomerSessionClockNow: () => Date.now(),
+      getAdminSessionClockNow: () => Date.now(),
+      recordTrustedSessionActivity() {},
       broadcastCustomerSessionRenewed() {},
       broadcastBackofficeSessionRenewed() {},
       listenForCustomerSessionChanges: listener => { listeners.set(app.name, listener); return () => {} },

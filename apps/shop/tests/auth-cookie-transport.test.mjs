@@ -15,7 +15,10 @@ vm.runInNewContext(compile(inputSafetySource), { exports: inputSafety })
 
 const makeApi = (auth = { customer: null, sessionStatus: 'anonymous', fetchMe: async () => {}, handlePrincipalContextChanged: async () => {} }, dispatch = async () => ({})) => {
   const states = new Map()
+  const pendingIds = new Map()
+  const leases = []
   const globalThisMock = { crypto: { randomUUID: () => 'visitor-test' } }
+  const refreshId = '00000000-0000-4000-8000-000000000001'
   let dispatches = 0
   const context = vm.createContext({
     ...inputSafety,
@@ -28,6 +31,18 @@ const makeApi = (auth = { customer: null, sessionStatus: 'anonymous', fetchMe: a
     useRuntimeConfig: () => ({ public: { apiBase: '/api/v1' } }),
     useState: (key, init) => { if (!states.has(key)) states.set(key, { value: init() }); return states.get(key) },
     localStorage: { getItem: () => null, setItem() {} },
+    window: { localStorage: { getItem: key => pendingIds.get(key) ?? null, setItem: (key, value) => pendingIds.set(key, value), removeItem: key => pendingIds.delete(key) }, crypto: { randomUUID: () => refreshId } },
+    document: { visibilityState: 'visible', hasFocus: () => true },
+    useNuxtApp: () => ({}),
+    runSessionTransition: async (_owner, operation) => operation(),
+    clearPendingCustomerRefreshId: id => { if (!id || pendingIds.get('soulcuts:shop:pending-refresh-id') === id) pendingIds.delete('soulcuts:shop:pending-refresh-id') },
+    getCustomerSessionAccessLease: () => null,
+    getCustomerSessionClockNow: () => Date.now(),
+    getPendingCustomerRefreshId: () => refreshId,
+    getSharedCustomerSessionRenewalMetadata: () => null,
+    hasRecentTrustedSessionActivity: () => false,
+    setCustomerSessionAccessLease: (principalId, response, publish) => leases.push({ principalId, response, publish }),
+    updateCustomerSessionServerTime: () => {},
     useCustomerAuthStore: () => auth,
     $fetch: { create: config => {
       const fetch = async (request, options = {}) => {
@@ -42,7 +57,7 @@ const makeApi = (auth = { customer: null, sessionStatus: 'anonymous', fetchMe: a
     } },
   })
   vm.runInContext(compile(source) + '\nglobalThis.api = useApi()', context)
-  return Object.assign(globalThisMock.api, { getDispatchCount: () => dispatches })
+  return Object.assign(globalThisMock.api, { getDispatchCount: () => dispatches, leases })
 }
 
 test('customer session creation uses same-origin cookies without an expected principal', async () => {
@@ -213,7 +228,13 @@ test('silent same-principal renewal leaves an in-flight customer response valid'
   const api = makeApi(auth, async (request, options) => {
     if (String(request).includes('/session/renew')) {
       assert.equal(options.body.recent_user_activity, true)
-      return { expires_at: '2027-01-01T00:00:00Z', absolute_expires_at: '2027-12-01T00:00:00Z', renew_after: '2026-12-08T00:00:00Z' }
+      return {
+        session_generation: 'd'.repeat(32),
+        server_time: '2026-12-08T00:00:00Z',
+        access_expires_at: '2026-12-08T00:15:00Z',
+        idle_expires_at: '2027-01-01T00:00:00Z',
+        absolute_expires_at: '2027-12-01T00:00:00Z',
+      }
     }
     markBusinessStarted()
     return businessResponse
@@ -236,7 +257,7 @@ test('silent same-principal renewal leaves an in-flight customer response valid'
 test('pending principal change blocks commerce requests and permits only an unbound /me check', async () => {
   const auth = {
     customer: { id: 1 }, sessionStatus: 'authenticated', sessionRevision: 4, principalTransitionRevision: 8,
-    pendingPrincipalChange: { status: 'changed', principalId: 2, error: '' }, principalCheckInProgress: false,
+    pendingPrincipalChange: { status: 'changed', principalId: 2, error: '' }, principalCheckInProgress: true,
     handlePrincipalContextChanged: async () => {},
   }
   const api = makeApi(auth)

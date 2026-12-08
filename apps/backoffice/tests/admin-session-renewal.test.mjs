@@ -45,11 +45,17 @@ const createTimers = now => {
   }
 }
 
-const metadata = (now, { expiresIn = 7 * 86400000, renewIn = 1000, absoluteIn = 30 * 86400000 } = {}) => ({
-  expires_at: new Date(now + expiresIn).toISOString(),
-  absolute_expires_at: new Date(now + absoluteIn).toISOString(),
-  renew_after: renewIn === null ? null : new Date(now + renewIn).toISOString(),
-})
+const metadata = (now, { expiresIn = 7 * 86400000, renewIn = 1000, absoluteIn = 30 * 86400000 } = {}) => {
+  const accessIn = renewIn === null ? expiresIn : Math.max(1000, renewIn + 30000)
+  const idleIn = Math.max(expiresIn, accessIn + 60000)
+  return {
+    session_generation: 'b'.repeat(32),
+    server_time: new Date(now).toISOString(),
+    access_expires_at: new Date(now + accessIn).toISOString(),
+    idle_expires_at: new Date(now + idleIn).toISOString(),
+    absolute_expires_at: new Date(now + Math.max(absoluteIn, idleIn + 60000)).toISOString(),
+  }
+}
 
 const setup = (overrides = {}) => {
   const now = { value: Date.now() }
@@ -102,14 +108,17 @@ test('renewal timer extends only after recent trusted activity', async () => {
   await idle.coordinator.start()
   await idle.coordinator.noteUserActivity()
   await idle.clock.advance(6 * 60 * 1000)
-  assert.equal(idle.calls.length, 1)
+  assert.deepEqual(idle.calls, [
+    { principalId: 7, recentUserActivity: false },
+    { principalId: 7, recentUserActivity: false },
+  ])
   await idle.coordinator.noteUserActivity()
   assert.equal(idle.calls.length, 2)
-  assert.equal(idle.calls[1].recentUserActivity, true)
+  assert.equal(idle.calls[1].recentUserActivity, false)
   assert.equal(idle.calls[0].recentUserActivity, false)
 })
 
-test('metadata-only checks do not extend or spin when renew_after is already due', async () => {
+test('metadata-only checks do not extend or spin when access is inside the refresh window', async () => {
   const ctx = setup({ renew: async (principalId, recentUserActivity) => {
     ctx.calls.push({ principalId, recentUserActivity })
     return metadata(ctx.now.value, { renewIn: 0 })
@@ -136,28 +145,25 @@ test('network retry repeats only a renewal request while recent activity remains
     { principalId: 7, recentUserActivity: false },
     { principalId: 7, recentUserActivity: true },
   ])
-  assert.equal(ctx.clock.timers.size, 2)
+  assert.equal(ctx.clock.timers.size, 1)
   await ctx.clock.advance(1000)
   assert.deepEqual(ctx.calls, [
     { principalId: 7, recentUserActivity: false },
     { principalId: 7, recentUserActivity: true },
     { principalId: 7, recentUserActivity: true },
   ])
-  assert.equal(ctx.clock.timers.size, 2)
+  assert.equal(ctx.clock.timers.size, 1)
 })
 
 test('absolute-cap metadata waits until expiry and checks the session once', async () => {
   const ctx = setup({ renew: async (principalId, recentUserActivity) => {
     ctx.calls.push({ principalId, recentUserActivity })
     if (ctx.calls.length > 1) throw { response: { status: 401 } }
-    return metadata(ctx.now.value, { expiresIn: 1000, renewIn: null })
+    const expiresAt = new Date(ctx.now.value + 1000).toISOString()
+    return { session_generation: 'b'.repeat(32), server_time: new Date(ctx.now.value).toISOString(), access_expires_at: expiresAt, idle_expires_at: expiresAt, absolute_expires_at: expiresAt }
   } })
   await ctx.coordinator.start()
-  await ctx.coordinator.noteUserActivity()
-  assert.equal(ctx.calls.length, 1)
   await ctx.clock.advance(1001)
-  await ctx.coordinator.noteUserActivity()
-  await ctx.coordinator.noteUserActivity()
   assert.deepEqual(ctx.revalidations, [true])
   assert.deepEqual(ctx.calls, [
     { principalId: 7, recentUserActivity: false },
@@ -222,7 +228,7 @@ test('late renewal signal from admin A cannot install A metadata after switch to
     { principalId: 8, recentUserActivity: false },
   ])
   assert.deepEqual(broadcasts, [])
-  assert.equal(Math.min(...[...clock.timers.values()].map(timer => timer.at)), now.value + 8 * 86400000)
+  assert.equal(Math.min(...[...clock.timers.values()].map(timer => timer.at)), now.value + 90000)
 })
 
 test('401 and 409 revalidate without retrying renewal', async t => {

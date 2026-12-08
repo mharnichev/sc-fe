@@ -2,6 +2,7 @@ import type { AdminUser } from '~/composables/useBackofficeApi'
 import type { PendingPrincipalChange, PrincipalChangeOutcome } from '~/types/principalChange'
 import { runSessionBootstrap, runSessionRevalidation, runSessionTransition } from '@shared-utils'
 import { broadcastBackofficeSessionChange } from '~/utils/sessionSync'
+import { clearAdminSessionAccessLease, clearPendingAdminRefreshId, setAdminSessionAccessLease, updateAdminSessionServerTime } from '~/utils/sessionRefreshState'
 
 type SessionStatus = 'checking' | 'authenticated' | 'anonymous' | 'offline'
 
@@ -25,25 +26,29 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     login(email: string, password: string) {
       return runSessionTransition(sessionTransitionOwner(), async () => {
-      this.clearSession(false)
+      this.clearSession(false, true)
       const revision = this.sessionRevision
       const isCurrentSession = () => revision === this.sessionRevision
       const api = useBackofficeApi()
 
       try {
-        await api.createSession(email, password)
+        const sessionMetadata = await api.createSession(email, password)
         if (!isCurrentSession()) throw new Error('Backoffice session changed')
+        clearAdminSessionAccessLease()
+        clearPendingAdminRefreshId()
+        updateAdminSessionServerTime(sessionMetadata.server_time)
 
-        const user = await api.me()
+        const user = await useApi({ logoutOnUnauthorized: false, sessionTransitionHeld: true, allowUnboundSessionBootstrap: true })<AdminUser>('/backoffice/auth/me', { cache: 'no-store' })
         if (!isCurrentSession()) throw new Error('Backoffice session changed')
 
         this.user = user
+        setAdminSessionAccessLease(user.id, sessionMetadata)
         this.sessionStatus = 'authenticated'
         this.initialized = true
         broadcastBackofficeSessionChange()
       }
       catch (error) {
-        if (isCurrentSession()) this.clearSession(false)
+        if (isCurrentSession()) this.clearSession(false, true)
         throw error
       }
       })
@@ -166,7 +171,7 @@ export const useAuthStore = defineStore('auth', {
       try {
         const principal = await runSessionTransition(sessionTransitionOwner(), async () => {
           try {
-            return await useBackofficeApi().me()
+            return await useApi({ logoutOnUnauthorized: false, sessionTransitionHeld: true })<AdminUser>('/backoffice/auth/me', { cache: 'no-store' })
           }
           catch (cause: any) {
             if (cause?.response?.status === 401 || cause?.response?.status === 403) return null
@@ -184,6 +189,7 @@ export const useAuthStore = defineStore('auth', {
           this.pendingPrincipalChange = null
           return 'unchanged'
         }
+        clearAdminSessionAccessLease()
         this.finishPrincipalCheck(principalId)
         return 'changed'
       }
@@ -192,7 +198,9 @@ export const useAuthStore = defineStore('auth', {
         return 'retry'
       }
     },
-    clearSession(notifyTabs = true) {
+    clearSession(notifyTabs = true, clearSharedMetadata = false) {
+      clearAdminSessionAccessLease(clearSharedMetadata)
+      clearPendingAdminRefreshId()
       this.sessionRevision++
       this.principalTransitionRevision++
       this.principalCheckInProgress = false
@@ -212,7 +220,7 @@ export const useAuthStore = defineStore('auth', {
       catch (cause: any) {
         if (revision !== this.sessionRevision) return
         if (cause?.response?.status === 401) {
-          this.clearSession()
+          this.clearSession(true, true)
           return 'login' as const
         }
         this.sessionStatus = 'offline'
@@ -220,7 +228,7 @@ export const useAuthStore = defineStore('auth', {
       }
 
       if (revision !== this.sessionRevision) return
-      this.clearSession()
+      this.clearSession(true, true)
       return 'login' as const
       }).then(result => result === 'login' ? navigateTo('/login') : result)
     },

@@ -1,12 +1,55 @@
 import { safeRequestBody, requestCooldown, sanitizeInput } from '~/utils/inputSafety'
 import type { SessionRequestSnapshot } from '~/types/principalChange'
-import type { ApiSessionPolicy } from '~/types/apiSessionPolicy'
-import { SessionPrincipalContextChangedError } from '@shared-utils'
+import type { ApiErrorEnvelope, ApiFetchFailure, ApiRequestSessionContext, ApiSessionPolicy } from '~/types/apiSessionPolicy'
+import { getSessionRevalidationTransition, SessionPrincipalContextChangedError, runSessionTransition } from '@shared-utils'
+import type { CustomerSessionRenewalResponse } from '~/types/customerSessionRenewal'
+import { bindCustomerSessionAccessLease, clearCustomerSessionAccessLease, clearPendingCustomerRefreshId, getCustomerSessionAccessLease, getCustomerSessionClockNow, getPendingCustomerRefreshId, getSharedCustomerSessionRenewalMetadata, hasRecentTrustedSessionActivity, setCustomerSessionAccessLease, updateCustomerSessionServerTime } from '~/utils/sessionRefreshState'
 
 const VISITOR_ID_STORAGE_KEY = 'shop-visitor-id'
+const CUSTOMER_SESSION_RENEWAL_PATH = '/public/customers/auth/session/renew'
+const ACCESS_REFRESH_WINDOW_MS = 30 * 1000
 
-const sessionSnapshots = new WeakMap<object, SessionRequestSnapshot>()
-const getSessionSnapshot = (options: object) => sessionSnapshots.get(options)
+const API_REQUEST_CONTEXT = Symbol('shop-api-request-context')
+
+interface ApiRequestContextState {
+  session?: ApiRequestSessionContext
+  snapshot?: SessionRequestSnapshot
+  refreshId?: string
+  principalProbe?: boolean
+  startedAt?: number
+}
+
+const getApiRequestContextState = (options: object) =>
+  (options as Record<symbol, ApiRequestContextState | undefined>)[API_REQUEST_CONTEXT]
+
+const ensureApiRequestContextState = (options: object) => {
+  const existing = getApiRequestContextState(options)
+  if (existing) return existing
+  const state: ApiRequestContextState = {}
+  Object.defineProperty(options, API_REQUEST_CONTEXT, { value: state, enumerable: true })
+  return state
+}
+
+const getSessionSnapshot = (options: object) => getApiRequestContextState(options)?.snapshot
+
+const getApiErrorEnvelope = (error: unknown) => {
+  const failure = error as ApiFetchFailure
+  return failure.response?._data ?? failure.data
+}
+
+const getApiErrorStatus = (error: unknown) => {
+  const failure = error as ApiFetchFailure
+  return failure.response?.status ?? failure.statusCode
+}
+
+const isAccessTokenExpired = (envelope: ApiErrorEnvelope | undefined) => {
+  const detail = envelope?.detail
+  return typeof detail === 'object' && detail !== null && detail.code === 'access_token_expired'
+}
+
+const isSafeToReplay = (method: string) => method === 'GET' || method === 'HEAD'
+
+const canInteract = () => import.meta.client && document.visibilityState === 'visible' && document.hasFocus()
 
 const createVisitorId = () => {
   if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID()
@@ -33,11 +76,22 @@ const getVisitorId = () => {
 export const useApi = (settings: ApiSessionPolicy = {}) => {
   const config = useRuntimeConfig()
   const auth = useCustomerAuthStore()
+  const nuxtApp = useNuxtApp()
   const nextAllowed = useState<Record<string, number>>('shop-input-request-cooldowns', () => ({}))
+  type ApiFetch = ReturnType<typeof $fetch.create>
+  type ApiRequest = Parameters<ApiFetch>[0]
+  type ApiOptions = NonNullable<Parameters<ApiFetch>[1]>
 
-  return $fetch.create({
+  let rawApi: ApiFetch
+  const runCookieTransition = <T>(operation: () => Promise<T>) => {
+    if (settings.sessionTransitionHeld) return operation()
+    const revalidationTransition = getSessionRevalidationTransition(nuxtApp)
+    return revalidationTransition ? revalidationTransition(operation) : runSessionTransition(nuxtApp, operation)
+  }
+  rawApi = $fetch.create({
     baseURL: import.meta.server ? config.apiBase : config.public.apiBase,
     async onRequest({ request, options }) {
+      const requestState = ensureApiRequestContextState(options)
       const initialSessionBootstrap = auth.initialSessionBootstrap
       let expectedCustomerId = auth.customer?.id
       const initialSessionStatus = auth.sessionStatus
@@ -70,7 +124,15 @@ export const useApi = (settings: ApiSessionPolicy = {}) => {
 
       const sessionBootstrap = method === 'GET' && path === '/public/customers/me'
       const sessionCreation = path === '/public/customers/auth/request-otp' || path === '/public/customers/auth/verify-session'
-      if (import.meta.client && !sessionBootstrap && !sessionCreation && options.credentials !== 'omit' && path.startsWith('/public/') && auth.sessionStatus === 'checking') {
+      const sessionRenewal = path === CUSTOMER_SESSION_RENEWAL_PATH
+      const sessionLogout = path === '/public/customers/auth/logout'
+      const principalProbe = requestState.principalProbe === true
+        || (sessionBootstrap && auth.principalCheckInProgress && auth.pendingPrincipalChange !== null)
+      const unboundSessionBootstrap = sessionBootstrap && expectedCustomerId === undefined && (
+        (initialSessionBootstrap && initialSessionStatus === 'checking') || settings.allowUnboundSessionBootstrap === true
+      )
+      if (import.meta.client && !sessionBootstrap && !sessionCreation && !sessionRenewal && options.credentials !== 'omit'
+        && path.startsWith('/public/') && auth.sessionStatus === 'checking') {
         if (!initialSessionBootstrap) throw new SessionPrincipalContextChangedError()
         try {
           await auth.fetchMe()
@@ -90,33 +152,139 @@ export const useApi = (settings: ApiSessionPolicy = {}) => {
         else if (auth.customer?.id !== expectedCustomerId) throw new SessionPrincipalContextChangedError()
       }
 
-      if (import.meta.client && !sessionBootstrap && !sessionCreation && options.credentials !== 'omit' && path.startsWith('/public/')
+      if (import.meta.client && !sessionBootstrap && !sessionCreation && !sessionRenewal && options.credentials !== 'omit' && path.startsWith('/public/')
         && initialSessionStatus === 'offline' && expectedCustomerId === undefined) {
         throw new Error('Не вдалося перевірити сесію. Запит не надіслано; спробуйте ще раз після відновлення з’єднання.')
       }
 
-      if (import.meta.client && !sessionBootstrap && path.startsWith('/public/')
+      if (import.meta.client && path.startsWith('/public/') && !sessionBootstrap && !sessionRenewal
         && (auth.pendingPrincipalChange || auth.principalCheckInProgress)) {
+        throw new SessionPrincipalContextChangedError()
+      }
+      if (import.meta.client && sessionBootstrap && auth.pendingPrincipalChange && !principalProbe) {
         throw new SessionPrincipalContextChangedError()
       }
 
       headers.delete('X-Expected-Principal')
-      if (!sessionBootstrap && !sessionCreation && options.credentials !== 'omit' && expectedCustomerId !== undefined) {
+      if (!sessionCreation && !principalProbe && options.credentials !== 'omit' && expectedCustomerId !== undefined) {
         headers.set('X-Expected-Principal', `customer:${expectedCustomerId}`)
+      }
+      if (sessionRenewal && import.meta.client) {
+        const refreshId = getPendingCustomerRefreshId()
+        headers.set('X-Refresh-Id', refreshId)
+        requestState.refreshId = refreshId
+      }
+
+      const requestPrincipalId = principalProbe || unboundSessionBootstrap ? null : expectedCustomerId ?? null
+      const sessionRequest = options.credentials !== 'omit' && path.startsWith('/public/')
+        && !sessionCreation && !sessionLogout && !sessionRenewal
+      const requestSessionRevision = auth.sessionRevision
+      const requestPrincipalTransitionRevision = auth.principalTransitionRevision
+      const requestCustomerId = auth.customer?.id ?? null
+      const assertRequestSessionCurrent = () => {
+        if (auth.sessionRevision !== requestSessionRevision
+          || auth.principalTransitionRevision !== requestPrincipalTransitionRevision
+          || (auth.customer?.id ?? null) !== requestCustomerId) {
+          throw new SessionPrincipalContextChangedError()
+        }
+      }
+      if (import.meta.client && sessionRequest && requestPrincipalId !== null && canInteract()) {
+        const lease = getCustomerSessionAccessLease(requestPrincipalId)
+        if (lease && lease.accessExpiresAt <= getCustomerSessionClockNow() + ACCESS_REFRESH_WINDOW_MS) {
+          try {
+            await runCookieTransition(async () => {
+              assertRequestSessionCurrent()
+              const currentLease = getCustomerSessionAccessLease(requestPrincipalId)
+              if (currentLease && currentLease.accessExpiresAt > getCustomerSessionClockNow() + ACCESS_REFRESH_WINDOW_MS) return
+              const sharedMetadata = currentLease
+                ? getSharedCustomerSessionRenewalMetadata(currentLease.sessionGeneration)
+                : null
+              if (sharedMetadata) {
+                setCustomerSessionAccessLease(requestPrincipalId, sharedMetadata)
+                return
+              }
+              const recentUserActivity = hasRecentTrustedSessionActivity() && canInteract()
+              await rawApi<CustomerSessionRenewalResponse>(CUSTOMER_SESSION_RENEWAL_PATH, {
+                method: 'POST',
+                body: { recent_user_activity: recentUserActivity },
+                cache: 'no-store',
+                retry: 0,
+                headers: { 'X-Expected-Principal': `customer:${requestPrincipalId}` },
+              })
+            })
+          }
+          catch (error) {
+            const status = getApiErrorStatus(error)
+            if ((status === 401 || status === 409) && auth.customer?.id === requestPrincipalId) {
+              void auth.handlePrincipalContextChanged().catch(() => {})
+              throw new SessionPrincipalContextChangedError()
+            }
+            throw error
+          }
+          assertRequestSessionCurrent()
+        }
       }
       if (headers.has('X-Expected-Principal')) options.retry = 0
       if (/^\/public\/(?:customers|cart|wishlist|orders)(?:\/|$)/.test(path)) options.cache = 'no-store'
       options.headers = headers
-      if (import.meta.client && !sessionBootstrap && path.startsWith('/public/')) {
-        sessionSnapshots.set(options, {
+      const transitionRequest = sessionCreation || sessionLogout || sessionRenewal
+      if (import.meta.client) {
+        requestState.session = {
+          path,
+          method,
+          principalId: expectedCustomerId ?? null,
+          expectedPrincipalId: requestPrincipalId,
+          sessionRevision: auth.sessionRevision,
+          principalTransitionRevision: auth.principalTransitionRevision,
+          unboundSessionBootstrap,
+          principalProbe,
+          sessionRequest: sessionRequest || sessionBootstrap,
+          transitionRequest,
+        }
+      }
+      if (import.meta.client && !sessionBootstrap && !sessionCreation && !sessionRenewal && path.startsWith('/public/')) {
+        requestState.snapshot = {
           sessionRevision: auth.sessionRevision,
           principalTransitionRevision: auth.principalTransitionRevision,
           principalId: auth.customer?.id ?? null,
           sessionCreation,
-        })
+        }
       }
     },
-    onResponse({ options }) {
+    onResponse({ options, response }) {
+      const requestState = getApiRequestContextState(options)
+      const requestContext = requestState?.session
+      const refreshId = requestState?.refreshId
+      if (response.ok) {
+        const serverTime = response._data?.server_time
+        if (typeof serverTime === 'string') updateCustomerSessionServerTime(serverTime)
+        if (requestContext?.path === CUSTOMER_SESSION_RENEWAL_PATH) {
+          setCustomerSessionAccessLease(
+            requestContext.principalProbe ? null : requestContext.principalId,
+            response._data as CustomerSessionRenewalResponse,
+            !requestContext.principalProbe,
+          )
+          clearPendingCustomerRefreshId(refreshId)
+        }
+        if (requestContext?.path === '/public/customers/auth/verify-session'
+          || requestContext?.path === '/public/customers/auth/logout') {
+          clearCustomerSessionAccessLease()
+          clearPendingCustomerRefreshId()
+        }
+        if (requestContext?.path === '/public/customers/me' && !requestContext.principalProbe) {
+          const principalId = response._data?.id
+          const sessionGeneration = response.headers.get('X-Session-Generation')
+          const expectedPrincipalId = requestContext.expectedPrincipalId
+          if (typeof principalId === 'number' && Number.isSafeInteger(principalId)
+            && (expectedPrincipalId === null || expectedPrincipalId === principalId)
+            && typeof sessionGeneration === 'string') {
+            const sharedMetadata = getSharedCustomerSessionRenewalMetadata(sessionGeneration)
+            if (sharedMetadata) setCustomerSessionAccessLease(principalId, sharedMetadata, false)
+            else if (requestContext.unboundSessionBootstrap) bindCustomerSessionAccessLease(principalId, sessionGeneration)
+          }
+        }
+      }
+
       const snapshot = getSessionSnapshot(options)
       if (!snapshot) return
 
@@ -130,7 +298,13 @@ export const useApi = (settings: ApiSessionPolicy = {}) => {
     },
     onResponseError({ options, response }) {
       const auth = useCustomerAuthStore()
+      const requestState = getApiRequestContextState(options)
+      const requestContext = requestState?.session
       const snapshot = getSessionSnapshot(options)
+      if (requestContext?.path === CUSTOMER_SESSION_RENEWAL_PATH && (response.status === 401 || response.status === 409)) {
+        clearPendingCustomerRefreshId(requestState?.refreshId)
+      }
+      if (response.status === 401 && isAccessTokenExpired(response._data)) return
       if (response.status === 409 && response._data?.detail === 'principal_context_changed') {
         if (settings.revalidateOnPrincipalConflict !== false) {
           void auth.handlePrincipalContextChanged().catch(() => {})
@@ -144,4 +318,105 @@ export const useApi = (settings: ApiSessionPolicy = {}) => {
       }
     },
   })
+
+  const recoverExpiredAccess = async (context: ApiRequestSessionContext, requestStartedAt: number, forceServerRenewal = false) => {
+    const assertCurrentRequestSession = () => {
+      if (auth.sessionRevision !== context.sessionRevision
+      || auth.principalTransitionRevision !== context.principalTransitionRevision
+      || (auth.customer?.id ?? null) !== context.principalId) {
+        throw new SessionPrincipalContextChangedError()
+      }
+    }
+    assertCurrentRequestSession()
+    const canRenewWithoutExpectedPrincipal = context.unboundSessionBootstrap || context.principalProbe
+    const expectedPrincipalId = canRenewWithoutExpectedPrincipal ? null : context.principalId
+    if (expectedPrincipalId === null && !canRenewWithoutExpectedPrincipal) throw new SessionPrincipalContextChangedError()
+
+    const renewalOptions = {
+      method: 'POST',
+      body: { recent_user_activity: hasRecentTrustedSessionActivity() && canInteract() },
+      cache: 'no-store',
+      retry: 0,
+      ...(expectedPrincipalId === null ? {} : { headers: { 'X-Expected-Principal': `customer:${expectedPrincipalId}` } }),
+    } as ApiOptions
+    if (context.principalProbe) ensureApiRequestContextState(renewalOptions).principalProbe = true
+
+    try {
+      const recoverySource = await runCookieTransition(async () => {
+        assertCurrentRequestSession()
+        if (!forceServerRenewal && !context.principalProbe) {
+          const currentLease = context.principalId === null ? null : getCustomerSessionAccessLease(context.principalId)
+          if (currentLease && currentLease.accessExpiresAt > getCustomerSessionClockNow() + ACCESS_REFRESH_WINDOW_MS
+            && currentLease.observedAt >= requestStartedAt) return 'current' as const
+          const sharedMetadata = currentLease
+            ? getSharedCustomerSessionRenewalMetadata(currentLease.sessionGeneration, requestStartedAt)
+            : context.unboundSessionBootstrap ? getSharedCustomerSessionRenewalMetadata(undefined, requestStartedAt) : null
+          if (sharedMetadata) {
+            const leasePrincipalId = context.unboundSessionBootstrap ? null : context.principalId
+            setCustomerSessionAccessLease(leasePrincipalId, sharedMetadata)
+            return 'shared' as const
+          }
+        }
+        await rawApi<CustomerSessionRenewalResponse>(CUSTOMER_SESSION_RENEWAL_PATH, renewalOptions)
+        return 'renewed' as const
+      })
+      assertCurrentRequestSession()
+      return recoverySource
+    }
+    catch (error) {
+      const status = getApiErrorStatus(error)
+      if ((status === 401 || status === 409) && context.principalId !== null
+        && !context.principalProbe && !context.unboundSessionBootstrap) {
+        void auth.handlePrincipalContextChanged().catch(() => {})
+        throw new SessionPrincipalContextChangedError()
+      }
+      throw error
+    }
+  }
+
+  const api = async <T = unknown>(request: ApiRequest, options?: ApiOptions) => {
+    const requestOptions = { ...options, headers: new Headers(options?.headers) } as ApiOptions
+    const requestState = ensureApiRequestContextState(requestOptions)
+    requestState.startedAt = Date.now()
+    try {
+      return await rawApi<T>(request, requestOptions)
+    }
+    catch (cause) {
+      const requestState = getApiRequestContextState(requestOptions)
+      const context = requestState?.session
+      if (!import.meta.client || !context || !context.sessionRequest || context.transitionRequest
+        || getApiErrorStatus(cause) !== 401 || !isAccessTokenExpired(getApiErrorEnvelope(cause))) {
+        throw cause
+      }
+      if (context.principalId === null && !context.unboundSessionBootstrap && !context.principalProbe) throw cause
+
+      const recoverySource = await recoverExpiredAccess(context, requestState?.startedAt ?? Date.now())
+      if (isSafeToReplay(context.method) && requestOptions.body == null) {
+        try {
+          return await rawApi<T>(request, {
+            ...requestOptions,
+            retry: 0,
+            headers: new Headers(requestOptions.headers),
+          } as ApiOptions)
+        }
+        catch (retryError) {
+          if (recoverySource !== 'renewed' && getApiErrorStatus(retryError) === 401 && isAccessTokenExpired(getApiErrorEnvelope(retryError))) {
+            await recoverExpiredAccess(context, requestState?.startedAt ?? Date.now(), true)
+            return await rawApi<T>(request, {
+              ...requestOptions,
+              retry: 0,
+              headers: new Headers(requestOptions.headers),
+            } as ApiOptions)
+          }
+          if (getApiErrorStatus(retryError) === 401 && isAccessTokenExpired(getApiErrorEnvelope(retryError))) {
+            throw new Error('Не вдалося оновити доступ до облікового запису. Спробуйте повторити запит.')
+          }
+          throw retryError
+        }
+      }
+      throw new Error('Сесію оновлено. Повторіть дію.')
+    }
+  }
+
+  return Object.assign(api, rawApi) as ApiFetch
 }

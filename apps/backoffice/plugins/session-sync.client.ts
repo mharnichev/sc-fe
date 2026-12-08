@@ -2,6 +2,7 @@ import { runSessionTransition } from '@shared-utils'
 import type { AdminSessionRenewalResponse, AdminSessionRenewalWatchState } from '~/types/sessionRenewal'
 import { broadcastBackofficeSessionRenewed, listenForBackofficeSessionChanges } from '~/utils/sessionSync'
 import { createAdminSessionRenewalCoordinator } from '~/utils/sessionRenewal'
+import { clearAdminSessionAccessLease, getAdminSessionAccessLease, getAdminSessionClockNow, getSharedAdminSessionRenewalMetadata, recordTrustedSessionActivity } from '~/utils/sessionRefreshState'
 
 const INTERACTION_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'wheel'] as const
 
@@ -21,18 +22,25 @@ export default defineNuxtPlugin(nuxtApp => {
       authenticated: auth.isAuthenticated,
       blocked: Boolean(auth.pendingPrincipalChange || auth.principalCheckInProgress),
     }),
-    renew: (principalId, recentUserActivity) => renewalApi<AdminSessionRenewalResponse>('/backoffice/auth/session/renew', {
-      method: 'POST',
-      body: { recent_user_activity: recentUserActivity },
-      cache: 'no-store',
-      retry: 0,
-      timeout: 8000,
-      headers: { 'X-Expected-Principal': `admin:${principalId}` },
-    }),
+    renew: async (principalId, recentUserActivity) => {
+      const currentLease = getAdminSessionAccessLease(principalId)
+      const sharedMetadata = currentLease
+        ? getSharedAdminSessionRenewalMetadata(currentLease.sessionGeneration)
+        : null
+      if (sharedMetadata) return sharedMetadata
+      return renewalApi<AdminSessionRenewalResponse>('/backoffice/auth/session/renew', {
+        method: 'POST',
+        body: { recent_user_activity: recentUserActivity },
+        cache: 'no-store',
+        retry: 0,
+        headers: { 'X-Expected-Principal': `admin:${principalId}` },
+      })
+    },
     withTransitionLock: operation => runSessionTransition(nuxtApp, operation),
     revalidate: () => nuxtApp.runWithContext(() => auth.handlePrincipalContextChanged()),
     broadcastRenewed: broadcastBackofficeSessionRenewed,
     canInteract,
+    now: getAdminSessionClockNow,
   })
 
   const syncAuthState = (state: AdminSessionRenewalWatchState, previous?: AdminSessionRenewalWatchState) => {
@@ -76,6 +84,7 @@ export default defineNuxtPlugin(nuxtApp => {
       return
     }
 
+    clearAdminSessionAccessLease()
     if (auth.isAuthenticated) {
       void renewal.checkAfterSessionSignal()
       return
@@ -85,6 +94,7 @@ export default defineNuxtPlugin(nuxtApp => {
 
   const noteTrustedActivity = (event: Event) => {
     if (!event.isTrusted || !canInteract()) return
+    recordTrustedSessionActivity()
     void renewal.noteUserActivity()
   }
 

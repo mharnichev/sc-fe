@@ -1,13 +1,28 @@
 export interface AdminSessionRenewalResponse {
-  expires_at: string
+  session_generation: string
+  server_time: string
+  access_expires_at: string
+  idle_expires_at: string
   absolute_expires_at: string
-  renew_after: string | null
+}
+
+export interface StoredAdminSessionRenewalMetadata {
+  observedAt?: unknown
+  sessionGeneration?: unknown
+  response?: AdminSessionRenewalResponse
 }
 
 export interface AdminSessionLease {
-  expiresAt: number
+  accessExpiresAt: number
+  idleExpiresAt: number
   absoluteExpiresAt: number
-  renewAfter: number | null
+}
+
+export interface AdminSessionAccessLease {
+  principalId: number | null
+  accessExpiresAt: number
+  sessionGeneration: string
+  observedAt: number
 }
 
 export interface AdminSessionRenewalSnapshot {
