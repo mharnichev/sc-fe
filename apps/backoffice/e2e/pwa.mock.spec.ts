@@ -1,18 +1,40 @@
 import { expect, test, type Page } from '@playwright/test'
 const actor = { id: 51, email: 'master@example.test', full_name: 'Fixture Master', role: 'barber', master_id: 7, is_active: true, is_superuser: false }
-async function fixture(page: Page, authenticated = false) {
+const fixtureCookie = `__Host-sc-backoffice=${'p'.repeat(43)}`
+const fixturePassword = 'fixture-password'
+
+async function fixture(page: Page) {
   const mutations: string[] = []
-  if (authenticated) await page.addInitScript(user => {
-    localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'fixture-only', refreshToken: 'fixture-refresh', user }))
-  }, actor)
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
     return ['127.0.0.1', 'localhost'].includes(url.hostname) || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort()
   })
-  await page.route('**/api/v1/**', route => {
-    const path = new URL(route.request().url()).pathname
-    if (route.request().method() !== 'GET') { mutations.push(path); return route.fulfill({ status: 503, json: { detail: 'Fixture connection failure' } }) }
-    if (path.endsWith('/auth/me')) return route.fulfill({ json: actor })
+  await page.route('**/api/v1/**', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const path = url.pathname
+    const method = request.method()
+    const hasSession = (await request.headerValue('cookie'))?.split(/;\s*/).includes(fixtureCookie)
+    const unauthorized = () => route.fulfill({ status: 401, json: { detail: 'Fixture session required' } })
+    if (path === '/api/v1/backoffice/auth/session' && method === 'POST') {
+      if (await request.headerValue('origin') !== url.origin) return route.fulfill({ status: 403 })
+      expect(request.postDataJSON()).toEqual({ username: actor.email, password: fixturePassword })
+      return route.fulfill({ status: 204, headers: { 'set-cookie': `${fixtureCookie}; Path=/; Secure; HttpOnly; SameSite=Lax` } })
+    }
+    if (path === '/api/v1/backoffice/auth/session/renew' && method === 'POST') {
+      if (await request.headerValue('origin') !== url.origin) return route.fulfill({ status: 403 })
+      if (!hasSession) return unauthorized()
+      if (await request.headerValue('x-expected-principal') !== `admin:${actor.id}`) return route.fulfill({ status: 409 })
+      expect(request.postDataJSON()).toEqual({ recent_user_activity: expect.any(Boolean) })
+      const expires = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+      return route.fulfill({ json: { expires_at: expires, absolute_expires_at: expires, renew_after: null } })
+    }
+    if (method !== 'GET') {
+      mutations.push(path)
+      return route.fulfill({ status: 503, json: { detail: 'Fixture connection failure' } })
+    }
+    if (!hasSession) return unauthorized()
+    if (path === '/api/v1/backoffice/auth/me') return route.fulfill({ json: actor })
     if (path.endsWith('/masters')) return route.fulfill({ json: [{ id: 7, admin_user_id: 51, name: 'Fixture Master', first_name: 'Fixture', last_name: 'Master', is_active: true, services: [] }] })
     if (/\/services|\/time-blocks|\/availability|\/bookings/.test(path)) return route.fulfill({ json: [] })
     return route.fulfill({ json: { items: [], total: 0 } })
@@ -20,6 +42,14 @@ async function fixture(page: Page, authenticated = false) {
   return mutations
 }
 const install = (page: Page) => page.getByRole('button', { name: 'Додати на головний екран', exact: true })
+
+async function signInToCalendar(page: Page) {
+  await page.goto('/login?redirect=/bookings')
+  await page.getByLabel('Email', { exact: true }).fill(actor.email)
+  await page.getByLabel('Пароль', { exact: true }).fill(fixturePassword)
+  await page.getByRole('button', { name: 'Увійти в backoffice' }).click()
+  await expect(page).toHaveURL(/\/bookings$/)
+}
 
 test('manifest, metadata and real square PNG icons; no service worker', async ({ page, request }) => {
   await fixture(page)
@@ -71,8 +101,8 @@ test('help is manual, localized, repeatable, responsive and hidden on desktop', 
 
 test('installed mode suppresses help; offline banner recovers without mutations', async ({ page, context }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }))
-  const mutations = await fixture(page, true)
-  await page.goto('/bookings')
+  const mutations = await fixture(page)
+  await signInToCalendar(page)
   await expect(install(page)).toHaveCount(0)
   await expect(page.locator('main')).toBeVisible()
   await expect(page.locator('.booking-calendar-grid')).toBeVisible()
@@ -94,8 +124,8 @@ test('installed mode suppresses help; offline banner recovers without mutations'
 
 
 test('calendar help, landscape menu and display-mode detection', async ({ page }, info) => {
-  await fixture(page, true)
-  await page.goto('/bookings')
+  await fixture(page)
+  await signInToCalendar(page)
   await expect(page.locator('.booking-calendar-grid')).toBeVisible()
   if (info.project.name === 'desktop') return
   await install(page).click()

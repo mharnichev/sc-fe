@@ -897,6 +897,44 @@ test('no slots: changing master discards pending details and forwards new filter
   await expect(section.getByTestId('no-slot-attempt')).toHaveCount(3)
 })
 
+for (const session of ['switched account', 'logged out'] as const) {
+  test(`no slots: filter change sends no dashboard data request for a ${session} session`, async ({ page }) => {
+    await installNoSlots(page)
+    let sessionCheck: Route | undefined
+    let revalidate = false
+    await page.route('**/backoffice/auth/me', route => {
+      if (!revalidate) return route.fulfill({ json: adminUser })
+      sessionCheck = route
+    })
+    const filteredRequests: string[] = []
+    page.on('request', request => {
+      const url = new URL(request.url())
+      if (url.pathname.includes('/statistics/admin/') && url.searchParams.get('master_id') === '7') {
+        filteredRequests.push(url.pathname)
+      }
+    })
+
+    await page.goto('/admin/dashboards/barbershop?preset=custom&date_from=2026-09-01&date_to=2026-09-28')
+    await expect(page.locator('.no-slots').getByTestId('no-slot-master')).toHaveCount(1)
+    revalidate = true
+    const panel = page.getByTestId('base-filter-panel')
+    await panel.locator('.base-select__trigger').filter({ hasText: 'Усі майстри' }).click()
+    await page.getByRole('option').filter({ hasText: 'Тест Майстер' }).click()
+    await expect.poll(() => Boolean(sessionCheck)).toBe(true)
+    expect(filteredRequests).toEqual([])
+
+    if (!sessionCheck) throw new Error('Expected a session check after selecting a master')
+    await sessionCheck.fulfill(session === 'logged out'
+      ? { status: 401, json: { detail: 'Session expired' } }
+      : { json: { ...adminUser, id: adminUser.id + 1 } })
+
+    await expect(page.getByRole('heading', { name: 'Сеанс змінився' })).toBeVisible()
+    await expect(page.locator('#backoffice-app-content')).toHaveAttribute('inert', '')
+    expect(new URL(page.url()).searchParams.has('master_id')).toBe(false)
+    expect(filteredRequests).toEqual([])
+  })
+}
+
 test('no slots: checks without session identifiers remain inspectable without inventing sessions', async ({ page }) => {
   await installNoSlots(page)
   await page.route('**/backoffice/statistics/admin/dashboard?*', route => {
