@@ -14,8 +14,10 @@ async function fixture(page: Page, options: { user?: typeof admin | typeof maste
     if (!['127.0.0.1', 'localhost'].includes(url.hostname)) { external.push(url.origin); return route.abort() }
     if (!url.pathname.includes('/api/v1/')) return route.continue()
     if (url.pathname.endsWith('/auth/me')) return route.fulfill({ json: user })
-    if (!url.pathname.includes('/master-rewards')) return route.fulfill({ json: { items: [], total: 0 } })
-    const path = url.pathname.split('/master-rewards')[1]
+    const rewardsPrefix = '/master-rewards'
+    const rewardsIndex = url.pathname.indexOf(rewardsPrefix)
+    if (rewardsIndex < 0) return route.fulfill({ json: { items: [], total: 0 } })
+    const path = url.pathname.slice(rewardsIndex + rewardsPrefix.length)
     const body = req.postData() ? req.postDataJSON() : undefined
     const key = req.headers()['idempotency-key']
     requests.push({ path, method: req.method(), key, body, query: url.searchParams })
@@ -89,8 +91,8 @@ test('preview and explicit manual confirmation create one transfer and preserve 
   await confirmTransfer(page)
   await expect(page.getByText('Запис збережено.', { exact: true })).toBeVisible()
   const posted = f.requests.filter(r => r.path === '/settlements' && r.method === 'POST'); expect(posted).toHaveLength(1)
-  expect(posted[0].body).toMatchObject({ master_id: 7, entries: [{ id: 11, expected_revision: 1 }], expected_total_minor: 7500, manual_payment_confirmed: true })
-  expect(posted[0].key).toMatch(/^[0-9a-f-]{36}$/)
+  expect(posted[0]?.body).toMatchObject({ master_id: 7, entries: [{ id: 11, expected_revision: 1 }], expected_total_minor: 7500, manual_payment_confirmed: true })
+  expect(posted[0]?.key).toMatch(/^[0-9a-f-]{36}$/)
   await page.getByText('Історія передач', { exact: true }).click(); await expect(page.getByText('Передача #21', { exact: true })).toBeVisible()
   await expect(page.locator('details').filter({ has: page.getByText('Історія передач', { exact: true }) }).getByText('Олександр', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Позначити спір / повернення' }).click()
@@ -107,7 +109,11 @@ for (const recoveryMissing of [false, true]) test(`uncertain transfer survives r
   await expect(page.getByText('Результат збереженої операції підтверджено.', { exact: true })).toBeVisible()
   const posted = f.requests.filter(r => r.path === '/settlements' && r.method === 'POST')
   expect(posted).toHaveLength(recoveryMissing ? 2 : 1)
-  if (recoveryMissing) expect({ key: posted[1].key, body: posted[1].body }).toEqual({ key: posted[0].key, body: posted[0].body })
+  if (recoveryMissing) {
+    const [initial, retry] = posted
+    if (!initial || !retry) throw new Error('Expected the initial settlement and its retry')
+    expect({ key: retry.key, body: retry.body }).toEqual({ key: initial.key, body: initial.body })
+  }
 })
 test('final conflict clears stale selection and does not close entries', async ({ page }) => {
   const f = await fixture(page, { conflict: true }); await page.goto('/admin/sales-rewards'); await selectAndPreview(page); await confirmTransfer(page)

@@ -167,7 +167,7 @@ const locked = computed(() => saving.value || props.disabled || !props.active ||
 const openMenu = ref<'master' | null>(null)
 const masterSelectRef = ref<HTMLElement | null>(null)
 const addCalendarMonthsInput = (date: string, months: number) => {
-  const [year, month, day] = date.split('-').map(Number)
+  const [year = NaN, month = NaN, day = NaN] = date.split('-').map(Number)
   const target = new Date(Date.UTC(year, month - 1 + months, 1, 12))
   const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0, 12)).getUTCDate()
   return `${target.getUTCFullYear()}-${String(target.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`
@@ -290,10 +290,11 @@ const submit = async () => {
       const retry = day.backendError && day.errorSignature === `${day.start}|${day.end}`
       return !retry || !matches(windows, { start_at: toKyivIso(day.date, day.start), end_at: toKyivIso(day.date, day.end) })
     })
-    if (conflicts.length) {
+    const firstConflict = conflicts[0]
+    if (firstConflict) {
       const dates = new Set(conflicts.map(day => day.date))
-      focusedDate.value = conflicts[0].date
-      visibleMonth.value = conflicts[0].date.slice(0, 7)
+      focusedDate.value = firstConflict.date
+      visibleMonth.value = firstConflict.date.slice(0, 7)
       drafts.value = drafts.value.filter(day => !dates.has(day.date))
       formError.value = 'Частина обраних дат уже є у графіку. Їх прибрано з нових днів. Перевірте графік і збережіть решту.'
       return

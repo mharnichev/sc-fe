@@ -44,7 +44,7 @@ jobs:
         run: pnpm --filter @apps/${{ matrix.app }} build
       - name: Install browser
         run: pnpm --filter @apps/backoffice exec playwright install --with-deps chromium
-      - name: Install WebKit for exact-image mobile PWA verification
+      - name: Install WebKit for exact-image mobile verification
         if: matrix.app == 'backoffice'
         run: pnpm --filter @apps/backoffice exec playwright install --with-deps webkit
       - name: Set immutable candidate tag
@@ -70,6 +70,11 @@ jobs:
         run: pnpm --filter @apps/backoffice exec playwright test --config playwright.booking-fixes.config.ts
       - name: Verify POS and sales against the exact backoffice image
         if: matrix.app == 'backoffice'
+        run: pnpm --filter @apps/backoffice exec playwright test --config playwright.sales-mock.config.ts --retries=0
+      - name: Verify mobile POS in WebKit against the exact backoffice image
+        if: matrix.app == 'backoffice'
+        env:
+          POS_MOBILE_WEBKIT: '1'
         run: pnpm --filter @apps/backoffice exec playwright test --config playwright.sales-mock.config.ts --retries=0
       - name: Verify PWA and mobile against the exact backoffice image
         if: matrix.app == 'backoffice'

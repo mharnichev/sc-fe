@@ -9,7 +9,10 @@ const compile = source => ts.transpileModule(source, {
 const moduleUrl = source => `data:text/javascript;base64,${Buffer.from(compile(source)).toString('base64')}`
 const read = path => readFile(new URL(path, import.meta.url), 'utf8')
 const { productDisplayImage } = await import(moduleUrl(await read('../utils/productImages.ts')))
-const { resolveApiAssetUrl } = await import(moduleUrl(await read('../../../packages/shared-utils/src/index.ts')))
+const sharedUtilsUrl = new URL('../../../packages/shared-utils/src/', import.meta.url)
+const sharedSource = (await readFile(new URL('index.ts', sharedUtilsUrl), 'utf8'))
+  .replace("'./sessionTransitionGate'", JSON.stringify(new URL('sessionTransitionGate.ts', sharedUtilsUrl).href))
+const { resolveApiAssetUrl } = await import(moduleUrl(sharedSource))
 const formSource = await read('../components/ShopPromotionFormModal.vue')
 const optionsSource = formSource.slice(formSource.indexOf('const productOptions ='), formSource.indexOf('const categoryOptions ='))
 const mapOptions = products => new Function('products', 'computed', 'assetUrl', 'productDisplayImage', `${compile(optionsSource)}; return productOptions;`)(

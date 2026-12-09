@@ -89,9 +89,9 @@ test('real rules: observed counts and first visits keep imported and unknown his
   const period = await preview(request,[{type:'completed_visit_count',min:2,max:2,period:{last:3,unit:'calendar_months'}}])
   has(period,'rich')
   const rich = period.items.find(item => item.customer_id === fixture.customers.rich)!
-  expect(rich.conditions[0].value).toBe(2)
+  expect(rich.conditions[0]?.value).toBe(2)
   expect(rich.completed_visit_count).toBe(3)
-  expect(rich.conditions[0].period_start).toBeTruthy()
+  expect(rich.conditions[0]?.period_start).toBeTruthy()
   const first = await preview(request,[{type:'first_visit',period:{start:'2026-08-01T00:00:00+03:00',end:'2026-09-01T00:00:00+03:00'}}])
   has(first,'first_recent')
   lacks(first,'rich','imported_only','unknown')

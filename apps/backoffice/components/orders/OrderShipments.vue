@@ -151,6 +151,11 @@ const settlements = ref<Record<number, ShipmentSettlement>>({})
 const settlementErrors = ref<Record<number, string>>({})
 const settlementLoading = ref(false)
 const forms = ref<Record<number, SettlementForm>>({})
+const shipmentRows = computed(() => (currentShipmentOrder.value.shipments ?? []).map(shipment => ({
+  shipment,
+  settlement: settlements.value[shipment.id],
+  form: forms.value[shipment.id],
+})))
 let settlementGeneration = 0
 const newForm = (): SettlementForm => ({ providerEvent: '', paymentEvidence: '', paymentConfirmed: false, receiptEvidence: '', receiptConfirmed: false, goodsFit: false, returnEvidence: '', returnConfirmed: false, returnQuantities: {}, dispositions: {} })
 const loadSettlements = async () => {
@@ -195,14 +200,50 @@ const settle = async (operation: 'confirm_cod' | 'receive_return' | 'create_retu
   const command = { confirm_cod: codPayment, receive_return: returnReceipt, create_return_shipment: returnShipment }[operation]
   const saved = command.intent.value, form = forms.value[shipment.id], snapshot = settlements.value[shipment.id]
   if (!settlementPermission(operation) || busy.value || (unresolved.value && !saved) || (saved && saved.body.shipment_id !== shipment.id)) return
-  if (!saved && (settlementLoading.value || !settlementAllowed(shipment.id, operation) || !snapshot || !form)) return
-  if (!saved && ((operation === 'confirm_cod' && (!paymentReady(shipment.id) || !form.paymentConfirmed)) || (operation === 'receive_return' && (!receiptReady(shipment.id) || !form.receiptConfirmed)) || (operation === 'create_return_shipment' && (!returnReady(shipment.id) || !form.returnConfirmed)))) return
+  if (!saved) {
+    if (settlementLoading.value || !settlementAllowed(shipment.id, operation) || !snapshot || !form) return
+    if (operation === 'confirm_cod' && (!paymentReady(shipment.id) || !form.paymentConfirmed)) return
+    if (operation === 'receive_return' && (!receiptReady(shipment.id) || !form.receiptConfirmed)) return
+    if (operation === 'create_return_shipment' && (!returnReady(shipment.id) || !form.returnConfirmed)) return
+  }
   const orderId = props.order.id, actorId = auth.user?.id
   const current = () => props.order.id === orderId && auth.user?.id === actorId
   const success = async () => { if (!current()) return; command.clear(); forms.value[shipment.id] = newForm(); emit('changed'); await loadSettlements() }
-  if (operation === 'confirm_cod') await codPayment.execute(codPayment.intent.value?.body || { shipment_id: shipment.id, expected_revision: snapshot!.revision, provider_event_id: form.providerEvent.trim(), evidence: form.paymentEvidence.trim(), confirm: true }, (body, key) => { const { shipment_id, ...payload } = body; return api.confirmShipmentCod(orderId, shipment_id, payload, key) }, success)
-  else if (operation === 'receive_return') await returnReceipt.execute(returnReceipt.intent.value?.body || { shipment_id: shipment.id, expected_revision: snapshot!.revision, evidence: form.receiptEvidence.trim(), confirm: true, items: snapshot!.items.map(item => ({ order_item_id: item.order_item_id, quantity: item.quantity, disposition: form.dispositions[item.order_item_id] as 'restock' | 'not_restock' })) }, (body, key) => { const { shipment_id, ...payload } = body; return api.receiveShipmentReturn(orderId, shipment_id, payload, key) }, success)
-  else await returnShipment.execute(returnShipment.intent.value?.body || { shipment_id: shipment.id, expected_revision: snapshot!.revision, evidence: form.returnEvidence.trim(), confirm: true, items: returnItems(shipment.id).filter(item => item.quantity > 0) }, (body, key) => { const { shipment_id, ...payload } = body; return api.createShipmentReturn(orderId, shipment_id, payload, key) }, success)
+  const draft = snapshot && form && {
+    snapshot,
+    form,
+    base: { shipment_id: shipment.id, expected_revision: snapshot.revision, confirm: true as const },
+  }
+
+  if (operation === 'confirm_cod') {
+    const body = codPayment.intent.value?.body ?? (draft && {
+      ...draft.base,
+      provider_event_id: draft.form.providerEvent.trim(),
+      evidence: draft.form.paymentEvidence.trim(),
+    })
+    if (!body) return
+    await codPayment.execute(body, ({ shipment_id, ...payload }, key) => api.confirmShipmentCod(orderId, shipment_id, payload, key), success)
+  } else if (operation === 'receive_return') {
+    const body = returnReceipt.intent.value?.body ?? (draft && {
+      ...draft.base,
+      evidence: draft.form.receiptEvidence.trim(),
+      items: draft.snapshot.items.map(item => ({
+        order_item_id: item.order_item_id,
+        quantity: item.quantity,
+        disposition: draft.form.dispositions[item.order_item_id] as 'restock' | 'not_restock',
+      })),
+    })
+    if (!body) return
+    await returnReceipt.execute(body, ({ shipment_id, ...payload }, key) => api.receiveShipmentReturn(orderId, shipment_id, payload, key), success)
+  } else {
+    const body = returnShipment.intent.value?.body ?? (draft && {
+      ...draft.base,
+      evidence: draft.form.returnEvidence.trim(),
+      items: returnItems(shipment.id).filter(item => item.quantity > 0),
+    })
+    if (!body) return
+    await returnShipment.execute(body, ({ shipment_id, ...payload }, key) => api.createShipmentReturn(orderId, shipment_id, payload, key), success)
+  }
   if (current() && !command.intent.value && command.error.value) { emit('changed'); await loadSettlements() }
 }
 const label = async (shipment: Shipment) => {
@@ -251,7 +292,7 @@ const label = async (shipment: Shipment) => {
       <BaseCheckbox v-model="confirmed" label="Адресу та збережені refs перевірено" :disabled="busy || unresolved" />
       <BaseButton type="submit" :loading="prepare.busy.value" :disabled="busy || (!prepare.intent.value && (unresolved || !confirmed || !addressReady || !validPackaging))">{{ prepare.intent.value ? 'Повторити підготовку MOCK' : 'Підготувати MOCK відправлення' }}</BaseButton>
     </form>
-    <article v-for="shipment in currentShipmentOrder.shipments || []" :key="shipment.id" class="space-y-3 border-t pt-4">
+    <article v-for="{ shipment, settlement, form } in shipmentRows" :key="shipment.id" class="space-y-3 border-t pt-4">
       <p>{{ isMockShipment(shipment) ? 'MOCK — тестове відправлення' : 'Відправлення' }} · {{ shipment.tracking_number || 'Номер не підтверджено' }}</p>
       <p>{{ shipmentStatusLabel(shipment.status) }} · остання перевірка: {{ shipment.last_checked_at || 'Ще не виконувалась' }}</p>
       <p v-if="shipment.address_snapshot">Адреса відправлення: {{ shipment.address_snapshot.cityLabel }} · {{ shipment.address_snapshot.warehouseLabel || shipment.address_snapshot.streetLabel }} {{ shipment.address_snapshot.buildingNumber }}</p>
@@ -276,33 +317,33 @@ const label = async (shipment: Shipment) => {
         <p>Статус перевізника не підтверджує гроші та не оприбутковує товар. Кожен факт нижче потребує окремого підтвердження.</p>
         <BaseButton variant="neutral" :disabled="busy || settlementLoading" @click="loadSettlements">Оновити окремі MOCK факти</BaseButton>
         <p v-if="settlementErrors[shipment.id]" role="alert">{{ settlementErrors[shipment.id] }}</p>
-        <template v-if="settlements[shipment.id]">
-          <p class="[overflow-wrap:anywhere]">Післяплата за даними сервера: {{ fiscalMoney(settlements[shipment.id].amount_minor) }} · ТТН {{ settlements[shipment.id].tracking_number }}</p>
-          <p>{{ settlements[shipment.id].cod_payment ? 'Оплату MOCK підтверджено окремим фактом' : 'Оплату післяплати не підтверджено' }}</p>
-          <p v-if="settlements[shipment.id].cod_payment" class="[overflow-wrap:anywhere]">MOCK платіж #{{ settlements[shipment.id].cod_payment!.payment_id }} · {{ settlements[shipment.id].cod_payment!.provider_event_id }} · {{ settlements[shipment.id].cod_payment!.evidence }}</p>
-          <p>{{ settlements[shipment.id].return_receipt ? 'Фізичне приймання MOCK зафіксовано' : 'Фізичне приймання не зафіксовано; склад не змінено' }}</p>
-          <ul v-if="settlements[shipment.id].return_receipt"><li v-for="item in settlements[shipment.id].return_receipt!.items" :key="item.order_item_id">Позиція #{{ item.order_item_id }} · {{ item.quantity }} · {{ item.disposition === 'restock' ? 'оприбутковано в тестову БД' : 'прийнято без оприбуткування' }}</li></ul>
-          <p v-for="reason in settlements[shipment.id].blocking_reasons" :key="reason">{{ reason }}</p>
-          <div v-if="settlementAllowed(shipment.id, 'confirm_cod') && !codPayment.intent.value" class="space-y-3">
-            <BaseInput v-model="forms[shipment.id].providerEvent" label="Унікальний MOCK-COD-референс оплати" :maxlength="128" :disabled="busy || unresolved" />
-            <BaseInput v-model="forms[shipment.id].paymentEvidence" label="Доказ окремого MOCK підтвердження післяплати" :maxlength="500" :disabled="busy || unresolved" />
-            <BaseCheckbox v-model="forms[shipment.id].paymentConfirmed" :disabled="busy || unresolved || !paymentReady(shipment.id)" :label="`Підтверджую окремий MOCK факт отримання ${fiscalMoney(settlements[shipment.id].amount_minor)} за цією ТТН`" />
-            <BaseButton :disabled="busy || unresolved || !paymentReady(shipment.id) || !forms[shipment.id].paymentConfirmed" @click="settle('confirm_cod', shipment)">Підтвердити післяплату MOCK</BaseButton>
+        <template v-if="settlement">
+          <p class="[overflow-wrap:anywhere]">Післяплата за даними сервера: {{ fiscalMoney(settlement.amount_minor) }} · ТТН {{ settlement.tracking_number }}</p>
+          <p>{{ settlement.cod_payment ? 'Оплату MOCK підтверджено окремим фактом' : 'Оплату післяплати не підтверджено' }}</p>
+          <p v-if="settlement.cod_payment" class="[overflow-wrap:anywhere]">MOCK платіж #{{ settlement.cod_payment.payment_id }} · {{ settlement.cod_payment.provider_event_id }} · {{ settlement.cod_payment.evidence }}</p>
+          <p>{{ settlement.return_receipt ? 'Фізичне приймання MOCK зафіксовано' : 'Фізичне приймання не зафіксовано; склад не змінено' }}</p>
+          <ul v-if="settlement.return_receipt"><li v-for="item in settlement.return_receipt.items" :key="item.order_item_id">Позиція #{{ item.order_item_id }} · {{ item.quantity }} · {{ item.disposition === 'restock' ? 'оприбутковано в тестову БД' : 'прийнято без оприбуткування' }}</li></ul>
+          <p v-for="reason in settlement.blocking_reasons" :key="reason">{{ reason }}</p>
+          <div v-if="form && settlementAllowed(shipment.id, 'confirm_cod') && !codPayment.intent.value" class="space-y-3">
+            <BaseInput v-model="form.providerEvent" label="Унікальний MOCK-COD-референс оплати" :maxlength="128" :disabled="busy || unresolved" />
+            <BaseInput v-model="form.paymentEvidence" label="Доказ окремого MOCK підтвердження післяплати" :maxlength="500" :disabled="busy || unresolved" />
+            <BaseCheckbox v-model="form.paymentConfirmed" :disabled="busy || unresolved || !paymentReady(shipment.id)" :label="`Підтверджую окремий MOCK факт отримання ${fiscalMoney(settlement.amount_minor)} за цією ТТН`" />
+            <BaseButton :disabled="busy || unresolved || !paymentReady(shipment.id) || !form.paymentConfirmed" @click="settle('confirm_cod', shipment)">Підтвердити післяплату MOCK</BaseButton>
           </div>
-          <div v-if="settlementAllowed(shipment.id, 'create_return_shipment') && !returnShipment.intent.value" class="space-y-3">
+          <div v-if="form && settlementAllowed(shipment.id, 'create_return_shipment') && !returnShipment.intent.value" class="space-y-3">
             <p>Окрема зворотна MOCK ТТН після доставки. Оберіть кількості для цієї посилки; 0 виключає позицію. Гроші та склад підтверджуються окремо.</p>
-            <BaseInput v-for="item in settlements[shipment.id].items" :key="item.order_item_id" :model-value="forms[shipment.id].returnQuantities[item.order_item_id] ?? item.quantity" @update:model-value="forms[shipment.id].returnQuantities[item.order_item_id] = $event" type="number" :min="0" :max="item.quantity" :step="1" :label="`Кількість зворотної MOCK посилки ${item.name || item.order_item_id}`" :disabled="busy || unresolved" />
-            <BaseInput v-model="forms[shipment.id].returnEvidence" label="Підстава зворотної MOCK ТТН" :maxlength="500" :disabled="busy || unresolved" />
-            <BaseCheckbox v-model="forms[shipment.id].returnConfirmed" :disabled="busy || unresolved || !returnReady(shipment.id)" label="Підтверджую створення окремої зворотної MOCK ТТН" />
-            <BaseButton :disabled="busy || unresolved || !returnReady(shipment.id) || !forms[shipment.id].returnConfirmed" @click="settle('create_return_shipment', shipment)">Створити зворотну MOCK ТТН</BaseButton>
+            <BaseInput v-for="item in settlement.items" :key="item.order_item_id" :model-value="form.returnQuantities[item.order_item_id] ?? item.quantity" @update:model-value="form.returnQuantities[item.order_item_id] = $event" type="number" :min="0" :max="item.quantity" :step="1" :label="`Кількість зворотної MOCK посилки ${item.name || item.order_item_id}`" :disabled="busy || unresolved" />
+            <BaseInput v-model="form.returnEvidence" label="Підстава зворотної MOCK ТТН" :maxlength="500" :disabled="busy || unresolved" />
+            <BaseCheckbox v-model="form.returnConfirmed" :disabled="busy || unresolved || !returnReady(shipment.id)" label="Підтверджую створення окремої зворотної MOCK ТТН" />
+            <BaseButton :disabled="busy || unresolved || !returnReady(shipment.id) || !form.returnConfirmed" @click="settle('create_return_shipment', shipment)">Створити зворотну MOCK ТТН</BaseButton>
           </div>
-          <div v-if="settlementAllowed(shipment.id, 'receive_return') && !returnReceipt.intent.value" class="space-y-3">
+          <div v-if="form && settlementAllowed(shipment.id, 'receive_return') && !returnReceipt.intent.value" class="space-y-3">
             <p>Приймання всієї поверненої посилки. Перевірте кількості та стан кожної позиції.</p>
-            <label v-for="item in settlements[shipment.id].items" :key="item.order_item_id">{{ item.name || `Позиція #${item.order_item_id}` }} · {{ item.quantity }}<BaseSelect v-model="forms[shipment.id].dispositions[item.order_item_id]" native :disabled="busy || unresolved"><option value="">Оберіть рішення</option><option value="restock">Оприбуткувати в тестову БД</option><option value="not_restock">Прийняти без оприбуткування</option></BaseSelect></label>
-            <BaseInput v-model="forms[shipment.id].receiptEvidence" label="Доказ приймання поверненої MOCK посилки" :maxlength="500" :disabled="busy || unresolved" />
-            <BaseCheckbox v-model="forms[shipment.id].goodsFit" :disabled="busy || unresolved" label="Товар для оприбуткування перевірено та придатний до продажу MOCK" />
-            <BaseCheckbox v-model="forms[shipment.id].receiptConfirmed" :disabled="busy || unresolved || !receiptReady(shipment.id)" label="Підтверджую фізичне приймання всієї посилки та рішення для кожної позиції MOCK" />
-            <BaseButton :disabled="busy || unresolved || !receiptReady(shipment.id) || !forms[shipment.id].receiptConfirmed" @click="settle('receive_return', shipment)">Прийняти повернену посилку MOCK</BaseButton>
+            <label v-for="item in settlement.items" :key="item.order_item_id">{{ item.name || `Позиція #${item.order_item_id}` }} · {{ item.quantity }}<BaseSelect v-model="form.dispositions[item.order_item_id]" native :disabled="busy || unresolved"><option value="">Оберіть рішення</option><option value="restock">Оприбуткувати в тестову БД</option><option value="not_restock">Прийняти без оприбуткування</option></BaseSelect></label>
+            <BaseInput v-model="form.receiptEvidence" label="Доказ приймання поверненої MOCK посилки" :maxlength="500" :disabled="busy || unresolved" />
+            <BaseCheckbox v-model="form.goodsFit" :disabled="busy || unresolved" label="Товар для оприбуткування перевірено та придатний до продажу MOCK" />
+            <BaseCheckbox v-model="form.receiptConfirmed" :disabled="busy || unresolved || !receiptReady(shipment.id)" label="Підтверджую фізичне приймання всієї посилки та рішення для кожної позиції MOCK" />
+            <BaseButton :disabled="busy || unresolved || !receiptReady(shipment.id) || !form.receiptConfirmed" @click="settle('receive_return', shipment)">Прийняти повернену посилку MOCK</BaseButton>
           </div>
         </template>
         <BaseButton v-if="settlementPermission('confirm_cod') && codPayment.intent.value?.body.shipment_id === shipment.id" :disabled="busy" @click="settle('confirm_cod', shipment)">Повторити те саме підтвердження післяплати MOCK</BaseButton>

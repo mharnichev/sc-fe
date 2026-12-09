@@ -4,7 +4,9 @@ import test from 'node:test'
 import ts from 'typescript'
 
 const compile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
-const sharedSource = await readFile(new URL('../../../packages/shared-utils/src/index.ts', import.meta.url), 'utf8')
+const sharedUtilsUrl = new URL('../../../packages/shared-utils/src/', import.meta.url)
+const sharedSource = (await readFile(new URL('index.ts', sharedUtilsUrl), 'utf8'))
+  .replace("'./sessionTransitionGate'", JSON.stringify(new URL('sessionTransitionGate.ts', sharedUtilsUrl).href))
 const sharedUrl = `data:text/javascript;base64,${Buffer.from(compile(sharedSource)).toString('base64')}`
 const source = (await readFile(new URL('../composables/useAssetUrl.ts', import.meta.url), 'utf8'))
   .replace("'../../../packages/shared-utils/src/index'", JSON.stringify(sharedUrl))

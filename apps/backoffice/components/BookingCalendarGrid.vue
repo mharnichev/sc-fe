@@ -94,9 +94,7 @@ const entriesByDay = computed(() => {
     map[day.date] = []
   }
   for (const entry of props.entries) {
-    if (map[entry.date]) {
-      map[entry.date].push(entry)
-    }
+    map[entry.date]?.push(entry)
   }
   for (const entries of Object.values(map)) {
     entries.sort((first, second) => first.startMinutes - second.startMinutes)
@@ -110,9 +108,7 @@ const availabilityRangesByDay = computed(() => {
     map[day.date] = []
   }
   for (const range of props.availabilityRanges) {
-    if (map[range.date]) {
-      map[range.date].push(range)
-    }
+    map[range.date]?.push(range)
   }
   for (const ranges of Object.values(map)) {
     ranges.sort((first, second) => first.startMinutes - second.startMinutes)

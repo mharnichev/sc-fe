@@ -93,7 +93,7 @@ const workdayEndMinutes = 20 * 60
 const pad = (value: number) => String(value).padStart(2, '0')
 
 const toMinutes = (time: string) => {
-  const [hours, minutes] = time.split(':').map(Number)
+  const [hours = NaN, minutes = NaN] = time.split(':').map(Number)
   return hours * 60 + minutes
 }
 
@@ -424,14 +424,16 @@ export const useBookingCalendar = () => {
   }
 
   const selectionFromSlots = (slots: CalendarSlot[]): CalendarSelection | null => {
-    if (!slots.length) return null
     const sorted = [...slots].sort((first, second) => first.startMinutes - second.startMinutes)
+    const firstSlot = sorted[0]
+    const lastSlot = sorted.at(-1)
+    if (!firstSlot || !lastSlot) return null
     return {
-      date: sorted[0].date,
-      startTime: sorted[0].startTime,
-      endTime: sorted[sorted.length - 1].endTime,
-      startAt: sorted[0].startAt,
-      endAt: sorted[sorted.length - 1].endAt,
+      date: firstSlot.date,
+      startTime: firstSlot.startTime,
+      endTime: lastSlot.endTime,
+      startAt: firstSlot.startAt,
+      endAt: lastSlot.endAt,
       slotIds: sorted.map(slot => slot.id),
     }
   }

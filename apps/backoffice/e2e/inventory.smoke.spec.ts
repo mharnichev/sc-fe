@@ -300,7 +300,7 @@ test('receiving retries a lost committed response once and gives the next scan a
   await page.route(endpoint, async route => {
     const outgoing = route.request()
     const key = outgoing.headers()['idempotency-key']
-    expect(key).toBeTruthy()
+    if (!key) throw new Error('Expected an idempotency key on the receipt item request')
     attempts.push({ key, payload: outgoing.postDataJSON() })
     if (attempts.length === 1) {
       const committed = await route.fetch()
@@ -379,19 +379,21 @@ test('receiving retries a lost committed response once and gives the next scan a
   await add.click()
   await expect(quantity).toHaveValue('1')
   expect(attempts).toHaveLength(3)
-  expect(attempts[2].key).not.toBe(attempts[1].key)
+  const [initialAttempt, retryAttempt, nextAttempt] = attempts
+  if (!initialAttempt || !retryAttempt || !nextAttempt) throw new Error('Expected the initial, retry, and new receipt item requests')
+  expect(nextAttempt.key).not.toBe(retryAttempt.key)
   const next = await json(await request.get(`${inventoryRoot()}/receipts/${receipt.id}`, { headers: authHeaders() }))
   expect(next.items[0].quantity).toBe(5)
 
   const changedPayload = await request.post(endpoint, {
-    headers: { ...authHeaders(), 'Idempotency-Key': attempts[0].key },
-    data: { ...attempts[0].payload, quantity: 99 },
+    headers: { ...authHeaders(), 'Idempotency-Key': initialAttempt.key },
+    data: { ...initialAttempt.payload, quantity: 99 },
   })
   expect(changedPayload.status()).toBe(409)
-  const keyless = await request.post(endpoint, { headers: authHeaders(), data: attempts[0].payload })
+  const keyless = await request.post(endpoint, { headers: authHeaders(), data: initialAttempt.payload })
   expect(keyless.status()).toBe(422)
   const replay = await json(await request.post(endpoint, {
-    headers: { ...authHeaders(), 'Idempotency-Key': attempts[0].key }, data: attempts[0].payload,
+    headers: { ...authHeaders(), 'Idempotency-Key': initialAttempt.key }, data: initialAttempt.payload,
   }))
   expect(replay.items[0].quantity, 'replay returns the current receipt, not the first response').toBe(5)
 })

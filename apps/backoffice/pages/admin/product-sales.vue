@@ -1,13 +1,46 @@
 <script setup lang="ts">
-import { ArrowLeftIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
 import type { PosPage, PosSaleDetail, PosSaleSummary } from '~/types/posSale'
 import { posBlockingReasons, posMoney } from '~/composables/usePosSale'
 definePageMeta({ middleware: () => { const auth = useAuthStore(); if (!auth.user?.is_active || !auth.user.is_superuser) return navigateTo('/orders/pos') } })
+withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const api = useApi(), auth = useAuthStore()
 const route = useRoute()
-const initialQuery = typeof route.query.q === 'string' ? route.query.q.trim().slice(0, 120) : ''
-const query = ref(initialQuery), status = ref(''), employee = ref(''), from = ref(''), to = ref('')
-const applied = ref<Record<string, string | number>>(initialQuery ? { q: initialQuery } : {}), page = ref(1)
+const router = useRouter()
+const textQuery = (key: string) => typeof route.query[key] === 'string' ? route.query[key] as string : ''
+const query = ref(textQuery('q').trim().slice(0, 120))
+const status = ref(['pending', 'confirmed', 'paid', 'completed', 'cancelled'].includes(textQuery('order_status')) ? textQuery('order_status') : '')
+const employee = ref(/^[1-9]\d*$/.test(textQuery('employee_user_id')) ? textQuery('employee_user_id') : '')
+const from = ref(/^\d{4}-\d{2}-\d{2}$/.test(textQuery('date_from')) ? textQuery('date_from') : '')
+const to = ref(/^\d{4}-\d{2}-\d{2}$/.test(textQuery('date_to')) ? textQuery('date_to') : '')
+const applied = ref<Record<string, string | number>>({})
+const page = ref(/^[1-9]\d*$/.test(textQuery('page')) ? Number(textQuery('page')) : 1)
+const initialSale = Number(textQuery('sale'))
+const selectedFilters = () => {
+ const next: Record<string, string | number> = {}
+ if(query.value.trim()) next.q=query.value.trim().slice(0,120)
+ if(status.value) next.order_status=status.value
+ if(employee.value) next.employee_user_id=Number(employee.value)
+ if(from.value) next.date_from=from.value
+ if(to.value) next.date_to=to.value
+ return next
+}
+applied.value = selectedFilters()
+const resetDraft = () => {
+ query.value = String(applied.value.q ?? '')
+ status.value = String(applied.value.order_status ?? '')
+ employee.value = String(applied.value.employee_user_id ?? '')
+ from.value = String(applied.value.date_from ?? '')
+ to.value = String(applied.value.date_to ?? '')
+}
+const syncUrl = (sale: number | null = null) => {
+ const next = { ...route.query }
+ for (const key of ['q', 'order_status', 'employee_user_id', 'date_from', 'date_to', 'page', 'sale']) delete next[key]
+ for (const [key, value] of Object.entries(applied.value)) next[key] = String(value)
+ if (page.value > 1) next.page = String(page.value)
+ if (sale) next.sale = String(sale)
+ return JSON.stringify(next) === JSON.stringify(route.query) ? Promise.resolve() : router.replace({ query: next })
+}
 const rows = shallowRef<PosPage<PosSaleSummary>>({items:[],total:0,page:1,page_size:20}), detail = shallowRef<PosSaleDetail | null>(null)
 const reviewReasons = computed(() => posBlockingReasons(detail.value?.blocking_reasons))
 const loading = ref(false), detailBusy = ref(false), error = ref(''), detailError = ref('')
@@ -26,16 +59,22 @@ const load = async (keepDetail = false) => {
  catch { if(v===generation){rows.value={items:[],total:0,page:1,page_size:20};error.value='Історія продажів недоступна. Перевірте доступ або повторіть запит.'} }
  finally {if(v===generation)loading.value=false}
 }
-const apply = () => {
- if ((from.value && to.value && from.value>to.value) || (employee.value && (!/^\d+$/.test(employee.value)||Number(employee.value)<1))) return
- const next:Record<string,string|number>={}
- if(query.value.trim()) next.q=query.value.trim().slice(0,120)
- if(status.value) next.order_status=status.value
- if(employee.value) next.employee_user_id=Number(employee.value)
- if(from.value) next.date_from=from.value
- if(to.value) next.date_to=to.value
- applied.value=next;page.value=1;void load()
+const updateList = async () => {
+ loading.value = true
+ try { await syncUrl(); await load() }
+ catch { error.value = 'Історія продажів недоступна. Перевірте доступ або повторіть запит.' }
+ finally { loading.value = false }
 }
+const filterError = computed(() => from.value && to.value && from.value > to.value
+ ? 'Дата початку має бути раніше або збігатися з датою завершення.'
+ : employee.value && (!/^[1-9]\d*$/.test(employee.value) || !Number.isSafeInteger(Number(employee.value)))
+ ? 'Вкажіть додатний цілий ID працівника.' : '')
+const apply = async () => {
+ if (loading.value || filterError.value) return
+ applied.value=selectedFilters();page.value=1
+ await updateList()
+}
+const changePage = async (value: number) => { if (loading.value) return; page.value = value; await updateList() }
 const open = async (id: number, reread = false) => {
  if (!auth.user?.is_active || !auth.user.is_superuser || !Number.isSafeInteger(id) || id <= 0 || detailBusy.value) return false
  const v = ++detailGeneration
@@ -43,6 +82,8 @@ const open = async (id: number, reread = false) => {
  error.value = ''; detailError.value = ''
  if (!reread) detail.value = null
  try {
+  await syncUrl(id)
+  if (v !== detailGeneration) return false
   const result = await api<PosSaleDetail>(`/backoffice/pos/sales/${id}`, { retry: 0, cache: 'no-store' })
   if (result.order_id !== id || (reread && detail.value && result.revision < detail.value.revision)) throw new Error('Invalid sale detail')
   if (v !== detailGeneration) return false
@@ -59,23 +100,42 @@ const open = async (id: number, reread = false) => {
  } finally { if (v === detailGeneration) detailBusy.value = false }
 }
 const readDetail = async (id: number) => await open(id, true) ? detail.value : null
-watch(()=>[auth.user?.id,auth.sessionRevision,auth.user?.is_active,auth.user?.is_superuser],()=>{generation++;detailGeneration++;rows.value={items:[],total:0,page:1,page_size:20};detail.value=null;detailBusy.value=false;void load()},{immediate:true,flush:'sync'})
+watch([()=>auth.user?.id,()=>auth.sessionRevision,()=>auth.user?.is_active,()=>auth.user?.is_superuser],()=>{generation++;detailGeneration++;rows.value={items:[],total:0,page:1,page_size:20};detail.value=null;detailBusy.value=false;void load();if(Number.isSafeInteger(initialSale)&&initialSale>0)void open(initialSale)},{immediate:true,flush:'sync'})
 onScopeDispose(()=>{generation++;detailGeneration++})
 </script>
 <template>
  <div class="mx-auto max-w-7xl space-y-4">
-  <header class="flex flex-wrap items-center justify-between gap-2"><h1 class="text-2xl font-semibold">Продажі товарів</h1><NuxtLink to="/orders/pos" class="inline-flex min-h-11 items-center gap-2 text-sm underline"><ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />Продати товар</NuxtLink></header>
-  <BaseCard><form class="space-y-3" @submit.prevent="apply"><div class="grid gap-3 md:grid-cols-3"><BaseInput v-model="query" type="search" label="Пошук продажу" placeholder="№, товар, SKU або працівник" maxlength="120" /><BaseSelect v-model="status" label="Статус замовлення" :options="[{value:'',label:'Усі'},...Object.entries(orderLabels).map(([value,label])=>({value,label}))]" /><BaseInput v-model="employee" label="ID працівника" inputmode="numeric" /></div><BaseDateRange v-model:date-from="from" v-model:date-to="to" from-label="Продажі з" to-label="Продажі до" /><BaseButton type="submit" variant="primary" size="lg" :loading="loading"><MagnifyingGlassIcon class="h-5 w-5" aria-hidden="true" />Застосувати фільтри</BaseButton><p class="text-xs text-ui-secondary">Дати створення продажу за Києвом. Статус замовлення відокремлено від оплати, чека й видачі.</p></form></BaseCard>
+  <header v-if="!embedded" class="flex flex-wrap items-center justify-between gap-2"><h1 class="text-2xl font-semibold">Продажі товарів</h1><NuxtLink to="/orders/pos" class="inline-flex min-h-11 items-center gap-2 text-sm underline"><ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />Продати товар</NuxtLink></header>
+  <BaseFilterPanel compact-mobile-actions clear-keeps-open :loading="loading" :apply-disabled="Boolean(filterError)" :active-count="Object.keys(applied).length" aria-label="Фільтри продажів" mobile-title="Фільтри продажів" @open="resetDraft" @apply="apply" @clear="query='';status='';employee='';from='';to=''">
+    <BaseInput v-model="query" type="search" label="Пошук продажу" placeholder="№, товар, SKU або працівник" maxlength="120" />
+    <BaseSelect v-model="status" label="Статус замовлення" :options="[{value:'',label:'Усі'},...Object.entries(orderLabels).map(([value,label])=>({value,label}))]" inline-menu />
+    <BaseInput v-model="employee" label="ID працівника" inputmode="numeric" />
+    <BaseDateRange v-model:date-from="from" v-model:date-to="to" from-label="Продажі з" to-label="Продажі до" />
+    <template #summary><p v-if="filterError" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ filterError }}</p><p class="text-xs text-ui-secondary">Дати створення продажу за Києвом. Оплата, чек і видача мають окремі статуси.</p></template>
+  </BaseFilterPanel>
   <p v-if="error" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ error }}</p>
-  <BaseTable caption="Історія реальних POS-продажів" min-width="68rem" :loading="loading" :empty="!rows.items.length" empty-title="Продажів не знайдено"><template #head><tr><th>Продаж / дата</th><th>Працівник</th><th>Товари</th><th>Сума</th><th>Замовлення</th><th>Оплата</th><th>Чек</th><th>Видача</th><th>Деталі</th></tr></template><tr v-for="sale in rows.items" :key="sale.order_id"><td>#{{ sale.order_id }}<span class="mt-1 block text-xs text-ui-secondary">{{ date(sale.created_at) }}</span></td><td>{{ sale.employee.display_name }}<span class="block text-xs text-ui-secondary">ID {{ sale.employee.user_id }}</span></td><td><p v-for="(item, index) in sale.items" :key="index" class="max-w-xs break-words text-sm">{{ item.name }} × {{ item.quantity }}</p></td><td>{{ posMoney(sale.amount_minor) }}</td><td>{{ orderLabels[sale.order_status] || sale.order_status }}</td><td>{{ paymentLabels[sale.payment_status] || sale.payment_status }}</td><td>{{ receiptLabels[sale.receipt_status] || sale.receipt_status }}</td><td>{{ handoverLabels[sale.handover_status] || sale.handover_status }}</td><td><BaseButton variant="neutral" size="lg" :disabled="detailBusy" :aria-label="`Деталі продажу #${sale.order_id}`" @click="open(sale.order_id)">Деталі</BaseButton></td></tr></BaseTable>
-  <div class="flex items-center justify-between gap-2"><BaseButton variant="neutral" size="lg" :disabled="loading||page<=1" @click="page--;load()">Назад</BaseButton><span class="text-sm text-ui-secondary">{{ page }} / {{ Math.max(1,Math.ceil(rows.total/20)) }}</span><BaseButton variant="neutral" size="lg" :disabled="loading||page*20>=rows.total" @click="page++;load()">Далі</BaseButton></div>
+  <BaseTable caption="Історія реальних POS-продажів" min-width="68rem" :loading="loading" :empty="!rows.items.length" empty-title="Продажів не знайдено">
+    <template #head><tr><th>Продаж / дата</th><th>Працівник</th><th>Товари</th><th>Сума</th><th>Замовлення</th><th>Оплата</th><th>Чек</th><th>Видача</th><th>Деталі</th></tr></template>
+    <tr v-for="sale in rows.items" :key="sale.order_id">
+      <td><span class="font-semibold">Продаж #{{ sale.order_id }}</span><span class="block text-xs text-ui-secondary">{{ date(sale.created_at) }}</span></td>
+      <td>{{ sale.employee.display_name }}</td>
+      <td><p v-for="(item,index) in sale.items" :key="index" class="max-w-xs break-words text-sm">{{ item.name }} × {{ item.quantity }}</p></td>
+      <td>{{ posMoney(sale.amount_minor) }}</td>
+      <td>{{ orderLabels[sale.order_status] || sale.order_status }}</td>
+      <td><BaseBadge :tone="sale.payment_status === 'paid' ? 'success' : 'neutral'">{{ paymentLabels[sale.payment_status] || sale.payment_status }}</BaseBadge></td>
+      <td>{{ receiptLabels[sale.receipt_status] || sale.receipt_status }}</td>
+      <td>{{ handoverLabels[sale.handover_status] || sale.handover_status }}</td>
+      <td><BaseButton variant="neutral" size="lg" :disabled="detailBusy" :aria-label="`Деталі продажу #${sale.order_id}`" @click="open(sale.order_id)">Деталі</BaseButton></td>
+    </tr>
+  </BaseTable>
+  <div class="flex items-center justify-between gap-2"><BaseButton variant="neutral" size="lg" :disabled="loading||page<=1" @click="changePage(page - 1)">Назад</BaseButton><span class="text-sm text-ui-secondary">{{ page }} / {{ Math.max(1,Math.ceil(rows.total/20)) }}</span><BaseButton variant="neutral" size="lg" :disabled="loading||page*20>=rows.total" @click="changePage(page + 1)">Далі</BaseButton></div>
   <BaseLoader v-if="detailBusy" label="Завантажуємо деталі продажу" />
-  <BaseModal :model-value="!!detail" aria-label="Деталі продажу" @close="detailGeneration++;detailBusy=false;detail=null"><template #head="{close}"><div class="flex items-center justify-between gap-3"><h2 class="text-lg font-semibold">Продаж #{{ detail?.order_id }}</h2><ModalCloseButton @click="close" /></div></template><template #body><div v-if="detail" class="space-y-4"><p class="text-sm text-ui-secondary">{{ detail.source === 'quick_pos' ? 'Швидкий POS-продаж' : 'Існуючий реальний mono-продаж' }} · {{ detail.can_check_expired_close ? 'Доступна перевірка прострочення' : detail.invoice_recovery?.can_attach ? 'Доступна звірка рахунку' : 'Лише перегляд' }}</p><p>{{ detail.employee.display_name }} · {{ date(detail.created_at) }}</p><ul class="space-y-2"><li v-for="(item, index) in detail.items" :key="index" class="flex justify-between gap-3 border-b border-ui py-2"><span class="min-w-0 break-words">{{ item.name }} · {{ item.quantity }} шт.</span><strong class="shrink-0">{{ posMoney(item.total_minor) }}</strong></li></ul><p class="text-xl font-semibold">{{ posMoney(detail.amount_minor) }}</p><dl class="grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ui-secondary">Стан продажу</dt><dd>{{ workflowLabels[detail.status] || detail.status }}</dd></div><div><dt class="text-ui-secondary">Статус замовлення</dt><dd>{{ orderLabels[detail.order_status] || detail.order_status }}</dd></div><div><dt class="text-ui-secondary">Оплата</dt><dd>{{ paymentLabels[detail.payment.status] }} · {{ date(detail.payment.confirmed_at) }}</dd></div><div><dt class="text-ui-secondary">Чек</dt><dd>{{ receiptLabels[detail.receipt.status] }} · {{ date(detail.receipt.recorded_at) }}</dd></div><div><dt class="text-ui-secondary">Видача</dt><dd>{{ handoverLabels[detail.handover.status] }} · {{ date(detail.handover.handed_over_at) }}</dd></div><div><dt class="text-ui-secondary">Хто видав</dt><dd>{{ detail.handover.actor_user_id ?? '—' }}</dd></div></dl>
+  <BaseModal :model-value="!!detail" aria-label="Деталі продажу" @close="detailGeneration++;detailBusy=false;detail=null;syncUrl()"><template #head="{close}"><div class="flex items-center justify-between gap-3"><h2 class="text-lg font-semibold">Продаж #{{ detail?.order_id }}</h2><ModalCloseButton @click="close" /></div></template><template #body><div v-if="detail" class="space-y-4"><p class="text-sm text-ui-secondary">{{ detail.source === 'quick_pos' ? 'Швидкий POS-продаж' : 'Існуючий реальний mono-продаж' }} · {{ detail.can_check_expired_close ? 'Доступна перевірка прострочення' : detail.invoice_recovery?.can_attach ? 'Доступна звірка рахунку' : 'Лише перегляд' }}</p><p>{{ detail.employee.display_name }} · {{ date(detail.created_at) }}</p><ul class="space-y-2"><li v-for="(item, index) in detail.items" :key="index" class="flex justify-between gap-3 border-b border-ui py-2"><span class="min-w-0 break-words">{{ item.name }} · {{ item.quantity }} шт.</span><strong class="shrink-0">{{ posMoney(item.total_minor) }}</strong></li></ul><p class="text-xl font-semibold">{{ posMoney(detail.amount_minor) }}</p><dl class="grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ui-secondary">Стан продажу</dt><dd>{{ workflowLabels[detail.status] || detail.status }}</dd></div><div><dt class="text-ui-secondary">Статус замовлення</dt><dd>{{ orderLabels[detail.order_status] || detail.order_status }}</dd></div><div><dt class="text-ui-secondary">Оплата</dt><dd>{{ paymentLabels[detail.payment.status] }} · {{ date(detail.payment.confirmed_at) }}</dd></div><div><dt class="text-ui-secondary">Чек</dt><dd>{{ receiptLabels[detail.receipt.status] }} · {{ date(detail.receipt.recorded_at) }}</dd></div><div><dt class="text-ui-secondary">Видача</dt><dd>{{ handoverLabels[detail.handover.status] }} · {{ date(detail.handover.handed_over_at) }}</dd></div><div><dt class="text-ui-secondary">Хто видав</dt><dd>{{ detail.handover.actor_user_id ?? '—' }}</dd></div></dl>
   <div v-if="detail.status === 'requires_review'" class="space-y-1">
     <p v-for="reason in reviewReasons" :key="reason" class="text-sm text-ui-secondary">{{ reason }}</p>
     <BaseButton variant="ghost" size="lg" :loading="detailBusy" @click="open(detail.order_id, true)">Перечитати стан</BaseButton>
   </div>
-  <p v-if="detailError" role="alert" class="text-sm text-ui-danger">{{ detailError }}</p>
+  <p v-if="detailError" role="alert" class="ui-status-danger rounded-xl p-3 text-sm">{{ detailError }}</p>
   <PosExpiredSaleClose :key="`close-${detail.order_id}`" :sale="detail" :reading="detailBusy" :read-detail="readDetail" />
   <PosInvoiceRecovery v-if="detail.invoice_recovery && !detail.payment.invoice_id" :key="detail.order_id" :order-id="detail.order_id" :revision="detail.revision" :recovery="detail.invoice_recovery" :reading="detailBusy" :read-sale="() => open(detail?.order_id ?? 0, true)" />
   </div></template></BaseModal>

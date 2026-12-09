@@ -77,7 +77,7 @@ test('exact approval, unknown result, timeout reload, explicit reconcile and del
   await expect(panel(page).getByText('Невідомий результат MOCK — потрібна звірка', { exact: true })).toBeVisible()
   const submissions = mutations.filter(item => item.path.endsWith('/fiscal-submissions'))
   expect(submissions).toHaveLength(2); expect(submissions[0]).toEqual(submissions[1])
-  expect(submissions[0].body).toEqual({ preview_id: 7, expected_revision: 2, snapshot_hash: 'a'.repeat(64), cash_register_id: 'MOCK-KASA-1', confirm: true, mock_outcome: 'timeout_after_acceptance' })
+  expect(submissions[0]?.body).toEqual({ preview_id: 7, expected_revision: 2, snapshot_hash: 'a'.repeat(64), cash_register_id: 'MOCK-KASA-1', confirm: true, mock_outcome: 'timeout_after_acceptance' })
   await expect(panel(page).getByRole('button', { name: 'Скасувати погодження до відправки MOCK', exact: true })).toHaveCount(0)
   await panel(page).getByLabel('Сценарій локального показу / друку').selectOption('failed')
   await panel(page).getByRole('button', { name: 'Звірити / обробити поточний MOCK', exact: true }).click()
@@ -136,10 +136,15 @@ test('definitive shift and stale preview rejections release command identity and
   await confirm.check()
   await panel(page).getByRole('button', { name: 'Погодити та поставити MOCK у чергу', exact: true }).click()
   await expect(panel(page).getByText('У черзі MOCK — ще не видано', { exact: true })).toBeVisible()
-  const opens = mutations.filter(item => item.path.endsWith('/open-shift'))
-  expect(opens[0].key).not.toBe(opens[1].key); expect(opens[1].body.expected_shift_revision).toBe(1)
-  const submits = mutations.filter(item => item.path.endsWith('/fiscal-submissions'))
-  expect(submits[0].key).not.toBe(submits[1].key); expect(submits[1].body.preview_id).toBe(8)
+  const [initialOpen, nextOpen] = mutations.filter(item => item.path.endsWith('/open-shift'))
+  const [initialSubmit, nextSubmit] = mutations.filter(item => item.path.endsWith('/fiscal-submissions'))
+  if (!initialOpen || !nextOpen || !initialSubmit || !nextSubmit) {
+    throw new Error('Expected two shift open requests and two fiscal submissions')
+  }
+  expect(initialOpen.key).not.toBe(nextOpen.key)
+  expect(nextOpen.body.expected_shift_revision).toBe(1)
+  expect(initialSubmit.key).not.toBe(nextSubmit.key)
+  expect(nextSubmit.body.preview_id).toBe(8)
 })
 
 test('settings-only operator can manage shifts independently of sales document access', async ({ page }) => {

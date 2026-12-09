@@ -76,7 +76,7 @@ test('POS search/cart → exact local QR recovery → paid receipt → explicit 
   await page.getByRole('button', { name: 'Відновити той самий QR-запит' }).click()
   await expect(page.getByRole('img', { name: 'QR локального симулятора' })).toBeVisible()
   await expect.poll(() => fixture.created.length).toBe(2); expect(fixture.created[1]).toEqual(fixture.created[0])
-  expect(fixture.created[0].body).toEqual({ expected_revision: 1, confirm: true, cash_register_id: 'MOCK-KASA-1' })
+  expect(fixture.created[0]?.body).toEqual({ expected_revision: 1, confirm: true, cash_register_id: 'MOCK-KASA-1' })
   await expect(page.getByText('Точна серверна сума QR: 123.45 грн · UAH')).toBeVisible()
   await expect(page.getByLabel('Підстава тестової оплати')).toHaveCount(0)
   await page.getByText('Як перевірити локальний QR', { exact: true }).click()

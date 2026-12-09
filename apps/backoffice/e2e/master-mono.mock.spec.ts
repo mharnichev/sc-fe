@@ -1,4 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import type { MasterMonoState } from '../composables/useBackofficeApi'
+
+const sessionCookie = '__Host-sc-backoffice'
+const sessionToken = 'f'.repeat(43)
 
 const pdfFixture = (() => {
   const stream = 'BT /F1 12 Tf 24 60 Td (LOCAL MOCK RECEIPT - NO PAYMENT) Tj ET\n'
@@ -24,9 +28,17 @@ const orderFixture = () => ({ id: 321, status: 'pending', channel: 'backoffice_p
 const setup = async (page: Page, master = true, options: { unknown?: boolean, unsafeUrl?: boolean, historical?: boolean, lostHandoverReply?: boolean, existingPaymentUrl?: string } = {}) => {
   const actor = actorFixture(master)
   let order = { ...orderFixture(), simulation: !master || !!options.historical }, truth = '', handovers = 0, stateReads = 0
-  let state = { order_id: 321, revision: 1, mode: 'mono_checkbox', enabled: true, paid: false, receipt_accepted: false, status: 'not_started', amount_minor: 12345, invoice_id: null as string | null, payment_url: null as string | null, receipt_pdf_path: null as string | null, can_handover: false, blocking_reasons: [] as string[] }
+  let state: MasterMonoState = { order_id: 321, revision: 1, mode: 'mono_checkbox', enabled: true, paid: false, receipt_accepted: false, status: 'not_started', amount_minor: 12345, invoice_id: null, payment_url: null, receipt_pdf_path: null, can_handover: false, blocking_reasons: [] as string[] }
   if (options.existingPaymentUrl) {
-    state = { ...state, status: 'waiting', invoice_id: 'p2_synthetic_provider', payment_url: options.existingPaymentUrl, blocking_reasons: ['waiting'] }
+    state = {
+      ...state,
+      status: 'waiting',
+      invoice_id: 'p2_synthetic_provider',
+      payment_url: options.existingPaymentUrl,
+      payment_url_source: 'mono_authenticated_create_v1',
+      payment_url_expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+      blocking_reasons: ['waiting'],
+    }
   }
   const handoverCommands: Array<{ body: unknown, key?: string }> = []
   const commands: Array<{ operation: string, body: any, key?: string }> = [], pdfHeaders: Array<Record<string, string>> = []
@@ -47,7 +59,12 @@ const setup = async (page: Page, master = true, options: { unknown?: boolean, un
       return createObjectURL(blob)
     }
   })
-  await page.addInitScript(user => localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'fixture-only', refreshToken: '', user })), actor)
+  const { baseURL } = test.info().project.use
+  if (!baseURL) throw new Error('Expected a local Backoffice base URL')
+  await page.context().addCookies([{
+    name: sessionCookie, value: sessionToken, domain: new URL(baseURL).hostname, path: '/',
+    secure: true, httpOnly: true, sameSite: 'Lax',
+  }])
   // Keep every browser request local; API calls below are fully intercepted fixtures.
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
@@ -55,9 +72,16 @@ const setup = async (page: Page, master = true, options: { unknown?: boolean, un
   })
   await page.route('**/api/v1/**', async route => {
     const request = route.request(), path = new URL(request.url()).pathname
-    if (path.endsWith('/auth/me')) return route.fulfill({ json: actor })
-    if (path === '/api/v1/backoffice/master-mono/orders/321/receipt/pdf') {
-      pdfHeaders.push(request.headers())
+    const isSessionBootstrap = path.endsWith('/auth/me')
+    if (isSessionBootstrap || path === '/api/v1/backoffice/master-mono/orders/321/receipt/pdf') {
+      const headers = await request.allHeaders()
+      if (!isSessionBootstrap) pdfHeaders.push(headers)
+      const hasSession = headers.cookie?.split(/;\s*/).includes(`${sessionCookie}=${sessionToken}`)
+      const hasExpectedPrincipal = headers['x-expected-principal'] === `admin:${actor.id}`
+      if (!hasSession || (!isSessionBootstrap && !hasExpectedPrincipal)) {
+        return route.fulfill({ status: 401, json: { detail: 'Expected the fixture browser session' } })
+      }
+      if (isSessionBootstrap) return route.fulfill({ json: actor })
       return route.fulfill({ contentType: 'application/pdf', body: pdfFixture })
     }
     if (path.endsWith('/master-mono/orders/321')) { stateReads++; project(); return route.fulfill({ json: state }) }
@@ -148,7 +172,11 @@ test('live master transport fixture: validated QR → pending receipt → authen
   await panel.getByRole('button', { name: 'Відкрити PDF-чек', exact: true }).click()
   const preview = await popup
   await expect.poll(() => fixture.pdfHeaders.length).toBe(1)
-  expect(fixture.pdfHeaders[0].authorization).toBe('Bearer fixture-only')
+  const [pdfRequest] = fixture.pdfHeaders
+  if (!pdfRequest) throw new Error('Expected one authenticated PDF request')
+  expect(pdfRequest.cookie?.split(/;\s*/)).toContain(`${sessionCookie}=${sessionToken}`)
+  expect(pdfRequest['x-expected-principal']).toBe(`admin:${actorFixture(true).id}`)
+  expect(pdfRequest.authorization).toBeUndefined()
   await expect.poll(() => page.evaluate(() => (window as any).__masterMonoPdfArtifacts)).toEqual([{ type: 'application/pdf', bytes: Array.from(new TextEncoder().encode(pdfFixture)) }])
   await preview.close()
   await page.getByLabel('Підстава видачі').fill('fixture explicit handover')
@@ -164,7 +192,11 @@ test('opening an already bound POS order shows the exact short URL without anoth
   const paymentUrl = 'https://pay.mbnk.biz/synthetic-short-token'
   const fixture = await setup(page, true, { existingPaymentUrl: paymentUrl })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/orders/321')
+  await Promise.all([
+    page.waitForResponse(response => response.ok() && response.request().method() === 'GET'
+      && new URL(response.url()).pathname === '/api/v1/backoffice/master-mono/orders/321'),
+    page.goto('/orders/321'),
+  ])
   const panel = page.getByRole('region', { name: 'mono → Checkbox', exact: true })
   const qr = panel.getByRole('img', { name: 'QR для оплати mono' })
   const link = panel.getByRole('link', { name: 'Відкрити платіжне посилання' })
@@ -242,7 +274,7 @@ test('committed handover with lost reply retries the exact saved command after G
   await expect(retry).toHaveCount(0)
   expect(fixture.handoverCommands).toHaveLength(2)
   expect(fixture.handoverCommands[1]).toEqual(fixture.handoverCommands[0])
-  expect(fixture.handoverCommands[0].key).toBeTruthy()
+  expect(fixture.handoverCommands[0]?.key).toBeTruthy()
   expect(fixture.snapshot().handovers).toBe(1)
   expect(fixture.snapshot().order.handovers).toHaveLength(1)
 })
@@ -284,7 +316,9 @@ test('admin opens a paid POS order and reconciles a refund after the response is
     return route.fulfill({ json: response() })
   })
 
-  await page.goto('/orders/321')
+  const waitForRefund = () => page.waitForResponse(response => response.ok() && response.request().method() === 'GET'
+    && new URL(response.url()).pathname === '/api/v1/backoffice/master-mono/orders/321/refund')
+  await Promise.all([waitForRefund(), page.goto('/orders/321')])
   const refund = page.getByRole('heading', { name: 'Повернення через Mono' }).locator('..')
   await expect(refund.getByText('POS shampoo × 1')).toBeVisible()
   await refund.getByLabel('Причина повернення').fill('Товар повернуто')
@@ -310,7 +344,8 @@ test('admin opens a paid POS order and reconciles a refund after the response is
   await expect(refund.getByText('Тестова відповідь ДПС', { exact: true })).toBeVisible()
   expect(dpsReads).toBe(1)
   await refund.getByRole('button', { name: 'Підтвердити приймання товару на склад' }).click()
-  await page.reload()
+  await expect(refund.getByText('Товар прийнято')).toBeVisible()
+  await Promise.all([waitForRefund(), page.reload()])
   await expect(refund.getByText('Товар прийнято')).toBeVisible()
   expect(writes).toBe(1)
 })

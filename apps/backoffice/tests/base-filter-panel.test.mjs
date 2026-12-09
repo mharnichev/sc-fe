@@ -76,7 +76,7 @@ test('BaseFilterPanel guards actions while unavailable', () => {
   assert.match(source, /loading\?: boolean/)
   assert.match(source, /disabled\?: boolean/)
   assert.match(source, /const unavailable = computed\(\(\) => props\.loading \|\| props\.disabled\)/)
-  assert.match(source, /const handleSubmit = \(\) => \{\s*if \(unavailable\.value\) return\s*emit\('apply'\)/)
+  assert.match(source, /const handleSubmit = \(\) => \{\s*if \(unavailable\.value\) return\s*if \(props\.applyDisabled\) return\s*emit\('apply'\)/)
   assert.match(source, /const handleClear = \(\) => \{\s*if \(unavailable\.value\) return\s*emit\('clear'\)/)
   assert.match(source, /:aria-busy="!loadingOverlayLabel && loading \? true : undefined"/)
   assert.match(source, /:aria-disabled="disabled \|\| undefined"/)

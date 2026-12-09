@@ -70,7 +70,7 @@ const selectedServicesDuration = computed(() =>
 )
 
 const timeToMinutes = (time: string) => {
-  const [hours, minutes] = time.split(':').map(Number)
+  const [hours = NaN, minutes = NaN] = time.split(':').map(Number)
   if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null
   return hours * 60 + minutes
 }

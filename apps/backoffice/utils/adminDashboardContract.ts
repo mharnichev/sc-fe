@@ -704,7 +704,7 @@ const funnelAt = (value: unknown, path: string) => {
       fail(dropOffPath)
     }
     const transition = transitionMetrics[index]
-    if (!transition || transition.status !== metricStatus) fail(dropOffPath)
+    if (!transition || transition.status !== metricStatus) return fail(dropOffPath)
     if (
       metricStatus === 'available'
       && (
@@ -757,10 +757,11 @@ const funnelAt = (value: unknown, path: string) => {
   }
 
   const derivedTrackingGapCount = transitionMetrics.reduce(
-    (total, transition, index) =>
-      total
-      + Number(stepCounts.get(dashboardBookingFunnelSteps[index + 1]) || 0)
-      - transition.toCount,
+    (total, transition, index) => {
+      const nextStep = dashboardBookingFunnelSteps[index + 1]
+      if (!nextStep) return fail(`${path}.tracking_gap_count`)
+      return total + (stepCounts.get(nextStep) ?? 0) - transition.toCount
+    },
     0,
   )
   if (trackingGapCount !== derivedTrackingGapCount) {

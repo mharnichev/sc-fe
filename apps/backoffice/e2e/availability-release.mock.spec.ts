@@ -36,7 +36,7 @@ test('bookings header opens a draft, preserves selected day and saves independen
   await dialog.getByRole('button', { name: /Відкрити 2/ }).click()
   await expect(dialog).toHaveCount(0)
   expect(writes).toHaveLength(2)
-  expect(writes[1].start_at).toBe('2026-10-27T09:00:00.000Z')
+  expect(writes[1]?.start_at).toBe('2026-10-27T09:00:00.000Z')
   expect(writes.every(body => body.master_id === undefined)).toBe(true)
 })
 
@@ -53,7 +53,7 @@ test('admin availability requires explicit master selection and uses admin endpo
   await dialog.getByRole('button', { name: /Відкрити 1/ }).click()
   await expect(dialog).toHaveCount(0)
   expect(writes).toHaveLength(1)
-  expect(writes[0].master_id).toBe(13)
+  expect(writes[0]?.master_id).toBe(13)
 })
 
 test('closed slot opens the multi-day picker with its exact time and no mutation', async ({ page }) => {
@@ -64,7 +64,8 @@ test('closed slot opens the multi-day picker with its exact time and no mutation
   await slot.click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
-  const [start, end] = interval!.split('-')
+  const [start, end] = (interval ?? '').split('-')
+  if (!start || !end) throw new Error('Expected an availability slot with a start and end time')
   await expect(dialog.getByLabel('Початок для всіх', { exact: true })).toHaveValue(start)
   await expect(dialog.getByLabel('Завершення для всіх', { exact: true })).toHaveValue(end)
   await expect(dialog.locator('[data-selected-date]')).toHaveCount(1)

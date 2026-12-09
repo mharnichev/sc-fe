@@ -66,8 +66,6 @@ const initialRange = resolveDashboardRange({
 const selectedPreset = ref<AdminDashboardPreset>(initialRange.preset)
 const customDateFrom = ref(initialRange.dateFrom)
 const customDateTo = ref(initialRange.dateTo)
-const appliedDateFrom = ref(initialRange.dateFrom)
-const appliedDateTo = ref(initialRange.dateTo)
 const compareToPrevious = ref(route.query.compare_to_previous !== 'false')
 const queryMasterId = Number(route.query.master_id)
 const selectedMasterId = ref<number | null>(
@@ -79,16 +77,53 @@ const activeFilterCount = computed(() => [
 ].filter(Boolean).length)
 const rangeError = ref('')
 
-const persistRange = () => router.replace({
-  query: {
-    ...route.query,
-    preset: selectedPreset.value,
-    date_from: appliedDateFrom.value,
-    date_to: appliedDateTo.value,
-    compare_to_previous: String(compareToPrevious.value),
-    master_id: selectedMasterId.value || undefined,
-  },
+const appliedFilters = ref({
+  dateFrom: initialRange.dateFrom,
+  dateTo: initialRange.dateTo,
+  compareToPrevious: compareToPrevious.value,
+  masterId: selectedMasterId.value,
 })
+const appliedDateFrom = computed(() => appliedFilters.value.dateFrom)
+const appliedDateTo = computed(() => appliedFilters.value.dateTo)
+const filtersNavigating = ref(false)
+let requestVersion = 0
+let requestedDates = { dateFrom: initialRange.dateFrom, dateTo: initialRange.dateTo }
+onScopeDispose(() => { requestVersion++ })
+
+const persistRange = async () => {
+  const principal = auth.user?.id
+  if (principal === undefined || auth.pendingPrincipalChange) return
+  const sessionRevision = auth.sessionRevision
+  const version = ++requestVersion
+  const nextFilters = {
+    ...requestedDates,
+    compareToPrevious: compareToPrevious.value,
+    masterId: selectedMasterId.value,
+  }
+  const target = router.resolve({
+    query: {
+      ...route.query,
+      preset: selectedPreset.value,
+      date_from: nextFilters.dateFrom,
+      date_to: nextFilters.dateTo,
+      compare_to_previous: String(nextFilters.compareToPrevious),
+      master_id: nextFilters.masterId || undefined,
+    },
+  })
+
+  filtersNavigating.value = true
+  try {
+    await router.replace(target.fullPath)
+    // Updating the query runs the route's session check before the new data keys can fetch.
+    if (version === requestVersion && router.currentRoute.value.fullPath === target.fullPath
+      && auth.user?.id === principal && auth.sessionRevision === sessionRevision
+      && !auth.pendingPrincipalChange && !auth.principalCheckInProgress) {
+      appliedFilters.value = nextFilters
+    }
+  } finally {
+    if (version === requestVersion) filtersNavigating.value = false
+  }
+}
 
 const applyRange = async () => {
   const validationError = dashboardDateRangeError(customDateFrom.value, customDateTo.value)
@@ -98,8 +133,7 @@ const applyRange = async () => {
   }
 
   rangeError.value = ''
-  appliedDateFrom.value = customDateFrom.value
-  appliedDateTo.value = customDateTo.value
+  requestedDates = { dateFrom: customDateFrom.value, dateTo: customDateTo.value }
   await persistRange()
 }
 
@@ -130,14 +164,14 @@ const dashboardAsyncDataKey = computed(() => [
   'admin-decision-dashboard',
   appliedDateFrom.value,
   appliedDateTo.value,
-  compareToPrevious.value,
-  selectedMasterId.value || 'all',
+  appliedFilters.value.compareToPrevious,
+  appliedFilters.value.masterId || 'all',
 ].join(':'))
 const reviewMetricsAsyncDataKey = computed(() => [
   'admin-barbershop-review-metrics',
   appliedDateFrom.value,
   appliedDateTo.value,
-  selectedMasterId.value || 'all',
+  appliedFilters.value.masterId || 'all',
 ].join(':'))
 const bookingRecoveryAsyncDataKey = computed(() => [
   'admin-booking-recovery-summary',
@@ -155,8 +189,8 @@ const {
   () => api.adminGetDashboard({
     date_from: appliedDateFrom.value,
     date_to: appliedDateTo.value,
-    compare_to_previous: compareToPrevious.value,
-    master_id: selectedMasterId.value,
+    compare_to_previous: appliedFilters.value.compareToPrevious,
+    master_id: appliedFilters.value.masterId,
   }),
   { lazy: true },
 )
@@ -171,7 +205,7 @@ const {
   () => api.adminGetReviewMetrics({
     date_from: appliedDateFrom.value,
     date_to: appliedDateTo.value,
-    master_id: selectedMasterId.value,
+    master_id: appliedFilters.value.masterId,
   }),
   { lazy: true },
 )
@@ -190,8 +224,11 @@ const {
   { lazy: true },
 )
 
-const dashboardBusy = computed(() => pending.value || reviewMetricsPending.value || bookingRecoveryPending.value)
-const refreshAll = () => Promise.all([refresh(), refreshReviewMetrics(), refreshBookingRecovery(), discountsSection.value?.refresh()])
+const dashboardBusy = computed(() => filtersNavigating.value || pending.value || reviewMetricsPending.value || bookingRecoveryPending.value)
+const refreshAll = () => {
+  if (filtersNavigating.value) return
+  return Promise.all([refresh(), refreshReviewMetrics(), refreshBookingRecovery(), discountsSection.value?.refresh()])
+}
 const applyDashboardFilters = () => selectedPreset.value === 'custom' ? applyRange() : refreshAll()
 const errorStatus = computed(() => {
   if (typeof error.value !== 'object' || !error.value) return undefined
@@ -209,6 +246,7 @@ const periodFormatter = new Intl.DateTimeFormat('uk-UA', {
 })
 const formatInputDate = (value: string) => {
   const [year, month, day] = value.split('-').map(Number)
+  if (year === undefined || month === undefined || day === undefined) return value
   return periodFormatter.format(new Date(Date.UTC(year, month - 1, day, 12)))
 }
 const periodLabel = computed(() =>
@@ -489,7 +527,7 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
             :help="{
               summary: 'Кількість унікальних номерів телефону, для яких запис клієнта вперше створено в базі у вибраному періоді.',
               formula: 'COUNT DISTINCT Customer.phone, де Customer.created_at входить у вибраний період Europe/Kyiv.',
-              note: selectedMasterId
+              note: appliedFilters.masterId
                 ? 'За фільтра майстра враховуються нові клієнти, для яких у тому самому періоді створено запис до цього майстра.'
                 : 'Імпортовані записи також входять у показник у дату їх створення в цій базі.',
             }"
@@ -629,7 +667,7 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
                 />
               </h2>
               <p class="mt-1 text-sm text-slate-500">
-                {{ selectedMasterId ? 'Перший завершений візит і повторні візити відносно обраного майстра.' : 'Перший завершений візит проти клієнтів, які вже відвідували Soul Cuts.' }}
+                {{ appliedFilters.masterId ? 'Перший завершений візит і повторні візити відносно обраного майстра.' : 'Перший завершений візит проти клієнтів, які вже відвідували Soul Cuts.' }}
               </p>
             </div>
           </div>
@@ -643,7 +681,7 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
                     title="Клієнти з першим візитом"
                     summary="Унікальні клієнти із завершеним візитом у періоді, для яких це перший завершений візит у поточній області."
                     formula="Дата першого завершеного візиту ≥ початку вибраного періоду."
-                    :note="selectedMasterId ? 'За фільтра майстра «новий» означає новий для цього майстра.' : 'Без фільтра «новий» означає перший завершений візит у Soul Cuts.'"
+                    :note="appliedFilters.masterId ? 'За фільтра майстра «новий» означає новий для цього майстра.' : 'Без фільтра «новий» означає перший завершений візит у Soul Cuts.'"
                   />
                 </dt>
                 <dd class="dashboard-accent-card__value mt-2 text-2xl font-semibold">{{ formatNumberMetric(dashboard?.retention.new_clients) }}</dd>
@@ -655,7 +693,7 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
                     title="Повторні клієнти"
                     summary="Унікальні клієнти із завершеним візитом у періоді, які вже мали завершений візит у поточній області."
                     formula="Дата першого завершеного візиту < початку вибраного періоду."
-                    :note="selectedMasterId ? 'За фільтра майстра історія оцінюється для цього майстра.' : 'Без фільтра враховується історія завершених візитів у Soul Cuts.'"
+                    :note="appliedFilters.masterId ? 'За фільтра майстра історія оцінюється для цього майстра.' : 'Без фільтра враховується історія завершених візитів у Soul Cuts.'"
                   />
                 </dt>
                 <dd class="dashboard-accent-card__value mt-2 text-2xl font-semibold">{{ formatNumberMetric(dashboard?.retention.returning_clients) }}</dd>

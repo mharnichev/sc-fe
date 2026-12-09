@@ -4,6 +4,10 @@ const actor = { id: 11, email: 'fixture@example.test', is_active: true, is_super
 const orderId = 321
 const orderPath = `/backoffice/orders/${orderId}`
 const cancellationPath = `${orderPath}/cancellation`
+const authMePath = '/backoffice/auth/me'
+const renewalPath = '/backoffice/auth/session/renew'
+const sessionCookie = '__Host-sc-backoffice'
+const sessionToken = 'c'.repeat(43)
 const order = {
   id: orderId, status: 'pending', archived: false, channel: 'shop', simulation: false, fulfillment_method: 'nova_poshta',
   customer_name: 'Тестовий клієнт', payment_method: 'onlineCard', total_amount: '1049.00', subtotal_amount: '1049.00',
@@ -36,12 +40,53 @@ async function fixture(page: Page, scenario: Scenario) {
   const reads: number[] = []
   const listReads: Array<{ archive: string | null, search: string | null }> = []
   const unexpectedWrites: string[] = []
-  await page.addInitScript(user => localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'fixture-only', user })), actor)
+  const { baseURL } = test.info().project.use
+  if (!baseURL) throw new Error('Expected a local Backoffice base URL')
+  const origin = new URL(baseURL)
+  await page.context().addCookies([{
+    name: sessionCookie, value: sessionToken, domain: origin.hostname, path: '/',
+    secure: true, httpOnly: true, sameSite: 'Lax',
+  }])
+  const hour = 60 * 60_000
+  const now = Date.now()
+  const lease = {
+    session_generation: 'a'.repeat(32),
+    server_time: new Date(now).toISOString(),
+    access_expires_at: new Date(now + 4 * 60_000).toISOString(),
+    idle_expires_at: new Date(now + 24 * hour).toISOString(),
+    absolute_expires_at: new Date(now + 7 * 24 * hour).toISOString(),
+  }
+
   await page.route('**/api/v1/**', async route => {
     const request = route.request()
     const url = new URL(request.url())
     const path = url.pathname.replace(/^\/api\/v1/, '')
-    if (path === cancellationPath && request.method() === 'GET') {
+    const method = request.method()
+    const isBootstrap = method === 'GET' && path === authMePath
+    const isRenewal = method === 'POST' && path === renewalPath
+    const isCancellation = path === cancellationPath && (method === 'GET' || method === 'POST')
+    if (isBootstrap || isRenewal || isCancellation) {
+      const headers = await request.allHeaders()
+      if (method === 'POST' && headers.origin !== origin.origin) {
+        return route.fulfill({ status: 403, json: { detail: 'Invalid request origin' } })
+      }
+      if (!headers.cookie?.split(/;\s*/).includes(`${sessionCookie}=${sessionToken}`)) {
+        return route.fulfill({ status: 401, json: { detail: 'Could not validate credentials' } })
+      }
+      const principal = headers['x-expected-principal']
+      if ((!isBootstrap || principal !== undefined) && principal !== `admin:${actor.id}`) {
+        return route.fulfill({ status: 409, json: { detail: 'principal_context_changed' } })
+      }
+      if (isBootstrap) return route.fulfill({ json: actor })
+      if (isRenewal) {
+        const payload = request.postDataJSON()
+        if (typeof payload?.recent_user_activity !== 'boolean') {
+          return route.fulfill({ status: 422, json: { detail: 'Expected recent_user_activity to be a boolean' } })
+        }
+        return route.fulfill({ headers: { 'cache-control': 'no-store, private' }, json: lease })
+      }
+    }
+    if (path === cancellationPath && method === 'GET') {
       if (scenario === 'late-payment' && cancellation.archived && !cancellation.late_payment_verified) {
         cancellation = { ...cancellation, revision: cancellation.revision + 1, payment_status: 'paid', late_payment_verified: true }
       }
@@ -51,8 +96,9 @@ async function fixture(page: Page, scenario: Scenario) {
       }
       return route.fulfill({ json: cancellation })
     }
-    if (path === cancellationPath && request.method() === 'POST') {
-      commands.push({ key: request.headers()['idempotency-key'], body: request.postDataJSON() })
+    if (path === cancellationPath && method === 'POST') {
+      const body = request.postDataJSON()
+      commands.push({ key: request.headers()['idempotency-key'], body })
       const first = commands.length === 1
       if (first && scenario === 'server-error') return route.fulfill({ status: 503, json: { detail: 'Fixture unavailable' } })
       if (first && (scenario === 'revision' || scenario === 'idempotency')) {
@@ -67,17 +113,16 @@ async function fixture(page: Page, scenario: Scenario) {
         cancellation = { ...cancellation, revision: cancellation.revision + 1, order_status: 'cancelled',
           archived: true, can_cancel: false, released_reservation_quantity: cancellation.active_reservation_quantity,
           active_reservation_quantity: 0, cancelled_at: '2026-11-10T12:05:00Z', cancelled_by_user_id: actor.id,
-          comment: commands[commands.length - 1].body.comment ?? null }
+          comment: body.comment ?? null }
         current = { ...current, status: 'cancelled', archived: true, revision: cancellation.revision }
       }
       if (first && scenario === 'lost-response') return route.abort('failed')
       return route.fulfill({ json: cancellation })
     }
-    if (request.method() !== 'GET') {
-      unexpectedWrites.push(`${request.method()} ${path}`)
+    if (method !== 'GET') {
+      unexpectedWrites.push(`${method} ${path}`)
       return route.fulfill({ status: 405, json: { detail: 'Unexpected write' } })
     }
-    if (path.endsWith('/auth/me')) return route.fulfill({ json: actor })
     if (path === orderPath) return route.fulfill({ json: current })
     if (path === `${orderPath}/fulfillment`) return route.fulfill({ json: { items: [] } })
     if (path === '/backoffice/orders') {
@@ -89,11 +134,14 @@ async function fixture(page: Page, scenario: Scenario) {
     if (path.endsWith(`/orders/${orderId}/profile`)) return route.fulfill({ json: { order_id: orderId, fiscal_profile: 'unavailable' } })
     return route.fulfill({ json: { items: [], total: 0 } })
   })
-  const [response] = await Promise.all([
+  const [response, renewal] = await Promise.all([
     page.waitForResponse(response => response.url().endsWith(cancellationPath) && response.request().method() === 'GET'),
+    page.waitForResponse(response => response.url().endsWith(renewalPath) && response.request().method() === 'POST'),
     page.goto(`/orders/${orderId}`),
   ])
   expect(response.status()).toBe(scenario === 'old-backend' ? 404 : scenario === 'forbidden' ? 403 : 200)
+  expect(renewal.status()).toBe(200)
+  expect(renewal.request().postDataJSON()).toEqual({ recent_user_activity: false })
   return { commands, reads, listReads, unexpectedWrites }
 }
 
@@ -209,7 +257,9 @@ for (const scenario of ['revision', 'idempotency'] as const) {
     await confirm(page).click()
     await expect(headerStatus(page)).toBeVisible()
     expect(commands.map(command => command.body)).toEqual([{ expected_revision: 7 }, { expected_revision: 8 }])
-    expect(commands[1].key).not.toBe(commands[0].key)
+    const [initial, retry] = commands
+    if (!initial || !retry) throw new Error('Expected the initial cancellation and its retry')
+    expect(retry.key).not.toBe(initial.key)
     expect(unexpectedWrites).toEqual([])
   })
 }

@@ -21,10 +21,11 @@ export const mergeRanges = (ranges: TimeRange[]): TimeRange[] => {
   const sorted = ranges
     .filter(range => range.end > range.start)
     .sort((first, second) => first.start - second.start || first.end - second.end)
-  if (!sorted.length) return []
+  const first = sorted[0]
+  if (!first) return []
 
   const merged: TimeRange[] = []
-  let current = { ...sorted[0] }
+  let current = { ...first }
   for (const range of sorted.slice(1)) {
     if (range.start <= current.end) {
       current.end = Math.max(current.end, range.end)
@@ -44,13 +45,20 @@ export const intersectRanges = (firstRanges: TimeRange[], secondRanges: TimeRang
   let firstIndex = 0
   let secondIndex = 0
 
-  while (firstIndex < first.length && secondIndex < second.length) {
-    const start = Math.max(first[firstIndex].start, second[secondIndex].start)
-    const end = Math.min(first[firstIndex].end, second[secondIndex].end)
+  let firstRange = first[firstIndex]
+  let secondRange = second[secondIndex]
+  while (firstRange && secondRange) {
+    const start = Math.max(firstRange.start, secondRange.start)
+    const end = Math.min(firstRange.end, secondRange.end)
     if (end > start) intersections.push({ start, end })
 
-    if (first[firstIndex].end <= second[secondIndex].end) firstIndex += 1
-    else secondIndex += 1
+    if (firstRange.end <= secondRange.end) {
+      firstIndex += 1
+      firstRange = first[firstIndex]
+    } else {
+      secondIndex += 1
+      secondRange = second[secondIndex]
+    }
   }
   return intersections
 }
@@ -63,17 +71,19 @@ export const subtractRanges = (sourceRanges: TimeRange[], excludedRanges: TimeRa
 
   for (const range of source) {
     let cursor = range.start
-    while (excludedIndex < excluded.length && excluded[excludedIndex].end <= cursor) excludedIndex += 1
+    let excludedRange = excluded[excludedIndex]
+    while (excludedRange && excludedRange.end <= cursor) {
+      excludedIndex += 1
+      excludedRange = excluded[excludedIndex]
+    }
 
-    let currentExcludedIndex = excludedIndex
-    while (currentExcludedIndex < excluded.length && excluded[currentExcludedIndex].start < range.end) {
-      const excludedRange = excluded[currentExcludedIndex]
+    while (excludedRange && excludedRange.start < range.end) {
       if (excludedRange.start > cursor) result.push({ start: cursor, end: Math.min(excludedRange.start, range.end) })
       cursor = Math.max(cursor, excludedRange.end)
       if (cursor >= range.end) break
-      currentExcludedIndex += 1
+      excludedIndex += 1
+      excludedRange = excluded[excludedIndex]
     }
-    excludedIndex = currentExcludedIndex
     if (cursor < range.end) result.push({ start: cursor, end: range.end })
   }
   return result

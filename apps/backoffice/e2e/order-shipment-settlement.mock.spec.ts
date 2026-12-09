@@ -40,8 +40,8 @@ test('MOCK COD requires evidence and confirmation; an uncertain result retries t
   await expect(section.getByRole('button', { name: 'Повторити те саме підтвердження післяплати MOCK' })).toHaveCount(0)
   expect(posts).toHaveLength(2)
   expect(posts[0]).toEqual(posts[1])
-  expect(posts[0].key).toBeTruthy()
-  expect(posts[0].body).toEqual({ expected_revision: 4, provider_event_id: 'MOCK-COD-reference-1', evidence: 'Local fixture evidence', confirm: true })
+  expect(posts[0]?.key).toBeTruthy()
+  expect(posts[0]?.body).toEqual({ expected_revision: 4, provider_event_id: 'MOCK-COD-reference-1', evidence: 'Local fixture evidence', confirm: true })
 })
 
 test('MOCK return shipment and full-parcel warehouse acceptance are separate explicit commands', async ({ page }) => {
@@ -86,9 +86,9 @@ test('MOCK return shipment and full-parcel warehouse acceptance are separate exp
   await section.getByRole('button', { name: 'Повторити те саме приймання посилки MOCK' }).click()
   await expect(section.getByRole('button', { name: 'Повторити те саме приймання посилки MOCK' })).toHaveCount(0)
   expect(actions).toHaveLength(3)
-  expect(actions[0].body.items).toEqual([{ order_item_id: 11, quantity: 1 }, { order_item_id: 12, quantity: 1 }])
+  expect(actions[0]?.body.items).toEqual([{ order_item_id: 11, quantity: 1 }, { order_item_id: 12, quantity: 1 }])
   expect(actions[1]).toEqual(actions[2])
-  expect(actions[1].body).toEqual({ expected_revision: 5, evidence: 'Inspected both items', confirm: true, items: [{ order_item_id: 11, quantity: 1, disposition: 'restock' }, { order_item_id: 12, quantity: 1, disposition: 'not_restock' }] })
+  expect(actions[1]?.body).toEqual({ expected_revision: 5, evidence: 'Inspected both items', confirm: true, items: [{ order_item_id: 11, quantity: 1, disposition: 'restock' }, { order_item_id: 12, quantity: 1, disposition: 'not_restock' }] })
   await expect(page.getByText('Не оплачено', { exact: true })).toBeVisible()
 })
 

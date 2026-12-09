@@ -351,7 +351,7 @@ const allowedStatusActions = (booking: Booking | null) =>
     : statuses.filter(status => status !== booking.status)
 
 const addCalendarMonthsInput = (dateInput: string, months: number) => {
-  const [year, month, day] = dateInput.split('-').map(Number)
+  const [year = NaN, month = NaN, day = NaN] = dateInput.split('-').map(Number)
   const monthIndex = month - 1 + months
   const nextYear = year + Math.floor(monthIndex / 12)
   const nextMonthIndex = ((monthIndex % 12) + 12) % 12

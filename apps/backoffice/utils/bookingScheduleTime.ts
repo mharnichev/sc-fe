@@ -1,7 +1,8 @@
 /** Same-day, 24-hour appointment times. */
 export const parseBookingTime = (value: string): number | null => {
   if (!/^\d{2}:\d{2}$/.test(value)) return null
-  const [hours, minutes] = value.split(':').map(Number)
+  const hours = Number(value.slice(0, 2))
+  const minutes = Number(value.slice(3))
   return hours < 24 && minutes < 60 ? hours * 60 + minutes : null
 }
 
