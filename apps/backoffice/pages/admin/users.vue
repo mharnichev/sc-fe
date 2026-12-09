@@ -69,7 +69,7 @@ const actionMessage = computed(() => {
   const email = actionTarget.value?.email ?? ''
   if (actionType.value === 'lock') return `Обліковий запис ${email} буде заблоковано, а його активні сеанси завершаться.`
   if (actionType.value === 'unlock') return `Обліковий запис ${email} знову зможе входити.`
-  return `Ключ 2FA для ${email} буде видалено, а активні сеанси завершаться. Якщо для нього обов’язкова 2FA, під час наступного входу її доведеться налаштувати знову.`
+  return `Ключ 2FA для ${email} буде видалено, а активні сеанси завершаться. Під час наступного входу Google Authenticator потрібно буде налаштувати знову.`
 })
 
 const submitCreate = async () => {
@@ -124,7 +124,7 @@ const confirmAction = async () => {
     else await api.resetAdminTotp(user.id)
     confirmOpen.value = false
     await refresh()
-    toast.success(action === 'lock' ? 'Обліковий запис заблоковано.' : action === 'unlock' ? 'Обліковий запис розблоковано.' : 'Google Authenticator скинуто.')
+    toast.success(action === 'lock' ? 'Обліковий запис заблоковано.' : action === 'unlock' ? 'Обліковий запис розблоковано.' : 'Google Authenticator скинуто. Під час наступного входу його потрібно налаштувати знову.')
   } catch (cause) {
     toast.error(apiErrorMessage(cause, 'Не вдалося змінити налаштування адміністратора.'))
   } finally {
