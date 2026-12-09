@@ -1231,6 +1231,7 @@ export interface CalendarBookingFilters extends CalendarRangeFilters {
 export const useBackofficeApi = () => {
   const api = useApi()
   const sessionApi = useApi({ logoutOnUnauthorized: false })
+  const securityApi = useApi({ logoutOnUnauthorized: false, sessionTransitionHeld: true })
   const config = useRuntimeConfig()
   const apiBase = typeof config.public.apiBase === 'string' ? config.public.apiBase : ''
   const normalizePageSize = (pageSize: number) => Math.min(Math.max(pageSize, 1), 100)
@@ -1529,19 +1530,19 @@ export const useBackofficeApi = () => {
     sessionApi<AdminTotpSetupResponse>('/backoffice/auth/totp/setup', { method: 'POST', cache: 'no-store' })
 
   const confirmOwnTotpSetup = (code: string) =>
-    sessionApi<AdminSessionLoginResponse>('/backoffice/auth/totp/setup/confirm', { method: 'POST', body: { code }, cache: 'no-store' })
+    securityApi<AdminSessionLoginResponse>('/backoffice/auth/totp/setup/confirm', { method: 'POST', body: { code }, cache: 'no-store' })
 
   const disableOwnTotp = (code: string) =>
-    sessionApi<AdminSessionLoginResponse>('/backoffice/auth/totp/disable', { method: 'POST', body: { code }, cache: 'no-store' })
+    securityApi<AdminSessionLoginResponse>('/backoffice/auth/totp/disable', { method: 'POST', body: { code }, cache: 'no-store' })
 
   const regenerateOwnRecoveryCodes = (code: string) =>
-    sessionApi<AdminSessionLoginResponse>('/backoffice/auth/totp/recovery-codes', { method: 'POST', body: { code }, cache: 'no-store' })
+    securityApi<AdminSessionLoginResponse>('/backoffice/auth/totp/recovery-codes', { method: 'POST', body: { code }, cache: 'no-store' })
 
   const requestOwnTotpResetEmail = () =>
     sessionApi<{ message: string }>('/backoffice/auth/totp/reset-email', { method: 'POST', cache: 'no-store' })
 
   const confirmOwnTotpResetEmail = (code: string) =>
-    sessionApi<AdminTotpResetResponse>('/backoffice/auth/totp/reset-email/confirm', { method: 'POST', body: { code }, cache: 'no-store' })
+    securityApi<AdminTotpResetResponse>('/backoffice/auth/totp/reset-email/confirm', { method: 'POST', body: { code }, cache: 'no-store' })
 
   const listAdminUsers = () => sessionApi<AdminUser[]>('/backoffice/admin-users', { cache: 'no-store' })
 

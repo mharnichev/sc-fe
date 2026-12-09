@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { AdminAuthenticatedSessionResponse } from '~/types/sessionRenewal'
-
 const api = useBackofficeApi()
 const auth = useAuthStore()
 const toast = useBaseToastNotification()
@@ -14,8 +12,9 @@ const resetEmailSent = ref(false)
 const recoveryCodes = ref<string[]>([])
 const busyAction = ref<'setup' | 'enable' | 'disable' | 'recovery' | 'email' | null>(null)
 
-const isMaster = computed(() => auth.user?.role === 'barber')
-const mustUseTotp = computed(() => Boolean(auth.user?.totp_required || auth.user?.totp_reenrollment_required))
+const isMaster = computed(() => Boolean(auth.user && !auth.user.is_superuser
+  && (auth.user.role === 'barber' || auth.user.role === 'master' || auth.user.master_id != null)))
+const mustUseTotp = computed(() => !isMaster.value && Boolean(auth.user?.totp_required || auth.user?.totp_reenrollment_required))
 const canManageRecoveryCodes = computed(() => Boolean(auth.user?.totp_enabled && !isMaster.value))
 
 const beginSetup = async () => {
@@ -31,18 +30,12 @@ const beginSetup = async () => {
   }
 }
 
-const acceptSession = async (result: AdminAuthenticatedSessionResponse) => {
-  const updated = await auth.applySecuritySession(result)
-  if (updated.recoveryCodes?.length) recoveryCodes.value = updated.recoveryCodes
-}
-
 const confirmSetup = async () => {
   if (!setupCode.value || busyAction.value) return
   busyAction.value = 'enable'
   try {
-    const result = await api.confirmOwnTotpSetup(setupCode.value)
-    if (result.next_step !== 'authenticated') throw new Error('Unexpected two-factor response')
-    await acceptSession(result)
+    const result = await auth.confirmOwnTotpSetup(setupCode.value)
+    if (result.recoveryCodes?.length) recoveryCodes.value = result.recoveryCodes
     setupSecret.value = ''
     setupCode.value = ''
     toast.success('Google Authenticator підключено.')
@@ -57,9 +50,7 @@ const disableTotp = async () => {
   if (!disableCode.value || busyAction.value) return
   busyAction.value = 'disable'
   try {
-    const result = await api.disableOwnTotp(disableCode.value)
-    if (result.next_step !== 'authenticated') throw new Error('Unexpected two-factor response')
-    await acceptSession(result)
+    await auth.disableOwnTotp(disableCode.value)
     disableCode.value = ''
     toast.success('Google Authenticator вимкнено.')
   } catch (cause) {
@@ -73,9 +64,8 @@ const regenerateRecoveryCodes = async () => {
   if (!recoveryCode.value || busyAction.value) return
   busyAction.value = 'recovery'
   try {
-    const result = await api.regenerateOwnRecoveryCodes(recoveryCode.value)
-    if (result.next_step !== 'authenticated') throw new Error('Unexpected two-factor response')
-    await acceptSession(result)
+    const result = await auth.regenerateOwnRecoveryCodes(recoveryCode.value)
+    if (result.recoveryCodes?.length) recoveryCodes.value = result.recoveryCodes
     recoveryCode.value = ''
     toast.success('Резервні коди оновлено. Старі коди більше не працюють.')
   } catch (cause) {
@@ -104,15 +94,14 @@ const confirmTotpResetEmail = async () => {
   if (!resetEmailCode.value || busyAction.value) return
   busyAction.value = 'email'
   try {
-    const result = await api.confirmOwnTotpResetEmail(resetEmailCode.value)
+    const result = await auth.confirmOwnTotpResetEmail(resetEmailCode.value)
     resetEmailCode.value = ''
     resetEmailSent.value = false
-    if (result.next_step === 'totp_setup') {
-      await auth.clearSessionForMfaSetup()
+    if (result.nextStep === 'totp_setup') {
       await navigateTo({ path: '/login', query: { mfa_setup: 'required' } })
       return
     }
-    await auth.applySecuritySession(result)
+    if (result.recoveryCodes?.length) recoveryCodes.value = result.recoveryCodes
     toast.success('Google Authenticator скинуто.')
   } catch (cause) {
     toast.error(apiErrorMessage(cause, 'Код неправильний або сплив.'))
