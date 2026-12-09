@@ -1,7 +1,65 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 const user = { id: 1, email: 'fixture@example.test', is_active: true, is_superuser: true, role: 'admin' }
 const product = { id: 8, name: 'Fixture shampoo', sku: 'SKU-8', barcode: '12345678', on_hand: 2, reserved: 0, available: 2, allow_backorder: false }
 const order = (simulation = false) => ({ id: 321, status: 'pending', channel: 'backoffice_pos', fulfillment_method: 'pickup', customer_name: '', customer_phone: null, total_amount: '123.45', subtotal_amount: '123.45', discount_amount: '0.00', revision: 1, items: [{ id: 11, product_id: 8, product_name: product.name, quantity: 1, price: '123.45', total_price: '123.45', quantity_from_stock: 1, quantity_to_order: 0, quantity_received_for_order: 0 }], payment_status: 'unpaid', fulfillment_status: 'reserved', fiscal_status: 'not_requested', simulation, sales_actions: { can_record_payment: simulation, can_handover: false, blocking_reasons: [] }, payments: [], handovers: [] })
+
+async function openWithSalesSession(page: Page, path: string) {
+  const { baseURL } = test.info().project.use
+  if (!baseURL) throw new Error('Expected a local Backoffice base URL')
+  const origin = new URL(baseURL)
+  const name = '__Host-sc-backoffice'
+  const value = 's'.repeat(43)
+  const mePath = '/api/v1/backoffice/auth/me'
+  const renewalPath = '/api/v1/backoffice/auth/session/renew'
+
+  await page.context().addCookies([{
+    name, value, domain: origin.hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax',
+  }])
+  // Playwright matches the last registered handler first. Leave the business handler
+  // responsible for every request except the exact session bootstrap and renewal.
+  await page.route('**/api/v1/backoffice/auth/**', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const isMe = url.pathname === mePath && request.method() === 'GET'
+    const isRenewal = url.pathname === renewalPath && request.method() === 'POST'
+    if (url.origin !== origin.origin || (!isMe && !isRenewal)) return route.fallback()
+
+    const headers = await request.allHeaders()
+    if (isRenewal && headers.origin !== origin.origin) {
+      return route.fulfill({ status: 403, json: { detail: 'Invalid request origin' } })
+    }
+    if (!headers.cookie?.split(/;\s*/).includes(`${name}=${value}`) || headers.authorization !== undefined) {
+      return route.fulfill({ status: 401, json: { detail: 'Expected the browser cookie session' } })
+    }
+    if ((isRenewal || headers['x-expected-principal'] !== undefined)
+      && headers['x-expected-principal'] !== `admin:${user.id}`) {
+      return route.fulfill({ status: 409, json: { detail: 'principal_context_changed' } })
+    }
+    if (isMe) return route.fulfill({ json: user })
+
+    const payload = request.postDataJSON()
+    if (typeof payload?.recent_user_activity !== 'boolean') {
+      return route.fulfill({ status: 422, json: { detail: 'Expected recent_user_activity to be a boolean' } })
+    }
+    const hour = 60 * 60_000
+    const now = Date.now()
+    return route.fulfill({
+      headers: { 'cache-control': 'no-store, private' },
+      json: {
+        expires_at: new Date(now + 24 * hour).toISOString(),
+        absolute_expires_at: new Date(now + 7 * 24 * hour).toISOString(),
+        renew_after: new Date(now + hour).toISOString(),
+      },
+    })
+  })
+
+  const [renewal] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === renewalPath && response.request().method() === 'POST'),
+    page.goto(path),
+  ])
+  expect(renewal.status()).toBe(200)
+  expect(renewal.request().postDataJSON()).toEqual({ recent_user_activity: false })
+}
 
 test('existing anonymous simulated order recovers payment exactly then records separate handover', async ({ page }) => {
   let current: any = order(true)
@@ -60,17 +118,15 @@ test('existing anonymous simulated order recovers payment exactly then records s
 
 test('default local mode and lack of permissions expose no real settlement controls', async ({ page }) => {
   let mutations = 0
-  await page.addInitScript(user => localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'fixture-only', refreshToken: '', user })), user)
   await page.route('**/api/v1/**', async route => {
     if (route.request().method() !== 'GET') mutations++
     const path = new URL(route.request().url()).pathname
     if (route.request().method() === 'GET' && (path.endsWith('/returns') || path.endsWith('/fiscal-documents'))) return route.fulfill({ json: [] })
-    if (path.endsWith('/auth/me')) return route.fulfill({ json: user })
     if (path.endsWith('/pos/capabilities')) return route.fulfill({ json: { mode: 'mono_checkbox', currency: 'UAH', max_quantity: 1, cart_limits: { max_items: 100, max_quantity: 100 }, can_search: false, can_start: false, can_view_admin_sales: false, automatic_reconciliation_enabled: false, poll_after_ms: 30000, blocking_reasons: ['record_sales_required'] } })
     if (path.endsWith('/orders/321')) return route.fulfill({ json: order() })
     return route.fulfill({ json: { items: [], total: 0 } })
   })
-  await page.goto('/orders/pos')
+  await openWithSalesSession(page, '/orders/pos')
   await expect(page.getByText('Продаж через mono зараз недоступний. Зверніться до адміністратора.', { exact: true })).toBeVisible()
   await expect(page.getByRole('checkbox')).toHaveCount(0)
   await page.goto('/orders/321')
@@ -284,12 +340,10 @@ test('external Mono receipt uses only its own read, refresh and PDF actions', as
   let refreshed = false
   const writes: string[] = []
   await context.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort())
-  await page.addInitScript(user => localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'fixture-only', user })), user)
   await page.route('**/api/v1/**', route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
     if (request.method() !== 'GET') writes.push(path)
-    if (path.endsWith('/auth/me')) return route.fulfill({ json: user })
     if (path.endsWith('/backoffice/orders/321')) return route.fulfill({ json: current })
     if (path.endsWith('/shop-checkbox/orders/321/profile')) return route.fulfill({ status: 500, json: {} })
     if (path.endsWith('/321/shop-operations')) return route.fulfill({ json: { order_id: 321, fiscal_profile: 'mono_checkbox_external' } })
@@ -311,7 +365,7 @@ test('external Mono receipt uses only its own read, refresh and PDF actions', as
     return route.fulfill({ json: { items: [], total: 0 } })
   })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/orders/321')
+  await openWithSalesSession(page, '/orders/321')
   await page.getByRole('button', { name: 'Змінити статус', exact: true }).click()
   const statusDialog = page.getByRole('dialog', { name: 'Змінити статус замовлення' })
   await statusDialog.getByRole('button', { name: 'Новий статус' }).click()
@@ -344,11 +398,9 @@ test('statement discovery uses the canonical action and guards closing during in
   }
   let reads = 0, discoveries = 0
   await context.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort())
-  await page.addInitScript(user => localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'fixture-only', user })), user)
   await page.route('**/api/v1/**', async route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
-    if (path.endsWith('/auth/me')) return route.fulfill({ json: user })
     if (path.endsWith('/backoffice/orders/321')) return route.fulfill({ json: current })
     if (path.endsWith('/shop-checkbox/orders/321/profile')) return route.fulfill({ json: { order_id: 321, fiscal_profile: 'unavailable' } })
     if (path.endsWith('/shop-payment-resolutions/orders/321')) {
@@ -373,7 +425,7 @@ test('statement discovery uses the canonical action and guards closing during in
     return route.fulfill({ json: { items: [], total: 0 } })
   })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/orders/321')
+  await openWithSalesSession(page, '/orders/321')
   await page.getByText('Оплата та звірка', { exact: true }).click()
   const resolution = page.getByRole('region', { name: 'Скасування до видачі та звірка передплати' })
   const action = resolution.getByRole('button', { name: 'Знайти рахунок у виписці' })
@@ -421,11 +473,9 @@ test(`direct ${kind} test refund recovers a lost start and reports separate fisc
     reason: !starts ? 'ready' : checks === 2 ? 'complete' : 'bank_reconciliation_required',
   })
   await context.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort())
-  await page.addInitScript(user => localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'fixture-only', user })), user)
   await page.route('**/api/v1/**', async route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
-    if (path.endsWith('/auth/me')) return route.fulfill({ json: user })
     if (path.endsWith('/backoffice/orders/321')) return route.fulfill({ json: current })
     if (path.endsWith('/shop-checkbox/orders/321/profile')) return route.fulfill({ json: { order_id: 321, fiscal_profile: 'mono_checkbox_external' } })
     if (path.endsWith('/321/shop-operations')) return route.fulfill({ json: {
@@ -461,7 +511,7 @@ test(`direct ${kind} test refund recovers a lost start and reports separate fisc
     return route.fulfill({ json: { items: [], total: 0 } })
   })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/orders/321')
+  await openWithSalesSession(page, '/orders/321')
   await page.locator('summary').filter({ hasText: /^Повернення$/ }).click()
   const refund = page.getByRole('region', { name: 'Повернення mono → Checkbox' })
   const start = refund.getByTestId('direct-refund-start')
@@ -522,11 +572,9 @@ for (const width of [390, 1440]) {
   test(`operations watch shows bounded queue and only order navigation at ${width}px`, async ({ page, context }, testInfo) => {
     let denied = false
     await context.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort())
-    await page.addInitScript(user => localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'fixture-only', user })), user)
     await page.route('**/api/v1/**', route => {
       const request = route.request(), path = new URL(request.url()).pathname
       expect(request.method(), path).toBe('GET')
-      if (path.endsWith('/auth/me')) return route.fulfill({ json: user })
       if (path.endsWith('/shop-operations-watch')) return route.fulfill(denied ? { status: 403, json: {} } : { json: {
         observed_at: '2026-11-11T10:00:00Z', counts: { payment_without_sale: 1, refund_stale: 2, sms_uncertain: 1 },
         stale_minutes: 60, total: 4, truncated: true, automatic_actions: false,
@@ -539,7 +587,7 @@ for (const width of [390, 1440]) {
       return route.fulfill({ json: { items: [], total: 0 } })
     })
     await page.setViewportSize({ width, height: 900 })
-    await page.goto('/orders/operations-watch')
+    await openWithSalesSession(page, '/orders/operations-watch')
     const queue = page.getByRole('region', { name: 'Черга операцій' })
     await expect(queue.getByText('Показано 3 з 4 операцій.')).toBeVisible()
     await expect(queue.getByText('Оплата очікує чека продажу')).toBeVisible()
