@@ -72,7 +72,8 @@ export default defineNuxtConfig({
   },
   typescript: {
     strict: true,
-    typeCheck: true,
+    // Run Vue SFC checks separately with Golar instead of Nuxt's vue-tsc hook.
+    typeCheck: false,
     // Keep the storefront's existing index-access checks across the Nuxt upgrade.
     tsConfig: { compilerOptions: { noUncheckedIndexedAccess: false } },
   },
