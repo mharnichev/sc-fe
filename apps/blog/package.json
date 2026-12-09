@@ -6,7 +6,7 @@
     "dev": "TMPDIR=/tmp nuxt dev --port 5050",
     "build": "nuxt build",
     "start": "nuxt start",
-    "lint": "nuxi typecheck"
+    "lint": "nuxt typecheck --checker golar"
   },
   "dependencies": {
     "@nuxtjs/tailwindcss": "^6.12.1",

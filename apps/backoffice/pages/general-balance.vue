@@ -96,7 +96,6 @@ function money(minor: number | bigint) {
 
 function request<T>(options: Parameters<typeof api>[1], path = entriesPath) {
   return api<T>(path, {
-    credentials: 'omit',
     signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(15000)]),
     retry: 0,
     ...options,

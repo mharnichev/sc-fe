@@ -6,6 +6,28 @@ export interface AdminSessionRenewalResponse {
   absolute_expires_at: string
 }
 
+export interface AdminAuthenticatedSessionResponse extends AdminSessionRenewalResponse {
+  next_step: 'authenticated'
+  recovery_codes?: string[] | null
+}
+
+export interface AdminSessionLoginChallenge {
+  next_step: 'totp_setup' | 'totp_code'
+  challenge_expires_at: string
+  recovery_codes?: string[] | null
+}
+
+export type AdminSessionLoginResponse = AdminAuthenticatedSessionResponse | AdminSessionLoginChallenge
+
+export interface AdminTotpSetupResponse {
+  secret: string
+  otpauth_uri: string
+}
+
+export type AdminTotpResetResponse =
+  | { next_step: 'totp_setup', requires_setup: true }
+  | (AdminAuthenticatedSessionResponse & { requires_setup: false })
+
 export interface StoredAdminSessionRenewalMetadata {
   observedAt?: unknown
   sessionGeneration?: unknown
