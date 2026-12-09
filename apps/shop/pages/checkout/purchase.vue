@@ -423,7 +423,7 @@ useSeo(
 </script>
 
 <template>
-  <section v-if="state.order" ref="confirmation" class="checkout-page checkout-confirmation" data-testid="order-confirmation">
+  <article v-if="state.order" key="confirmation" ref="confirmation" class="checkout-page checkout-confirmation" data-testid="order-confirmation">
     <div class="checkout-card checkout-confirmation__card">
       <OrderPayment primary-heading :key="state.order.id" :auto-start="autoPayOrderId === state.order.id" v-if="state.order.payment_method === 'onlineCard'" :order-id="state.order.id" :guest-token="state.order.guest_payment_token || undefined" :order-path="auth.isAuthenticated ? `/cabinet/orders/${state.order.id}` : guestShipmentPath(state.order.guest_tracking_url) || undefined" @method-changed="paymentMethodChanged" />
       <h1 v-else class="checkout-page__success" tabindex="-1">{{ terms.checkout.orderSuccess }}</h1>
@@ -441,9 +441,9 @@ useSeo(
       <BaseButton v-if="!auth.isAuthenticated && guestShipmentPath(state.order.guest_tracking_url)" :to="guestShipmentPath(state.order.guest_tracking_url)!">{{ runtimeText.trackingTitle }}</BaseButton>
       <BaseButton to="/catalog" variant="borderless">{{ terms.common.catalog }}</BaseButton>
     </div>
-  </section>
+  </article>
 
-  <section v-else class="checkout-page">
+  <section v-else key="form" class="checkout-page">
     <div v-if="auth.sessionStatus === 'offline' && !sessionReady" class="checkout-card" role="status">
       <p>{{ locale === 'uk' ? 'Не вдалося перевірити сесію. Спробуйте ще раз, щоб продовжити оформлення.' : 'We couldn’t verify your session. Try again to continue checkout.' }}</p>
       <BaseButton :disabled="auth.loading" @click="auth.fetchMe().catch(() => {})">{{ deliveryText.retry }}</BaseButton>
