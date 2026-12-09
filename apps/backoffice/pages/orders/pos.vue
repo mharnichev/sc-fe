@@ -87,7 +87,8 @@ const request = computed(() => ({
   promo_code: promo.value,
   promotion_id: promotionId.value,
 }))
-const canPay = computed(() => !!quote.value && sale.allowed.value && !hasCurrent.value && !paying.value)
+const canEditCart = computed(() => sale.canQuoteCart.value && !sale.loading.value && !sale.busy.value && !paying.value)
+const canPay = computed(() => !!quote.value && canEditCart.value && sale.allowed.value)
 watch([() => auth.user?.id, () => auth.accessToken], clearCart, { flush: 'sync' })
 watch(() => sale.checkout.value?.checkout_id, id => { if (id) clearCart() })
 
@@ -98,7 +99,7 @@ function clearCart() {
 }
 function add(offer: PosOffer) {
   const limits = sale.cartLimits.value
-  if (!sale.allowed.value || !limits || hasCurrent.value || paying.value || !posCanAddOffer(offer) || (isBarber.value && offer.barbershop_price == null)) return
+  if (!canEditCart.value || !limits || !posCanAddOffer(offer) || (isBarber.value && offer.barbershop_price == null)) return
   const current = rows.value.find(row => row.offer.id === offer.id)
   if (!current && rows.value.length >= limits.max_items) return
   const quantity = (current?.quantity || 0) + 1
@@ -109,7 +110,7 @@ function add(offer: PosOffer) {
   } else rows.value.push({ offer, quantity })
 }
 function setQuantity(id: number, quantity: number) {
-  if (sale.saved.value || paying.value) return
+  if (!canEditCart.value || !Number.isSafeInteger(quantity) || quantity < 0) return
   const index = rows.value.findIndex(row => row.offer.id === id)
   if (index < 0) return
   if (quantity === 0) {
@@ -121,12 +122,12 @@ function setQuantity(id: number, quantity: number) {
   }
 }
 function setCode(code: string | null) {
-  if (paying.value) return
+  if (!canEditCart.value) return
   promotionId.value = null
   promo.value = code
 }
 function setPromotion(id: number | null) {
-  if (paying.value || (id !== null && !promotions.value.some(option => option.id === id))) return
+  if (!canEditCart.value || (id !== null && !promotions.value.some(option => option.id === id))) return
   promo.value = null
   promotionId.value = id
 }
@@ -135,16 +136,16 @@ function setOptions(options: PosCartPromotion[] | undefined) {
   const ids = quantities.value
   promotions.value = options.filter(option => Number.isSafeInteger(option.id) && option.id > 0 && typeof option.name === 'string' && Array.isArray(option.product_ids) && option.product_ids.some(id => ids[id] > 0))
 }
-watch([request, retry, sale.allowed, sale.saved], ([cart, , allowed, saved], _, onCleanup) => {
+watch([request, retry, sale.canQuoteCart], ([cart, , canQuote], _, onCleanup) => {
   quote.value = null
   quoteBusy.value = false
   quoteError.value = ''
   const itemsKey = JSON.stringify(cart.items)
-  if (itemsKey !== quotedItems || !allowed) {
+  if (itemsKey !== quotedItems || !canQuote) {
     promotions.value = []
     quotedItems = itemsKey
   }
-  if (!cart.items.length || !allowed || saved) return
+  if (!cart.items.length || !canQuote) return
   quoteBusy.value = true
   let current = true
   const timer = setTimeout(async () => {
@@ -230,11 +231,11 @@ async function pay() {
       <p v-if="hasCurrent" role="status" class="text-sm text-ui-secondary">Спочатку завершіть поточний продаж. Новий рахунок для цієї покупки не створюємо.</p>
       <p v-if="sale.error.value && !hasCurrent" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ sale.error.value }}</p>
       <BaseCard v-if="!sale.loading.value && !sale.access.value" class="space-y-3"><p role="status" class="text-sm">Продаж через mono зараз недоступний. Зверніться до адміністратора.</p><BaseButton variant="neutral" size="lg" @click="sale.init">Перевірити доступність</BaseButton></BaseCard>
-      <p v-if="sale.access.value && !sale.allowed.value && !hasCurrent" role="status" class="ui-status-warning rounded-xl p-3 text-sm">Нові продажі тимчасово призупинено.</p>
+      <p v-if="sale.access.value && !sale.allowed.value && !hasCurrent" role="status" class="ui-status-warning rounded-xl p-3 text-sm">Оплата тимчасово недоступна. Товари можна додавати в кошик.</p>
       <p v-if="deferredNotice" role="status" class="ui-status-info rounded-xl p-2.5 text-sm">Продаж #{{ deferredNotice }} відкладено. Можна додати товари для іншої покупки.</p>
-      <PosSaleSearch v-if="sale.access.value || sale.loading.value" ref="searchPanel" :results="sale.offers.value" :loading="sale.searchBusy.value" :disabled="!sale.access.value || sale.loading.value || sale.busy.value" :can-start="sale.allowed.value && !hasCurrent && !!sale.cartLimits.value && !paying" :quantities="quantities" :limits="sale.cartLimits.value" :error="sale.searchError.value" @search="sale.search" @select="add" />
-      <p v-if="sale.allowed.value && !sale.cartLimits.value" role="status" class="ui-status-warning rounded-xl p-3 text-sm">Розрахунок кошика тимчасово недоступний.</p>
-      <PosSaleCart v-if="sale.cartLimits.value" :rows="rows" :quote="quote" :promo="promo" :promotion-id="promotionId" :promotions="promotions" :max-quantity="sale.cartLimits.value.max_quantity" :busy="quoteBusy" :paying="paying" :can-pay="canPay" :error="quoteError || sale.error.value" @quantity="setQuantity" @code="setCode" @promotion="setPromotion" @retry="retry++" @pay="pay" />
+      <PosSaleSearch v-if="sale.access.value || sale.loading.value" ref="searchPanel" :results="sale.offers.value" :loading="sale.searchBusy.value" :disabled="!sale.access.value || sale.loading.value || sale.busy.value" :can-add="canEditCart" :quantities="quantities" :limits="sale.cartLimits.value" :error="sale.searchError.value" @search="sale.search" @select="add" />
+      <p v-if="sale.access.value && !sale.cartLimits.value" role="status" class="ui-status-warning rounded-xl p-3 text-sm">Розрахунок кошика тимчасово недоступний.</p>
+      <PosSaleCart v-if="sale.cartLimits.value" :rows="rows" :quote="quote" :promo="promo" :promotion-id="promotionId" :promotions="promotions" :max-quantity="sale.cartLimits.value.max_quantity" :busy="quoteBusy" :paying="paying" :can-pay="canPay" :editable="canEditCart" :error="quoteError || sale.error.value" @quantity="setQuantity" @code="setCode" @promotion="setPromotion" @retry="retry++" @pay="pay" />
     </template>
           </div>
           <template v-if="tab === 'history'">

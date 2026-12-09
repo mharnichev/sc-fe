@@ -2,7 +2,7 @@
 import { ChevronLeftIcon, ChevronRightIcon, PhotoIcon, PlusIcon } from '@heroicons/vue/24/outline'
 import type { PosOffer, PosPage } from '~/types/posSale'
 import { posCanAddOffer, posMoney } from '~/composables/usePosSale'
-const props = defineProps<{ results: PosPage<PosOffer>; loading: boolean; disabled: boolean; canStart: boolean; error: string; quantities: Record<number, number>; limits: { max_items: number; max_quantity: number } | null }>()
+const props = defineProps<{ results: PosPage<PosOffer>; loading: boolean; disabled: boolean; canAdd: boolean; error: string; quantities: Record<number, number>; limits: { max_items: number; max_quantity: number } | null }>()
 const emit = defineEmits<{ search: [query: string, page?: number]; select: [offer: PosOffer] }>()
 const query = ref(''), searched = ref(false), failedImages = ref<number[]>([])
 const selected = shallowRef<PosOffer | null>(null)
@@ -62,7 +62,7 @@ const lookupBarcode = async (barcode: string): Promise<{ barcode: string }> => {
             </span>
           </span>
         </BaseButton>
-        <BaseButton variant="primary" class="!h-11 !w-11 shrink-0 !p-0" :disabled="disabled || !canStart || loading || !posCanAddOffer(offer) || (isBarber && offer.barbershop_price == null) || (atItemLimit && !quantities[offer.id]) || Math.min(offer.available_quantity, limits?.max_quantity ?? 0) <= (quantities[offer.id] || 0)" :aria-label="`Додати: ${offer.name}`" @click="emit('select', offer)">
+        <BaseButton variant="primary" class="!h-11 !w-11 shrink-0 !p-0" :disabled="disabled || !canAdd || loading || !posCanAddOffer(offer) || (isBarber && offer.barbershop_price == null) || (atItemLimit && !quantities[offer.id]) || Math.min(offer.available_quantity, limits?.max_quantity ?? 0) <= (quantities[offer.id] || 0)" :aria-label="`Додати: ${offer.name}`" @click="emit('select', offer)">
           <PlusIcon class="h-5 w-5" aria-hidden="true" />
         </BaseButton>
       </BaseCard>
