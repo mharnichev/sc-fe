@@ -161,7 +161,7 @@ const copySetupSecret = async () => {
             {{ stage === 'credentials' ? 'Ласкаво просимо до адмін-панелі Soul Cuts' : stage === 'totp_code' ? 'Підтвердіть вхід' : stage === 'totp_email_reset' ? 'Відновіть доступ до 2FA' : 'Налаштуйте Google Authenticator' }}
           </h3>
           <p v-if="stage !== 'credentials'" class="max-w-sm text-sm text-white/65">
-            {{ stage === 'totp_code' ? `Введіть код із застосунку або резервний код для ${form.email}.` : stage === 'totp_email_reset' ? `Введіть восьмизначний код із листа для ${form.email}.` : 'Додайте обліковий запис Soul Cuts у Google Authenticator за ключем нижче.' }}
+            {{ stage === 'totp_code' ? `Введіть код із застосунку для ${form.email}. Адміністратори також можуть увійти за резервним кодом.` : stage === 'totp_email_reset' ? `Введіть восьмизначний код із листа для ${form.email}.` : 'Додайте обліковий запис Soul Cuts у Google Authenticator за ключем нижче.' }}
           </p>
         </div>
         <p v-if="auth.sessionStatus === 'offline'" class="rounded-xl bg-amber-100/10 px-4 py-3 text-sm text-amber-100" role="status">

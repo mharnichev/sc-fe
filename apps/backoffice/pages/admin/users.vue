@@ -8,6 +8,8 @@ const { apiErrorMessage } = useBookingFormatting()
 const canManageUsers = computed(() => Boolean(auth.user?.is_superuser || auth.user?.can_manage_admin_users))
 const canManageTotp = computed(() => canManageUsers.value && Boolean(auth.user?.totp_enabled))
 const isSuperuser = computed(() => Boolean(auth.user?.is_superuser))
+const canManageTarget = (user: AdminUser) => user.id !== auth.user?.id
+  && (isSuperuser.value || (!user.is_superuser && !user.can_manage_admin_users))
 const adminPermissionOptions: ReadonlyArray<{ key: AdminDelegablePermission, label: string }> = [
   { key: 'can_post_inventory', label: 'Склад' },
   { key: 'can_accept_qr_payments', label: 'Приймання QR-оплат' },
@@ -45,6 +47,7 @@ const confirmOpen = computed({
 })
 
 const requestAction = (user: AdminUser, action: NonNullable<typeof actionType.value>) => {
+  if (!canManageTotp.value || !canManageTarget(user)) return
   actionTarget.value = user
   actionType.value = action
 }
@@ -79,6 +82,8 @@ const actionMessage = computed(() => {
   return `Для ${email} більше не вимагатиметься налаштувати 2FA під час входу. Уже підключений автентифікатор залишиться активним.`
 })
 
+const isMasterAccount = (user: AdminUser) => !user.is_superuser
+  && (user.role === 'barber' || user.role === 'master' || user.master_id != null)
 const submitCreate = async () => {
   if (!canManageUsers.value || saving.value) return
   saving.value = true
@@ -105,7 +110,7 @@ const submitCreate = async () => {
 }
 
 const submitPasswordReset = async (user: AdminUser) => {
-  if (!resetPassword.value || saving.value) return
+  if (!canManageTotp.value || !canManageTarget(user) || !resetPassword.value || saving.value) return
   saving.value = true
   try {
     await api.resetAdminPassword(user.id, resetPassword.value)
@@ -123,7 +128,7 @@ const submitPasswordReset = async (user: AdminUser) => {
 const confirmAction = async () => {
   const user = actionTarget.value
   const action = actionType.value
-  if (!user || !action || saving.value) return
+  if (!user || !action || !canManageTotp.value || !canManageTarget(user) || saving.value) return
   saving.value = true
   try {
     if (action === 'lock') await api.lockAdminUser(user.id)
@@ -234,7 +239,7 @@ const totpStatus = (user: AdminUser) => user.role === 'barber'
               <td class="align-top">
                 <div class="flex flex-wrap justify-end gap-2">
                   <BaseButton
-                    v-if="user.role !== 'barber' && user.id !== auth.user?.id"
+                    v-if="!isMasterAccount(user) && canManageTarget(user)"
                     type="button"
                     variant="secondary"
                     class="min-h-11 rounded-xl px-3 text-xs"
@@ -243,20 +248,20 @@ const totpStatus = (user: AdminUser) => user.role === 'barber'
                   >
                     {{ requiresTotp(user) ? 'Не вимагати 2FA' : 'Вимагати 2FA' }}
                   </BaseButton>
-                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || user.id === auth.user?.id" @click="resetPassword.adminId = resetPassword.adminId === user.id ? null : user.id; resetPassword.value = ''">
+                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || !canManageTarget(user)" @click="resetPassword.adminId = resetPassword.adminId === user.id ? null : user.id; resetPassword.value = ''">
                     Пароль
                   </BaseButton>
-                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || user.id === auth.user?.id" @click="requestAction(user, user.is_locked ? 'unlock' : 'lock')">
+                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || !canManageTarget(user)" @click="requestAction(user, user.is_locked ? 'unlock' : 'lock')">
                     {{ user.is_locked ? 'Розблокувати' : 'Заблокувати' }}
                   </BaseButton>
-                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || user.id === auth.user?.id || (!user.totp_enabled && !user.totp_required && !user.totp_reenrollment_required)" @click="requestAction(user, 'totp-reset')">
+                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || !canManageTarget(user) || (!user.totp_enabled && !user.totp_required && !user.totp_reenrollment_required)" @click="requestAction(user, 'totp-reset')">
                     Скинути 2FA
                   </BaseButton>
-                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || user.id === auth.user?.id || (!user.totp_enabled && !user.totp_required && !user.totp_reenrollment_required)" @click="requestAction(user, 'totp-disable')">
+                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || !canManageTarget(user) || (!user.totp_enabled && !user.totp_required && !user.totp_reenrollment_required)" @click="requestAction(user, 'totp-disable')">
                     Вимкнути 2FA
                   </BaseButton>
                 </div>
-                <form v-if="resetPassword.adminId === user.id" class="mt-3 flex justify-end gap-2" @submit.prevent="submitPasswordReset(user)">
+                <form v-if="resetPassword.adminId === user.id && canManageTarget(user)" class="mt-3 flex justify-end gap-2" @submit.prevent="submitPasswordReset(user)">
                   <BaseInput v-model="resetPassword.value" type="password" autocomplete="new-password" minlength="12" maxlength="128" required placeholder="Новий пароль" :aria-label="`Новий пароль для ${user.email}`" />
                   <BaseButton type="submit" :loading="saving" loading-label="Збереження..." class="min-h-11 shrink-0 rounded-xl px-3 text-xs">Зберегти</BaseButton>
                 </form>
