@@ -1,10 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 const actor = { id: 51, email: 'master@example.test', full_name: 'Fixture Master', role: 'barber', master_id: 7, is_active: true, is_superuser: false }
-const fixtureCookie = `__Host-sc-backoffice=${'p'.repeat(43)}`
+const sessionCookieName = '__Host-sc-backoffice'
+const sessionCookieValue = 'p'.repeat(43)
+const fixtureCookie = `${sessionCookieName}=${sessionCookieValue}`
 const fixturePassword = 'fixture-password'
 
 async function fixture(page: Page) {
   const mutations: string[] = []
+  const webkit = page.context().browser()?.browserType().name() === 'webkit'
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
     return ['127.0.0.1', 'localhost'].includes(url.hostname) || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort()
@@ -14,7 +17,12 @@ async function fixture(page: Page) {
     const url = new URL(request.url())
     const path = url.pathname
     const method = request.method()
-    const hasSession = (await request.headerValue('cookie'))?.split(/;\s*/).includes(fixtureCookie)
+    // WebKit sends Secure cookies over HTTPS but omits Cookie from intercepted request metadata.
+    const hasSession = webkit
+      ? (await page.context().cookies(request.url())).some(cookie =>
+          cookie.name === sessionCookieName && cookie.value === sessionCookieValue
+          && cookie.secure && cookie.httpOnly && cookie.sameSite === 'Lax')
+      : (await request.headerValue('cookie'))?.split(/;\s*/).includes(fixtureCookie)
     const unauthorized = () => route.fulfill({ status: 401, json: { detail: 'Fixture session required' } })
     if (path === '/api/v1/backoffice/auth/session' && method === 'POST') {
       if (await request.headerValue('origin') !== url.origin) return route.fulfill({ status: 403 })
@@ -48,7 +56,7 @@ async function signInToCalendar(page: Page) {
   await page.getByLabel('Email', { exact: true }).fill(actor.email)
   await page.getByLabel('Пароль', { exact: true }).fill(fixturePassword)
   await page.getByRole('button', { name: 'Увійти в backoffice' }).click()
-  await expect(page).toHaveURL(/\/bookings$/)
+  await expect(page).toHaveURL(url => url.pathname === '/bookings')
 }
 
 test('manifest, metadata and real square PNG icons; no service worker', async ({ page, request }) => {
