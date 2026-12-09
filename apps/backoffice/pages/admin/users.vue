@@ -161,7 +161,7 @@ const totpStatus = (user: AdminUser) => user.role === 'barber'
       Для цієї сторінки потрібен дозвіл на керування адміністраторами.
     </p>
     <p v-else-if="!canManageTotp" class="rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-ui-primary" role="status">
-      Щоб змінювати налаштування 2FA інших облікових записів, спершу підключіть 2FA собі в розділі
+      Щоб змінювати 2FA, паролі або блокувати інші облікові записи, спершу підключіть 2FA собі в розділі
       <NuxtLink to="/settings/security" class="underline underline-offset-2">Безпека облікового запису</NuxtLink>.
     </p>
 
@@ -243,10 +243,10 @@ const totpStatus = (user: AdminUser) => user.role === 'barber'
                   >
                     {{ requiresTotp(user) ? 'Не вимагати 2FA' : 'Вимагати 2FA' }}
                   </BaseButton>
-                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="user.id === auth.user?.id" @click="resetPassword.adminId = resetPassword.adminId === user.id ? null : user.id; resetPassword.value = ''">
+                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || user.id === auth.user?.id" @click="resetPassword.adminId = resetPassword.adminId === user.id ? null : user.id; resetPassword.value = ''">
                     Пароль
                   </BaseButton>
-                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="user.id === auth.user?.id" @click="requestAction(user, user.is_locked ? 'unlock' : 'lock')">
+                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || user.id === auth.user?.id" @click="requestAction(user, user.is_locked ? 'unlock' : 'lock')">
                     {{ user.is_locked ? 'Розблокувати' : 'Заблокувати' }}
                   </BaseButton>
                   <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || user.id === auth.user?.id || (!user.totp_enabled && !user.totp_required && !user.totp_reenrollment_required)" @click="requestAction(user, 'totp-reset')">
