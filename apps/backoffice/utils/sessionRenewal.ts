@@ -1,7 +1,8 @@
 import type { AdminSessionLease, AdminSessionRenewalOptions, AdminSessionRenewalResponse, AdminSessionRenewalResult, AdminSessionRenewalSnapshot, AdminSessionSignalCheck, SessionRenewalError } from '~/types/sessionRenewal'
 
 const RECENT_ACTIVITY_MS = 5 * 60 * 1000
-const RETRY_DELAYS_MS = [1000, 5000, 15000, 60000]
+const MAX_RETRY_DELAY_MS = 60000
+const RETRY_DELAYS_MS = [1000, 5000, 15000, MAX_RETRY_DELAY_MS]
 const SESSION_SIGNAL_RETRY_DELAYS_MS = [1000, 5000, 15000, 30000]
 const DUE_BUT_UNCHANGED_RETRY_MS = 60 * 60 * 1000
 
@@ -93,9 +94,10 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
   }
 
   const scheduleSessionSignalRetry = () => {
-    if (!sessionSignalPending || sessionSignalRetryTimer !== null
-      || sessionSignalRetryIndex >= SESSION_SIGNAL_RETRY_DELAYS_MS.length) return
-    const delay = SESSION_SIGNAL_RETRY_DELAYS_MS[sessionSignalRetryIndex++]
+    if (!sessionSignalPending || sessionSignalRetryTimer !== null) return
+    const delay = SESSION_SIGNAL_RETRY_DELAYS_MS[sessionSignalRetryIndex]
+    if (delay === undefined) return
+    sessionSignalRetryIndex++
     sessionSignalRetryTimer = setTimer(() => {
       sessionSignalRetryTimer = null
       if (sessionSignalPending) void enqueueSessionSignalCheck(false)
@@ -107,7 +109,7 @@ export const createAdminSessionRenewalCoordinator = (options: AdminSessionRenewa
   const scheduleRetry = (snapshot: AdminSessionRenewalSnapshot, overrideDelay?: number) => {
     if (!isCurrent(snapshot) || !canExtendNow()) return
     clearTimerIfSet()
-    const delay = overrideDelay ?? RETRY_DELAYS_MS[Math.min(retryIndex, RETRY_DELAYS_MS.length - 1)]
+    const delay = overrideDelay ?? RETRY_DELAYS_MS[retryIndex] ?? MAX_RETRY_DELAY_MS
     retryIndex++
     retryAt = now() + delay
     timer = setTimer(() => {

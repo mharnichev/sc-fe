@@ -32,6 +32,7 @@ export const DASHBOARD_MAX_RANGE_DAYS = 366
 
 export const addDashboardDays = (dateInput: string, days: number) => {
   const [year, month, day] = dateInput.split('-').map(Number)
+  if (year === undefined || month === undefined || day === undefined) return dateInput
   const date = new Date(Date.UTC(year, month - 1, day + days, 12))
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`
@@ -40,6 +41,7 @@ export const addDashboardDays = (dateInput: string, days: number) => {
 export const isDashboardDateInput = (value: unknown): value is string => {
   if (typeof value !== 'string' || !dateInputPattern.test(value)) return false
   const [year, month, day] = value.split('-').map(Number)
+  if (year === undefined || month === undefined || day === undefined) return false
   const parsed = new Date(Date.UTC(year, month - 1, day, 12))
   return parsed.getUTCFullYear() === year
     && parsed.getUTCMonth() === month - 1

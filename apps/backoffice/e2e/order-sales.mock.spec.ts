@@ -51,7 +51,7 @@ test('existing anonymous simulated order recovers payment exactly then records s
   await expect(page.getByText('Тестова оплата (симуляція)', { exact: true })).toBeVisible()
   expect(payments).toHaveLength(2)
   expect(payments[0]).toEqual(payments[1])
-  expect(payments[0].body.amount_minor).toBe(12345)
+  expect(payments[0]?.body.amount_minor).toBe(12345)
   await page.getByLabel('Підстава тестової видачі').fill('fixture handover')
   await page.getByRole('button', { name: 'Підтвердити тестову видачу' }).click()
   await expect(page.getByText('Тестова видача (симуляція)', { exact: true })).toBeVisible()
@@ -163,9 +163,11 @@ test('mobile quick POS preserves photos, stock guards and anonymous quantity-one
   await page.getByRole('button', { name: 'Перейти до оплати', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Відновити цей продаж', exact: true })).toBeVisible()
   expect(submitted).toHaveLength(1)
-  const intent = submitted[0].body.intent_id
-  expect(submitted[0].body).toEqual({ intent_id: intent, items: [{ product_id: 8, quantity: 1 }], promo_code: null, promotion_id: null, quote_revision: 'a'.repeat(64), currency: 'UAH' })
-  expect(submitted[0].key).toMatch(/^[0-9a-f-]{36}$/)
+  const [submission] = submitted
+  if (!submission) throw new Error('Expected a sale creation request')
+  const intent = submission.body.intent_id
+  expect(submission.body).toEqual({ intent_id: intent, items: [{ product_id: 8, quantity: 1 }], promo_code: null, promotion_id: null, quote_revision: 'a'.repeat(64), currency: 'UAH' })
+  expect(submission.key).toMatch(/^[0-9a-f-]{36}$/)
   await page.reload()
   await expect(page.getByLabel('Знайти товар', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Поточний продаж · Відкрити', exact: true }).click()

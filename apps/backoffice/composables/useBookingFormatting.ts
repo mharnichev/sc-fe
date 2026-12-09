@@ -206,14 +206,14 @@ export const useBookingFormatting = () => {
   }
 
   const addDaysInput = (dateInput: string, days: number) => {
-    const [year, month, day] = dateInput.split('-').map(Number)
+    const [year = NaN, month = NaN, day = NaN] = dateInput.split('-').map(Number)
     const date = new Date(Date.UTC(year, month - 1, day + days, 12))
     return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`
   }
 
   const toKyivIso = (dateInput: string, timeInput: string) => {
-    const [year, month, day] = dateInput.split('-').map(Number)
-    const [hour, minute] = timeInput.split(':').map(Number)
+    const [year = NaN, month = NaN, day = NaN] = dateInput.split('-').map(Number)
+    const [hour = NaN, minute = NaN] = timeInput.split(':').map(Number)
     const utcGuess = new Date(Date.UTC(year, month - 1, day, hour, minute, 0))
     const offset = getTimeZoneOffsetMs(utcGuess)
     return new Date(utcGuess.getTime() - offset).toISOString()

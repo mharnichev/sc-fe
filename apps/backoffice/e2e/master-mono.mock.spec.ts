@@ -148,7 +148,7 @@ test('live master transport fixture: validated QR → pending receipt → authen
   await panel.getByRole('button', { name: 'Відкрити PDF-чек', exact: true }).click()
   const preview = await popup
   await expect.poll(() => fixture.pdfHeaders.length).toBe(1)
-  expect(fixture.pdfHeaders[0].authorization).toBe('Bearer fixture-only')
+  expect(fixture.pdfHeaders[0]?.authorization).toBe('Bearer fixture-only')
   await expect.poll(() => page.evaluate(() => (window as any).__masterMonoPdfArtifacts)).toEqual([{ type: 'application/pdf', bytes: Array.from(new TextEncoder().encode(pdfFixture)) }])
   await preview.close()
   await page.getByLabel('Підстава видачі').fill('fixture explicit handover')
@@ -242,7 +242,7 @@ test('committed handover with lost reply retries the exact saved command after G
   await expect(retry).toHaveCount(0)
   expect(fixture.handoverCommands).toHaveLength(2)
   expect(fixture.handoverCommands[1]).toEqual(fixture.handoverCommands[0])
-  expect(fixture.handoverCommands[0].key).toBeTruthy()
+  expect(fixture.handoverCommands[0]?.key).toBeTruthy()
   expect(fixture.snapshot().handovers).toBe(1)
   expect(fixture.snapshot().order.handovers).toHaveLength(1)
 })

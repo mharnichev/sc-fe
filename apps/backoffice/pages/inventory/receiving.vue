@@ -60,6 +60,7 @@ const pendingCreate = ref<{ key: string, payload: { reason: string, comment: str
 const createStorageKey = `backoffice:inventory:receipt-create:${auth.user?.id}`
 const postKey = ref('')
 const postedBalances = ref<Record<number, InventoryProduct>>({})
+const receiptRows = computed(() => (receipt.value?.items ?? []).map(item => ({ item, product: postedBalances.value[item.product_id] })))
 const pickerDirty = ref(false)
 const pickerBusy = ref(false)
 const pickerSavedRevision = ref(0)
@@ -503,8 +504,8 @@ onMounted(async () => {
       <BaseCard v-if="isPosted" variant="subtle" padding="sm"><p class="font-medium text-ui-primary">Підсумок проведення</p><p class="mt-1 text-sm text-ui-secondary">Оприбутковано {{ receipt.items.reduce((sum, item) => sum + effectiveQuantity(item), 0) }} од. Виконано розподілів на замовлення: {{ receipt.items.reduce((sum, item) => sum + item.allocations.length, 0) }}.</p></BaseCard>
       <div class="space-y-2"><h2 class="text-lg font-semibold text-ui-primary">Позиції · {{ receipt.items.length }}</h2><p class="text-sm text-ui-secondary">Загальна закупівля: <strong class="text-ui-primary">{{ receipt.effective_purchase_value ?? receipt.items.reduce((sum, item) => sum + Number(effectiveValue(item)), 0).toFixed(2) }} грн</strong></p><p v-if="!isPosted" class="flex items-start gap-2 text-xs text-ui-muted"><InformationCircleIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Перевірте дані перед додаванням: кількість і собівартість можна виправити кнопкою «Редагувати».</p></div>
       <div class="grid gap-2 md:hidden" aria-label="Позиції приймання">
-        <BaseCard v-for="item in receipt.items" :key="item.id" padding="sm">
-          <InventoryProductCard v-if="postedBalances[item.product_id]" :product="postedBalances[item.product_id]" :framed="false" :show-stock="false" />
+        <BaseCard v-for="{ item, product } in receiptRows" :key="item.id" padding="sm">
+          <InventoryProductCard v-if="product" :product="product" :framed="false" :show-stock="false" />
           <p v-else>Товар #{{ item.product_id }} · {{ item.barcode || 'Без штрихкоду' }}</p>
           <div class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-ui-subtle p-3"><div><p class="text-xs text-ui-muted">Кількість</p><p class="font-semibold">{{ effectiveQuantity(item) }} од.</p></div><div><p class="text-xs text-ui-muted">Закупівля за од.</p><p class="font-semibold">{{ effectiveCost(item) }} грн</p></div><div class="col-span-2 flex justify-between gap-2 border-t border-ui-border pt-2"><span class="text-sm text-ui-secondary">Сума рядка</span><strong>{{ effectiveValue(item) }} грн</strong></div></div>
           <p v-if="item.last_correction_id" class="mt-2 text-xs text-ui-accent">Скориговано · оригінал: {{ item.quantity }} од. × {{ item.purchase_unit_cost }} грн</p>
@@ -514,9 +515,9 @@ onMounted(async () => {
       </div>
       <BaseTable wrapper-class="hidden md:block" caption="Позиції приймання" min-width="64rem" :empty="!receipt.items.length" empty-title="Позицій ще немає">
         <template #head><tr><th class="w-[36%]">Товар</th><th>Кількість</th><th>Закупівля / од.</th><th>Сума</th><th>Партія / термін</th><th>Розподіли</th><th>Залишок після</th><th>Дії</th></tr></template>
-        <tr v-for="item in receipt.items" :key="item.id">
+        <tr v-for="{ item, product } in receiptRows" :key="item.id">
           <td class="min-w-[20rem] max-w-md whitespace-normal">
-            <InventoryProductCard v-if="postedBalances[item.product_id]" :product="postedBalances[item.product_id]" :framed="false" :show-stock="false" />
+            <InventoryProductCard v-if="product" :product="product" :framed="false" :show-stock="false" />
             <div v-else class="flex items-center gap-3"><CubeIcon class="h-12 w-12 shrink-0 text-ui-muted" aria-hidden="true" /><div><p class="font-medium">Товар #{{ item.product_id }}</p><p class="text-xs text-ui-muted">{{ item.barcode || 'Без штрихкоду' }}</p><p class="text-xs text-ui-muted">Назва та фото недоступні</p></div></div>
           </td>
           <td class="font-semibold whitespace-nowrap">{{ effectiveQuantity(item) }} од.<p v-if="item.last_correction_id" class="text-xs font-normal text-ui-accent">Скориговано</p></td>
@@ -524,7 +525,7 @@ onMounted(async () => {
           <td class="font-semibold whitespace-nowrap">{{ effectiveValue(item) }} грн</td>
           <td>{{ item.batch_number || '—' }}<p class="text-xs text-ui-muted">{{ item.expiration_date || '' }}</p></td>
           <td>{{ item.allocations.length ? item.allocations.map(allocation => `#${allocation.order_item_id}: ${allocation.quantity}`).join(', ') : '—' }}</td>
-          <td>{{ isPosted ? (postedBalances[item.product_id]?.on_hand ?? 'оновлюється') : 'після проведення' }}</td>
+          <td>{{ isPosted ? (product?.on_hand ?? 'оновлюється') : 'після проведення' }}</td>
           <td><BaseButton v-if="canEditReceipt" variant="secondary" class="min-h-11" :disabled="addLocked || posting" @click="openEdit(item)">{{ isPosted ? 'Коригувати' : 'Редагувати' }}</BaseButton></td>
         </tr>
       </BaseTable>

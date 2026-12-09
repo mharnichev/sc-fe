@@ -68,8 +68,13 @@ for (const mode of ['browser', 'standalone'] as const) {
     await expect(dialog.getByRole('spinbutton')).toHaveValue('15')
     await expect.poll(async () => {
       const times = await dialog.locator('input[type="time"]').evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value))
-      const minutes = (value: string) => { const [hour, minute] = value.split(':').map(Number); return hour * 60 + minute }
-      return times.length === 2 ? minutes(times[1]) - minutes(times[0]) : null
+      const minutes = (value: string | undefined) => {
+        const [hour, minute] = value?.split(':').map(Number) ?? []
+        return hour === undefined || minute === undefined ? null : hour * 60 + minute
+      }
+      const start = minutes(times[0])
+      const end = minutes(times[1])
+      return times.length === 2 && start !== null && end !== null ? end - start : null
     }).toBe(15)
     await dialog.getByRole('button', { name: 'Закрити список', exact: true }).tap()
     await expect(trigger).toContainText('1/5')

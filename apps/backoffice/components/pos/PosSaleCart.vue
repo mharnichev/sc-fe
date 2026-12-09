@@ -32,6 +32,7 @@ const failedImages = ref<number[]>([])
 const count = computed(() => props.rows.reduce((sum, row) => sum + row.quantity, 0))
 const promotionInput = ref('')
 const quoteLines = computed(() => Object.fromEntries(props.quote?.items.map(item => [item.product_id, item]) || []))
+const quotedRows = computed(() => props.rows.map(row => ({ ...row, quoteLine: quoteLines.value[row.offer.id] })))
 const selection = computed({
   get: () => props.promotionId?.toString() || '',
   set: value => emit('promotion', value ? Number(value) : null),
@@ -100,16 +101,16 @@ function proceed() {
     <template #body>
       <div class="pos-cart-body space-y-2.5">
         <ul class="divide-y divide-ui" aria-label="Товари в кошику">
-          <li v-for="{ offer, quantity } in rows" :key="offer.id" class="space-y-1.5 py-2">
+          <li v-for="{ offer, quantity, quoteLine } in quotedRows" :key="offer.id" class="space-y-1.5 py-2">
             <div class="flex min-w-0 items-center gap-1.5">
               <img v-if="offer.image_url && !failedImages.includes(offer.id)" :src="assetUrl(offer.image_url)" alt="" class="h-10 w-10 shrink-0 rounded-lg bg-ui-subtle object-contain" @error="failedImages.push(offer.id)">
               <PhotoIcon v-else class="h-10 w-10 shrink-0 text-ui-muted" aria-hidden="true" />
               <div class="min-w-0 break-words text-sm">
                 <p class="font-medium">{{ offer.name }}</p>
-                <p v-if="quoteLines[offer.id]" class="text-xs font-medium">Ціна продажу: {{ posMoney(quoteLines[offer.id].unit_minor) }}</p>
-                <p v-if="quoteLines[offer.id]?.discount_source && quoteLines[offer.id].promotion_name" class="text-xs text-ui-secondary">
-                  {{ posDiscountLabels[quoteLines[offer.id].discount_source!] }}:
-                  {{ quoteLines[offer.id].promotion_name }} · −{{ posMoney(quoteLines[offer.id].discount_minor) }}
+                <p v-if="quoteLine" class="text-xs font-medium">Ціна продажу: {{ posMoney(quoteLine.unit_minor) }}</p>
+                <p v-if="quoteLine?.discount_source && quoteLine.promotion_name" class="text-xs text-ui-secondary">
+                  {{ posDiscountLabels[quoteLine.discount_source] }}:
+                  {{ quoteLine.promotion_name }} · −{{ posMoney(quoteLine.discount_minor) }}
                 </p>
               </div>
             </div>

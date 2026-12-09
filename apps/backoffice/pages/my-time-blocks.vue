@@ -40,20 +40,20 @@ const pad = (value: number) => String(value).padStart(2, '0')
 const dateInput = (year: number, monthIndex: number, day: number) => `${year}-${pad(monthIndex + 1)}-${pad(day)}`
 const monthStart = computed(() => `${anchorDate.value.slice(0, 7)}-01`)
 const monthEnd = computed(() => {
-  const [year, month] = monthStart.value.split('-').map(Number)
+  const [year = NaN, month = NaN] = monthStart.value.split('-').map(Number)
   return `${year}-${pad(month)}-${pad(new Date(Date.UTC(year, month, 0, 12)).getUTCDate())}`
 })
 const monthFormatter = new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric' })
 const weekdayFormatter = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', timeZone: 'Europe/Kyiv' })
 const selectedDayFormatter = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' })
 const monthLabel = computed(() => {
-  const [year, month] = monthStart.value.split('-').map(Number)
+  const [year = NaN, month = NaN] = monthStart.value.split('-').map(Number)
   return monthFormatter.format(new Date(Date.UTC(year, month - 1, 1, 12)))
 })
 const monthRangeLabel = computed(() => `${monthStart.value} — ${monthEnd.value}`)
 const activeFilterCount = computed(() => monthStart.value === `${todayInput().slice(0, 7)}-01` ? 0 : 1)
 const addMonthsInput = (date: string, offset: number) => {
-  const [year, month] = date.split('-').map(Number)
+  const [year = NaN, month = NaN] = date.split('-').map(Number)
   const next = new Date(Date.UTC(year, month - 1 + offset, 1, 12))
   return dateInput(next.getUTCFullYear(), next.getUTCMonth(), 1)
 }
@@ -91,7 +91,7 @@ const blocks = computed<TimeBlock[]>(() => normalizeItems(data.value?.timeBlocks
 const availabilityWindows = computed<MasterAvailabilityWindow[]>(() => normalizeItems(data.value?.availability))
 const bookings = computed<Booking[]>(() => normalizeItems(data.value?.bookings))
 const monthDays = computed<CalendarDayColumn[]>(() => {
-  const [year, month] = monthStart.value.split('-').map(Number)
+  const [year = NaN, month = NaN] = monthStart.value.split('-').map(Number)
   const lastDay = new Date(Date.UTC(year, month, 0, 12)).getUTCDate()
   return Array.from({ length: lastDay }, (_, index) => {
     const date = addDaysInput(monthStart.value, index)
@@ -154,6 +154,11 @@ const capacityMinutes = computed(() => minutesInRanges(capacityRanges.value))
 const bookedMinutes = computed(() => minutesInRanges(bookingRanges.value))
 const freeMinutes = computed(() => Math.max(0, capacityMinutes.value - bookedMinutes.value))
 const loadPercent = computed(() => capacityMinutes.value ? Math.round((bookedMinutes.value / capacityMinutes.value) * 100) : bookedMinutes.value ? 100 : 0)
+const scheduleCells = computed(() => monthDays.value.map(day => ({
+  day,
+  availabilitySummary: scheduleByDay.value[day.date]?.availabilitySummary,
+  blockSummary: scheduleByDay.value[day.date]?.blockSummary,
+})))
 const workDays = computed(() => Object.values(scheduleByDay.value).filter(schedule => schedule.availability.length).length)
 const hasScheduleData = computed(() => availabilityWindows.value.length || blocks.value.length || bookings.value.length)
 const selectAvailabilitySummary = (date: string, summary: AvailabilityDaySummary) => { selectedScheduleItem.value = { date, kind: 'availability', intervalsLabel: summary.intervalsLabel, totalMinutes: summary.totalMinutes } }
@@ -316,17 +321,17 @@ const blockDeleteMessage = computed(() => {
               <span class="sr-only">Моя доступність · {{ selfMasterName }} · {{ workDays }} робочих дн. у місяці</span>
             </span>
           </th>
-          <td v-for="day in monthDays" :key="day.date" :class="[dayCellClass, day.isToday ? todayCellClass : '']">
-            <div v-if="scheduleByDay[day.date]?.availabilitySummary || scheduleByDay[day.date]?.blockSummary" class="space-y-1">
-              <div v-if="scheduleByDay[day.date]?.availabilitySummary" class="flex min-h-10 items-start gap-1 rounded-lg border px-1.5 py-1.5" :class="scheduleByDay[day.date].availabilitySummary!.ranges.length ? 'border-emerald-500/20 bg-emerald-500/12' : 'border-amber-500/25 bg-amber-500/10'">
-                <BaseButton type="button" variant="unstyled" class="min-w-0 flex-1 text-left" :class="scheduleByDay[day.date].availabilitySummary!.ranges.length ? 'text-emerald-700' : 'text-amber-700'" :aria-label="`${day.date}, доступно ${scheduleByDay[day.date].availabilitySummary!.intervalsLabel}`" :title="scheduleByDay[day.date].availabilitySummary!.intervalsLabel" @click="selectAvailabilitySummary(day.date, scheduleByDay[day.date].availabilitySummary!)">
-                  <span class="block text-[0.58rem] font-semibold uppercase tracking-[0.08em] opacity-75">{{ scheduleByDay[day.date].availabilitySummary!.ranges.length ? `Доступно · ${formatHours(scheduleByDay[day.date].availabilitySummary!.totalMinutes)}` : 'Доступного часу немає' }}</span>
-                  <span v-if="scheduleByDay[day.date].availabilitySummary!.ranges.length" class="mt-0.5 block space-y-0.5 text-[0.68rem] font-semibold leading-tight"><span v-for="range in scheduleByDay[day.date].availabilitySummary!.ranges" :key="`${range.start}-${range.end}`" class="block whitespace-nowrap">{{ rangeLabel(range) }}</span></span>
+          <td v-for="{ day, availabilitySummary, blockSummary } in scheduleCells" :key="day.date" :class="[dayCellClass, day.isToday ? todayCellClass : '']">
+            <div v-if="availabilitySummary || blockSummary" class="space-y-1">
+              <div v-if="availabilitySummary" class="flex min-h-10 items-start gap-1 rounded-lg border px-1.5 py-1.5" :class="availabilitySummary.ranges.length ? 'border-emerald-500/20 bg-emerald-500/12' : 'border-amber-500/25 bg-amber-500/10'">
+                <BaseButton type="button" variant="unstyled" class="min-w-0 flex-1 text-left" :class="availabilitySummary.ranges.length ? 'text-emerald-700' : 'text-amber-700'" :aria-label="`${day.date}, доступно ${availabilitySummary.intervalsLabel}`" :title="availabilitySummary.intervalsLabel" @click="selectAvailabilitySummary(day.date, availabilitySummary)">
+                  <span class="block text-[0.58rem] font-semibold uppercase tracking-[0.08em] opacity-75">{{ availabilitySummary.ranges.length ? `Доступно · ${formatHours(availabilitySummary.totalMinutes)}` : 'Доступного часу немає' }}</span>
+                  <span v-if="availabilitySummary.ranges.length" class="mt-0.5 block space-y-0.5 text-[0.68rem] font-semibold leading-tight"><span v-for="range in availabilitySummary.ranges" :key="`${range.start}-${range.end}`" class="block whitespace-nowrap">{{ rangeLabel(range) }}</span></span>
                   <span v-else class="mt-0.5 block text-[0.68rem] font-semibold leading-tight">Заблоковано повністю</span>
                 </BaseButton>
-                <details class="group/manage relative shrink-0 text-[0.62rem] text-ui-muted"><summary class="flex h-6 w-6 cursor-pointer list-none items-center justify-center rounded-full transition hover:bg-emerald-500/10 hover:text-emerald-700 md:h-5 md:w-5" title="Керувати відкритим часом"><span class="sr-only">Керувати відкритим часом</span><ChevronDownIcon class="h-3.5 w-3.5 transition group-open/manage:rotate-180" aria-hidden="true" /></summary><div class="absolute right-0 top-6 z-50 w-40 space-y-1 rounded-lg border border-ui bg-ui-surface p-1.5 shadow-lg"><p class="px-1 text-[0.56rem] font-semibold uppercase tracking-[0.08em] text-ui-muted">Відкриті інтервали</p><div v-for="window in scheduleByDay[day.date].availabilitySummary!.items" :key="window.id" class="flex items-center gap-1 rounded-md bg-ui-subtle px-1 py-0.5"><span class="min-w-0 flex-1 whitespace-nowrap text-ui-secondary">{{ intervalLabel(window.start_at, window.end_at) }}</span><BaseButton type="button" variant="unstyled" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ui-muted transition hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-40 md:h-5 md:w-5" :disabled="deletingAvailabilityId === window.id" :aria-label="`Закрити інтервал ${intervalLabel(window.start_at, window.end_at)}`" title="Закрити робочий інтервал" @click="openDeleteAvailabilityConfirm(window)"><XMarkIcon class="h-3.5 w-3.5" aria-hidden="true" /></BaseButton></div></div></details>
+                <details class="group/manage relative shrink-0 text-[0.62rem] text-ui-muted"><summary class="flex h-6 w-6 cursor-pointer list-none items-center justify-center rounded-full transition hover:bg-emerald-500/10 hover:text-emerald-700 md:h-5 md:w-5" title="Керувати відкритим часом"><span class="sr-only">Керувати відкритим часом</span><ChevronDownIcon class="h-3.5 w-3.5 transition group-open/manage:rotate-180" aria-hidden="true" /></summary><div class="absolute right-0 top-6 z-50 w-40 space-y-1 rounded-lg border border-ui bg-ui-surface p-1.5 shadow-lg"><p class="px-1 text-[0.56rem] font-semibold uppercase tracking-[0.08em] text-ui-muted">Відкриті інтервали</p><div v-for="window in availabilitySummary.items" :key="window.id" class="flex items-center gap-1 rounded-md bg-ui-subtle px-1 py-0.5"><span class="min-w-0 flex-1 whitespace-nowrap text-ui-secondary">{{ intervalLabel(window.start_at, window.end_at) }}</span><BaseButton type="button" variant="unstyled" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ui-muted transition hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-40 md:h-5 md:w-5" :disabled="deletingAvailabilityId === window.id" :aria-label="`Закрити інтервал ${intervalLabel(window.start_at, window.end_at)}`" title="Закрити робочий інтервал" @click="openDeleteAvailabilityConfirm(window)"><XMarkIcon class="h-3.5 w-3.5" aria-hidden="true" /></BaseButton></div></div></details>
               </div>
-              <div v-if="scheduleByDay[day.date]?.blockSummary" class="flex min-h-8 items-center gap-1 rounded-lg border border-rose-500/20 bg-rose-500/10 px-1.5 py-1"><BaseButton type="button" variant="unstyled" class="min-w-0 flex-1 text-left text-rose-600" :aria-label="`${day.date}, блокування ${scheduleByDay[day.date].blockSummary!.intervalsLabel}`" :title="`${scheduleByDay[day.date].blockSummary!.intervalsLabel} · ${scheduleByDay[day.date].blockSummary!.reasonsLabel}`" @click="selectBlockSummary(day.date, scheduleByDay[day.date].blockSummary!)"><span class="block text-[0.58rem] font-semibold uppercase tracking-[0.08em] opacity-75">Заблоковано · {{ formatHours(scheduleByDay[day.date].blockSummary!.totalMinutes) }}</span><span class="mt-0.5 block space-y-0.5 text-[0.68rem] font-semibold leading-tight"><span v-for="range in scheduleByDay[day.date].blockSummary!.ranges" :key="`${range.start}-${range.end}`" class="block whitespace-nowrap">{{ rangeLabel(range) }}</span></span></BaseButton><BaseButton type="button" variant="unstyled" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-rose-600/65 transition hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-40 md:h-5 md:w-5" :disabled="deletingBlockIds.length > 0" :aria-label="`Видалити блокування ${scheduleByDay[day.date].blockSummary!.intervalsLabel}`" title="Видалити блокування дня" @click="openDeleteBlockConfirm(scheduleByDay[day.date].blockSummary!)"><XMarkIcon class="h-3.5 w-3.5" aria-hidden="true" /></BaseButton></div>
+              <div v-if="blockSummary" class="flex min-h-8 items-center gap-1 rounded-lg border border-rose-500/20 bg-rose-500/10 px-1.5 py-1"><BaseButton type="button" variant="unstyled" class="min-w-0 flex-1 text-left text-rose-600" :aria-label="`${day.date}, блокування ${blockSummary.intervalsLabel}`" :title="`${blockSummary.intervalsLabel} · ${blockSummary.reasonsLabel}`" @click="selectBlockSummary(day.date, blockSummary)"><span class="block text-[0.58rem] font-semibold uppercase tracking-[0.08em] opacity-75">Заблоковано · {{ formatHours(blockSummary.totalMinutes) }}</span><span class="mt-0.5 block space-y-0.5 text-[0.68rem] font-semibold leading-tight"><span v-for="range in blockSummary.ranges" :key="`${range.start}-${range.end}`" class="block whitespace-nowrap">{{ rangeLabel(range) }}</span></span></BaseButton><BaseButton type="button" variant="unstyled" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-rose-600/65 transition hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-40 md:h-5 md:w-5" :disabled="deletingBlockIds.length > 0" :aria-label="`Видалити блокування ${blockSummary.intervalsLabel}`" title="Видалити блокування дня" @click="openDeleteBlockConfirm(blockSummary)"><XMarkIcon class="h-3.5 w-3.5" aria-hidden="true" /></BaseButton></div>
             </div>
             <span v-else class="flex min-h-8 items-center justify-center text-sm text-ui-muted">—</span>
           </td>

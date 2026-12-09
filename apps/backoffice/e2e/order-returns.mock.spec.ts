@@ -58,7 +58,7 @@ test('partial return double-click, unknown refund reload and physical restock us
  await expect(fact(page).getByRole('alert')).toBeVisible(); await page.reload(); await openOrderPanels(page)
  await fact(page).getByRole('button', { name: 'Повторити те саме підтвердження грошей MOCK', exact: true }).click()
  await expect.poll(() => data.mutations.filter(x => x.path.endsWith('/refunds')).length).toBe(2)
- const refunds = data.mutations.filter(x => x.path.endsWith('/refunds')); expect(refunds).toHaveLength(2); expect(refunds[0]).toEqual(refunds[1]); expect(refunds[0].body).toEqual({ method: 'cash', evidence: 'Local refund proof' })
+ const refunds = data.mutations.filter(x => x.path.endsWith('/refunds')); expect(refunds).toHaveLength(2); expect(refunds[0]).toEqual(refunds[1]); expect(refunds[0]?.body).toEqual({ method: 'cash', evidence: 'Local refund proof' })
  await fact(page).getByRole('combobox', { name: 'Fixture shampoo · 1', exact: true }).selectOption('restock')
  await fact(page).getByLabel('Доказ фізичного приймання MOCK').fill('Inspected goods')
  await expect(fact(page).getByRole('button', { name: 'Зафіксувати фізичне приймання MOCK', exact: true })).toBeDisabled()

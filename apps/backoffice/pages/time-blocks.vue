@@ -148,13 +148,13 @@ const dateInput = (year: number, monthIndex: number, day: number) =>
 
 const monthStart = computed(() => `${anchorDate.value.slice(0, 7)}-01`)
 const monthEnd = computed(() => {
-  const [year, month] = monthStart.value.split('-').map(Number)
+  const [year = NaN, month = NaN] = monthStart.value.split('-').map(Number)
   const lastDay = new Date(Date.UTC(year, month, 0, 12)).getUTCDate()
   return `${year}-${pad(month)}-${pad(lastDay)}`
 })
 const monthFormatter = new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric' })
 const monthLabel = computed(() => {
-  const [year, month] = monthStart.value.split('-').map(Number)
+  const [year = NaN, month = NaN] = monthStart.value.split('-').map(Number)
   return monthFormatter.format(new Date(Date.UTC(year, month - 1, 1, 12)))
 })
 const weekdayFormatter = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', timeZone: 'Europe/Kyiv' })
@@ -167,7 +167,7 @@ const activeFilterCount = computed(() => [
 ].filter(Boolean).length)
 
 const addMonthsInput = (date: string, offset: number) => {
-  const [year, month] = date.split('-').map(Number)
+  const [year = NaN, month = NaN] = date.split('-').map(Number)
   const next = new Date(Date.UTC(year, month - 1 + offset, 1, 12))
   return dateInput(next.getUTCFullYear(), next.getUTCMonth(), 1)
 }
@@ -250,7 +250,7 @@ const masterPresentations = computed<MasterPresentation[]>(() => masterOptions.v
 
 
 const monthDays = computed<CalendarDayColumn[]>(() => {
-  const [year, month] = monthStart.value.split('-').map(Number)
+  const [year = NaN, month = NaN] = monthStart.value.split('-').map(Number)
   const lastDay = new Date(Date.UTC(year, month, 0, 12)).getUTCDate()
   return Array.from({ length: lastDay }, (_, index) => {
     const date = addDaysInput(monthStart.value, index)
@@ -367,6 +367,7 @@ const emptyDaySchedule: MasterDaySchedule = { availability: [], availabilitySumm
 const selectBlockSummary = (master: Master, date: string, summary: BlockDaySummary) => {
   const firstRange = summary.ranges[0]
   const lastRange = summary.ranges.at(-1) || firstRange
+  if (!firstRange || !lastRange) return
   selectedScheduleItem.value = {
     master,
     date,
@@ -382,6 +383,7 @@ const selectBlockSummary = (master: Master, date: string, summary: BlockDaySumma
 const selectAvailabilitySummary = (master: Master, date: string, summary: AvailabilityDaySummary) => {
   const firstRange = summary.ranges[0] || summary.scheduledRanges[0]
   const lastRange = summary.ranges.at(-1) || summary.scheduledRanges.at(-1) || firstRange
+  if (!firstRange || !lastRange) return
   selectedScheduleItem.value = {
     master,
     date,
@@ -530,6 +532,7 @@ const blockDeleteContextItems = computed(() => {
   const summary = blockSummaryToDelete.value
   if (!summary) return []
   const firstBlock = summary.items[0]
+  if (!firstBlock) return []
   const master = firstBlock.master || masterOptions.value.find(option => option.id === firstBlock.master_id)
   return [
     { label: 'Майстер', value: masterDisplayName(master) },

@@ -43,8 +43,11 @@ async function setup(page:Page, options:{role?:'master'|'admin';rolePrices?:bool
     {id:1,product_id:101,sort_order:10,is_active:true,image_url:'/media/pos-test.svg?front'},
    ]})
   }
-  if(!url.pathname.includes('/backoffice/pos/'))return route.fulfill({json:[]})
-  const path=url.pathname.split('/backoffice/pos')[1],body=req.postData()?req.postDataJSON():null
+  const posPrefix = '/backoffice/pos'
+  const posIndex = url.pathname.indexOf(posPrefix + '/')
+  if (posIndex < 0) return route.fulfill({json:[]})
+  const path = url.pathname.slice(posIndex + posPrefix.length)
+  const body = req.postData() ? req.postDataJSON() : null
   requests.push({path,method:req.method(),body,key:req.headers()['idempotency-key'],query:url.searchParams})
   if(revoked)return route.fulfill({status:403,json:{detail:{code:'permission_denied'}}})
   if(path==='/capabilities')return route.fulfill({json:{mode:'mono_checkbox',currency:'UAH',max_quantity:1,cart_limits:{max_items:100,max_quantity:100},can_search:true,can_start:!paused,can_view_admin_sales:role==='admin',automatic_reconciliation_enabled:options.manualRefresh !== true,poll_after_ms:30000,blocking_reasons:[]}})
@@ -235,10 +238,12 @@ test('the saved invoice can be verified after reload without creating another ch
   await expect(qr).toBeVisible()
   const posts = fixture.requests.filter(request => request.method === 'POST' && request.path.startsWith('/checkouts'))
   expect(posts.map(({ path }) => path)).toEqual(['/checkouts', '/checkouts/' + uuid + '/verify-invoice', '/checkouts/' + uuid + '/verify-invoice'])
-  expect(posts[1].key).toBeTruthy()
-  expect(posts[1].key).toBe(posts[2].key)
-  expect(posts[1].body).toEqual({ expected_revision: 3 })
-  expect(posts[2].body).toEqual(posts[1].body)
+  const [, verification, retry] = posts
+  if (!verification || !retry) throw new Error('Expected both invoice verification requests')
+  expect(verification.key).toBeTruthy()
+  expect(verification.key).toBe(retry.key)
+  expect(verification.body).toEqual({ expected_revision: 3 })
+  expect(retry.body).toEqual(verification.body)
   expect(await page.evaluate(() => localStorage.getItem('sc-pos:v1:17'))).not.toContain(attestedPaymentUrl)
   expect(fixture.external).toEqual([])
 })
@@ -254,9 +259,27 @@ for(const role of ['master','admin'] as const)test(`${role}: same cart sale, QR,
  await expect(page.getByRole('button',{name:'Перечитати стан',exact:true})).toBeVisible();await page.reload();await openCurrent(page);await expect(page.getByText('Продаж завершено. Товар видано.',{exact:true})).toBeVisible();expect(f.handovers).toBe(1)
  await expect(page.getByRole('button',{name:'Новий продаж',exact:true})).toBeVisible();expect(f.external).toEqual([]);expect(f.consoleErrors).toEqual([])
 })
-test('changed price is confirmed explicitly and the same intent/key survives reload',async({page})=>{
- await page.setViewportSize({width:390,height:844});
- const f=await setup(page,{priceChange:true});await page.goto('/orders/pos');await select(page);await expect(page.getByText('Розрахунок кошика змінився',{exact:true})).toBeVisible();await page.screenshot({path:test.info().outputPath('changed-quote-master-dark-390.png'),animations:'disabled'});const first=f.requests.find(r=>r.path==='/checkouts')!;await page.reload();await openCurrent(page);expect(f.requests.filter(r=>r.path==='/checkouts')).toHaveLength(1);await page.getByRole('button',{name:'Погоджуюсь на нову суму'}).click();await expect(page.getByRole('img',{name:'QR для оплати mono'})).toBeVisible();const posts=f.requests.filter(r=>r.path==='/checkouts');expect(posts[1].key).toBe(first.key);expect(posts[1].body.intent_id).toBe(first.body.intent_id);expect(posts[1].body.quote_revision).toBe('2'.repeat(64))
+test('changed price is confirmed explicitly and the same intent/key survives reload', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const fixture = await setup(page, { priceChange: true })
+  await page.goto('/orders/pos')
+  await select(page)
+  await expect(page.getByText('Розрахунок кошика змінився', { exact: true })).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('changed-quote-master-dark-390.png'), animations: 'disabled' })
+
+  const first = fixture.requests.find(request => request.path === '/checkouts')
+  if (!first) throw new Error('Expected the initial checkout request')
+  await page.reload()
+  await openCurrent(page)
+  expect(fixture.requests.filter(request => request.path === '/checkouts')).toHaveLength(1)
+
+  await page.getByRole('button', { name: 'Погоджуюсь на нову суму' }).click()
+  await expect(page.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
+  const [, confirmed] = fixture.requests.filter(request => request.path === '/checkouts')
+  if (!confirmed) throw new Error('Expected the checkout request with the confirmed price')
+  expect(confirmed.key).toBe(first.key)
+  expect(confirmed.body.intent_id).toBe(first.body.intent_id)
+  expect(confirmed.body.quote_revision).toBe('2'.repeat(64))
 })
 test('lost create resumes by intent; unknown state cannot expose QR or offer a new invoice',async({page})=>{
  await page.setViewportSize({width:390,height:844});const f=await setup(page,{lostCreate:true,manualRefresh:true});await page.goto('/orders/pos');await select(page);await expect(page.getByRole('button',{name:'Відновити цей продаж',exact:true})).toBeVisible();await page.reload();await openCurrent(page);await expect(page.getByRole('img',{name:'QR для оплати mono'})).toBeVisible();expect(f.requests.filter(r=>r.path==='/checkouts')).toHaveLength(1);f.truth('unknown');await page.getByRole('button',{name:'Оновити стан',exact:true}).click();await expect(page.getByText(/Стан оплати потребує уточнення/)).toBeVisible();await page.screenshot({path:test.info().outputPath('unknown-master-dark-390.png'),animations:'disabled'});await expect(page.getByRole('img',{name:'QR для оплати mono'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Новий продаж',exact:true})).toHaveCount(0)
@@ -428,8 +451,8 @@ test('promotion is applied and removed using quotes; multi-item checkout starts 
   await expect(page.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
   const posts = fixture.requests.filter(r => r.path === '/checkouts')
   expect(posts).toHaveLength(1)
-  expect(posts[0].body.items).toEqual([{ product_id: 101, quantity: 2 }, { product_id: 102, quantity: 1 }])
-  expect(posts[0].body.promo_code).toBeNull()
+  expect(posts[0]?.body.items).toEqual([{ product_id: 101, quantity: 2 }, { product_id: 102, quantity: 1 }])
+  expect(posts[0]?.body.promo_code).toBeNull()
 })
 
 test('reload only reads a missing cart intent; explicit recovery replays the exact request', async ({ page }) => {
@@ -444,8 +467,10 @@ test('reload only reads a missing cart intent; explicit recovery replays the exa
   await expect(page.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
   const posts = fixture.requests.filter(r => r.path === '/checkouts')
   expect(posts).toHaveLength(2)
-  expect(posts[1].key).toBe(posts[0].key)
-  expect(posts[1].body).toEqual(posts[0].body)
+  const [initial, retry] = posts
+  if (!initial || !retry) throw new Error('Expected the initial checkout and its retry')
+  expect(retry.key).toBe(initial.key)
+  expect(retry.body).toEqual(initial.body)
 })
 
 for (const role of ['master', 'admin'] as const) for (const theme of ['light', 'dark']) {
@@ -555,10 +580,12 @@ for (const role of ['master', 'admin'] as const) test(`available automatic promo
   await expect(page.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
   const posts = fixture.requests.filter(r => r.path === '/checkouts')
   expect(posts).toHaveLength(2)
-  expect(posts[0].body.promotion_id).toBe(12)
-  expect(posts[0].body.promo_code).toBeNull()
-  expect(posts[1].body).toEqual(posts[0].body)
-  expect(posts[1].key).toBe(posts[0].key)
+  const [initial, retry] = posts
+  if (!initial || !retry) throw new Error('Expected the initial checkout and its retry')
+  expect(initial.body.promotion_id).toBe(12)
+  expect(initial.body.promo_code).toBeNull()
+  expect(retry.body).toEqual(initial.body)
+  expect(retry.key).toBe(initial.key)
 })
 
 for (const [role, theme, width] of [['master','dark',320],['master','light',390],['admin','light',1440],['admin','dark',1440]] as const) {
@@ -721,6 +748,7 @@ for (const mode of ['lost','conflict','not-found'] as const) {
     }
     await expect.poll(()=>f.attachments().length).toBe(2)
     const [first, second] = f.attachments()
+    if (!first || !second) throw new Error('Expected the two invoice attachment requests')
     expect(first.body).toEqual({invoice_id:mode === 'not-found' ? 'mistyped-invoice' : 'synthetic-invoice-9001',expected_revision:2})
     expect(first.key).toBeTruthy()
     if (mode==='lost') expect(second).toEqual(first)
@@ -963,6 +991,7 @@ test('admin expired close confirms the canonical sale after a lost success and s
   await expect(dialog.getByText('Продаж закрито. Резерв товару знято.')).toBeVisible()
   await expect(page.locator('button[aria-label="Деталі продажу #5"]')).toHaveCount(0)
   const [post] = fixture.posts()
+  if (!post) throw new Error('Expected an expired sale close request')
   expect(post.body).toEqual({ expected_revision: 2 })
   expect(post.key).toMatch(/^[a-f0-9-]{14}4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
   const reads = fixture.requests.filter(r => r.path.endsWith('/pos/sales/5') || r === post)
@@ -995,6 +1024,7 @@ test('admin expired close persists the original key, excludes another tab, and r
   const restored = await fixture.open(page)
   await expect(restored.getByRole('button', { name: retryCloseButton })).toBeVisible()
   const [post] = fixture.posts()
+  if (!post) throw new Error('Expected an expired sale close request')
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) || 'null'), closeStorageKey)
   expect(saved).toEqual({ key: post.key, body: post.body })
   expect(fixture.posts()).toHaveLength(1)
@@ -1032,7 +1062,9 @@ test('admin expired close preserves the command when bank proof is refused', asy
   await expect(dialog.getByRole('button', { name: retryCloseButton })).toBeVisible()
   await expect(dialog.getByText('Продаж закрито. Резерв товару знято.')).toHaveCount(0)
   expect(fixture.posts()).toHaveLength(1)
-  expect(await page.evaluate(key => localStorage.getItem(key), closeStorageKey)).toContain(fixture.posts()[0].key)
+  const [post] = fixture.posts()
+  if (!post?.key) throw new Error('Expected a close request with an idempotency key')
+  expect(await page.evaluate(key => localStorage.getItem(key), closeStorageKey)).toContain(post.key)
 })
 
 test('master cannot access the admin expired close or trigger any sale command', async ({ page }) => {
@@ -1076,7 +1108,9 @@ test('own-admin expired close archives an exact lost bind only on fresh terminal
   await dialog.getByRole('button', { name: 'Прив’язати наявний рахунок', exact: true }).click()
   await expect(dialog.getByText(/Результат прив’язки не підтверджено/)).toBeVisible()
   const pending = await page.evaluate(key => localStorage.getItem(key), pendingKey)
-  expect(JSON.parse(pending!)).toEqual({ key: fixture.posts()[0].key, body: { invoice_id: 'saved-synthetic-invoice', expected_revision: 2 } })
+  const [post] = fixture.posts()
+  if (!post?.key || !pending) throw new Error('Expected a stored invoice attachment with an idempotency key')
+  expect(JSON.parse(pending)).toEqual({ key: post.key, body: { invoice_id: 'saved-synthetic-invoice', expected_revision: 2 } })
 
   const stale = await context.newPage()
   await stale.goto('/admin/product-sales')

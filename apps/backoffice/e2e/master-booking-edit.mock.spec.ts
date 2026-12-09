@@ -147,6 +147,7 @@ for (const path of ['/my-bookings', '/bookings']) {
         const { x, y } = input.getBoundingClientRect()
         return { x, y }
       }))
+      if (!a || !b) throw new Error('Expected both time inputs in the edit form')
       expect(Math.abs(a.y - b.y)).toBeLessThan(1)
       expect(b.x).toBeGreaterThan(a.x)
       await end.fill('11:00')

@@ -117,7 +117,7 @@ function setQuantity(id: number, quantity: number) {
     if (!rows.value.length) setCode(null)
   } else {
     const row = rows.value[index]
-    row.quantity = Math.min(quantity, row.offer.available_quantity, sale.cartLimits.value?.max_quantity || 1)
+    if (row) row.quantity = Math.min(quantity, row.offer.available_quantity, sale.cartLimits.value?.max_quantity || 1)
   }
 }
 function setCode(code: string | null) {
@@ -133,7 +133,7 @@ function setPromotion(id: number | null) {
 function setOptions(options: PosCartPromotion[] | undefined) {
   if (!Array.isArray(options)) return
   const ids = quantities.value
-  promotions.value = options.filter(option => Number.isSafeInteger(option.id) && option.id > 0 && typeof option.name === 'string' && Array.isArray(option.product_ids) && option.product_ids.some(id => ids[id] > 0))
+  promotions.value = options.filter(option => Number.isSafeInteger(option.id) && option.id > 0 && typeof option.name === 'string' && Array.isArray(option.product_ids) && option.product_ids.some(id => (ids[id] ?? 0) > 0))
 }
 watch([request, retry, sale.allowed, sale.saved], ([cart, , allowed, saved], _, onCleanup) => {
   quote.value = null

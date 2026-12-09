@@ -52,7 +52,8 @@ async function fixture(page: Page, scenario: Scenario) {
       return route.fulfill({ json: cancellation })
     }
     if (path === cancellationPath && request.method() === 'POST') {
-      commands.push({ key: request.headers()['idempotency-key'], body: request.postDataJSON() })
+      const body = request.postDataJSON()
+      commands.push({ key: request.headers()['idempotency-key'], body })
       const first = commands.length === 1
       if (first && scenario === 'server-error') return route.fulfill({ status: 503, json: { detail: 'Fixture unavailable' } })
       if (first && (scenario === 'revision' || scenario === 'idempotency')) {
@@ -67,7 +68,7 @@ async function fixture(page: Page, scenario: Scenario) {
         cancellation = { ...cancellation, revision: cancellation.revision + 1, order_status: 'cancelled',
           archived: true, can_cancel: false, released_reservation_quantity: cancellation.active_reservation_quantity,
           active_reservation_quantity: 0, cancelled_at: '2026-11-10T12:05:00Z', cancelled_by_user_id: actor.id,
-          comment: commands[commands.length - 1].body.comment ?? null }
+          comment: body.comment ?? null }
         current = { ...current, status: 'cancelled', archived: true, revision: cancellation.revision }
       }
       if (first && scenario === 'lost-response') return route.abort('failed')
@@ -209,7 +210,9 @@ for (const scenario of ['revision', 'idempotency'] as const) {
     await confirm(page).click()
     await expect(headerStatus(page)).toBeVisible()
     expect(commands.map(command => command.body)).toEqual([{ expected_revision: 7 }, { expected_revision: 8 }])
-    expect(commands[1].key).not.toBe(commands[0].key)
+    const [initial, retry] = commands
+    if (!initial || !retry) throw new Error('Expected the initial cancellation and its retry')
+    expect(retry.key).not.toBe(initial.key)
     expect(unexpectedWrites).toEqual([])
   })
 }

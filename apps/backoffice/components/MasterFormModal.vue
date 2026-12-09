@@ -74,8 +74,9 @@ const redirectSelectOpen = ref(false)
 const positionSelectRef = ref<HTMLElement | null>(null)
 const redirectSelectRef = ref<HTMLElement | null>(null)
 
+const defaultPositionOption = { value: 'ambassador', label: 'Амбасадор' } as const
 const positionOptions: Array<{ value: MasterPosition, label: string }> = [
-  { value: 'ambassador', label: 'Амбасадор' },
+  defaultPositionOption,
   { value: 'senior_master', label: 'Старший Майстер' },
   { value: 'master', label: 'Майстер' },
 ]
@@ -92,7 +93,7 @@ const displayedAvatarUrl = computed(() => avatarPreviewUrl.value || existingAvat
 const displayedPassportPhotoUrl = computed(() => passportPhotoPreviewUrl.value || existingPassportPhotoUrl.value)
 const isMasterActive = (master: Master) => Boolean(master.is_active ?? master.status !== 'неактивний')
 const selectedPositionOption = computed(() =>
-  positionOptions.find(option => option.value === form.position) || positionOptions[0],
+  positionOptions.find(option => option.value === form.position) ?? defaultPositionOption,
 )
 const formBookingRedirectMasterId = computed(() => {
   const numeric = Number(form.bookingRedirectMasterId)

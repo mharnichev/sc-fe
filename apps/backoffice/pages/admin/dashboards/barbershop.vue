@@ -209,6 +209,7 @@ const periodFormatter = new Intl.DateTimeFormat('uk-UA', {
 })
 const formatInputDate = (value: string) => {
   const [year, month, day] = value.split('-').map(Number)
+  if (year === undefined || month === undefined || day === undefined) return value
   return periodFormatter.format(new Date(Date.UTC(year, month - 1, day, 12)))
 }
 const periodLabel = computed(() =>

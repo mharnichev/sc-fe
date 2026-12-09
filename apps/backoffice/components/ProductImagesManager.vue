@@ -314,11 +314,13 @@ const moveImage = async (image: ProductImage, direction: -1 | 1) => {
   const list = sortedImages.value
   const index = list.findIndex(item => item.id === image.id)
   const target = index + direction
-  if (disposed || index < 0 || target < 0 || target >= list.length || reorderBlocked.value) return
+  const neighbor = list[target]
+  if (disposed || index < 0 || !neighbor || reorderBlocked.value) return
   reorderInProgress.value = true
   try {
     const ids = list.map(item => item.id)
-    ;[ids[index], ids[target]] = [ids[target], ids[index]]
+    ids[index] = neighbor.id
+    ids[target] = image.id
     const reorderedImages = await api.reorderProductImages(props.productId, ids)
     if (disposed) return
     syncImages(reorderedImages)

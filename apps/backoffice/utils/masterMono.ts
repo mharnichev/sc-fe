@@ -17,7 +17,8 @@ export const masterMonoPaymentUrl = (state: Pick<MasterMonoState, 'invoice_id' |
     || /[\s\x00-\x1f\x7f#\\]|%(?![\da-f]{2})|%(?:0[\da-f]|1[\da-f]|7f|5c)/i.test(payload)) return null
   if (source === authenticatedCreate) {
     const parts = /^https:\/\/([^/]+)\/([^?]*)(?:\?(.*))?$/.exec(payload)
-    if (!parts || /[^!-~]/.test(payload) || !publicDnsShape(parts[1])
+    if (!parts || parts[1] === undefined || parts[2] === undefined
+      || /[^!-~]/.test(payload) || !publicDnsShape(parts[1])
       || /["<>\x60{}^|]/.test(parts[2]) || /["'<>]/.test(parts[3] || '')) return null
   } else if (source != null || !payload.startsWith('https://pay.mbnk.biz/')) return null
   try {

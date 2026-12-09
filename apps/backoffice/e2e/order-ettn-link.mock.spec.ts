@@ -110,7 +110,7 @@ test('historical issued result materializes locally with flags off and exact tim
  await ettn(page).getByRole('button', { name: 'Повторити ту саму команду ЕТТН MOCK #9', exact: true }).click()
  await expect(ettn(page).getByRole('link', { name: 'Перейти до пов’язаного MOCK чека #19', exact: true })).toBeVisible()
  await expect(receipt(page)).toBeVisible()
- const sent = data.mutations.filter(item => item.path.endsWith('/materialize')); expect(sent).toHaveLength(2); expect(sent[0]).toEqual(sent[1]); expect(sent[0].body).toEqual({ expected_revision: 2 })
+ const sent = data.mutations.filter(item => item.path.endsWith('/materialize')); expect(sent).toHaveLength(2); expect(sent[0]).toEqual(sent[1]); expect(sent[0]?.body).toEqual({ expected_revision: 2 })
  expect(data.mutations.some(item => /trigger|process|fiscal-submissions/.test(item.path))).toBe(false)
  await expect(page.getByRole('heading', { name: 'ЕТТН без канонічного MOCK чека · #9 · 20.00 грн', exact: true })).toHaveCount(0)
 })
