@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
 test('Shop defaults to /shop/, root browser API and private SSR upstream', () => {

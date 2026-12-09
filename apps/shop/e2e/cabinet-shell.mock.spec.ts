@@ -2,11 +2,22 @@ import { expect, test } from '@playwright/test'
 
 const customer = { id: 10, name: 'Synthetic', surname: 'Buyer', email: 'fixture@example.test', phone: '+380990001234' }
 const order = { id: 321, status: 'pending', created_at: '2026-10-17T12:00:00Z', subtotal_amount: '100', total_amount: '100', discount_amount: '0', item_count: 1, items: [], payment_status: 'unpaid', payment_method: 'cashOnDelivery', shipments: [] }
+const sessionRenewal = () => {
+  const serverTime = Date.now()
+  return {
+    session_generation: 'a'.repeat(32),
+    server_time: new Date(serverTime).toISOString(),
+    access_expires_at: new Date(serverTime + 15 * 60_000).toISOString(),
+    idle_expires_at: new Date(serverTime + 30 * 24 * 60 * 60_000).toISOString(),
+    absolute_expires_at: new Date(serverTime + 365 * 24 * 60 * 60_000).toISOString(),
+  }
+}
 
 for (const width of [390, 1440]) {
   test(`cabinet keeps one shell across all child pages at ${width}px`, async ({ page, context, baseURL }) => {
     const origin = new URL(baseURL!).origin
     const mutations: string[] = []
+    const renewals: string[] = []
     const external: string[] = []
     await page.setViewportSize({ width, height: 900 })
     await context.addCookies([
@@ -18,6 +29,13 @@ for (const width of [390, 1440]) {
       if (!mockApi) {
         if (url.origin !== origin) { external.push(url.origin); await route.abort(); return }
         await route.continue(); return
+      }
+      if (url.pathname.endsWith('/public/customers/auth/session/renew')) {
+        expect(request.method()).toBe('POST')
+        expect(request.headers()['x-expected-principal']).toBe('customer:10')
+        expect(request.postDataJSON().recent_user_activity).toEqual(expect.any(Boolean))
+        renewals.push(url.pathname)
+        await route.fulfill({ json: sessionRenewal() }); return
       }
       if (request.method() !== 'GET') {
         mutations.push(url.pathname)
@@ -99,6 +117,7 @@ for (const width of [390, 1440]) {
     expect(await sidebar!.evaluate(node => node.isConnected)).toBe(true)
     expect(await page.evaluate(() => (window as typeof window & { cabinetOverlayShown?: boolean }).cabinetOverlayShown)).toBe(false)
     expect(mutations).toEqual([])
+    expect(renewals.length).toBeGreaterThan(0)
     expect(external).toEqual([])
   })
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 test('home requests in-stock goods on initial load and load more', async () => {
   const source = await readFile(new URL('../pages/index.vue', import.meta.url), 'utf8')

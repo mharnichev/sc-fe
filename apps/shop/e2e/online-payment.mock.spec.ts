@@ -8,6 +8,17 @@ const hasCustomerSession = async (route: Route) => (await route.request().header
 const setCustomerSessionCookie = async (context: BrowserContext) => context.addCookies([
   { name: '__Host-fixture-session', value: 'synthetic-cookie', url: 'https://127.0.0.1', httpOnly: true, secure: true, sameSite: 'Lax' },
 ])
+const customerSessionRenewal = () => {
+  const serverTime = Date.now()
+  return {
+    session_generation: 'a'.repeat(32),
+    server_time: new Date(serverTime).toISOString(),
+    access_expires_at: new Date(serverTime + 15 * 60_000).toISOString(),
+    idle_expires_at: new Date(serverTime + 30 * 24 * 60 * 60_000).toISOString(),
+    absolute_expires_at: new Date(serverTime + 365 * 24 * 60 * 60_000).toISOString(),
+  }
+}
+const fulfillCustomerSessionRenewal = (route: Route) => route.fulfill({ json: customerSessionRenewal() })
 const fulfillWithoutCustomerSession = (route: Route, json: unknown) => {
   const pathname = new URL(route.request().url()).pathname
   return pathname.endsWith('/public/customers/me')
@@ -47,6 +58,10 @@ for (const scenario of ['guest', 'guest with an active account', 'cabinet', 'con
     })
     await page.route('**/api/v1/**', async route => {
       const request = route.request(), path = new URL(request.url()).pathname
+      if (path.endsWith('/customers/auth/session/renew')) {
+        expect(request.method()).toBe('POST')
+        return fulfillCustomerSessionRenewal(route)
+      }
       if (path.endsWith('/987/online-payment/cancellation')) {
         expect(request.method()).toBe('POST')
         expect(request.headers()['idempotency-key']).toMatch(/^[a-f0-9-]{36}$/i)
@@ -210,7 +225,7 @@ for (const mobile of [false, true]) {
 for (const authenticated of [false, true]) {
  for (const priceChanged of [false, true]) {
  test(`${authenticated ? 'customer' : 'guest'} ${priceChanged ? 'price drift requires manual payment' : 'fresh checkout auto-pays once'} and keeps payment and receipt evidence separate`, async ({ page, context }, testInfo) => {
-  let ordered = false, created = false, phase = 'not_started', posts = 0, orders = 0
+  let ordered = false, created = false, phase = 'not_started', posts = 0, orders = 0, cartMerges = 0
   const orderTotal = priceChanged ? '201.00' : '180.00'
   let paymentChannel: string | null = 'online_monobank'
   const external: string[] = []
@@ -226,6 +241,17 @@ for (const authenticated of [false, true]) {
   }, { product })
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), path = new URL(req.url()).pathname
+    if (path.endsWith('/customers/auth/session/renew')) {
+      expect(req.method()).toBe('POST')
+      return fulfillCustomerSessionRenewal(route)
+    }
+    if (path.endsWith('/customers/cart/merge')) {
+      expect(authenticated).toBe(true)
+      expect(req.method()).toBe('POST')
+      expect(req.postDataJSON()).toEqual({ items: [{ product_id: 123, quantity: 2 }] })
+      cartMerges++
+      await route.fulfill({ status: 204 }); return
+    }
     if (path.endsWith('/online-payment-capabilities')) { await route.fulfill({ json: { enabled: true } }); return }
     if (path.endsWith('/shop-promotions/quote')) {
       expect(req.method()).toBe('POST')
@@ -289,6 +315,7 @@ for (const authenticated of [false, true]) {
   await expect.poll(() => external).toEqual(['https://pay.mbnk.biz/mock-invoice'])
   expect(posts).toBe(1)
   expect(orders).toBe(1)
+  expect(cartMerges).toBe(authenticated ? 1 : 0)
   await expect(page.getByRole('heading', { name: 'Mock payment provider', exact: true })).toBeVisible()
   // Return from the entirely mocked provider; no external network is permitted.
   await page.goto('/shop/checkout/purchase?confirmation=987')
@@ -387,11 +414,19 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 608, height: 900
   let phase = 'not_started', mode = 'redirect', posts = 0
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
-  page.on('console', m => { if (m.type() === 'error' || /hydration/i.test(m.text())) errors.push(m.text()) })
+  page.on('console', m => {
+    const text = m.text()
+    const expectedAnonymousProbe = text === 'Failed to load resource: the server responded with a status of 401 (Unauthorized)'
+    if ((m.type() === 'error' && !expectedAnonymousProbe) || /hydration/i.test(text)) errors.push(text)
+  })
   await page.addInitScript(() => sessionStorage.setItem('shop-order-payment-token:987', 'mock-payment-capability'))
   await page.route('https://pay.mbnk.biz/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Synthetic provider only</h1>' }))
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), path = new URL(req.url()).pathname
+    if (path.endsWith('/customers/auth/session/renew')) {
+      expect(req.method()).toBe('POST')
+      return fulfillCustomerSessionRenewal(route)
+    }
     if (path.endsWith('online-payment-capabilities')) return route.fulfill({ json: widgetCaps })
     if (path.endsWith('/987/online-payment')) {
       if (req.method() === 'POST') { posts++; mode = req.postDataJSON().presentation || 'redirect'; phase = 'waiting' }
@@ -458,6 +493,10 @@ for (const width of [1440, 390]) {
   })
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), path = new URL(req.url()).pathname
+    if (path.endsWith('/customers/auth/session/renew')) {
+      expect(req.method()).toBe('POST')
+      return fulfillCustomerSessionRenewal(route)
+    }
     expect(req.method(), `No invoice or order creation on resume: ${path}`).toBe('GET')
     if (path.endsWith('/customers/me')) return fulfillCustomerMe(route)
     if (path.endsWith('/987/online-payment')) {
@@ -509,6 +548,10 @@ for (const [allowed, signedIn] of [[true, false], [true, true], [false, false]])
   })
   await page.route('**/api/v1/**', async route => {
     const request = route.request(), path = new URL(request.url()).pathname
+    if (path.endsWith('/customers/auth/session/renew')) {
+      expect(request.method()).toBe('POST')
+      return fulfillCustomerSessionRenewal(route)
+    }
     expect(request.method()).toBe('GET')
     if (path.endsWith('/customers/me')) return fulfillCustomerMe(route)
     if (path.endsWith('/987/online-payment')) {
@@ -559,6 +602,10 @@ test('widget messages are bound to the current frame; close, fallback and resize
   await page.route('https://pay.mbnk.biz/**', route => route.fulfill({ contentType: 'text/html', body: 'Hosted fallback' }))
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), path = new URL(req.url()).pathname
+    if (path.endsWith('/customers/auth/session/renew')) {
+      expect(req.method()).toBe('POST')
+      return fulfillCustomerSessionRenewal(route)
+    }
     if (path.endsWith('online-payment-capabilities')) return route.fulfill({ json: widgetCaps })
     if (path.endsWith('/987/online-payment')) {
       if (req.method() === 'POST') { posts++; phase = 'waiting' }
@@ -620,6 +667,10 @@ for (const invalidate of ['close', 'resize', 'reload', 'order', 'user', 'unmount
   await page.route('https://pay.mbnk.biz/**', route => route.fulfill({ contentType: 'text/html', body: 'Hosted fallback' }))
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), path = new URL(req.url()).pathname
+    if (path.endsWith('/customers/auth/session/renew')) {
+      expect(req.method()).toBe('POST')
+      return fulfillCustomerSessionRenewal(route)
+    }
     if (path.endsWith('online-payment-capabilities')) return route.fulfill({ json: widgetCaps })
     if (path.endsWith('/987/online-payment') || path.endsWith('/988/online-payment')) {
       const id = path.includes('/988/') ? 988 : 987
@@ -681,6 +732,10 @@ for (const mobile of [false, true]) {
   await page.route('https://pay.mbnk.biz/**', route => route.fulfill({ contentType: 'text/html', body: 'Hosted fallback' }))
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), path = new URL(req.url()).pathname
+    if (path.endsWith('/customers/auth/session/renew')) {
+      expect(req.method()).toBe('POST')
+      return fulfillCustomerSessionRenewal(route)
+    }
     if (path.endsWith('online-payment-capabilities')) return route.fulfill({ json: widgetCaps })
     if (path.endsWith('/public/orders') && req.method() === 'POST') {
       orders++; expect(req.postDataJSON().paymentMethod).toBe('onlineCard')
@@ -781,18 +836,16 @@ test('widget retires a capabilities response after guest capability rotation bef
 test('widget waits for persisted identity before reading or reopening the restored invoice', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   let reads = 0, posts = 0
-  await page.addInitScript(() => {
-    sessionStorage.setItem('shop-order-payment-token:987', 'mock-payment-capability')
-    const callbacks: IdleRequestCallback[] = []
-    window.requestIdleCallback = callback => { callbacks.push(callback); return callbacks.length }
-    const fixture = window as Window & { releasePersistedIdentity?: () => void }
-    fixture.releasePersistedIdentity = () => {
-      for (const callback of callbacks.splice(0)) callback({ didTimeout: false, timeRemaining: () => 50 })
-    }
-  })
+  let releaseIdentity!: () => void
+  const identityGate = new Promise<void>(resolve => { releaseIdentity = resolve })
+  await page.addInitScript(() => sessionStorage.setItem('shop-order-payment-token:987', 'mock-payment-capability'))
   await page.route('https://pay.mbnk.biz/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Synthetic provider only</h1>' }))
-  await page.route('**/api/v1/**', route => {
+  await page.route('**/api/v1/**', async route => {
     const request = route.request(), path = new URL(request.url()).pathname
+    if (path.endsWith('/customers/me')) {
+      await identityGate
+      return route.fulfill({ status: 401, json: { detail: 'Not authenticated' } })
+    }
     if (request.method() === 'POST') posts++
     expect(request.method()).toBe('GET')
     if (path.endsWith('/987/online-payment')) { reads++; return route.fulfill({ json: widgetState() }) }
@@ -804,10 +857,9 @@ test('widget waits for persisted identity before reading or reopening the restor
     return root?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false
   })
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  console.log('Bootstrap native navigator.onLine:', await page.evaluate(() => navigator.onLine))
   expect(reads).toBe(0); expect(posts).toBe(0)
   await expect(page.getByRole('button', { name: 'Перейти до оплати', exact: true })).toHaveCount(0)
-  await page.evaluate(() => (window as Window & { releasePersistedIdentity?: () => void }).releasePersistedIdentity?.())
+  releaseIdentity()
   const pay = page.getByRole('button', { name: 'Перейти до оплати', exact: true })
   await expect(pay).toBeEnabled()
   expect(reads).toBe(1)
