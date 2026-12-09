@@ -4,6 +4,19 @@ const sessionCookieName = '__Host-sc-backoffice'
 const sessionCookieValue = 'p'.repeat(43)
 const fixtureCookie = `${sessionCookieName}=${sessionCookieValue}`
 const fixturePassword = 'fixture-password'
+const sessionGeneration = 'a'.repeat(32)
+
+function sessionMetadata() {
+  const now = Date.now()
+  const expires = new Date(now + 60 * 60_000).toISOString()
+  return {
+    session_generation: sessionGeneration,
+    server_time: new Date(now).toISOString(),
+    access_expires_at: new Date(now + 4 * 60_000).toISOString(),
+    idle_expires_at: expires,
+    absolute_expires_at: expires,
+  }
+}
 
 async function fixture(page: Page) {
   const mutations: string[] = []
@@ -27,22 +40,24 @@ async function fixture(page: Page) {
     if (path === '/api/v1/backoffice/auth/session' && method === 'POST') {
       if (await request.headerValue('origin') !== url.origin) return route.fulfill({ status: 403 })
       expect(request.postDataJSON()).toEqual({ username: actor.email, password: fixturePassword })
-      return route.fulfill({ status: 204, headers: { 'set-cookie': `${fixtureCookie}; Path=/; Secure; HttpOnly; SameSite=Lax` } })
+      return route.fulfill({
+        headers: { 'set-cookie': `${fixtureCookie}; Path=/; Secure; HttpOnly; SameSite=Lax`, 'cache-control': 'no-store, private' },
+        json: sessionMetadata(),
+      })
     }
     if (path === '/api/v1/backoffice/auth/session/renew' && method === 'POST') {
       if (await request.headerValue('origin') !== url.origin) return route.fulfill({ status: 403 })
       if (!hasSession) return unauthorized()
       if (await request.headerValue('x-expected-principal') !== `admin:${actor.id}`) return route.fulfill({ status: 409 })
       expect(request.postDataJSON()).toEqual({ recent_user_activity: expect.any(Boolean) })
-      const expires = new Date(Date.now() + 60 * 60 * 1000).toISOString()
-      return route.fulfill({ json: { expires_at: expires, absolute_expires_at: expires, renew_after: null } })
+      return route.fulfill({ headers: { 'cache-control': 'no-store, private' }, json: sessionMetadata() })
     }
     if (method !== 'GET') {
       mutations.push(path)
       return route.fulfill({ status: 503, json: { detail: 'Fixture connection failure' } })
     }
     if (!hasSession) return unauthorized()
-    if (path === '/api/v1/backoffice/auth/me') return route.fulfill({ json: actor })
+    if (path === '/api/v1/backoffice/auth/me') return route.fulfill({ headers: { 'x-session-generation': sessionGeneration }, json: actor })
     if (path.endsWith('/masters')) return route.fulfill({ json: [{ id: 7, admin_user_id: 51, name: 'Fixture Master', first_name: 'Fixture', last_name: 'Master', is_active: true, services: [] }] })
     if (/\/services|\/time-blocks|\/availability|\/bookings/.test(path)) return route.fulfill({ json: [] })
     return route.fulfill({ json: { items: [], total: 0 } })

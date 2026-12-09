@@ -45,9 +45,11 @@ async function openCalendar(page: Page) {
     return route.fulfill({
       headers: { 'cache-control': 'no-store, private' },
       json: {
-        expires_at: new Date(fixtureNow + 24 * hour).toISOString(),
+        session_generation: 'a'.repeat(32),
+        server_time: new Date(fixtureNow).toISOString(),
+        access_expires_at: new Date(fixtureNow + 4 * 60_000).toISOString(),
+        idle_expires_at: new Date(fixtureNow + 24 * hour).toISOString(),
         absolute_expires_at: new Date(fixtureNow + 7 * 24 * hour).toISOString(),
-        renew_after: new Date(fixtureNow + hour).toISOString(),
       },
     })
   })

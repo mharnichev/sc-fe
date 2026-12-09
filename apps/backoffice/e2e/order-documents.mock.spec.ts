@@ -32,8 +32,15 @@ test('preliminary document recovers stale revision and prints through authentica
         return route.fulfill({ status: 403, json: { detail: 'Invalid request origin' } })
       }
       if (path === '/api/v1/backoffice/auth/session/renew' && method === 'POST') {
-        const expiry = new Date(Date.now() + 60 * 60 * 1000).toISOString()
-        return route.fulfill({ json: { expires_at: expiry, absolute_expires_at: expiry, renew_after: null } })
+        const now = Date.now()
+        const expiry = new Date(now + 60 * 60_000).toISOString()
+        return route.fulfill({ json: {
+          session_generation: 'a'.repeat(32),
+          server_time: new Date(now).toISOString(),
+          access_expires_at: new Date(now + 4 * 60_000).toISOString(),
+          idle_expires_at: expiry,
+          absolute_expires_at: expiry,
+        } })
       }
     }
     if (method === 'GET' && (path.endsWith('/returns') || path.endsWith('/fiscal-documents'))) return route.fulfill({ json: [] })

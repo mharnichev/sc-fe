@@ -50,9 +50,11 @@ async function fixture(page: Page, scenario: Scenario) {
   const hour = 60 * 60_000
   const now = Date.now()
   const lease = {
-    expires_at: new Date(now + 24 * hour).toISOString(),
+    session_generation: 'a'.repeat(32),
+    server_time: new Date(now).toISOString(),
+    access_expires_at: new Date(now + 4 * 60_000).toISOString(),
+    idle_expires_at: new Date(now + 24 * hour).toISOString(),
     absolute_expires_at: new Date(now + 7 * 24 * hour).toISOString(),
-    renew_after: new Date(now + hour).toISOString(),
   }
 
   await page.route('**/api/v1/**', async route => {

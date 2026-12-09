@@ -1,4 +1,5 @@
 import type { MonoPaymentUrlSource } from '~/types/posSale'
+import type { AdminSessionRenewalResponse } from '~/types/sessionRenewal'
 import type {
   CustomerSegment, SegmentList, SegmentCreate, SegmentUpdate, SegmentMemberQuery,
   SegmentPreviewRequest, SegmentPreviewResponse, CampaignAudiencePreview,
@@ -1457,7 +1458,7 @@ export const useBackofficeApi = () => {
     })
 
   const createSession = (username: string, password: string) =>
-    $fetch<void>('/backoffice/auth/session', {
+    $fetch<AdminSessionRenewalResponse>('/backoffice/auth/session', {
       baseURL: apiBase,
       method: 'POST',
       body: { username, password },

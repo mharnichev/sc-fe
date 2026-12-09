@@ -46,9 +46,11 @@ async function openWithSalesSession(page: Page, path: string) {
     return route.fulfill({
       headers: { 'cache-control': 'no-store, private' },
       json: {
-        expires_at: new Date(now + 24 * hour).toISOString(),
+        session_generation: 'a'.repeat(32),
+        server_time: new Date(now).toISOString(),
+        access_expires_at: new Date(now + 4 * 60_000).toISOString(),
+        idle_expires_at: new Date(now + 24 * hour).toISOString(),
         absolute_expires_at: new Date(now + 7 * 24 * hour).toISOString(),
-        renew_after: new Date(now + hour).toISOString(),
       },
     })
   })

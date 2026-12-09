@@ -1,8 +1,11 @@
 export {
   COOKIE_SESSION_TRANSITION_LOCK,
   runSessionRevalidation,
+  runSessionRevalidationTransition,
+  getSessionRevalidationTransition,
   runSessionBootstrap,
   runSessionTransition,
+  runSessionTransitionWithContinuation,
   SessionTransitionLockUnavailableError,
   SessionTransitionLockTimeoutError,
   SessionPrincipalContextChangedError,

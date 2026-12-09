@@ -4,9 +4,10 @@ import type {
 } from '@shared-types'
 import type { CustomerSessionResponseDto } from '~/types/customerAuth'
 import type { PendingPrincipalChange, PrincipalChangeOutcome } from '~/types/principalChange'
-import { runSessionBootstrap, runSessionRevalidation, runSessionTransition, SessionTransitionLockUnavailableError, SessionTransitionLockTimeoutError } from '@shared-utils'
+import { runSessionBootstrap, runSessionRevalidation, runSessionTransition, runSessionTransitionWithContinuation, SessionTransitionLockUnavailableError, SessionTransitionLockTimeoutError } from '@shared-utils'
 import { reportCommerceError } from '~/utils/commerceTelemetry'
 import { broadcastCustomerSessionChange } from '~/utils/customerSessionSync'
+import { clearCustomerSessionAccessLease, clearPendingCustomerRefreshId, setCustomerSessionAccessLease } from '~/utils/sessionRefreshState'
 
 type SessionStatus = 'checking' | 'authenticated' | 'anonymous' | 'offline'
 
@@ -78,6 +79,9 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       useFavoritesStore().prepareSession(scope, preserveGuest)
     },
     setSession(response: CustomerSessionResponseDto) {
+      clearCustomerSessionAccessLease(true)
+      clearPendingCustomerRefreshId()
+      setCustomerSessionAccessLease(response.customer.id, response)
       this.sessionRevision++
       this.principalTransitionRevision++
       this.principalCheckInProgress = false
@@ -118,49 +122,49 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       const isRequestSession = this.captureSession()
       this.loading = true
       this.error = ''
-      return runSessionTransition(sessionTransitionOwner(), async () => {
-      if (!isRequestSession()) {
-        throw Object.assign(new Error('Customer session changed. Sign in again.'), {
-          name: 'ObsoleteCustomerSessionError', statusCode: 401,
-        })
-      }
       let isCurrentSession = this.captureSession()
-      const assertCurrentSession = captureCustomerSession(this)
-      this.loading = true
-      this.error = ''
-      try {
-        const api = useApi()
-        const response = await api<CustomerSessionResponseDto>('/public/customers/auth/verify-session', {
-          method: 'POST',
-          body: { phone, otp_code: otpCode },
-        })
-        assertCurrentSession()
-        this.setSession(response)
-        isCurrentSession = this.captureSession()
-        const assertAuthenticatedSession = captureCustomerSession(this)
-        this.loading = true
-
-        const cart = useCartStore()
-        const favorites = useFavoritesStore()
-        await Promise.allSettled([
-          cart.syncFromServer(),
-          favorites.mergeAnonymousIntoServer(),
-        ])
-        assertAuthenticatedSession()
-
-        return response
-      }
-      catch (error) {
-        if (isCurrentSession()) {
-          this.error = 'Could not verify OTP code.'
-          reportCommerceError('auth.otp_verify_failed', error, { flow: 'auth' })
+      return (async () => {
+        try {
+          const api = useApi()
+          const response = await runSessionTransitionWithContinuation(sessionTransitionOwner(), async () => {
+            if (!isRequestSession()) {
+              throw Object.assign(new Error('Customer session changed. Sign in again.'), {
+                name: 'ObsoleteCustomerSessionError', statusCode: 401,
+              })
+            }
+            const assertCurrentSession = captureCustomerSession(this)
+            const response = await api<CustomerSessionResponseDto>('/public/customers/auth/verify-session', {
+              method: 'POST',
+              body: { phone, otp_code: otpCode },
+            })
+            assertCurrentSession()
+            this.setSession(response)
+            isCurrentSession = this.captureSession()
+            this.loading = true
+            return response
+          }, async () => {
+            const assertAuthenticatedSession = captureCustomerSession(this)
+            const cart = useCartStore()
+            const favorites = useFavoritesStore()
+            await Promise.allSettled([
+              cart.syncFromServer(),
+              favorites.mergeAnonymousIntoServer(),
+            ])
+            assertAuthenticatedSession()
+          })
+          return response
         }
-        throw error
-      }
-      finally {
-        if (isCurrentSession()) this.loading = false
-      }
-      }).catch((error: unknown) => {
+        catch (error) {
+          if (isCurrentSession()) {
+            this.error = 'Could not verify OTP code.'
+            reportCommerceError('auth.otp_verify_failed', error, { flow: 'auth' })
+          }
+          throw error
+        }
+        finally {
+          if (isCurrentSession()) this.loading = false
+        }
+      })().catch((error: unknown) => {
         if (error instanceof SessionTransitionLockUnavailableError || error instanceof SessionTransitionLockTimeoutError) {
           this.loading = false
           this.error = error.message
@@ -321,7 +325,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
       try {
         const principal = await runSessionTransition(sessionTransitionOwner(), async () => {
           try {
-            return await useApi()<ShopCustomerDto>('/public/customers/me', { cache: 'no-store', retry: 0, timeout: 5000 })
+            return await useApi({ logoutOnUnauthorized: false, sessionTransitionHeld: true })<ShopCustomerDto>('/public/customers/me', { cache: 'no-store', retry: 0, timeout: 5000 })
           }
           catch (error: any) {
             if (error?.response?.status === 401 || error?.response?.status === 403 || error?.statusCode === 401 || error?.statusCode === 403) return null
@@ -339,6 +343,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
           this.pendingPrincipalChange = null
           return 'unchanged'
         }
+        clearCustomerSessionAccessLease()
         this.finishPrincipalCheck(principalId)
         return 'changed'
       }
@@ -377,21 +382,31 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
     async confirmPhoneChange(phone: string, otpCode: string) {
       const assertCurrentSession = captureCustomerSession(this)
       const isCurrentSession = this.captureSession()
-      const customer = await useApi()<ShopCustomerDto>('/public/customers/me/phone-change/confirm', {
-        method: 'POST',
-        body: { phone, otp_code: otpCode },
-        cache: 'no-store',
+      const customer = await runSessionTransition(sessionTransitionOwner(), async () => {
+        const customer = await useApi({ sessionTransitionHeld: true })<ShopCustomerDto>('/public/customers/me/phone-change/confirm', {
+          method: 'POST',
+          body: { phone, otp_code: otpCode },
+          cache: 'no-store',
+        })
+        assertCurrentSession()
+        if (customer.id !== this.customer?.id) {
+          throw Object.assign(new Error('Customer session changed. Sign in again.'), {
+            name: 'ObsoleteCustomerSessionError', statusCode: 401,
+          })
+        }
+        this.profileRevision++
+        this.customer = customer
+        return customer
       }).catch((error: unknown) => {
         if (isCurrentSession()) reportCommerceError('auth.phone_change_confirm_failed', error, { flow: 'auth' })
         throw error
       }).finally(assertCurrentSession)
       assertCurrentSession()
-      // The backend keeps the cookie session; phone confirmation returns only the customer.
-      this.profileRevision++
-      this.customer = customer
       return customer
     },
-    clearSession(notifyTabs = true) {
+    clearSession(notifyTabs = true, clearSharedMetadata = false) {
+      clearCustomerSessionAccessLease(clearSharedMetadata)
+      clearPendingCustomerRefreshId()
       this.sessionRevision++
       this.principalTransitionRevision++
       this.principalCheckInProgress = false
@@ -423,7 +438,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
           })
         }
         if (error?.response?.status === 401 || error?.statusCode === 401) {
-          this.clearSession()
+          this.clearSession(true, true)
           return
         }
         this.logoutPending = false
@@ -433,7 +448,7 @@ export const useCustomerAuthStore = defineStore('customer-auth', {
         throw error
       }
 
-      if (isCurrentSession()) this.clearSession()
+      if (isCurrentSession()) this.clearSession(true, true)
       }).catch((error: unknown) => {
         if (error instanceof SessionTransitionLockUnavailableError || error instanceof SessionTransitionLockTimeoutError) {
           this.logoutPending = false
