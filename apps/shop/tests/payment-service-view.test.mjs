@@ -62,7 +62,7 @@ test('widget rendering requires the current waiting attempt with explicit truste
 })
 
 test('widget messages never trust another source, raw links, oversized or settlement payloads', async () => {
-  const vm = await import('node:vm'), ts = await import('typescript')
+  const vm = await import('node:vm'), ts = await import('typescript-test-api')
   const source = (await readFile(new URL('../components/checkout/MonoPaymentModal.vue', import.meta.url), 'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0]
   const props = { modelValue: true, frameKey: 2, embedUrl: 'https://pay.mbnk.biz/opaque?proof=synthetic' }
   const events = [], exports = {}, currentWindow = {}, oldWindow = {}

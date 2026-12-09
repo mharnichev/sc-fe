@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 const require = createRequire(import.meta.url)
-const ts = require('typescript')
+const ts = require('typescript-test-api')
 const source = await readFile(new URL('../plugins/page-transition.client.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source.replace('export default ', 'globalThis.plugin = '), {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },

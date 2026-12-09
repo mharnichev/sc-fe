@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 import { vue } from './runtime-localization-harness.mjs'
 
 const source = await readFile(new URL('../pages/cabinet/purchase-history.vue', import.meta.url), 'utf8')

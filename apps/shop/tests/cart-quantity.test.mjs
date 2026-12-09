@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 const source = readFileSync(new URL('../stores/cart.ts', import.meta.url), 'utf8')
 const product = () => ({ id: 1, slug: 'available-product', name: 'Product', price: '350', stock: 0, images: [], is_available_for_purchase: true })

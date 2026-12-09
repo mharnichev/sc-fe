@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 const compile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
 const source = readFileSync(new URL('../utils/inputSafety.ts', import.meta.url), 'utf8')
@@ -74,6 +74,7 @@ test('API hook enforces shared cooldowns, sanitizes queries and preserves legacy
     SessionPrincipalContextChangedError: class SessionPrincipalContextChangedError extends Error {},
     useRuntimeConfig: () => ({ public: { apiBase: '/api' } }),
     useCustomerAuthStore: () => ({}),
+    useNuxtApp: () => ({}),
     useState: (key, init) => { if (!states.has(key)) states.set(key, { value: init() }); return states.get(key) },
     $fetch: { create: config => config },
     localStorage: { getItem: () => 'visitor-test' },

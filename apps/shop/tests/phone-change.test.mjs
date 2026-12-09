@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 const source = readFileSync(new URL('../stores/customerAuth.ts', import.meta.url), 'utf8')
 const sessionTransitionSource = readFileSync(new URL('../../../packages/shared-utils/src/sessionTransitionGate.ts', import.meta.url), 'utf8').replace(/^export (const|class) /gm, '$1 ')

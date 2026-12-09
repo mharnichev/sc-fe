@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 const load = (clock = Date) => {
   const exports = {}, events = []
   const source = readFileSync(new URL('../utils/commerceTelemetry.ts', import.meta.url), 'utf8')

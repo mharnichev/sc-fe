@@ -4,7 +4,7 @@ import test from 'node:test'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { readFile } from 'node:fs/promises'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 const require = createRequire(import.meta.url)
 const vue = await import(pathToFileURL(createRequire(require.resolve('nuxt/package.json')).resolve('vue')).href)
 test('public document uses unauthenticated minimal DTO, clears revoked display and rejects stale token response', async () => {
