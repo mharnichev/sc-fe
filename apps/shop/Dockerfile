@@ -4,11 +4,12 @@ WORKDIR /repo
 
 RUN npm install --global pnpm@9.12.3
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json golar.config.ts ./
 COPY packages ./packages
 COPY apps/shop ./apps/shop
 
 RUN pnpm install --frozen-lockfile
+RUN pnpm --filter @apps/shop lint
 RUN pnpm --filter @apps/shop build
 
 FROM node:26-alpine AS runtime
