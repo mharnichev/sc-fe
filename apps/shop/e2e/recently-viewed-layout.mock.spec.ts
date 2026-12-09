@@ -25,6 +25,7 @@ async function fixture(page: Page, items = products, basket: typeof products = [
   })
   await page.route('**/api/v1/**', route => {
     const request = route.request(), url = new URL(request.url())
+    if (url.pathname.endsWith('/public/customers/me')) return route.fulfill({ status: 401, json: { detail: 'Not authenticated' } })
     if (request.method() !== 'GET') {
       writes.push(`${request.method()} ${url.pathname}`)
       return route.fulfill({ status: 403, json: { detail: 'Mock fixture blocks mutations' } })
