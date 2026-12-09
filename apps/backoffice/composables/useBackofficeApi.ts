@@ -1,5 +1,5 @@
 import type { MonoPaymentUrlSource } from '~/types/posSale'
-import type { AdminSessionLoginResponse, AdminSessionRenewalResponse, AdminTotpSetupResponse } from '~/types/sessionRenewal'
+import type { AdminSessionLoginResponse, AdminSessionRenewalResponse, AdminTotpResetResponse, AdminTotpSetupResponse } from '~/types/sessionRenewal'
 import type {
   CustomerSegment, SegmentList, SegmentCreate, SegmentUpdate, SegmentMemberQuery,
   SegmentPreviewRequest, SegmentPreviewResponse, CampaignAudiencePreview,
@@ -72,6 +72,7 @@ export interface AdminUser {
   is_superuser: boolean
   totp_enabled?: boolean
   totp_required?: boolean
+  totp_reenrollment_required?: boolean
   created_at: string
   updated_at: string
 }
@@ -1505,6 +1506,43 @@ export const useBackofficeApi = () => {
       retry: 0,
     })
 
+  const requestSessionTotpResetEmail = () =>
+    $fetch<{ message: string }>('/backoffice/auth/session/totp/reset-email', {
+      baseURL: apiBase,
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      retry: 0,
+    })
+
+  const confirmSessionTotpResetEmail = (code: string) =>
+    $fetch<AdminSessionLoginResponse>('/backoffice/auth/session/totp/reset-email/confirm', {
+      baseURL: apiBase,
+      method: 'POST',
+      body: { code },
+      credentials: 'same-origin',
+      cache: 'no-store',
+      retry: 0,
+    })
+
+  const beginOwnTotpSetup = () =>
+    sessionApi<AdminTotpSetupResponse>('/backoffice/auth/totp/setup', { method: 'POST', cache: 'no-store' })
+
+  const confirmOwnTotpSetup = (code: string) =>
+    sessionApi<AdminSessionLoginResponse>('/backoffice/auth/totp/setup/confirm', { method: 'POST', body: { code }, cache: 'no-store' })
+
+  const disableOwnTotp = (code: string) =>
+    sessionApi<AdminSessionLoginResponse>('/backoffice/auth/totp/disable', { method: 'POST', body: { code }, cache: 'no-store' })
+
+  const regenerateOwnRecoveryCodes = (code: string) =>
+    sessionApi<AdminSessionLoginResponse>('/backoffice/auth/totp/recovery-codes', { method: 'POST', body: { code }, cache: 'no-store' })
+
+  const requestOwnTotpResetEmail = () =>
+    sessionApi<{ message: string }>('/backoffice/auth/totp/reset-email', { method: 'POST', cache: 'no-store' })
+
+  const confirmOwnTotpResetEmail = (code: string) =>
+    sessionApi<AdminTotpResetResponse>('/backoffice/auth/totp/reset-email/confirm', { method: 'POST', body: { code }, cache: 'no-store' })
+
   const listAdminUsers = () => sessionApi<AdminUser[]>('/backoffice/admin-users', { cache: 'no-store' })
 
   const createAdminUser = (payload: AdminAccountCreatePayload) =>
@@ -1521,6 +1559,12 @@ export const useBackofficeApi = () => {
 
   const resetAdminTotp = (adminId: number) =>
     sessionApi<AdminUser>(`/backoffice/admin-users/${adminId}/totp-reset`, { method: 'POST' })
+
+  const setAdminTotpPolicy = (adminId: number, required: boolean) =>
+    sessionApi<AdminUser>(`/backoffice/admin-users/${adminId}/totp-policy`, { method: 'PATCH', body: { required } })
+
+  const disableAdminTotp = (adminId: number) =>
+    sessionApi<AdminUser>(`/backoffice/admin-users/${adminId}/totp-disable`, { method: 'POST' })
 
   const deleteSession = () =>
     sessionApi<void>('/backoffice/auth/session', {
@@ -2911,12 +2955,22 @@ export const useBackofficeApi = () => {
     verifySessionTotp,
     beginSessionTotpSetup,
     confirmSessionTotpSetup,
+    requestSessionTotpResetEmail,
+    confirmSessionTotpResetEmail,
+    beginOwnTotpSetup,
+    confirmOwnTotpSetup,
+    disableOwnTotp,
+    regenerateOwnRecoveryCodes,
+    requestOwnTotpResetEmail,
+    confirmOwnTotpResetEmail,
     listAdminUsers,
     createAdminUser,
     resetAdminPassword,
     lockAdminUser,
     unlockAdminUser,
     resetAdminTotp,
+    setAdminTotpPolicy,
+    disableAdminTotp,
     deleteSession,
     me,
     getProducts,

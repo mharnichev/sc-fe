@@ -25,6 +25,7 @@ import {
   MoonIcon,
   SunIcon,
   XMarkIcon,
+  ShieldCheckIcon,
 } from '@heroicons/vue/24/outline'
 
 
@@ -129,7 +130,10 @@ const menuSections = computed(() => {
   const managementLinks = findLinks(['Майстри', 'Базові послуги', 'Мої послуги', 'Доступність', 'Моя доступність', 'Акції', 'Відгуки'])
   const customerLabels = ['Клієнти', 'Сегменти']
   const systemLabels = ['Кампанії', 'Сповіщення']
-  const generalLinks = allBarbershopLinks.filter(link => !managementLinks.includes(link) && !systemLabels.includes(link.label) && !customerLabels.includes(link.label))
+  const generalLinks = [
+    ...allBarbershopLinks.filter(link => !managementLinks.includes(link) && !systemLabels.includes(link.label) && !customerLabels.includes(link.label)),
+    { label: 'Безпека', to: '/settings/security', icon: ShieldCheckIcon },
+  ]
 
   return [
     { title: 'General', links: generalLinks },

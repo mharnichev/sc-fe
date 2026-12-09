@@ -6,6 +6,7 @@ const auth = useAuthStore()
 const toast = useBaseToastNotification()
 const { apiErrorMessage } = useBookingFormatting()
 const canManageUsers = computed(() => Boolean(auth.user?.is_superuser || auth.user?.can_manage_admin_users))
+const canManageTotp = computed(() => canManageUsers.value && Boolean(auth.user?.totp_enabled))
 const isSuperuser = computed(() => Boolean(auth.user?.is_superuser))
 const adminPermissionOptions: ReadonlyArray<{ key: AdminDelegablePermission, label: string }> = [
   { key: 'can_post_inventory', label: 'Склад' },
@@ -25,7 +26,7 @@ const createForm = reactive({
 })
 const resetPassword = reactive({ adminId: null as number | null, value: '' })
 const actionTarget = ref<AdminUser | null>(null)
-const actionType = ref<'lock' | 'unlock' | 'totp-reset' | null>(null)
+const actionType = ref<'lock' | 'unlock' | 'totp-reset' | 'totp-disable' | 'totp-require' | 'totp-unrequire' | null>(null)
 const saving = ref(false)
 
 const { data: users, pending, error, refresh } = await useAsyncData(
@@ -43,7 +44,7 @@ const confirmOpen = computed({
   },
 })
 
-const requestAction = (user: AdminUser, action: 'lock' | 'unlock' | 'totp-reset') => {
+const requestAction = (user: AdminUser, action: NonNullable<typeof actionType.value>) => {
   actionTarget.value = user
   actionType.value = action
 }
@@ -62,14 +63,20 @@ const accountPermissions = (user: AdminUser) => {
 const actionTitle = computed(() => {
   if (actionType.value === 'lock') return 'Заблокувати адміністратора?'
   if (actionType.value === 'unlock') return 'Розблокувати адміністратора?'
-  return 'Скинути Google Authenticator?'
+  if (actionType.value === 'totp-reset') return 'Скинути Google Authenticator?'
+  if (actionType.value === 'totp-disable') return 'Вимкнути 2FA для облікового запису?'
+  if (actionType.value === 'totp-require') return 'Зробити 2FA обов’язковою?'
+  return 'Скасувати примусову вимогу 2FA?'
 })
 
 const actionMessage = computed(() => {
   const email = actionTarget.value?.email ?? ''
   if (actionType.value === 'lock') return `Обліковий запис ${email} буде заблоковано, а його активні сеанси завершаться.`
   if (actionType.value === 'unlock') return `Обліковий запис ${email} знову зможе входити.`
-  return `Ключ 2FA для ${email} буде видалено, а активні сеанси завершаться. Під час наступного входу Google Authenticator потрібно буде налаштувати знову.`
+  if (actionType.value === 'totp-reset') return `Ключ 2FA для ${email} буде видалено. Адміністратор має налаштувати автентифікатор заново; для майстра примусової вимоги не буде.`
+  if (actionType.value === 'totp-disable') return `Автентифікатор і примусова вимога 2FA для ${email} будуть видалені. Активні сеанси завершаться.`
+  if (actionType.value === 'totp-require') return `Якщо ${email} ще не підключив 2FA, під час наступного входу він має налаштувати Google Authenticator. Активні сеанси завершаться.`
+  return `Для ${email} більше не вимагатиметься налаштувати 2FA під час входу. Уже підключений автентифікатор залишиться активним.`
 })
 
 const submitCreate = async () => {
@@ -121,10 +128,12 @@ const confirmAction = async () => {
   try {
     if (action === 'lock') await api.lockAdminUser(user.id)
     else if (action === 'unlock') await api.unlockAdminUser(user.id)
-    else await api.resetAdminTotp(user.id)
+    else if (action === 'totp-reset') await api.resetAdminTotp(user.id)
+    else if (action === 'totp-disable') await api.disableAdminTotp(user.id)
+    else await api.setAdminTotpPolicy(user.id, action === 'totp-require')
     confirmOpen.value = false
     await refresh()
-    toast.success(action === 'lock' ? 'Обліковий запис заблоковано.' : action === 'unlock' ? 'Обліковий запис розблоковано.' : 'Google Authenticator скинуто. Під час наступного входу його потрібно налаштувати знову.')
+    toast.success(action === 'lock' ? 'Обліковий запис заблоковано.' : action === 'unlock' ? 'Обліковий запис розблоковано.' : action === 'totp-reset' ? 'Google Authenticator скинуто.' : action === 'totp-disable' ? '2FA для облікового запису вимкнено.' : action === 'totp-require' ? 'Під час наступного входу потрібно налаштувати 2FA.' : 'Вимогу 2FA скасовано.')
   } catch (cause) {
     toast.error(apiErrorMessage(cause, 'Не вдалося змінити налаштування адміністратора.'))
   } finally {
@@ -132,20 +141,28 @@ const confirmAction = async () => {
   }
 }
 
-const accountRole = (user: AdminUser) => user.is_superuser ? 'Суперадміністратор' : user.can_manage_admin_users ? 'Керування адміністраторами' : 'Адміністратор'
+const accountRole = (user: AdminUser) => user.role === 'barber' ? 'Майстер' : user.is_superuser ? 'Суперадміністратор' : user.can_manage_admin_users ? 'Керування адміністраторами' : 'Адміністратор'
+const requiresTotp = (user: AdminUser) => user.totp_required || user.totp_reenrollment_required
+const totpStatus = (user: AdminUser) => user.role === 'barber'
+  ? user.totp_enabled ? 'Увімкнено майстром; код потрібен при вході' : 'Не вимагається для майстра'
+  : user.totp_enabled ? 'Увімкнено, код потрібен при вході' : user.totp_required || user.totp_reenrollment_required ? 'Потрібно налаштувати при вході' : 'Вимкнено'
 </script>
 
 <template>
   <div class="space-y-6">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-semibold text-ui-primary">Адміністратори</h1>
-        <p class="mt-1 max-w-2xl text-sm text-ui-secondary">Облікові записи, примусова 2FA та аварійне блокування.</p>
+        <h1 class="text-2xl font-semibold text-ui-primary">Адміністратори й майстри</h1>
+        <p class="mt-1 max-w-2xl text-sm text-ui-secondary">Облікові записи, керування 2FA та аварійне блокування.</p>
       </div>
     </header>
 
     <p v-if="!canManageUsers" class="rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm text-ui-primary" role="alert">
       Для цієї сторінки потрібен дозвіл на керування адміністраторами.
+    </p>
+    <p v-else-if="!canManageTotp" class="rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-ui-primary" role="status">
+      Щоб змінювати налаштування 2FA інших облікових записів, спершу підключіть 2FA собі в розділі
+      <NuxtLink to="/settings/security" class="underline underline-offset-2">Безпека облікового запису</NuxtLink>.
     </p>
 
     <BaseCard v-if="canManageUsers" padding="md" class="space-y-4">
@@ -183,7 +200,7 @@ const accountRole = (user: AdminUser) => user.is_superuser ? 'Суперадмі
     <p v-if="canManageUsers && error" class="text-sm text-rose-600" role="alert">Не вдалося завантажити список адміністраторів.</p>
     <BaseTable
       v-if="canManageUsers"
-      caption="Облікові записи адміністраторів"
+      caption="Облікові записи адміністраторів і майстрів"
       min-width="58rem"
       :loading="pending"
       :empty="!users?.length"
@@ -212,18 +229,31 @@ const accountRole = (user: AdminUser) => user.is_superuser ? 'Суперадмі
               <td class="max-w-xs align-top text-xs text-ui-secondary">{{ accountPermissions(user) }}</td>
               <td class="align-top text-ui-secondary">
                 <p>{{ user.totp_enabled ? 'Google Authenticator підключено' : 'Не налаштовано' }}</p>
-                <p class="mt-1">{{ user.totp_required ? 'Обов’язкова' : 'Не обов’язкова' }}</p>
+                <p class="mt-1">{{ totpStatus(user) }}</p>
               </td>
               <td class="align-top">
                 <div class="flex flex-wrap justify-end gap-2">
+                  <BaseButton
+                    v-if="user.role !== 'barber' && user.id !== auth.user?.id"
+                    type="button"
+                    variant="secondary"
+                    class="min-h-11 rounded-xl px-3 text-xs"
+                    :disabled="!canManageTotp"
+                    @click="requestAction(user, requiresTotp(user) ? 'totp-unrequire' : 'totp-require')"
+                  >
+                    {{ requiresTotp(user) ? 'Не вимагати 2FA' : 'Вимагати 2FA' }}
+                  </BaseButton>
                   <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="user.id === auth.user?.id" @click="resetPassword.adminId = resetPassword.adminId === user.id ? null : user.id; resetPassword.value = ''">
                     Пароль
                   </BaseButton>
                   <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="user.id === auth.user?.id" @click="requestAction(user, user.is_locked ? 'unlock' : 'lock')">
                     {{ user.is_locked ? 'Розблокувати' : 'Заблокувати' }}
                   </BaseButton>
-                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="user.id === auth.user?.id || !user.totp_enabled" @click="requestAction(user, 'totp-reset')">
+                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || user.id === auth.user?.id || (!user.totp_enabled && !user.totp_required && !user.totp_reenrollment_required)" @click="requestAction(user, 'totp-reset')">
                     Скинути 2FA
+                  </BaseButton>
+                  <BaseButton type="button" variant="secondary" class="min-h-11 rounded-xl px-3 text-xs" :disabled="!canManageTotp || user.id === auth.user?.id || (!user.totp_enabled && !user.totp_required && !user.totp_reenrollment_required)" @click="requestAction(user, 'totp-disable')">
+                    Вимкнути 2FA
                   </BaseButton>
                 </div>
                 <form v-if="resetPassword.adminId === user.id" class="mt-3 flex justify-end gap-2" @submit.prevent="submitPasswordReset(user)">
@@ -238,9 +268,9 @@ const accountRole = (user: AdminUser) => user.is_superuser ? 'Суперадмі
       v-model="confirmOpen"
       :title="actionTitle"
       :message="actionMessage"
-      :confirm-label="actionType === 'lock' ? 'Заблокувати' : actionType === 'unlock' ? 'Розблокувати' : 'Скинути 2FA'"
+      :confirm-label="actionType === 'lock' ? 'Заблокувати' : actionType === 'unlock' ? 'Розблокувати' : actionType === 'totp-reset' ? 'Скинути 2FA' : actionType === 'totp-disable' ? 'Вимкнути 2FA' : actionType === 'totp-require' ? 'Вимагати 2FA' : 'Не вимагати 2FA'"
       :pending="saving"
-      :destructive="actionType !== 'unlock'"
+      :destructive="actionType === 'lock' || actionType === 'totp-reset' || actionType === 'totp-disable' || actionType === 'totp-require'"
       @confirm="confirmAction"
     />
   </div>

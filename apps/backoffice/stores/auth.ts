@@ -10,6 +10,7 @@ type LoginNextStep = 'authenticated' | 'totp_code' | 'totp_setup'
 interface LoginActionResult {
   nextStep: LoginNextStep
   setupSecret?: string
+  recoveryCodes?: string[]
 }
 
 type SessionStatus = 'checking' | 'authenticated' | 'anonymous' | 'offline'
@@ -48,8 +49,9 @@ export const useAuthStore = defineStore('auth', {
           if (!isCurrentSession()) throw new Error('Backoffice session changed')
           return { nextStep: 'totp_setup', setupSecret: setup.secret }
         }
+        if (sessionMetadata.next_step !== 'authenticated') throw new Error('Unexpected two-factor response')
         await this.completeLogin(sessionMetadata, isCurrentSession)
-        return { nextStep: 'authenticated' }
+        return { nextStep: 'authenticated', recoveryCodes: sessionMetadata.recovery_codes ?? undefined }
       }
       catch (error) {
         if (isCurrentSession()) this.clearSession(false, true)
@@ -79,8 +81,39 @@ export const useAuthStore = defineStore('auth', {
         if (!isCurrentSession()) throw new Error('Backoffice session changed')
         if (sessionMetadata.next_step !== 'authenticated') throw new Error('Unexpected two-factor response')
         await this.completeLogin(sessionMetadata, isCurrentSession)
+        return { nextStep: 'authenticated', recoveryCodes: sessionMetadata.recovery_codes ?? undefined }
+      })
+    },
+    requestTotpResetEmail() {
+      return useBackofficeApi().requestSessionTotpResetEmail()
+    },
+    confirmTotpResetEmail(code: string): Promise<LoginActionResult> {
+      return runSessionTransition(sessionTransitionOwner(), async () => {
+        const revision = this.sessionRevision
+        const isCurrentSession = () => revision === this.sessionRevision
+        const api = useBackofficeApi()
+        const sessionMetadata = await api.confirmSessionTotpResetEmail(code)
+        if (!isCurrentSession()) throw new Error('Backoffice session changed')
+        if (sessionMetadata.next_step === 'totp_setup') {
+          const setup = await api.beginSessionTotpSetup()
+          if (!isCurrentSession()) throw new Error('Backoffice session changed')
+          return { nextStep: 'totp_setup', setupSecret: setup.secret }
+        }
+        if (sessionMetadata.next_step !== 'authenticated') throw new Error('Unexpected two-factor response')
+        await this.completeLogin(sessionMetadata, isCurrentSession)
         return { nextStep: 'authenticated' }
       })
+    },
+    applySecuritySession(sessionMetadata: AdminAuthenticatedSessionResponse): Promise<LoginActionResult> {
+      return runSessionTransition(sessionTransitionOwner(), async () => {
+        const revision = this.sessionRevision
+        const isCurrentSession = () => revision === this.sessionRevision
+        await this.completeLogin(sessionMetadata, isCurrentSession)
+        return { nextStep: 'authenticated', recoveryCodes: sessionMetadata.recovery_codes ?? undefined }
+      })
+    },
+    clearSessionForMfaSetup() {
+      return runSessionTransition(sessionTransitionOwner(), async () => this.clearSession(true, true))
     },
     confirmTotpSetup(code: string): Promise<LoginActionResult> {
       return runSessionTransition(sessionTransitionOwner(), async () => {
@@ -90,7 +123,7 @@ export const useAuthStore = defineStore('auth', {
         if (!isCurrentSession()) throw new Error('Backoffice session changed')
         if (sessionMetadata.next_step !== 'authenticated') throw new Error('Unexpected two-factor response')
         await this.completeLogin(sessionMetadata, isCurrentSession)
-        return { nextStep: 'authenticated' }
+        return { nextStep: 'authenticated', recoveryCodes: sessionMetadata.recovery_codes ?? undefined }
       })
     },
     init() {
