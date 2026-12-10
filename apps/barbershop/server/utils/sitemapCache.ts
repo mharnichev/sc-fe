@@ -5,20 +5,24 @@ export const SITEMAP_UPSTREAM_TIMEOUT_MS = 5000
 type Snapshot = { xml: string, fetchedAt: number }
 export type SitemapResult = Snapshot & { freshness: 'fresh' | 'stale', error?: unknown }
 
-export const createSitemapCache = (now: () => number = Date.now) => {
+export const createSitemapCache = (
+  now: () => number = Date.now,
+  freshMs = SITEMAP_FRESH_MS,
+  maxStaleMs = SITEMAP_MAX_STALE_MS,
+) => {
   const snapshots = new Map<string, Snapshot>()
   const pending = new Map<string, Promise<Snapshot>>()
 
   return async (key: string, build: () => Promise<string>): Promise<SitemapResult> => {
     const previous = snapshots.get(key)
-    if (previous && now() - previous.fetchedAt < SITEMAP_FRESH_MS) {
+    if (previous && now() - previous.fetchedAt < freshMs) {
       return { ...previous, freshness: 'fresh' }
     }
 
     let request = pending.get(key)
     if (!request) {
       request = Promise.resolve().then(build).then((xml) => {
-        if (!xml.startsWith('<?xml') || !xml.includes('</urlset>')) {
+        if (!xml.startsWith('<?xml') || (!xml.includes('</urlset>') && !xml.includes('</sitemapindex>'))) {
           throw new Error('Sitemap builder returned invalid XML')
         }
         const snapshot = { xml, fetchedAt: now() }
@@ -36,7 +40,7 @@ export const createSitemapCache = (now: () => number = Date.now) => {
     }
     catch (error) {
       const fallback = snapshots.get(key)
-      if (fallback && now() - fallback.fetchedAt <= SITEMAP_MAX_STALE_MS) {
+      if (fallback && now() - fallback.fetchedAt <= maxStaleMs) {
         return { ...fallback, freshness: 'stale', error }
       }
       throw error

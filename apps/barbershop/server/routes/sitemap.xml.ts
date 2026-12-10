@@ -1,58 +1,31 @@
-import type {
-  PublicMasterDto,
-  PublicServiceCatalogItemDto,
-  PublicServiceDto,
-} from '../../utils/seoRoutes'
-import {
-  indexablePublicMasters,
-  indexableServiceCatalog,
-  latestIsoTimestamp,
-  masterSeoPath,
-  serviceSeoPath,
-  serviceStableId,
-} from '../../utils/seoRoutes'
-import { localizedPublicPath } from '../../utils/localeRoutes'
-import { serviceGuideLastmod } from '../../data/serviceGuideNames'
-import { isPublicServiceActive } from '../../composables/useActiveServiceCatalog'
+import { sitemapEtag } from '../utils/sitemapEtag'
 import {
   createSitemapCache,
-  SITEMAP_FRESH_MS,
   SITEMAP_UPSTREAM_TIMEOUT_MS,
 } from '../utils/sitemapCache'
 
-type SitemapRoute = {
-  changefreq: 'weekly' | 'monthly' | 'yearly'
-  lastmod?: string
-  loc: string
-  priority: string
+type ShopSitemapBucket = {
+  entity_type: 'product' | 'category'
+  bucket: number
+  count: number
 }
 
-const staticRoutes: SitemapRoute[] = [
-  { loc: '/', priority: '1.0', changefreq: 'weekly' },
-  { loc: '/znyzhka-dlia-zsu', priority: '0.8', changefreq: 'monthly' },
-  { loc: '/barbershop-odesa', priority: '0.9', changefreq: 'monthly' },
-  { loc: '/services', priority: '0.8', changefreq: 'weekly' },
-  { loc: '/masters', priority: '0.8', changefreq: 'weekly' },
-  { loc: '/contacts', priority: '0.8', changefreq: 'monthly' },
-  { loc: '/about', priority: '0.6', changefreq: 'monthly' },
-  { loc: '/careers', priority: '0.6', changefreq: 'monthly' },
-  { loc: '/blog-faq', priority: '0.6', changefreq: 'monthly' },
-  { loc: '/terms', priority: '0.3', changefreq: 'yearly' },
-]
+type ShopSitemapManifest = {
+  version: string
+  items: ShopSitemapBucket[]
+}
 
-const xmlEscape = (value: string) =>
-  value
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;')
+const ROOT_SITEMAP_FRESH_MS = 60 * 1000
+const ROOT_SITEMAP_MAX_STALE_MS = 60 * 60 * 1000
+const sitemapCache = createSitemapCache(Date.now, ROOT_SITEMAP_FRESH_MS, ROOT_SITEMAP_MAX_STALE_MS)
 
-const apiUrl = (base: string, path: string) =>
-  `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`
-
-const sitemapCache = createSitemapCache()
+const xmlEscape = (value: string) => value
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&apos;')
 
 const normalizedSiteUrl = (value: string) => {
   const url = new URL(value)
@@ -62,103 +35,78 @@ const normalizedSiteUrl = (value: string) => {
   return url.origin
 }
 
-const routeXml = (siteUrl: string, route: SitemapRoute) => [
-  '  <url>',
-  `    <loc>${xmlEscape(`${siteUrl}${route.loc}`)}</loc>`,
-  route.lastmod ? `    <lastmod>${xmlEscape(route.lastmod)}</lastmod>` : '',
-  `    <changefreq>${route.changefreq}</changefreq>`,
-  `    <priority>${route.priority}</priority>`,
-  '  </url>',
-].filter(Boolean).join('\n')
-
-const buildSitemap = async (siteUrl: string, upstreamBase: string) => {
-  let catalog: PublicServiceCatalogItemDto[]
-  let masters: PublicMasterDto[]
-  let services: PublicServiceDto[]
-
-  [catalog, masters, services] = await Promise.all([
-    $fetch<PublicServiceCatalogItemDto[]>(apiUrl(upstreamBase, '/public/service-catalog'), { retry: 0, timeout: SITEMAP_UPSTREAM_TIMEOUT_MS }),
-    $fetch<PublicMasterDto[]>(apiUrl(upstreamBase, '/public/masters'), { retry: 0, timeout: SITEMAP_UPSTREAM_TIMEOUT_MS }),
-    $fetch<PublicServiceDto[]>(apiUrl(upstreamBase, '/public/services'), { retry: 0, timeout: SITEMAP_UPSTREAM_TIMEOUT_MS }),
-  ])
-  if (!Array.isArray(catalog) || !Array.isArray(masters) || !Array.isArray(services)) {
-    throw new Error('Invalid public catalogue response')
+const buildSitemapIndex = async (siteUrl: string, upstreamBase: string) => {
+  const manifestUrl = `${upstreamBase.replace(/\/+$/, '')}/public/seo/sitemap/shop/manifest`
+  const manifest = await $fetch<ShopSitemapManifest>(manifestUrl, {
+    retry: 0,
+    timeout: SITEMAP_UPSTREAM_TIMEOUT_MS,
+  })
+  if (!manifest || typeof manifest.version !== 'string' || !Array.isArray(manifest.items)) {
+    throw new Error('Invalid shop sitemap manifest')
   }
 
-  const activeServiceRows = services.filter(isPublicServiceActive)
-  const serviceRoutes: SitemapRoute[] = indexableServiceCatalog(catalog).map((service) => {
-    const baseServiceId = serviceStableId(service)
-    const lastmod = latestIsoTimestamp([
-      ...catalog.filter(row => serviceStableId(row) === baseServiceId && isPublicServiceActive(row))
-        .map(row => row.updated_at || row.created_at),
-      serviceGuideLastmod(baseServiceId, service.title_uk || service.name),
-      ...service.barber_services
-        .filter(isPublicServiceActive)
-        .map(row => row.updated_at || row.created_at),
-      ...activeServiceRows
-        .filter(row => row.base_service_id === baseServiceId)
-        .map(row => row.updated_at || row.created_at),
-    ])
-
-    return {
-      loc: serviceSeoPath(service),
-      priority: '0.8',
-      changefreq: 'weekly',
-      lastmod,
+  const seen = new Set<string>()
+  const shopSitemaps: string[] = []
+  for (const entry of manifest.items) {
+    if (!entry || !['product', 'category'].includes(entry.entity_type)
+      || !Number.isSafeInteger(entry.bucket) || entry.bucket < 1
+      || !Number.isSafeInteger(entry.count) || entry.count < 0 || entry.count > 10_000) {
+      throw new Error('Invalid shop sitemap bucket')
     }
-  })
-  const masterRoutes: SitemapRoute[] = indexablePublicMasters(masters).map((master) => ({
-    loc: masterSeoPath(master),
-    priority: '0.7',
-    changefreq: 'weekly',
-    lastmod: latestIsoTimestamp([
-      master.updated_at || master.created_at,
-      ...(master.services || [])
-        .filter(isPublicServiceActive)
-        .map(service => service.updated_at || service.created_at),
-    ]),
-  }))
-  const routes = [...staticRoutes, ...serviceRoutes, ...masterRoutes]
-    .filter((route, index, allRoutes) =>
-      (staticRoutes.includes(route) || /^\/(?:services|masters)\/[a-z0-9-]+$/.test(route.loc))
-      && allRoutes.findIndex(candidate => candidate.loc === route.loc) === index,
-    )
+    if (entry.count === 0) continue
+    const key = `${entry.entity_type}:${entry.bucket}`
+    if (seen.has(key)) throw new Error('Duplicate shop sitemap bucket')
+    seen.add(key)
+    const kind = entry.entity_type === 'product' ? 'products' : 'categories'
+    shopSitemaps.push(`${siteUrl}/shop/sitemap-${kind}-${entry.bucket}.xml`)
+  }
+
+  const locations = [
+    `${siteUrl}/sitemap/barbershop.xml`,
+    `${siteUrl}/blog/sitemap.xml`,
+    `${siteUrl}/shop/sitemap-pages.xml`,
+    ...shopSitemaps,
+  ]
+  if (locations.length > 50_000) throw new Error('Sitemap index URL limit exceeded')
+
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    routes.flatMap(route => [route, { ...route, loc: localizedPublicPath(route.loc, 'en') }])
-      .map(route => routeXml(siteUrl, route)).join('\n'),
-    '</urlset>',
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...locations.map(loc => `  <sitemap><loc>${xmlEscape(loc)}</loc></sitemap>`),
+    '</sitemapindex>',
     '',
   ].join('\n')
 }
 
 export default defineEventHandler(async (event) => {
-  const config = useRuntimeConfig()
-  let result
+  const config = useRuntimeConfig(event)
+  const siteUrl = normalizedSiteUrl(String(config.public.siteUrl || ''))
+  if (getRequestURL(event).host !== new URL(siteUrl).host) throw createError({ statusCode: 404 })
+
+  let sitemap
   try {
-    const siteUrl = normalizedSiteUrl(String(config.public.siteUrl || ''))
     const upstreamBase = String(config.apiUpstreamBase || '').replace(/\/+$/, '')
     if (!upstreamBase) throw new Error('Missing sitemap upstream')
-    result = await sitemapCache(JSON.stringify([siteUrl, upstreamBase]), () => buildSitemap(siteUrl, upstreamBase))
+    sitemap = await sitemapCache(JSON.stringify([siteUrl, upstreamBase]), () => buildSitemapIndex(siteUrl, upstreamBase))
   }
   catch (error) {
-    console.error('[sitemap] No usable public catalogue snapshot', error)
-    throw createError({ statusCode: 502, statusMessage: 'Unable to build sitemap from the public catalogue' })
+    console.error('[sitemap-index] Unable to read the public sitemap manifest', error)
+    throw createError({ statusCode: 502, statusMessage: 'Unable to build the public sitemap index' })
   }
 
-  if (result.freshness === 'stale') {
-    console.error('[sitemap] Serving last-known-good public catalogue', result.error)
-    setHeader(event, 'x-sitemap-error', 'upstream-unavailable')
-  }
-  const ageMs = Math.max(0, Date.now() - result.fetchedAt)
-  setHeader(event, 'content-type', 'application/xml; charset=utf-8')
-  setHeader(event, 'cache-control', result.freshness === 'fresh'
-    ? `public, max-age=${Math.max(0, Math.floor((SITEMAP_FRESH_MS - ageMs) / 1000))}, stale-while-revalidate=3600`
+  const ageMs = Math.max(0, Date.now() - sitemap.fetchedAt)
+  const xml = sitemap.xml
+  const etag = await sitemapEtag(xml)
+  setHeader(event, 'Content-Type', 'application/xml; charset=utf-8')
+  setHeader(event, 'Cache-Control', sitemap.freshness === 'fresh'
+    ? `public, max-age=${Math.max(0, Math.floor((ROOT_SITEMAP_FRESH_MS - ageMs) / 1000))}, stale-while-revalidate=60`
     : 'no-store')
-  setHeader(event, 'x-sitemap-freshness', result.freshness)
-  setHeader(event, 'x-sitemap-age-seconds', String(Math.floor(ageMs / 1000)))
-  setHeader(event, 'x-sitemap-last-success', new Date(result.fetchedAt).toISOString())
-
-  return result.xml
+  setHeader(event, 'ETag', etag)
+  setHeader(event, 'x-sitemap-freshness', sitemap.freshness)
+  if (getRequestHeader(event, 'if-none-match') === etag) {
+    setResponseStatus(event, 304)
+    return null
+  }
+  if (sitemap.freshness === 'stale') setHeader(event, 'x-sitemap-error', 'upstream-unavailable')
+  return xml
 })

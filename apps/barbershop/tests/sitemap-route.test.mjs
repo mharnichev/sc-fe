@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
-import ts from 'typescript'
 
-const compile = source => ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText
-const dataUrl = source => `data:text/javascript;base64,${Buffer.from(compile(source)).toString('base64')}`
+const dataUrl = source => `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString('base64')}`
 const cacheSource = await readFile(new URL('../server/utils/sitemapCache.ts', import.meta.url), 'utf8')
 const cacheUrl = dataUrl(cacheSource)
 const localeUrl = dataUrl(await readFile(new URL('../utils/localeRoutes.ts', import.meta.url), 'utf8'))
@@ -29,18 +26,22 @@ const runtimeMocks = {
   defineEventHandler: handler => handler,
   useRuntimeConfig: () => runtimeMocks.config,
   setHeader: (event, key, value) => { event.headers[key] = value },
+  getRequestHeader: (event, key) => event.headers[key],
+  setResponseStatus: (event, status) => { event.status = status },
+  sitemapEtag: async xml => `"${Buffer.from(xml).toString('base64url')}"`,
   createError: options => Object.assign(new Error(options.statusMessage), options),
   $fetch: (...args) => runtimeMocks.fetch(...args),
 }
 globalThis.__barbershopSitemapRuntimeMocks = runtimeMocks
 
-const routeSource = `const { defineEventHandler, useRuntimeConfig, setHeader, createError, $fetch } = globalThis.__barbershopSitemapRuntimeMocks\n${(await readFile(new URL('../server/routes/sitemap.xml.ts', import.meta.url), 'utf8'))
-  .replace("'../../utils/localeRoutes'", JSON.stringify(localeUrl))
-  .replace(/import type \{[\s\S]*?\} from '\.\.\/\.\.\/utils\/seoRoutes'\n/, '')
-  .replace(/import \{[\s\S]*?\} from '\.\.\/\.\.\/utils\/seoRoutes'\n/, 'const { indexablePublicMasters, indexableServiceCatalog, latestIsoTimestamp, masterSeoPath, serviceSeoPath, serviceStableId } = globalThis.__barbershopSitemapRuntimeMocks.seo\n')
-  .replace("'../../data/serviceGuideNames'", JSON.stringify(guideUrl))
-  .replace("'../../composables/useActiveServiceCatalog'", JSON.stringify(activeUrl))
-  .replace("from '../utils/sitemapCache'", `from '${cacheUrl}'`)}`
+const routeSource = `const { defineEventHandler, useRuntimeConfig, setHeader, getRequestHeader, setResponseStatus, createError, $fetch } = globalThis.__barbershopSitemapRuntimeMocks\n${(await readFile(new URL('../server/routes/sitemap/barbershop.xml.ts', import.meta.url), 'utf8'))
+  .replace("'../../../utils/localeRoutes'", JSON.stringify(localeUrl))
+  .replace("import { sitemapEtag } from '../../utils/sitemapEtag'", 'const { sitemapEtag } = globalThis.__barbershopSitemapRuntimeMocks')
+  .replace(/import type \{[\s\S]*?\} from '\.\.\/\.\.\/\.\.\/utils\/seoRoutes'\n/, '')
+  .replace(/import \{[\s\S]*?\} from '\.\.\/\.\.\/\.\.\/utils\/seoRoutes'\n/, 'const { indexablePublicMasters, indexableServiceCatalog, latestIsoTimestamp, masterSeoPath, serviceSeoPath, serviceStableId } = globalThis.__barbershopSitemapRuntimeMocks.seo\n')
+  .replace("'../../../data/serviceGuideNames'", JSON.stringify(guideUrl))
+  .replace("'../../../composables/useActiveServiceCatalog'", JSON.stringify(activeUrl))
+  .replace("from '../../utils/sitemapCache'", `from '${cacheUrl}'`)}`
 const { default: handleSitemap } = await import(dataUrl(routeSource))
 
 test('successful sitemap uses bounded upstream requests and excludes private paths', async () => {

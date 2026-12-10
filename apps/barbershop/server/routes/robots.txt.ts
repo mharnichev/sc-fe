@@ -10,8 +10,6 @@ export default defineEventHandler((event) => {
     'Disallow: /review',
     '',
     `Sitemap: ${siteUrl}/sitemap.xml`,
-    `Sitemap: ${siteUrl}/blog/sitemap.xml`,
-    `Sitemap: ${siteUrl}/shop/sitemap.xml`,
     '',
   ].join('\n')
 })
