@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
-import ts from 'typescript'
 
-const importTypeScript = async source => import(`data:text/javascript;base64,${Buffer.from(ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText).toString('base64')}`)
+const importTypeScript = async source => import(`data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString('base64')}`)
 const read = path => readFile(new URL(path, import.meta.url), 'utf8')
 const seo = await importTypeScript(await read('../utils/blogSeo.ts'))
 const metadata = await importTypeScript(await read('../data/postMetadata.ts'))
@@ -22,6 +20,7 @@ const pageHead = async (page, { slug, locale = 'uk', siteUrl = 'https://soulcuts
   const language = { value: locale }
   const mocks = {
     ...seo,
+    blogPostLastmod: metadata.blogPostLastmod,
     getPostBySlug: data.getPostBySlug,
     getRelatedPosts: data.getRelatedPosts,
     loadBlogPostImage: data.loadBlogPostImage,
@@ -49,9 +48,7 @@ const pageHead = async (page, { slug, locale = 'uk', siteUrl = 'https://soulcuts
   const source = (await read(`../pages/${page}`)).match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
     .replace(/^import .*$/gm, '')
   const names = Object.keys(mocks)
-  const compiled = ts.transpileModule(`const { ${names.join(', ')} } = mocks\n${source}`, {
-    compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 },
-  }).outputText
+  const compiled = stripTypeScriptTypes(`const { ${names.join(', ')} } = mocks\n${source}`)
   new Function('mocks', compiled)(mocks)
   return {
     language,

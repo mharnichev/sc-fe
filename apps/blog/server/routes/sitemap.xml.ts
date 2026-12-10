@@ -1,4 +1,4 @@
-import { isIndexableBlogPost, postMetadata } from '../../data/postMetadata'
+import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../data/postMetadata'
 
 const xmlEscape = (value: string) => value
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
@@ -7,14 +7,6 @@ const xmlEscape = (value: string) => value
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&apos;')
-
-const postDate = (value: string, now: number) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
-  const timestamp = Date.parse(`${value}T00:00:00Z`)
-  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().startsWith(value) && timestamp <= now
-    ? value
-    : null
-}
 
 export const blogSitemapXml = (siteUrl: string, now = Date.now()) => {
   const configured = new URL(siteUrl)
@@ -29,9 +21,9 @@ export const blogSitemapXml = (siteUrl: string, now = Date.now()) => {
     { loc: `${base}/contacts` },
     { loc: `${base}/terms` },
     ...Object.values(postMetadata).filter(isIndexableBlogPost).flatMap((post) => {
-      const publishedAt = postDate(post.publishedAt, now)
-      return publishedAt && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.slug)
-        ? [{ loc: `${base}/posts/${post.slug}`, lastmod: publishedAt }]
+      const lastmod = blogPostLastmod(post, now)
+      return lastmod && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.slug)
+        ? [{ loc: `${base}/posts/${post.slug}`, lastmod }]
         : []
     }),
   ]
