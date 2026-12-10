@@ -2,6 +2,7 @@
 import { recommendShopPrice } from '~/utils/shopPriceRecommendation'
 import { canManageCatalog } from '~/utils/catalogAccess'
 import { categoryPathLabels } from '~/utils/categoryPaths'
+import { catalogAddressFromName } from '~/utils/catalogAddress'
 import { ArrowPathIcon, CodeBracketIcon, CubeIcon, PhotoIcon, PlusIcon, TagIcon } from '@heroicons/vue/24/outline'
 import { slugify } from '@shared-utils'
 import type { Brand, Category, ProductPayload } from '~/composables/useBackofficeApi'
@@ -42,6 +43,9 @@ const form = reactive<ProductPayload>({
   description: props.initialValue?.description ?? null,
   ingredients: props.initialValue?.ingredients ?? null,
   short_description: props.initialValue?.short_description ?? null,
+  seo_title: props.initialValue?.seo_title ?? null,
+  seo_description: props.initialValue?.seo_description ?? null,
+  is_indexable: props.initialValue?.is_indexable ?? true,
   price: props.initialValue?.price ?? 0,
   recommended_retail_price: props.initialValue?.recommended_retail_price ?? null,
   shop_price: props.initialValue?.shop_price ?? null,
@@ -71,6 +75,18 @@ const galleryUrls = ref<string[]>([])
 const filterRows = ref<FilterRow[]>([])
 const parseError = ref('')
 const toast = useBaseToastNotification()
+const autoAddress = ref(!props.initialValue)
+const confirmAddressChange = ref(false)
+const addressChanged = computed(() => Boolean(props.initialValue && props.initialValue.slug !== form.slug.trim()))
+
+watch(() => form.name, name => {
+  if (autoAddress.value) form.slug = catalogAddressFromName(name)
+})
+
+const generateAddress = () => {
+  autoAddress.value = !props.initialValue
+  form.slug = catalogAddressFromName(form.name)
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -292,6 +308,8 @@ const submit = () => {
     description: normalizeText(form.description ?? ''),
     ingredients: normalizeText(form.ingredients ?? ''),
     short_description: normalizeText(form.short_description ?? ''),
+    seo_title: normalizeText(form.seo_title ?? ''),
+    seo_description: normalizeText(form.seo_description ?? ''),
     sku: normalizeText(form.sku ?? ''),
     image_url: normalizeText(form.image_url ?? ''),
     external_url: normalizeText(form.external_url ?? ''),
@@ -305,10 +323,20 @@ const submit = () => {
     category_id: form.category_id || null,
   })
 }
+
+const requestSubmit = () => {
+  if (addressChanged.value) confirmAddressChange.value = true
+  else submit()
+}
+
+const submitAddressChange = () => {
+  confirmAddressChange.value = false
+  submit()
+}
 </script>
 
 <template>
-  <form v-if="catalogEditable" class="space-y-3 [&_.base-field__label]:min-h-8" @submit.prevent="submit">
+  <form v-if="catalogEditable" class="space-y-3 [&_.base-field__label]:min-h-8" @submit.prevent="requestSubmit">
     <div class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
       <BaseCard as="section" padding="sm" class="space-y-3">
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -316,15 +344,15 @@ const submit = () => {
           <BaseButton
             type="button"
             variant="secondary" size="sm" class="gap-1.5 sm:self-auto"
-            @click="form.slug = slugify(form.name)"
+            @click="generateAddress"
           >
             <ArrowPathIcon class="h-3.5 w-3.5" aria-hidden="true" />
-            Згенерувати slug
+            Створити адресу з назви
           </BaseButton>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
           <BaseInput label="Назва" :input-class="compactControlClass" v-model="form.name" required />
-          <BaseInput label="Slug" :input-class="compactControlClass" hint="Унікальна частина адреси товару. Можна згенерувати з назви." v-model="form.slug" required />
+          <BaseInput label="Адреса товару" :input-class="compactControlClass" hint="Частина посилання після /products/. Якщо адреса зайнята, додайте бренд, об’єм або артикул." v-model="form.slug" maxlength="255" required @update:model-value="autoAddress = false" />
           <BaseInput label="SKU" :input-class="compactControlClass" v-model="form.sku" />
           <BaseInput label="Статус доступності" :input-class="compactControlClass" hint="Значення доступності з каталогу, наприклад in_stock." v-model="form.availability_status" placeholder="in_stock" />
           <BaseInput label="Ціна" :input-class="compactControlClass" hint="Базова ціна товару. Ціну сайту можна задати окремо." v-model.number="form.price" type="number" min="0.01" step="0.01" required />
@@ -352,6 +380,10 @@ const submit = () => {
         <BaseTextarea label="Короткий опис" :textarea-class="compactControlClass" v-model="form.short_description" rows="2" />
         <BaseTextarea label="Опис" :textarea-class="compactControlClass" v-model="form.description" rows="4" />
         <BaseTextarea label="Склад" :textarea-class="compactControlClass" v-model="form.ingredients" rows="3" />
+        <details class="rounded-xl border border-ui px-3 py-2.5">
+          <summary class="cursor-pointer text-sm font-medium text-ui-primary">Вигляд у пошуку</summary>
+          <SearchAppearanceFields v-model:title="form.seo_title" v-model:description="form.seo_description" v-model:discoverable="form.is_indexable" :page-name="form.name" class="mt-3" />
+        </details>
       </BaseCard>
 
       <BaseCard as="section" padding="sm" class="space-y-3">
@@ -480,4 +512,11 @@ const submit = () => {
       </BaseButton>
     </div>
   </form>
+  <ConfirmActionModal
+    v-model="confirmAddressChange"
+    title="Змінити адресу товару?"
+    message="Старе посилання може перестати працювати. Перед зміною адреси узгодьте постійне перенаправлення зі старого посилання на нове."
+    confirm-label="Змінити адресу"
+    @confirm="submitAddressChange"
+  />
 </template>

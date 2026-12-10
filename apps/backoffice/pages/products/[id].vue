@@ -128,6 +128,9 @@ const initialValue = computed<ProductPayload | undefined>(() => {
     description: product.value.description,
     ingredients: product.value.ingredients,
     short_description: product.value.short_description,
+    seo_title: product.value.seo_title ?? null,
+    seo_description: product.value.seo_description ?? null,
+    is_indexable: product.value.is_indexable ?? true,
     price: Number(product.value.price),
     shop_price: product.value.shop_price == null ? null : Number(product.value.shop_price),
     barbershop_price_override: product.value.barbershop_price_override == null ? null : Number(product.value.barbershop_price_override),
@@ -169,6 +172,9 @@ const submit = async (payload: ProductPayload) => {
       typeof error === 'object' && error && 'data' in error && typeof error.data === 'object' && error.data && 'detail' in error.data
         ? String(error.data.detail)
         : 'Не вдалося зберегти товар.'
+    if (errorMessage.value === 'Product slug already exists') {
+      errorMessage.value = 'Цю адресу вже використовує інший товар. Додайте до адреси бренд, об’єм або артикул.'
+    }
     toast.error(errorMessage.value)
   }
   finally {

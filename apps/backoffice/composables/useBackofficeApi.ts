@@ -122,6 +122,9 @@ export interface Category {
   name: string
   slug: string
   description: string | null
+  seo_title?: string | null
+  seo_description?: string | null
+  is_indexable?: boolean
   is_active: boolean
   parent_id: number | null
   is_effectively_visible: boolean
@@ -154,6 +157,9 @@ export interface Product {
   description: string | null
   ingredients: string | null
   short_description: string | null
+  seo_title?: string | null
+  seo_description?: string | null
+  is_indexable?: boolean
   price: string
   recommended_retail_price: string | null
   shop_price?: string | null
@@ -197,6 +203,9 @@ export interface ProductPayload {
   description: string | null
   ingredients: string | null
   short_description: string | null
+  seo_title: string | null
+  seo_description: string | null
+  is_indexable: boolean
   price: number
   recommended_retail_price: number | null
   shop_price?: number | null
@@ -1685,7 +1694,7 @@ export const useBackofficeApi = () => {
 
   const getCategoryTree = () => api<CategoryTreeNode[]>('/backoffice/categories/tree')
 
-  const updateCategory = (categoryId: number | string, payload: { is_active: boolean }) =>
+  const updateCategory = (categoryId: number | string, payload: Partial<Pick<Category, 'description' | 'is_active' | 'seo_title' | 'seo_description' | 'is_indexable'>>) =>
     api<Category>(`/backoffice/categories/${categoryId}`, {
       method: 'PUT',
       body: payload,
