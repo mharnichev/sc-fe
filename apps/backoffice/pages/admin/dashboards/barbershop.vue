@@ -149,11 +149,9 @@ const persistRange = async () => {
 const applyRange = async () => {
   const validationError = dashboardDateRangeError(customDateFrom.value, customDateTo.value)
   if (validationError) {
-    rangeError.value = validationError
     return
   }
 
-  rangeError.value = ''
   requestedDates = { dateFrom: customDateFrom.value, dateTo: customDateTo.value }
   await persistRange()
 }

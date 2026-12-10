@@ -6,21 +6,24 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'update:month': [value: number]
-  'update:year': [value: number]
-  refresh: []
+  (event: 'update:month', value: number): void
+  (event: 'update:year', value: number): void
+  (event: 'refresh'): void
 }>()
 
 const currentYear = new Date().getFullYear()
 const currentMonth = new Date().getMonth() + 1
 const appliedPeriod = computed(() => `${props.year}-${String(props.month).padStart(2, '0')}`)
 const draftPeriod = ref(appliedPeriod.value)
+const draftPeriodValid = computed(() => /^\d{4}-(0[1-9]|1[0-2])$/.test(draftPeriod.value))
 const applyFilters = () => {
+  if (!draftPeriodValid.value) return
   if (draftPeriod.value === appliedPeriod.value) {
     emit('refresh')
     return
   }
-  const [year, month] = draftPeriod.value.split('-').map(Number)
+  const year = Number(draftPeriod.value.slice(0, 4))
+  const month = Number(draftPeriod.value.slice(5, 7))
   emit('update:month', month)
   emit('update:year', year)
 }
@@ -36,7 +39,7 @@ const applyFilters = () => {
     mobile-title="Період статистики"
     mobile-trigger-label="Період"
     fields-class="!grid-cols-1"
-    :apply-disabled="!draftPeriod"
+    :apply-disabled="!draftPeriodValid"
     @open="draftPeriod = appliedPeriod"
     @apply="applyFilters"
   >
