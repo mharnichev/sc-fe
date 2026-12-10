@@ -3,7 +3,8 @@ import {
   ArrowUturnLeftIcon,
   PlusIcon,
 } from '@heroicons/vue/24/outline'
-import type { ShopRedirect, ShopRedirectUpdatePayload } from '~/types/shopRedirect'
+import type { BaseSelectValue } from '~/components/BaseSelect.vue'
+import type { SeoRedirect, SeoRedirectSection, SeoRedirectUpdatePayload } from '~/types/seoRedirect'
 import { canManageCatalog } from '~/utils/catalogAccess'
 
 const api = useBackofficeApi()
@@ -16,10 +17,32 @@ const page = ref(1)
 const pageSize = 50
 const search = ref('')
 const searchDraft = ref('')
+const sourceSection = ref<SeoRedirectSection | 'all'>('all')
+const sectionOptions = [
+  { value: 'all', label: 'Усі розділи' },
+  { value: 'shop', label: 'Магазин' },
+  { value: 'blog', label: 'Блог' },
+  { value: 'barbershop', label: 'Барбершоп' },
+]
+const sectionLabel = (section: SeoRedirectSection) => ({
+  shop: 'Магазин',
+  blog: 'Блог',
+  barbershop: 'Барбершоп',
+})[section]
+const updateSourceSection = (value: BaseSelectValue) => {
+  if (value !== 'all' && value !== 'shop' && value !== 'blog' && value !== 'barbershop') return
+  sourceSection.value = value
+  page.value = 1
+}
 const { data, pending, error, refresh } = await useAsyncData(
-  'backoffice-shop-redirects',
-  () => api.getShopRedirects(pageSize, (page.value - 1) * pageSize, search.value),
-  { watch: [page, search] },
+  'backoffice-seo-redirects',
+  () => api.getSeoRedirects(
+    pageSize,
+    (page.value - 1) * pageSize,
+    search.value,
+    sourceSection.value === 'all' ? undefined : sourceSection.value,
+  ),
+  { watch: [page, search, sourceSection] },
 )
 
 const redirects = computed(() => data.value?.items || [])
@@ -30,7 +53,7 @@ const pendingToggleIds = ref<number[]>([])
 const isTogglePending = (redirectId: number) => pendingToggleIds.value.includes(redirectId)
 
 const modalOpen = ref(false)
-const editing = ref<ShopRedirect | null>(null)
+const editing = ref<SeoRedirect | null>(null)
 const sourceDraft = ref('')
 const targetDraft = ref('')
 const saving = ref(false)
@@ -53,7 +76,7 @@ const openCreate = () => {
   modalOpen.value = true
 }
 
-const openEdit = (redirect: ShopRedirect) => {
+const openEdit = (redirect: SeoRedirect) => {
   editing.value = redirect
   sourceDraft.value = redirect.source_path
   targetDraft.value = redirect.target_path || ''
@@ -68,23 +91,23 @@ const closeEditor = () => {
   formError.value = ''
 }
 
-const isShopPath = (value: string) => {
+const isSameSitePath = (value: string) => {
   const path = value.trim()
-  if (path !== '/shop' && !path.startsWith('/shop/')) return false
+  if (!path.startsWith('/') || path.startsWith('//')) return false
   if (path.includes('?') || path.includes('#') || path.includes('\\') || /\s/.test(path)) return false
-  if (path.startsWith('//') || path.includes('//') || /%2f|%5c/i.test(path)) return false
+  if (path.includes('//') || /%2f|%5c/i.test(path)) return false
   return !path.split('/').some(segment => segment === '.' || segment === '..')
 }
 
 const validatePaths = () => {
   const source = sourceDraft.value.trim()
   const target = targetDraft.value.trim()
-  if (!isShopPath(source)) {
-    formError.value = 'Адреса «Звідки» має бути внутрішнім шляхом магазину, наприклад /shop/old-slug.'
+  if (!isSameSitePath(source)) {
+    formError.value = 'Адреса «Звідки» має бути внутрішнім шляхом сайту з розділу магазину, блогу або барбершопу.'
     return false
   }
-  if (!isShopPath(target)) {
-    formError.value = 'Адреса «Куди» має вести на сторінку магазину, наприклад /shop/new-slug.'
+  if (!isSameSitePath(target)) {
+    formError.value = 'Адреса «Куди» має бути внутрішнім шляхом сайту. Ціль може належати до будь-якого з трьох розділів.'
     return false
   }
   if (source === target) {
@@ -104,11 +127,11 @@ const saveRedirect = async () => {
   let saved = false
   try {
     if (!current) {
-      await api.createShopRedirect({ source_path: sourcePath, target_path: targetPath })
+      await api.createSeoRedirect({ source_path: sourcePath, target_path: targetPath })
       toast.success('Перенаправлення додано.')
     }
     else {
-      const payload: ShopRedirectUpdatePayload = {}
+      const payload: SeoRedirectUpdatePayload = {}
       if (current.origin === 'manual') {
         payload.source_path = sourcePath
         payload.target_path = targetPath
@@ -116,7 +139,7 @@ const saveRedirect = async () => {
       else if (targetPath !== (current.target_path || '')) {
         payload.target_path = targetPath
       }
-      await api.updateShopRedirect(current.id, payload)
+      await api.updateSeoRedirect(current.id, payload)
       toast.success(current.origin === 'automatic' && targetPath !== (current.target_path || '')
         ? 'Ціль оновлено. Перенаправлення стало ручним.'
         : 'Перенаправлення оновлено.')
@@ -134,13 +157,13 @@ const saveRedirect = async () => {
   if (saved) await refresh()
 }
 
-const toggleRedirect = async (redirect: ShopRedirect, event: Event) => {
+const toggleRedirect = async (redirect: SeoRedirect, event: Event) => {
   const input = event.target as HTMLInputElement
   input.checked = redirect.is_active
   if (!catalogEditable.value || isTogglePending(redirect.id)) return
   pendingToggleIds.value = [...pendingToggleIds.value, redirect.id]
   try {
-    await api.updateShopRedirect(redirect.id, { is_active: !redirect.is_active })
+    await api.updateSeoRedirect(redirect.id, { is_active: !redirect.is_active })
     toast.success(redirect.is_active ? 'Перенаправлення вимкнено.' : 'Перенаправлення увімкнено.')
     await refresh()
   }
@@ -188,6 +211,20 @@ const nextPage = () => {
           placeholder="Шлях джерела або цілі"
           class="min-w-0 flex-1"
         />
+        <BaseSelect
+          id="redirect-source-section"
+          :model-value="sourceSection"
+          label="Розділ джерела"
+          aria-labelledby="redirect-source-section-label"
+          :options="sectionOptions"
+          class="min-w-[12rem]"
+          native
+          @update:model-value="updateSourceSection"
+        >
+          <option v-for="option in sectionOptions" :key="option.value" :value="option.value">
+            {{ option.label }}
+          </option>
+        </BaseSelect>
         <BaseButton variant="neutral" type="submit">Знайти</BaseButton>
       </form>
     </BaseCard>
@@ -198,7 +235,7 @@ const nextPage = () => {
     <BaseTable
       v-else
       sticky-actions
-      caption="Перенаправлення магазину"
+      caption="Перенаправлення сайту"
       min-width="58rem"
       :empty="!redirects.length"
       empty-title="Перенаправлень не знайдено"
@@ -221,7 +258,10 @@ const nextPage = () => {
             @click="openEdit(redirect)"
           >
             <ArrowUturnLeftIcon class="h-4 w-4 shrink-0 text-ui-accent" aria-hidden="true" />
-            <span class="break-all font-mono text-xs">{{ redirect.source_path }}</span>
+            <span class="min-w-0">
+              <span class="block break-all font-mono text-xs">{{ redirect.source_path }}</span>
+              <span class="mt-1 block text-xs text-ui-muted">{{ sectionLabel(redirect.section) }}</span>
+            </span>
           </button>
         </td>
         <td class="min-w-64">
@@ -274,19 +314,19 @@ const nextPage = () => {
         <BaseInput
           v-model="sourceDraft"
           label="Звідки"
-          placeholder="/shop/old-slug"
+          placeholder="/old-path"
           maxlength="500"
           :readonly="editing?.origin === 'automatic'"
           required
-          hint="Внутрішня адреса сторінки магазину, що змінилася."
+          hint="Внутрішній шлях із магазину, блогу або барбершопу."
         />
         <BaseInput
           v-model="targetDraft"
           label="Куди"
-          placeholder="/shop/new-slug"
+          placeholder="/new-path"
           maxlength="500"
           required
-          hint="Ціль має існувати й бути доступною в магазині."
+          hint="Ціль може бути в будь-якому розділі сайту, зокрема в іншому, ніж джерело."
         />
         <p v-if="editing?.origin === 'automatic'" class="rounded-xl bg-ui-subtle px-3 py-2 text-sm text-ui-secondary">
           Джерело автоматичного запису лишається незмінним. Після зміни цілі цей запис стане ручним.

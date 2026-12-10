@@ -118,7 +118,6 @@ const onlineStoreLinks = computed(() => [
         { label: 'Акції товарів', to: '/shop-promotions', icon: TicketIcon },
         { label: 'Категорії', to: '/categories', icon: TagIcon },
         { label: 'Бренди', to: '/brands', icon: BuildingStorefrontIcon },
-        ...(catalogEditable.value ? [{ label: 'Перенаправлення', to: '/redirects', icon: ArrowUturnLeftIcon }] : []),
         { label: 'Замовлення', to: '/orders', icon: ShoppingBagIcon },
       ]
     : []),
@@ -131,6 +130,12 @@ const blogLinks = computed(() => [
       ]
     : []),
 ])
+
+const seoLinks = computed(() =>
+  isAdmin.value && catalogEditable.value
+    ? [{ label: 'Перенаправлення', to: '/redirects', icon: ArrowUturnLeftIcon }]
+    : [],
+)
 
 const barberBottomLinks = computed(() =>
   isBarber.value
@@ -158,7 +163,7 @@ const menuSections = computed(() => {
     { title: 'General', links: generalLinks },
     { title: 'Management', links: managementLinks },
     { title: 'Клієнти', links: findLinks(customerLabels) },
-    { title: 'Business', links: [...onlineStoreLinks.value, ...blogLinks.value] },
+    { title: 'Business', links: [...onlineStoreLinks.value, ...blogLinks.value, ...seoLinks.value] },
     { title: 'Комунікації', links: allBarbershopLinks.filter(link => systemLabels.includes(link.label)) },
   ].filter(section => section.links.length > 0)
 })

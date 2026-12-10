@@ -47,11 +47,12 @@ import type {
   ProductInventorySettingsUpdate,
 } from '~/types/inventory'
 import type {
-  ShopRedirectCreatePayload,
-  ShopRedirectListResponse,
-  ShopRedirect,
-  ShopRedirectUpdatePayload,
-} from '~/types/shopRedirect'
+  SeoRedirectCreatePayload,
+  SeoRedirectListResponse,
+  SeoRedirect,
+  SeoRedirectSection,
+  SeoRedirectUpdatePayload,
+} from '~/types/seoRedirect'
 import { parseAdminDashboardResponse } from '~/utils/adminDashboardContract'
 import { parseBookingRecoverySummary, type BookingRecoverySummary } from '~/utils/bookingRecoveryContract'
 import { parseMonthlyDiscountsResponse } from '~/utils/monthlyDiscounts'
@@ -1700,23 +1701,24 @@ export const useBackofficeApi = () => {
 
   const getCategoryTree = () => api<CategoryTreeNode[]>('/backoffice/categories/tree')
 
-  const getShopRedirects = (limit = 50, offset = 0, search = '') =>
-    api<ShopRedirectListResponse>('/backoffice/shop-redirects', {
+  const getSeoRedirects = (limit = 50, offset = 0, search = '', section?: SeoRedirectSection) =>
+    api<SeoRedirectListResponse>('/backoffice/seo/redirects', {
       query: {
         search: search.trim() || undefined,
+        section,
         limit: Math.min(Math.max(limit, 1), 100),
         offset: Math.max(offset, 0),
       },
     })
 
-  const createShopRedirect = (payload: ShopRedirectCreatePayload) =>
-    api<ShopRedirect>('/backoffice/shop-redirects', {
+  const createSeoRedirect = (payload: SeoRedirectCreatePayload) =>
+    api<SeoRedirect>('/backoffice/seo/redirects', {
       method: 'POST',
       body: payload,
     })
 
-  const updateShopRedirect = (redirectId: number, payload: ShopRedirectUpdatePayload) =>
-    api<ShopRedirect>(`/backoffice/shop-redirects/${redirectId}`, {
+  const updateSeoRedirect = (redirectId: number, payload: SeoRedirectUpdatePayload) =>
+    api<SeoRedirect>(`/backoffice/seo/redirects/${redirectId}`, {
       method: 'PUT',
       body: payload,
     })
@@ -3040,9 +3042,9 @@ export const useBackofficeApi = () => {
     deleteProductImage,
     getCategories,
     getCategoryTree,
-    getShopRedirects,
-    createShopRedirect,
-    updateShopRedirect,
+    getSeoRedirects,
+    createSeoRedirect,
+    updateSeoRedirect,
     updateCategory,
     getBrands,
     updateBrand,
