@@ -23,6 +23,8 @@ const reservedQueryKeys = new Set([
   'price_min',
   'price_max',
 ])
+const trackingQueryKey = (key: string) =>
+  key.startsWith('utm_') || ['gclid', 'fbclid', 'msclkid', 'srsltid'].includes(key)
 
 const props = defineProps<{
   segments: string[]
@@ -61,7 +63,7 @@ let applyTimer: ReturnType<typeof setTimeout> | undefined
 const syncSelectedFiltersFromQuery = () => {
   for (const key of Object.keys(selectedFilters)) delete selectedFilters[key]
   for (const [key, value] of Object.entries(route.query)) {
-    if (!reservedQueryKeys.has(key)) {
+    if (!reservedQueryKeys.has(key) && !trackingQueryKey(key)) {
       const values = readQueryList(value)
       if (values.length) selectedFilters[key] = values
     }
@@ -69,26 +71,6 @@ const syncSelectedFiltersFromQuery = () => {
 }
 
 syncSelectedFiltersFromQuery()
-
-const { data: categoryTree, pending: categoryTreePending } = await useAsyncData(
-  'shop-category-tree-catalog-routes',
-  domain.getCategoryTree,
-)
-const categoryPath = computed(() => categoryPathBySegments(categoryTree.value || [], slugSegments.value))
-const currentCategory = computed(() => categoryPath.value[categoryPath.value.length - 1] || null)
-
-if (!categorySlug.value || !categoryPath.value.length) {
-  throw createError({ statusCode: 404, statusMessage: 'Category not found', fatal: true })
-}
-
-const breadcrumbs = computed<CategoryRouteCrumb[]>(() =>
-  categoryPath.value.map((category, index, path) => ({
-    id: category.id,
-    name: categoryDisplayName(category),
-    slug: category.slug,
-    to: index < path.length - 1 ? categoryLandingPath(path.slice(0, index + 1)) : undefined,
-  })),
-)
 
 const buildDynamicQuery = () =>
   Object.fromEntries(
@@ -106,6 +88,42 @@ const buildApiQuery = () => ({
   ...buildDynamicQuery(),
 })
 
+const [
+  { data: categoryTree, pending: categoryTreePending, error: categoryTreeError },
+  { data: categoryFacets, pending: filtersPending, refresh: refreshCategoryFacets },
+  { data: productsPage, pending: productsPending, error: productsError, refresh: refreshProducts },
+] = await Promise.all([
+  useAsyncData('shop-category-tree-catalog-routes', domain.getCategoryTree),
+  useAsyncData(
+    () => `shop-category-facets-${categorySlug.value}`,
+    () => domain.getCategoryFilters(categorySlug.value),
+    { watch: [categorySlug] },
+  ),
+  useAsyncData(
+    () => `shop-category-products-${categorySlug.value}`,
+    () => domain.getCategoryProducts(categorySlug.value, buildApiQuery()),
+    { watch: [] },
+  ),
+])
+if (categoryTreeError.value) throw createError({ statusCode: 503, statusMessage: 'Category data temporarily unavailable', fatal: true })
+if (productsError.value) throw createError({ statusCode: 503, statusMessage: 'Product data temporarily unavailable', fatal: true })
+const categoryPath = computed(() => categoryPathBySegments(categoryTree.value || [], slugSegments.value))
+const currentCategory = computed(() => categoryPath.value[categoryPath.value.length - 1] || null)
+const categoryDescription = computed(() => currentCategory.value ? categoryDisplayDescription(currentCategory.value) : '')
+
+if (!categorySlug.value || !categoryPath.value.length) {
+  throw createError({ statusCode: 404, statusMessage: 'Category not found', fatal: true })
+}
+
+const breadcrumbs = computed<CategoryRouteCrumb[]>(() =>
+  categoryPath.value.map((category, index, path) => ({
+    id: category.id,
+    name: categoryDisplayName(category),
+    slug: category.slug,
+    to: index < path.length - 1 ? categoryLandingPath(path.slice(0, index + 1)) : undefined,
+  })),
+)
+
 const buildRouteQuery = () => {
   const query: Record<string, string> = {
     limit: String(limit.value),
@@ -121,18 +139,6 @@ const buildRouteQuery = () => {
 
   return query
 }
-
-const { data: categoryFacets, pending: filtersPending, refresh: refreshCategoryFacets } = await useAsyncData(
-  () => `shop-category-facets-${categorySlug.value}`,
-  () => domain.getCategoryFilters(categorySlug.value),
-  { watch: [categorySlug] },
-)
-
-const { data: productsPage, pending: productsPending, refresh: refreshProducts } = await useAsyncData(
-  () => `shop-category-products-${categorySlug.value}`,
-  () => domain.getCategoryProducts(categorySlug.value, buildApiQuery()),
-  { watch: [] },
-)
 
 const products = computed(() => productsPage.value?.items || [])
 const total = computed(() => productsPage.value?.total || 0)
@@ -218,17 +224,25 @@ watch(categorySlug, async () => {
   priceMin.value = readQueryValue(route.query.priceMin) || readQueryValue(route.query.price_min)
   priceMax.value = readQueryValue(route.query.priceMax) || readQueryValue(route.query.price_max)
   syncSelectedFiltersFromQuery()
-  await refreshCategoryFacets()
-  await refreshProducts()
+  await Promise.all([refreshCategoryFacets(), refreshProducts()])
 })
 
 onBeforeUnmount(() => {
   if (applyTimer) clearTimeout(applyTimer)
 })
 
-useSeo(
-  () => (currentCategory.value ? categoryDisplayName(currentCategory.value) : '') || terms.value.seo.catalogTitle,
-  () => (currentCategory.value ? categoryDisplayDescription(currentCategory.value) : '') || terms.value.seo.catalogDescription,
+const canonicalPath = computed(() => currentCategory.value && categoryPath.value.length
+  ? categoryGoodsPath(categoryPath.value)
+  : null)
+
+useCategorySeo(
+  categoryPath,
+  canonicalPath,
+  () => Boolean(
+    currentCategory.value
+    && !currentCategory.value.children.length
+    && (!offset.value || offset.value < total.value),
+  ),
 )
 </script>
 
@@ -242,6 +256,7 @@ useSeo(
           <BaseScribbleOutline>{{ (currentCategory ? categoryDisplayName(currentCategory) : '') || categorySlug }}</BaseScribbleOutline>
         </h1>
       </div>
+      <p v-if="categoryDescription" class="section-subtitle">{{ categoryDescription }}</p>
 
       <div class="category__head-side-bar">
         <CatalogSortTabs

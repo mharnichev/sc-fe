@@ -19,7 +19,7 @@ export const blogCanonicalUrl = (siteUrl: string, path = '/') => {
 
 export const blogImageUrl = (siteUrl: string, image: string) => new URL(image, `${blogBaseUrl(siteUrl)}/`).toString()
 
-export const blogArticleSchema = (siteUrl: string, post: LocalizedBlogPost, locale: LocaleCode) => {
+export const blogArticleSchema = (siteUrl: string, post: LocalizedBlogPost, locale: LocaleCode, modifiedAt?: string) => {
   const url = blogCanonicalUrl(siteUrl, `/posts/${post.slug}`)
   const publisher = {
     '@type': 'Organization',
@@ -37,7 +37,7 @@ export const blogArticleSchema = (siteUrl: string, post: LocalizedBlogPost, loca
     description: post.excerpt,
     image: [blogImageUrl(siteUrl, post.coverImage)],
     datePublished: post.publishedAt,
-    // No dateModified is claimed: the content source records publication dates only.
+    ...(modifiedAt ? { dateModified: modifiedAt } : {}),
     author: {
       '@type': post.authorType,
       name: post.author,

@@ -74,10 +74,30 @@ watch(() => route.fullPath, () => {
   resetFilterDraft()
 }, { immediate: true })
 
-const [{ data: categoryTree }, { data: brands }] = await Promise.all([
+const apiQuery = computed(() => ({
+  category: category.value || undefined,
+  type: types.value.length ? types.value : undefined,
+  brand: selectedBrands.value.length ? selectedBrands.value : undefined,
+  q: query.value || undefined,
+  limit: limit.value,
+  offset: offset.value,
+  ordering: ordering.value || undefined,
+  priceMin: readQueryValue(filterQuery.value.priceMin ?? filterQuery.value.price_min) || undefined,
+  priceMax: readQueryValue(filterQuery.value.priceMax ?? filterQuery.value.price_max) || undefined,
+  in_stock: readQueryValue(filterQuery.value.in_stock) || undefined,
+  is_top: props.topOnly || readQueryValue(filterQuery.value.is_top) || undefined,
+  has_discount: props.saleOnly || readQueryValue(filterQuery.value.has_discount) || undefined,
+}))
+
+const [{ data: categoryTree }, { data: brands }, { data: productsPage, pending: productsPending, error: productsError }] = await Promise.all([
   useAsyncData('shop-category-tree-all-goods', domain.getCategoryTree),
   useAsyncData('shop-brands-all-goods', () => domain.getBrands({ hasActiveProducts: true })),
+  useAsyncData(`${catalogKeyPrefix}-all-goods-products`, () => domain.getCatalogPage(apiQuery.value), { watch: [apiQuery], dedupe: 'cancel' }),
 ])
+if (import.meta.server && productsError.value) {
+  const event = useRequestEvent()
+  if (event) setResponseStatus(event, 503)
+}
 
 const selectedBrand = computed(() =>
   !category.value && selectedBrands.value.length === 1
@@ -168,26 +188,6 @@ const sortAliases: Record<string, string> = {
 const displayedOrdering = computed(() => sortAliases[ordering.value] || ordering.value)
 const urlFlagCount = computed(() =>
   ['in_stock', 'is_top', 'has_discount'].filter(key => readQueryValue(filterQuery.value[key])).length,
-)
-const apiQuery = computed(() => ({
-  category: category.value || undefined,
-  type: types.value.length ? types.value : undefined,
-  brand: selectedBrands.value.length ? selectedBrands.value : undefined,
-  q: query.value || undefined,
-  limit: limit.value,
-  offset: offset.value,
-  ordering: ordering.value || undefined,
-  priceMin: readQueryValue(filterQuery.value.priceMin ?? filterQuery.value.price_min) || undefined,
-  priceMax: readQueryValue(filterQuery.value.priceMax ?? filterQuery.value.price_max) || undefined,
-  in_stock: readQueryValue(filterQuery.value.in_stock) || undefined,
-  is_top: props.topOnly || readQueryValue(filterQuery.value.is_top) || undefined,
-  has_discount: props.saleOnly || readQueryValue(filterQuery.value.has_discount) || undefined,
-}))
-
-const { data: productsPage, pending: productsPending, error: productsError } = await useAsyncData(
-  `${catalogKeyPrefix}-all-goods-products`,
-  () => domain.getCatalogPage(apiQuery.value),
-  { watch: [apiQuery], dedupe: 'cancel' },
 )
 const products = computed(() => productsPage.value?.items || [])
 const total = computed(() => productsPage.value?.total || 0)
@@ -330,18 +330,25 @@ const seoPage = computed(() => Math.floor(offset.value / limit.value) + 1)
 
 useSeo(
   () => {
+    const savedTitle = locale.value === 'en' ? '' : categoryNode.value?.seo_title?.trim()
     const title = props.saleOnly ? saleTitle.value : props.topOnly ? terms.value.seo.topTitle
-      : categoryNode.value ? categoryTitle.value : selectedBrand.value?.name || terms.value.seo.catalogTitle
+      : categoryNode.value ? savedTitle || categoryTitle.value : selectedBrand.value?.name || terms.value.seo.catalogTitle
     return seoPage.value > 1 ? `${title} · ${terms.value.cabinet.pageLabel} ${seoPage.value}` : title
   },
   () => {
     const { seo, home, cabinet } = terms.value
+    const savedDescription = locale.value === 'en' ? '' : categoryNode.value?.seo_description?.trim()
     const description = props.saleOnly ? saleDescription.value : props.topOnly ? home.popularDescription
-      : categoryDescription.value || selectedBrandDescription.value || seo.catalogDescription
+      : categoryNode.value ? savedDescription || categoryDescription.value : selectedBrandDescription.value || seo.catalogDescription
     return seoPage.value > 1 ? `${cabinet.pageLabel} ${seoPage.value}. ${description}` : description
   },
   {},
-  () => !productsError.value && (!category.value || Boolean(categoryNode.value)) && (!offset.value || offset.value < total.value),
+  () => !productsError.value
+    && (!category.value || Boolean(categoryNode.value && categoryNode.value.is_indexable !== false))
+    && (!offset.value || offset.value < total.value),
+  undefined,
+  () => categoryNode.value?.content_updated_at,
+  false,
 )
 </script>
 

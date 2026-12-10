@@ -2,10 +2,19 @@
 import { Bars3BottomLeftIcon, EyeIcon, QueueListIcon } from '@heroicons/vue/24/outline'
 import type { BaseTabValue } from '~/components/BaseTabs.vue'
 import type { Category } from '~/composables/useBackofficeApi'
+import { canManageCatalog } from '~/utils/catalogAccess'
 
 const api = useBackofficeApi()
 const toast = useBaseToastNotification()
 const { apiErrorMessage } = useBookingFormatting()
+const auth = useAuthStore()
+const catalogEditable = computed(() => canManageCatalog(auth.user))
+const categoryForSearch = ref<Category | null>(null)
+const categoryDescription = ref<string | null>(null)
+const searchTitle = ref<string | null>(null)
+const searchDescription = ref<string | null>(null)
+const searchDiscoverable = ref(true)
+const searchSaving = ref(false)
 const filters = reactive({
   search: '',
   is_active: '',
@@ -66,6 +75,40 @@ const setCategoryPending = (categoryId: number, pending: boolean) => {
 
 const refreshCategories = async () => {
   await Promise.all([refresh(), refreshTree()])
+}
+
+const openSearchSettings = (category: Category) => {
+  categoryForSearch.value = category
+  categoryDescription.value = category.description
+  searchTitle.value = category.seo_title ?? null
+  searchDescription.value = category.seo_description ?? null
+  searchDiscoverable.value = category.is_indexable !== false
+}
+
+const closeSearchSettings = () => {
+  if (!searchSaving.value) categoryForSearch.value = null
+}
+
+const saveCategorySearch = async () => {
+  if (!categoryForSearch.value || searchSaving.value || !catalogEditable.value) return
+  searchSaving.value = true
+  try {
+    await api.updateCategory(categoryForSearch.value.id, {
+      description: categoryDescription.value?.trim() || null,
+      seo_title: searchTitle.value?.trim() || null,
+      seo_description: searchDescription.value?.trim() || null,
+      is_indexable: searchDiscoverable.value,
+    })
+    categoryForSearch.value = null
+    toast.success('Вигляд категорії у пошуку збережено.')
+    await refreshCategories()
+  }
+  catch (cause) {
+    toast.error(apiErrorMessage(cause, 'Не вдалося зберегти налаштування пошуку.'))
+  }
+  finally {
+    searchSaving.value = false
+  }
 }
 
 const updateCategoryVisibility = async (category: Category) => {
@@ -160,7 +203,6 @@ const clearFilters = () => {
             <template #head>
               <tr>
                 <th>Назва</th>
-                <th>Slug</th>
                 <th>Батьківська категорія</th>
                 <th>Статус</th>
                 <th>Видимість</th>
@@ -169,10 +211,10 @@ const clearFilters = () => {
             </template>
             <tr v-for="item in data?.items || []" :key="item.id" :class="{ 'opacity-65': !item.is_effectively_visible }">
               <td>
-                <p class="font-medium text-ui-primary">{{ item.name }}</p>
-                <p class="text-xs text-ui-muted">{{ item.description || 'Без опису' }}</p>
+                <button v-if="catalogEditable" type="button" class="text-left font-medium text-ui-primary underline-offset-2 hover:underline" @click="openSearchSettings(item)">{{ item.name }}</button>
+                <p v-else class="font-medium text-ui-primary">{{ item.name }}</p>
+                <p class="text-xs text-ui-muted">{{ item.slug }}</p>
               </td>
-              <td class="text-ui-secondary">{{ item.slug }}</td>
               <td class="text-ui-secondary">{{ item.parent_id || '—' }}</td>
               <td>
                 <BaseBadge :tone="item.is_active ? 'success' : 'neutral'">
@@ -224,6 +266,26 @@ const clearFilters = () => {
       </template>
     </BaseTabs>
   </div>
+  <BaseModal
+    :model-value="Boolean(categoryForSearch)"
+    max-width-class="max-w-lg"
+    aria-label="Вигляд категорії у пошуку"
+    :close-on-backdrop="!searchSaving"
+    :close-on-escape="!searchSaving"
+    @update:model-value="value => { if (!value) closeSearchSettings() }"
+  >
+    <template #head>
+      <h2 class="text-lg font-semibold text-ui-primary">{{ categoryForSearch?.name }} у пошуку</h2>
+    </template>
+    <form v-if="categoryForSearch" class="space-y-4" @submit.prevent="saveCategorySearch">
+      <BaseTextarea v-model="categoryDescription" label="Текст на сторінці категорії" rows="3" hint="Опишіть, які товари тут є і як покупцеві обрати потрібний." />
+      <SearchAppearanceFields v-model:title="searchTitle" v-model:description="searchDescription" v-model:discoverable="searchDiscoverable" :page-name="categoryForSearch.name" />
+      <div class="flex justify-end gap-2">
+        <BaseButton type="button" variant="secondary" :disabled="searchSaving" @click="closeSearchSettings">Скасувати</BaseButton>
+        <BaseButton type="submit" variant="primary" :loading="searchSaving" :disabled="searchSaving">Зберегти</BaseButton>
+      </div>
+    </form>
+  </BaseModal>
   <ConfirmActionModal
     v-model="isHideConfirmOpen"
     title="Приховати категорію?"

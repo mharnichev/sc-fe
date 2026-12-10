@@ -1,6 +1,6 @@
 import type { LocaleCode } from './locale'
 import { isIndexableBlogPost, postMetadata } from './postMetadata'
-import type { BlogPostVisibility } from './postMetadata'
+import type { BlogPostMetadata } from './postMetadata'
 export type { BlogPostVisibility } from './postMetadata'
 import museumCover800 from '../assets/images/posts/barbering-museum-cover-800.webp'
 import museumCover1280 from '../assets/images/posts/barbering-museum-cover-1280.webp'
@@ -137,11 +137,9 @@ export type BlogContentBlock = string | {
 
 export type BlogArticleImageLayout = 'floating' | 'grouped-gallery'
 export type BlogImageFit = 'cover' | 'natural-capped' | 'contain'
-export interface BlogPost {
-  slug: string
+export interface BlogPost extends BlogPostMetadata {
   title: LocalizedText
   excerpt: LocalizedText
-  publishedAt: string
   category: LocalizedText
   author: LocalizedText
   authorType: 'Person' | 'Organization'
@@ -154,7 +152,6 @@ export interface BlogPost {
   coverImageMobileAvifSrcset: string
   coverImageAlt: LocalizedText
   featured?: boolean
-  visibility?: BlogPostVisibility
   articleImageLayout?: BlogArticleImageLayout
   imageFit?: BlogImageFit
   articleImages?: BlogArticleImage[]
@@ -162,11 +159,9 @@ export interface BlogPost {
   content: Record<LocaleCode, BlogContentBlock[]>
 }
 
-export interface LocalizedBlogPost {
-  slug: string
+export interface LocalizedBlogPost extends BlogPostMetadata {
   title: string
   excerpt: string
-  publishedAt: string
   category: string
   author: string
   authorType: 'Person' | 'Organization'
@@ -179,7 +174,6 @@ export interface LocalizedBlogPost {
   coverImageMobileAvifSrcset: string
   coverImageAlt: string
   featured?: boolean
-  visibility?: BlogPostVisibility
   articleImageLayout?: BlogArticleImageLayout
   imageFit?: BlogImageFit
   articleImages?: Array<{

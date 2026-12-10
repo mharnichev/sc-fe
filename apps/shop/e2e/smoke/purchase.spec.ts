@@ -17,7 +17,7 @@ test.describe('P0 store purchase', () => {
 
     try {
       await clearShopStorage(page)
-      await expect(page).toHaveTitle(/Atelier Supply/)
+      await expect(page).toHaveTitle(/Soul Cuts/)
 
       await page.getByRole('link', { name: 'Каталог', exact: true }).last().click()
       await expect(page).toHaveURL(/\/catalog/)

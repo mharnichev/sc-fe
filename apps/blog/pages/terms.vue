@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
 import termsMarkdown from '~/data/terms-and-conditions.md?raw'
 
 const { locale } = useBlogLocale()
@@ -104,6 +105,7 @@ const renderedTerms = computed(() => renderMarkdown(localizedTerms.value))
 
 const runtimeConfig = useRuntimeConfig()
 const pageUrl = computed(() => `${String(runtimeConfig.public.siteUrl).replace(/\/+$/, '')}/terms`)
+useBlogPageLastModified('/terms')
 
 useSeoMeta({
   title: () => pageText.value.title,

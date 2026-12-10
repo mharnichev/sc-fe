@@ -46,6 +46,13 @@ import type {
   ProcurementStatus,
   ProductInventorySettingsUpdate,
 } from '~/types/inventory'
+import type {
+  SeoRedirectCreatePayload,
+  SeoRedirectListResponse,
+  SeoRedirect,
+  SeoRedirectSection,
+  SeoRedirectUpdatePayload,
+} from '~/types/seoRedirect'
 import { parseAdminDashboardResponse } from '~/utils/adminDashboardContract'
 import { parseBookingRecoverySummary, type BookingRecoverySummary } from '~/utils/bookingRecoveryContract'
 import { parseMonthlyDiscountsResponse } from '~/utils/monthlyDiscounts'
@@ -122,6 +129,9 @@ export interface Category {
   name: string
   slug: string
   description: string | null
+  seo_title?: string | null
+  seo_description?: string | null
+  is_indexable?: boolean
   is_active: boolean
   parent_id: number | null
   is_effectively_visible: boolean
@@ -154,6 +164,9 @@ export interface Product {
   description: string | null
   ingredients: string | null
   short_description: string | null
+  seo_title?: string | null
+  seo_description?: string | null
+  is_indexable?: boolean
   price: string
   recommended_retail_price: string | null
   shop_price?: string | null
@@ -197,6 +210,9 @@ export interface ProductPayload {
   description: string | null
   ingredients: string | null
   short_description: string | null
+  seo_title: string | null
+  seo_description: string | null
+  is_indexable: boolean
   price: number
   recommended_retail_price: number | null
   shop_price?: number | null
@@ -1685,7 +1701,29 @@ export const useBackofficeApi = () => {
 
   const getCategoryTree = () => api<CategoryTreeNode[]>('/backoffice/categories/tree')
 
-  const updateCategory = (categoryId: number | string, payload: { is_active: boolean }) =>
+  const getSeoRedirects = (limit = 50, offset = 0, search = '', section?: SeoRedirectSection) =>
+    api<SeoRedirectListResponse>('/backoffice/seo/redirects', {
+      query: {
+        search: search.trim() || undefined,
+        section,
+        limit: Math.min(Math.max(limit, 1), 100),
+        offset: Math.max(offset, 0),
+      },
+    })
+
+  const createSeoRedirect = (payload: SeoRedirectCreatePayload) =>
+    api<SeoRedirect>('/backoffice/seo/redirects', {
+      method: 'POST',
+      body: payload,
+    })
+
+  const updateSeoRedirect = (redirectId: number, payload: SeoRedirectUpdatePayload) =>
+    api<SeoRedirect>(`/backoffice/seo/redirects/${redirectId}`, {
+      method: 'PUT',
+      body: payload,
+    })
+
+  const updateCategory = (categoryId: number | string, payload: Partial<Pick<Category, 'description' | 'is_active' | 'seo_title' | 'seo_description' | 'is_indexable'>>) =>
     api<Category>(`/backoffice/categories/${categoryId}`, {
       method: 'PUT',
       body: payload,
@@ -3004,6 +3042,9 @@ export const useBackofficeApi = () => {
     deleteProductImage,
     getCategories,
     getCategoryTree,
+    getSeoRedirects,
+    createSeoRedirect,
+    updateSeoRedirect,
     updateCategory,
     getBrands,
     updateBrand,

@@ -213,7 +213,7 @@ const submit = async () => {
   const durationMinutes = selectedDurationMinutes.value
   const customerPhone = formatPhoneForSubmit(form.phone)
   if (
-    !serviceIds.length
+    serviceIds[0] === undefined
     || !Number.isInteger(masterId)
     || masterId <= 0
     || !scheduledAt

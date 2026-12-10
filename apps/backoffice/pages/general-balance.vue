@@ -90,8 +90,9 @@ const days = computed(() => {
   if (!monthPattern.test(draft.month)) return []
   const rows = records.value[draft.month]
   if (rows) return [...new Set(rows.map(effectiveDate))]
-  const [year, number] = draft.month.split('-').map(Number)
-  const count = new Date(year, number, 0).getDate()
+  const year = Number(draft.month.slice(0, 4))
+  const month = Number(draft.month.slice(5, 7))
+  const count = new Date(year, month, 0).getDate()
   return Array.from({ length: count }, (_, index) => draft.month + '-' + String(index + 1).padStart(2, '0'))
 })
 const monthlyTotals = computed(() => Object.entries(records.value).map(([period, rows]) => {

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { blogArticleSchema, blogCanonicalUrl, blogImageUrl, serializeBlogJsonLd } from '~/utils/blogSeo'
 import { getPostBySlug, getRelatedPosts, loadBlogPostImage, localizePost, type BlogPostImageKey } from '~/data/posts'
+import { blogLastModifiedHeader } from '~/data/pageMetadata'
+import { blogPostLastmod } from '~/data/postMetadata'
 
 type AssetModule = { default: string }
 
@@ -29,6 +31,13 @@ const isUnlisted = rawPost.visibility === 'unlisted'
 const runtimeConfig = useRuntimeConfig()
 const siteUrl = String(runtimeConfig.public.siteUrl)
 const articleUrl = blogCanonicalUrl(siteUrl, `/posts/${rawPost.slug}`)
+const lastmod = blogPostLastmod(rawPost)
+const modifiedAt = lastmod === rawPost.modifiedAt ? lastmod : undefined
+
+if (lastmod && !isUnlisted) {
+  const lastModified = useResponseHeader('Last-Modified')
+  lastModified.value = blogLastModifiedHeader(lastmod)
+}
 
 if (isUnlisted) {
   const robotsHeader = useResponseHeader('X-Robots-Tag')
@@ -145,6 +154,8 @@ useSeoMeta({
   ogImage: () => blogImageUrl(siteUrl, post.value.coverImage),
   ogType: 'article',
   ogUrl: articleUrl,
+  articlePublishedTime: rawPost.publishedAt,
+  articleModifiedTime: modifiedAt,
   twitterCard: 'summary_large_image',
 })
 
@@ -152,7 +163,7 @@ useHead(() => ({
   script: [{
     key: 'blog-article',
     type: 'application/ld+json',
-    innerHTML: serializeBlogJsonLd(blogArticleSchema(siteUrl, post.value, locale.value)),
+    innerHTML: serializeBlogJsonLd(blogArticleSchema(siteUrl, post.value, locale.value, modifiedAt)),
   }],
   link: [
     {

@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
-import ts from 'typescript'
 
 const source = await readFile(new URL('../server/utils/sitemapCache.ts', import.meta.url), 'utf8')
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText
+const compiled = stripTypeScriptTypes(source)
 const { createSitemapCache, SITEMAP_FRESH_MS, SITEMAP_MAX_STALE_MS, SITEMAP_UPSTREAM_TIMEOUT_MS } = await import(
   `data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`,
 )

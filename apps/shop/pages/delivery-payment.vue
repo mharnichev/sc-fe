@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { shopStaticPageLastmod } from '~/utils/shopSeo'
+
 const { terms } = useShopLocale()
 
 const scrollToBlock = (id: string) => {
@@ -12,6 +14,10 @@ const scrollToBlock = (id: string) => {
 useSeo(
   () => terms.value.seo.deliveryTitle,
   () => terms.value.seo.deliveryDescription,
+  {},
+  () => true,
+  undefined,
+  () => shopStaticPageLastmod('/delivery-payment'),
 )
 </script>
 

@@ -181,8 +181,6 @@ const toggleCart = async () => {
       'catalog-product-tile--scroll-name': nameScrollDistance > 1,
     }"
     :style="{ '--name-scroll-distance': `${nameScrollDistance}px`, '--name-scroll-duration': `${Math.max(4, nameScrollDistance / 12)}s` }"
-    itemscope
-    itemtype="https://schema.org/Product"
     @pointerleave="($event.pointerType === 'mouse') && resetPreview()"
     @focusout="resetOnFocusOut"
   >
@@ -192,7 +190,6 @@ const toggleCart = async () => {
       :to="isHidden ? undefined : `/products/${product.slug}`"
       :aria-disabled="isHidden || undefined"
       :aria-label="volumeLabel ? `${productDisplayName(product)}, ${volumeLabel}` : undefined"
-      itemprop="url"
       @keydown="previewOnKey"
       @blur="resetPreview"
     >
@@ -226,7 +223,6 @@ const toggleCart = async () => {
                 :loading="index === 0 && !imagePriority ? 'lazy' : 'eager'"
                 :fetchpriority="index === 0 ? imagePriority : undefined"
                 draggable="false"
-                itemprop="image"
               >
             </div>
           </div>
@@ -306,7 +302,6 @@ const toggleCart = async () => {
             <h3
               ref="nameViewport"
               class="catalog-product-tile__name type-title-title"
-              itemprop="name"
             >
               <BaseHoverUnderlineText class="catalog-product-tile__name-text">
                 {{ productDisplayName(product) }}
@@ -323,22 +318,18 @@ const toggleCart = async () => {
           </div>
           <div class="catalog-product-tile__details-row">
             <div class="catalog-product-tile__prices">
-              <meta itemprop="priceCurrency" content="UAH">
               <p v-if="discount" class="catalog-product-tile__old-price">
                 {{ formatPrice(discount.compareAtPrice, { currency: false, minimumFractionDigits: 0, maximumFractionDigits: 0 }) }}
               </p>
               <p
                 class="catalog-product-tile__price"
                 :class="{ 'catalog-product-tile__price--discount': discount }"
-                itemprop="price"
               >
                 <span>{{ formatPrice(product.price, { currency: false, minimumFractionDigits: 0, maximumFractionDigits: 0 }) }}</span>
                 <small>{{ terms.catalog.currencyShort }}</small>
               </p>
             </div>
-            <div class="catalog-product-tile__bottom" itemprop="offers" itemscope itemtype="https://schema.org/Offer">
-              <meta itemprop="priceCurrency" content="UAH">
-              <meta itemprop="price" :content="product.price">
+            <div class="catalog-product-tile__bottom">
               <BaseButton
                 v-if="volumeLabel"
                 :to="`/products/${product.slug}`"

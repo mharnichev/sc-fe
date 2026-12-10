@@ -1,20 +1,44 @@
 import type { MaybeRefOrGetter } from 'vue'
-import { shopIndexableUrl } from '~/utils/shopSeo'
+import { toValue } from 'vue'
+import { setHeader } from 'h3'
+import { shopHttpLastModified, shopIndexableUrl, validShopLastmod } from '~/utils/shopSeo'
 
 export const useSeo = (
   title: MaybeRefOrGetter<string>,
   description: MaybeRefOrGetter<string>,
   extras: Parameters<typeof useSeoMeta>[0] = {},
   indexable: () => boolean = () => true,
+  canonicalUrl?: MaybeRefOrGetter<string | null | undefined>,
+  lastModified?: MaybeRefOrGetter<string | null | undefined>,
+  emitHttpLastModified = true,
 ) => {
   const route = useRoute()
   const config = useRuntimeConfig()
   const { locale } = useShopLocale()
   const canonical = computed(() => {
     if (!indexable()) return null
+    const explicit = canonicalUrl ? toValue(canonicalUrl) : null
+    if (explicit) return new URL(explicit, config.public.siteUrl).href
+
     const url = new URL(route.fullPath, config.public.siteUrl)
     return shopIndexableUrl(config.public.siteUrl, config.app.baseURL, route.path, url.searchParams)
   })
+
+  if (import.meta.server) {
+    const event = useRequestEvent()
+    if (event) {
+      watch(canonical, (url) => {
+        setHeader(event, 'X-Robots-Tag', url ? 'index, follow' : 'noindex, nofollow')
+        const value = lastModified ? toValue(lastModified) : null
+        const date = validShopLastmod(value)
+        if (url && date) {
+          setHeader(event, 'X-Content-Updated-At', date)
+          const httpDate = emitHttpLastModified ? shopHttpLastModified(value) : null
+          if (httpDate) setHeader(event, 'Last-Modified', httpDate)
+        }
+      }, { immediate: true, flush: 'sync' })
+    }
+  }
 
   useHead(() => ({
     link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
@@ -22,7 +46,7 @@ export const useSeo = (
   useSeoMeta({
     title,
     description,
-    ogSiteName: 'Atelier Supply',
+    ogSiteName: 'Soul Cuts',
     ogType: 'website',
     ogLocale: () => locale.value === 'en' ? 'en_GB' : 'uk_UA',
     ogTitle: title,

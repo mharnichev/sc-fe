@@ -11,7 +11,7 @@ const vue = await import(pathToFileURL(createRequire(require.resolve('nuxt/packa
 const source = readFileSync(new URL('../components/catalog/CatalogAllGoodsRoute.vue', import.meta.url), 'utf8')
 const script = ts.transpileModule(source.split('<script setup lang="ts">')[1].split('</script>')[0], {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-}).outputText.replace(/^import .*\n/gm, '').replace(/export \{\};?/, '').replaceAll('import.meta.client', 'false')
+}).outputText.replace(/^import .*\n/gm, '').replace(/export \{\};?/, '').replaceAll('import.meta.client', 'false').replaceAll('import.meta.server', 'true')
 const localeSource = readFileSync(new URL('../data/locale.ts', import.meta.url), 'utf8')
 const localeModule = ts.transpileModule(localeSource, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },

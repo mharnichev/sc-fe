@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
-import ts from 'typescript'
 
-const importTypeScript = async source => import(`data:text/javascript;base64,${Buffer.from(ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText).toString('base64')}`)
+const importTypeScript = async source => import(`data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString('base64')}`)
 const read = path => readFile(new URL(path, import.meta.url), 'utf8')
 const seo = await importTypeScript(await read('../utils/blogSeo.ts'))
 const metadata = await importTypeScript(await read('../data/postMetadata.ts'))
 globalThis.__blogSeoMetadata = metadata
+const pageMetadata = await importTypeScript((await read('../data/pageMetadata.ts'))
+  .replace("import { blogPostListingLastmod, isIndexableBlogPost, postMetadata } from './postMetadata'", 'const { blogPostListingLastmod, isIndexableBlogPost, postMetadata } = globalThis.__blogSeoMetadata'))
 const data = await importTypeScript((await read('../data/posts.ts'))
   .replace(/^import (\w+) from '(.+\.(?:jpg|webp|avif))'$/gm, (_, name, path) => `const ${name} = ${JSON.stringify(`/blog/_nuxt/${path.split('/').at(-1)}`)}`)
   .replace("import { isIndexableBlogPost, postMetadata } from './postMetadata'", 'const { isIndexableBlogPost, postMetadata } = globalThis.__blogSeoMetadata'))
@@ -19,9 +19,21 @@ const data = await importTypeScript((await read('../data/posts.ts'))
 const pageHead = async (page, { slug, locale = 'uk', siteUrl = 'https://soulcuts.com.ua' } = {}) => {
   const heads = []
   const seoMetas = []
+  const responseHeaders = new Map()
   const language = { value: locale }
+  const useResponseHeader = name => Object.defineProperty({}, 'value', {
+    get: () => responseHeaders.get(name),
+    set: value => responseHeaders.set(name, value),
+  })
   const mocks = {
     ...seo,
+    blogPostLastmod: metadata.blogPostLastmod,
+    blogLastModifiedHeader: pageMetadata.blogLastModifiedHeader,
+    useBlogPageLastModified: path => {
+      const lastmod = pageMetadata.blogPageLastmod(path)
+      if (lastmod) useResponseHeader('Last-Modified').value = pageMetadata.blogLastModifiedHeader(lastmod)
+      return lastmod
+    },
     getPostBySlug: data.getPostBySlug,
     getRelatedPosts: data.getRelatedPosts,
     loadBlogPostImage: data.loadBlogPostImage,
@@ -43,20 +55,20 @@ const pageHead = async (page, { slug, locale = 'uk', siteUrl = 'https://soulcuts
     onBeforeUnmount: () => {},
     useHead: head => heads.push(head),
     useSeoMeta: meta => seoMetas.push(meta),
-    useResponseHeader: () => ({ value: undefined }),
+    useResponseHeader,
     createError: error => Object.assign(new Error(error.statusMessage), error),
   }
-  const source = (await read(`../pages/${page}`)).match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
-    .replace(/^import .*$/gm, '')
+  let source = (await read(`../pages/${page}`)).match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
+  if (page === 'terms.vue') source = source.replace("import termsMarkdown from '~/data/terms-and-conditions.md?raw'", "const termsMarkdown = '# Terms\\n\\n---\\n\\n# Soul Cuts — Terms of Use'")
+  source = source.replace(/^import .*$/gm, '')
   const names = Object.keys(mocks)
-  const compiled = ts.transpileModule(`const { ${names.join(', ')} } = mocks\n${source}`, {
-    compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 },
-  }).outputText
+  const compiled = stripTypeScriptTypes(`const { ${names.join(', ')} } = mocks\n${source}`)
   new Function('mocks', compiled)(mocks)
   return {
     language,
     heads: () => heads.map(head => typeof head === 'function' ? head() : head),
     meta: () => Object.fromEntries(Object.entries(seoMetas.at(-1)).map(([key, value]) => [key, typeof value === 'function' ? value() : value])),
+    lastModified: () => responseHeaders.get('Last-Modified'),
   }
 }
 
@@ -77,6 +89,23 @@ test('canonical helpers remove query/fragment/trailing slash and reject unsafe b
   }
 })
 
+const expectedPageLastmods = {
+  '/': '2026-08-02',
+  '/posts': '2026-08-02',
+  '/about': '2026-07-12',
+  '/contacts': '2026-10-19',
+  '/terms': '2026-07-22',
+}
+
+for (const [page, path] of [['index.vue', '/'], ['posts/index.vue', '/posts'], ['about.vue', '/about'], ['contacts.vue', '/contacts'], ['terms.vue', '/terms']]) {
+  test(`${path} HTML Last-Modified matches the shared sitemap date`, async () => {
+    const actual = await pageHead(page)
+    const lastmod = pageMetadata.blogPageLastmod(path)
+    assert.equal(lastmod, expectedPageLastmods[path])
+    assert.equal(actual.lastModified(), pageMetadata.blogLastModifiedHeader(lastmod))
+  })
+}
+
 for (const rawPost of data.posts) {
   test(`${rawPost.slug} renders real localized article schema and preserves hero priorities`, async () => {
     const actual = await pageHead('posts/[slug].vue', { slug: rawPost.slug })
@@ -93,7 +122,7 @@ for (const rawPost of data.posts) {
       assert.equal(schema.headline, post.title)
       assert.equal(schema.description, post.excerpt)
       assert.equal(schema.datePublished, post.publishedAt)
-      assert.equal(schema.dateModified, undefined)
+      assert.equal(schema.dateModified, rawPost.modifiedAt)
       assert.equal(schema.author.name, post.author)
       assert.equal(schema.author['@type'], rawPost.slug === 'barbering-in-the-museum' ? 'Organization' : 'Person')
       assert.deepEqual(schema.publisher, { '@type': 'Organization', name: 'Soul Cuts', url: 'https://soulcuts.com.ua/' })
@@ -106,6 +135,8 @@ for (const rawPost of data.posts) {
       assert.equal(links.filter(link => link.rel === 'preload' && link.as === 'image' && link.fetchpriority === 'high').length, 2)
       assert.equal(actual.meta().ogUrl, url)
       assert.equal(actual.meta().ogImage, schema.image[0])
+      const lastmod = metadata.blogPostLastmod(rawPost)
+      assert.equal(actual.lastModified(), pageMetadata.blogLastModifiedHeader(lastmod))
     }
   })
 }

@@ -1,21 +1,23 @@
-<script setup lang="ts">
+<script lang="ts">
+export type BaseSelectValue = string | number | boolean | null
+export interface BaseSelectOption<TMeta = unknown> {
+  value: BaseSelectValue
+  label: string
+  disabled?: boolean
+  meta?: TMeta
+}
+</script>
+
+<script setup lang="ts" generic="TOption extends BaseSelectOption = BaseSelectOption">
 import { CheckIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import { useId } from 'vue'
 
 defineOptions({ inheritAttrs: false })
 
-export type BaseSelectValue = string | number | boolean | null
-export interface BaseSelectOption {
-  value: BaseSelectValue
-  label: string
-  disabled?: boolean
-  meta?: unknown
-}
-
 const props = withDefaults(defineProps<{
   modelValue?: BaseSelectValue
   value?: BaseSelectValue
-  options?: BaseSelectOption[]
+  options?: TOption[]
   native?: boolean
   inlineMenu?: boolean
   id?: string
@@ -74,7 +76,7 @@ const selectedOption = computed(() =>
 
 const selectedLabel = computed(() => selectedOption.value?.label || props.placeholder)
 
-const selectOption = async (option: BaseSelectOption) => {
+const selectOption = async (option: TOption) => {
   if (option.disabled) return
   emit('update:modelValue', option.value)
   open.value = false

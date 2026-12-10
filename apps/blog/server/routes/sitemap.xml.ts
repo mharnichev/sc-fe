@@ -1,4 +1,5 @@
-import { isIndexableBlogPost, postMetadata } from '../../data/postMetadata'
+import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../data/postMetadata'
+import { getBlogSitemapPageMetadata } from '../../data/pageMetadata'
 
 const xmlEscape = (value: string) => value
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
@@ -8,30 +9,21 @@ const xmlEscape = (value: string) => value
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&apos;')
 
-const postDate = (value: string, now: number) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
-  const timestamp = Date.parse(`${value}T00:00:00Z`)
-  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().startsWith(value) && timestamp <= now
-    ? value
-    : null
-}
-
-export const blogSitemapXml = (siteUrl: string, now = Date.now()) => {
+export const blogSitemapXml = (siteUrl: string, now?: number) => {
   const configured = new URL(siteUrl)
   if (!['http:', 'https:'].includes(configured.protocol) || configured.username || configured.password || configured.search || configured.hash || configured.pathname.replace(/\/+$/, '') !== '/blog') {
     throw new Error('Invalid blog sitemap site URL')
   }
   const base = `${configured.origin}/blog`
   const urls: Array<{ loc: string, lastmod?: string }> = [
-    { loc: `${base}/` },
-    { loc: `${base}/posts` },
-    { loc: `${base}/about` },
-    { loc: `${base}/contacts` },
-    { loc: `${base}/terms` },
+    ...getBlogSitemapPageMetadata(now).map(({ path, lastmod }) => ({
+      loc: path === '/' ? `${base}/` : `${base}${path}`,
+      lastmod,
+    })),
     ...Object.values(postMetadata).filter(isIndexableBlogPost).flatMap((post) => {
-      const publishedAt = postDate(post.publishedAt, now)
-      return publishedAt && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.slug)
-        ? [{ loc: `${base}/posts/${post.slug}`, lastmod: publishedAt }]
+      const lastmod = blogPostLastmod(post, now)
+      return lastmod && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.slug)
+        ? [{ loc: `${base}/posts/${post.slug}`, lastmod }]
         : []
     }),
   ]

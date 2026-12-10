@@ -44,7 +44,7 @@ test('popular keeps its visible heading and description without catalog breadcru
     'saleOnly ? saleTitle : topOnly ? terms.home.popularTitle : terms.catalog.title')
   assert.ok(wrapper.children.flatMap(node => node.children || []).some(node => className(node).split(/\s+/).includes('catalog-route__description')))
   assert.match(read('pages/top.vue'), /<CatalogAllGoodsRoute top-only\s*\//)
-  assert.match(read('pages/catalog.vue'), /<CatalogAllGoodsRoute\s*\//)
+  assert.match(read('pages/catalog.vue'), /<CatalogAllGoodsRoute v-if="!isRedirecting"\s*\/>/)
 })
 
 test('sale has its own localized visible title and keeps ordinary category cards off sale', () => {

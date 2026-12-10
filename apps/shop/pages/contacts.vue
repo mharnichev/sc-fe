@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { shopStaticPageLastmod } from '~/utils/shopSeo'
+
 const { runtimeMessage } = useShopRuntimeDisplay()
 const domain = useCatalogDomain()
 const { terms } = useShopLocale()
@@ -37,6 +39,10 @@ const submit = async () => {
 useSeo(
   () => terms.value.seo.contactsTitle,
   () => terms.value.contacts.subtitle,
+  {},
+  () => true,
+  undefined,
+  () => shopStaticPageLastmod('/contacts'),
 )
 </script>
 

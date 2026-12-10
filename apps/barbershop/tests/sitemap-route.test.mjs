@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
-import ts from 'typescript'
 
-const compile = source => ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText
-const dataUrl = source => `data:text/javascript;base64,${Buffer.from(compile(source)).toString('base64')}`
+const dataUrl = source => `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString('base64')}`
 const cacheSource = await readFile(new URL('../server/utils/sitemapCache.ts', import.meta.url), 'utf8')
 const cacheUrl = dataUrl(cacheSource)
 const localeUrl = dataUrl(await readFile(new URL('../utils/localeRoutes.ts', import.meta.url), 'utf8'))
 const guideUrl = dataUrl(await readFile(new URL('../data/serviceGuideNames.ts', import.meta.url), 'utf8'))
+const pageLastmodUrl = dataUrl(await readFile(new URL('../data/pageEditorialLastmod.ts', import.meta.url), 'utf8'))
 const activeUrl = dataUrl(await readFile(new URL('../composables/useActiveServiceCatalog.ts', import.meta.url), 'utf8'))
 const seoUrl = dataUrl((await readFile(new URL('../utils/seoRoutes.ts', import.meta.url), 'utf8'))
   .replace("'~/data/serviceGuideNames'", JSON.stringify(guideUrl))
@@ -29,18 +27,23 @@ const runtimeMocks = {
   defineEventHandler: handler => handler,
   useRuntimeConfig: () => runtimeMocks.config,
   setHeader: (event, key, value) => { event.headers[key] = value },
+  getRequestHeader: (event, key) => event.headers[key],
+  setResponseStatus: (event, status) => { event.status = status },
+  sitemapEtag: async xml => `"${Buffer.from(xml).toString('base64url')}"`,
   createError: options => Object.assign(new Error(options.statusMessage), options),
   $fetch: (...args) => runtimeMocks.fetch(...args),
 }
 globalThis.__barbershopSitemapRuntimeMocks = runtimeMocks
 
-const routeSource = `const { defineEventHandler, useRuntimeConfig, setHeader, createError, $fetch } = globalThis.__barbershopSitemapRuntimeMocks\n${(await readFile(new URL('../server/routes/sitemap.xml.ts', import.meta.url), 'utf8'))
-  .replace("'../../utils/localeRoutes'", JSON.stringify(localeUrl))
-  .replace(/import type \{[\s\S]*?\} from '\.\.\/\.\.\/utils\/seoRoutes'\n/, '')
-  .replace(/import \{[\s\S]*?\} from '\.\.\/\.\.\/utils\/seoRoutes'\n/, 'const { indexablePublicMasters, indexableServiceCatalog, latestIsoTimestamp, masterSeoPath, serviceSeoPath, serviceStableId } = globalThis.__barbershopSitemapRuntimeMocks.seo\n')
-  .replace("'../../data/serviceGuideNames'", JSON.stringify(guideUrl))
-  .replace("'../../composables/useActiveServiceCatalog'", JSON.stringify(activeUrl))
-  .replace("from '../utils/sitemapCache'", `from '${cacheUrl}'`)}`
+const routeSource = `const { defineEventHandler, useRuntimeConfig, setHeader, getRequestHeader, setResponseStatus, createError, $fetch } = globalThis.__barbershopSitemapRuntimeMocks\n${(await readFile(new URL('../server/routes/sitemap/barbershop.xml.ts', import.meta.url), 'utf8'))
+  .replace("'../../../utils/localeRoutes'", JSON.stringify(localeUrl))
+  .replace("import { sitemapEtag } from '../../utils/sitemapEtag'", 'const { sitemapEtag } = globalThis.__barbershopSitemapRuntimeMocks')
+  .replace(/import type \{[\s\S]*?\} from '\.\.\/\.\.\/\.\.\/utils\/seoRoutes'\n/, '')
+  .replace(/import \{[\s\S]*?\} from '\.\.\/\.\.\/\.\.\/utils\/seoRoutes'\n/, 'const { indexablePublicMasters, indexableServiceCatalog, latestIsoTimestamp, masterSeoPath, serviceSeoPath, serviceStableId } = globalThis.__barbershopSitemapRuntimeMocks.seo\n')
+  .replace("'../../../data/serviceGuideNames'", JSON.stringify(guideUrl))
+  .replace("'../../../data/pageEditorialLastmod'", JSON.stringify(pageLastmodUrl))
+  .replace("'../../../composables/useActiveServiceCatalog'", JSON.stringify(activeUrl))
+  .replace("from '../../utils/sitemapCache'", `from '${cacheUrl}'`)}`
 const { default: handleSitemap } = await import(dataUrl(routeSource))
 
 test('successful sitemap uses bounded upstream requests and excludes private paths', async () => {
@@ -64,6 +67,33 @@ test('successful sitemap uses bounded upstream requests and excludes private pat
   assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/en\/masters\/safe<\/loc>/)
   assert.doesNotMatch(xml, /\/admin\/private|\/booking\/private/)
   assert.equal(event.headers['x-sitemap-freshness'], 'fresh')
+})
+
+test('fixed sitemap routes use the exact editorial source dates in both locales', async () => {
+  runtimeMocks.config = { public: { siteUrl: 'https://editorial.example' }, apiUpstreamBase: 'https://api.example/v1' }
+  runtimeMocks.fetch = async (url) => {
+    if (url.endsWith('/public/service-catalog') || url.endsWith('/public/masters') || url.endsWith('/public/services')) return []
+    return []
+  }
+  const xml = await handleSitemap({ headers: {} })
+  const entry = path => xml.split('<url>').find(value => value.includes(`<loc>https://editorial.example${path}</loc>`))
+  const dates = [
+    ['/', '2026-11-28T08:00:30.000Z'],
+    ['/znyzhka-dlia-zsu', '2026-10-21T06:02:12.000Z'],
+    ['/barbershop-odesa', '2026-11-28T08:00:30.000Z'],
+    ['/services', '2026-07-30T06:26:49.000Z'],
+    ['/masters', '2026-11-28T08:00:30.000Z'],
+    ['/contacts', '2026-10-19T12:11:09.000Z'],
+    ['/about', '2026-05-23T07:45:08.000Z'],
+    ['/careers', '2026-11-24T21:15:57.000Z'],
+    ['/blog-faq', '2026-06-08T12:01:28.000Z'],
+    ['/terms', '2026-07-21T07:33:43.000Z'],
+  ]
+  for (const [path, lastmod] of dates) {
+    const localizedPath = path === '/' ? '/en/' : `/en${path}`
+    assert.match(entry(path), new RegExp(`<lastmod>${lastmod}<\\/lastmod>`))
+    assert.match(entry(localizedPath), new RegExp(`<lastmod>${lastmod}<\\/lastmod>`))
+  }
 })
 
 test('cold upstream timeout returns 502 rather than static-only XML', async () => {
@@ -90,18 +120,19 @@ test('sitemap lastmod uses the latest real API or guide edit and stays absent wi
   })
   const catalog = [
     catalogItem(3, 'Стрижка машинкою + стрижка бороди'),
-    catalogItem(7, 'Стрижка', { updated_at: '2026-10-22T09:00:00Z' }),
+    catalogItem(7, 'Стрижка', { barber_services: [{ id: 700, barber_id: 1, updated_at: '2026-10-22T09:00:00Z' }] }),
     catalogItem(8, 'Укладка волосся'),
     catalogItem(10, 'Камуфляж сивини бороди', { barber_services: [{ id: 1000, barber_id: 1, updated_at: '2026-10-22T11:00:00Z' }] }),
-    catalogItem(999, 'API service', { description_uk: 'API content' }),
+    catalogItem(999, 'API service', { description_uk: 'API content', barber_services: [{ id: 99900, barber_id: 999 }] }),
     catalogItem(15, 'Стрижка машинкою+стрижка бороди ЗСУ', { description_uk: 'Legacy', updated_at: '2026-10-23T00:00:00Z' }),
   ]
   runtimeMocks.fetch = async (url) => {
     if (url.endsWith('/public/service-catalog')) return catalog
     if (url.endsWith('/public/masters')) return [{
-      id: 1, full_name_uk: 'Майстер', photo_url: '/photo.jpg', updated_at: '2026-10-19T08:00:00Z',
+      id: 1, full_name_uk: 'Майстер', photo_url: '/photo.jpg',
+      public_content_updated_at: '2026-10-21T18:00:00Z', updated_at: '2026-10-24T08:00:00Z',
       services: [
-        { id: 300, base_service_id: 3, updated_at: '2026-10-20T08:00:00Z' },
+        { id: 300, base_service_id: 3, updated_at: '2026-10-18T08:00:00Z' },
         { id: 1500, base_service_id: 15, updated_at: '2026-10-23T08:00:00Z' },
       ],
     }]
@@ -117,14 +148,14 @@ test('sitemap lastmod uses the latest real API or guide edit and stays absent wi
     const { default: handler } = await import(dataUrl(routeSource.replace('__barbershopSitemapRuntimeMocks\n', '__barbershopSitemapRuntimeMocks\n// real SEO lastmod regression\n')))
     const xml = await handler({ headers: {} })
     const entry = path => xml.split('<url>').find(value => value.includes(`<loc>https://lastmod.example${path}</loc>`))
-    assert.match(entry(realSeo.serviceSeoPath(catalog[0])), /<lastmod>2026-10-21T12:59:14\.000Z<\/lastmod>/)
+    assert.match(entry(realSeo.serviceSeoPath(catalog[0])), /<lastmod>2026-10-21T18:00:00\.000Z<\/lastmod>/)
     assert.match(entry(realSeo.serviceSeoPath(catalog[1])), /<lastmod>2026-10-22T09:00:00\.000Z<\/lastmod>/)
     assert.match(entry(realSeo.serviceSeoPath(catalog[2])), /<lastmod>2026-10-22T10:00:00\.000Z<\/lastmod>/)
     assert.match(entry(realSeo.serviceSeoPath(catalog[3])), /<lastmod>2026-10-22T11:00:00\.000Z<\/lastmod>/)
     assert.doesNotMatch(entry(realSeo.serviceSeoPath(catalog[4])), /<lastmod>/)
-    assert.doesNotMatch(entry('/'), /<lastmod>/)
-    assert.match(entry(realSeo.masterSeoPath({ id: 1, full_name_uk: 'Майстер' })), /<lastmod>2026-10-20T08:00:00\.000Z<\/lastmod>/)
-    assert.doesNotMatch(xml, /zsu-15|2026-10-23/)
+    assert.match(entry('/'), /<lastmod>2026-11-28T08:00:30\.000Z<\/lastmod>/)
+    assert.match(entry(realSeo.masterSeoPath({ id: 1, full_name_uk: 'Майстер' })), /<lastmod>2026-10-21T18:00:00\.000Z<\/lastmod>/)
+    assert.doesNotMatch(xml, /zsu-15|2026-10-24/)
     const repeatedXml = await handler({ headers: {} })
     assert.equal(repeatedXml, xml)
   }
