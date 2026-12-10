@@ -46,9 +46,12 @@ const redirectMissingShopRoute = async () => {
   return true
 }
 
-const { data: categoryTree, error: categoryTreeError } = await useAsyncData('shop-category-tree-catalog-routes', domain.getCategoryTree)
-if (categoryTreeError.value) throw createError({ statusCode: 503, statusMessage: 'Category data temporarily unavailable', fatal: true })
-const currentCategoryPath = categoryPathBySegments(categoryTree.value || [], segments)
+const categoryTree = segments.length
+  ? await useAsyncData('shop-category-tree-catalog-routes', domain.getCategoryTree)
+  : null
+if (categoryTree?.error.value) throw createError({ statusCode: 503, statusMessage: 'Category data temporarily unavailable', fatal: true })
+const resolvedCategoryTree = categoryTree?.data.value || []
+const currentCategoryPath = categoryPathBySegments(resolvedCategoryTree, segments)
 const currentCategory = currentCategoryPath.at(-1)
 
 if (currentCategory && currentCategory.status !== 'active') {
@@ -86,7 +89,7 @@ else {
     legacyCategory ||= knownPaths[segments.join('/')]
   }
 
-  const legacyCategoryPath = legacyCategory ? categoryPathBySlug(categoryTree.value || [], legacyCategory) : []
+  const legacyCategoryPath = legacyCategory ? categoryPathBySlug(resolvedCategoryTree, legacyCategory) : []
   const legacyCategoryNode = legacyCategoryPath.at(-1)
   if (legacyCategoryNode) {
     const destination = isGoodsRoute || !legacyCategoryNode.children.length
