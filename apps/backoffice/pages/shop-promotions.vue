@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import {
+  BoltIcon,
   CheckCircleIcon,
+  ClipboardDocumentCheckIcon,
   ExclamationTriangleIcon,
   EyeIcon,
+  HashtagIcon,
   NoSymbolIcon,
   PencilIcon,
   PlusIcon,
@@ -30,6 +33,7 @@ const normalizeProductQuery = (value: string | (string | null)[] | null | undefi
 const route = useRoute()
 const router = useRouter()
 const filters = reactive({ search: '', is_active: '', trigger: '', status: '', product_id: normalizeProductQuery(route.query.product_id) })
+const draft = reactive({ ...filters })
 const editing = ref<ShopPromotion | null>(null)
 const modalOpen = ref(false)
 const productsModalOpen = ref(false)
@@ -123,24 +127,22 @@ const handleSaved = async (message: string) => {
 }
 
 const applyFilters = async () => {
-  const immediate = page.value === 1
-  page.value = 1
-  if (immediate) await refresh()
-}
-const clearFilters = async () => {
-  const immediate = page.value === 1
-  filters.search = ''
-  filters.is_active = ''
-  filters.trigger = ''
-  filters.status = ''
-  filters.product_id = ''
-  page.value = 1
-  if (route.query.product_id !== undefined) {
+  Object.assign(filters, draft)
+  if (route.query.product_id !== undefined && !filters.product_id) {
     const query = { ...route.query }
     delete query.product_id
     await router.replace({ query })
   }
+  const immediate = page.value === 1
+  page.value = 1
   if (immediate) await refresh()
+}
+const clearFilters = () => {
+  draft.search = ''
+  draft.is_active = ''
+  draft.trigger = ''
+  draft.status = ''
+  draft.product_id = ''
 }
 
 watch(() => route.query.product_id, async value => {
@@ -148,6 +150,7 @@ watch(() => route.query.product_id, async value => {
   if (productId === filters.product_id) return
   const immediate = page.value === 1
   filters.product_id = productId
+  draft.product_id = productId
   page.value = 1
   if (immediate) await refresh()
 })
@@ -219,18 +222,27 @@ const togglePromotion = async (promotion: ShopPromotion) => {
       :loading="pending"
       :active-count="activeFilterCount"
       mobile-title="Фільтри акцій товарів"
-      fields-class="md:grid-cols-2 xl:grid-cols-4"
+      fields-class="filter-columns-fluid"
+      @open="Object.assign(draft, filters)"
       @apply="applyFilters"
       @clear="clearFilters"
     >
-      <BaseInput v-model="filters.search" type="search" placeholder="Пошук за назвою або кодом" aria-label="Пошук акцій товарів" />
-      <BaseInput v-model="filters.product_id" type="number" min="1" placeholder="ID товару" aria-label="Фільтр за ID товару" />
-      <BaseSelect v-model="filters.is_active" :options="activeOptions" aria-label="Увімкнення акції" />
-      <BaseSelect v-model="filters.trigger" :options="triggerOptions" aria-label="Спосіб застосування" />
-      <BaseSelect v-model="filters.status" :options="statusOptions" aria-label="Статус акції" />
+      <BaseInput v-model="draft.search" type="search" placeholder="Пошук за назвою або кодом" aria-label="Пошук акцій товарів" />
+      <BaseInput v-model="draft.product_id" type="number" min="1" placeholder="ID товару" aria-label="Фільтр за ID товару">
+        <template #icon><HashtagIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseInput>
+      <BaseSelect v-model="draft.is_active" :options="activeOptions" aria-label="Увімкнення акції">
+        <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
+      <BaseSelect v-model="draft.trigger" :options="triggerOptions" aria-label="Спосіб застосування">
+        <template #icon><BoltIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
+      <BaseSelect v-model="draft.status" :options="statusOptions" aria-label="Статус акції">
+        <template #icon><ClipboardDocumentCheckIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
     </BaseFilterPanel>
 
-    <section class="rounded-[1.5rem] border border-slate-200 bg-white p-3 shadow-sm xl:p-4">
+    <section class="rounded-[0.75rem] border border-slate-200 bg-white p-3 shadow-sm xl:p-4">
       <p v-if="error" class="mb-3 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ apiErrorMessage(error, 'Не вдалося завантажити акції товарів.') }}</p>
       <BaseTable sticky-actions caption="Акції товарів" min-width="110rem" :loading="pending" :empty="!promotions.length" empty-title="Акцій товарів не знайдено">
         <template #head>

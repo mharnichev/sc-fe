@@ -68,7 +68,7 @@ const refreshAll = () => refresh()
       {{ statisticsErrorMessage(error, 'Не вдалося завантажити статистику адміністратора. Перевірте, що backend запущений з monthly statistics API.') }}
     </p>
 
-    <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 xl:gap-4">
+    <div class="grid auto-rows-fr grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4 xl:gap-4">
       <StatisticsStatCard
         label="Глобальний дохід"
         :value="formatMoney(monthly?.total_barbershop_monthly_revenue)"
@@ -114,7 +114,7 @@ const refreshAll = () => refresh()
         value-type="number"
         compact
         field-class="grid gap-1.5 text-sm font-medium text-slate-700"
-        trigger-class="h-11 min-h-11 rounded-2xl px-4 py-2.5 shadow-sm"
+        trigger-class="min-h-11 rounded-2xl px-4 py-2.5 shadow-sm"
         menu-class="z-[260]"
       >
         <template #icon>
@@ -140,7 +140,7 @@ const refreshAll = () => refresh()
         title="Популярні послуги барбершопу"
       />
 
-      <section class="rounded-[1.25rem] border border-slate-200 bg-white p-3 shadow-sm xl:rounded-[1.75rem] xl:p-4">
+      <section class="rounded-[0.625rem] border border-slate-200 bg-white p-3 shadow-sm xl:rounded-[0.875rem] xl:p-4">
         <h2 class="text-base font-semibold text-slate-900 xl:text-lg">Топ майстрів</h2>
         <div v-if="pending" class="mt-3 space-y-2 xl:mt-4 xl:space-y-3">
           <div v-for="index in 4" :key="index" class="h-12 animate-pulse rounded-xl bg-slate-100 xl:h-14 xl:rounded-2xl" />

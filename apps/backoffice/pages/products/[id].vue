@@ -129,6 +129,7 @@ const initialValue = computed<ProductPayload | undefined>(() => {
     short_description: product.value.short_description,
     price: Number(product.value.price),
     shop_price: product.value.shop_price == null ? null : Number(product.value.shop_price),
+    barbershop_price_override: product.value.barbershop_price_override == null ? null : Number(product.value.barbershop_price_override),
     recommended_retail_price: product.value.recommended_retail_price ? Number(product.value.recommended_retail_price) : null,
     sku: product.value.sku,
     stock_quantity: product.value.stock_quantity,
@@ -218,7 +219,7 @@ const productMetadata = computed(() => product.value ? [
         </div>
       </header>
       <p v-if="errorMessage" class="text-sm text-ui-danger" role="alert">{{ errorMessage }}</p>
-      <ProductForm v-if="editMode && catalogEditable" :categories="categories?.items || []" :brands="brands?.items || []" :initial-value="initialValue" :loading="pending" submit-label="Зберегти зміни" @submit="submit" />
+      <ProductForm v-if="editMode && catalogEditable" :categories="categories?.items || []" :brands="brands?.items || []" :initial-value="initialValue" :edit-barbershop-price="isAdmin" :loading="pending" submit-label="Зберегти зміни" @submit="submit" />
 
       <div v-else class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(260px,0.45fr)]">
         <BaseCard as="section" padding="sm" class="min-w-0 space-y-4">

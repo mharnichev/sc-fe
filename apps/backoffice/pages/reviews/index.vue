@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { initials as reviewMasterInitials } from '@shared-utils'
 import { ArrowPathIcon, CheckIcon, EyeIcon } from '@heroicons/vue/24/outline'
 import type { Master } from '~/composables/useBackofficeApi'
 import type { BookingReviewSummary, ReviewFilters } from '~/types/reviews'
@@ -94,6 +95,13 @@ const [{ data, pending, error, refresh }, { data: mastersData }, { data: metrics
 const reviews = computed(() => data.value?.items || [])
 const totalPages = computed(() => Math.max(1, Math.ceil((data.value?.total || 0) / pageSize)))
 const masters = computed<Master[]>(() => normalizeItems<Master>(mastersData.value))
+const reviewMasterAssetUrl = useAssetUrl()
+const reviewMastersById = computed(() => new Map(masters.value.map(master => [master.id, master])))
+const reviewMasterAvatar = (id: number) => {
+  const master = reviewMastersById.value.get(id)
+  return reviewMasterAssetUrl(master?.avatar || master?.avatar_url || master?.photo || master?.photo_url)
+}
+
 const permissionDenied = computed(() => !isAdmin.value || (typeof error.value === 'object' && error.value && 'response' in error.value && (error.value as { response?: { status?: number } }).response?.status === 403))
 const metricsDateFormatter = new Intl.DateTimeFormat('uk-UA', {
   day: 'numeric',
@@ -128,10 +136,10 @@ const metricCards = computed(() => [
   { label: 'Завершені візити з клієнтом', value: metrics.value?.eligible_completed_visits ?? '—' },
   { label: 'Запити створено', value: metrics.value?.requests_scheduled ?? '—' },
   { label: 'Запити надіслано', value: metrics.value?.requests_sent ?? '—' },
-  { label: 'Підтверджено доставку', value: metrics.value?.requests_delivered ?? '—' },
+  { label: 'Запити доставлено', value: metrics.value?.requests_delivered ?? '—' },
   { label: 'Унікальні запити з відкритою формою', value: reviewFormOpenValue.value },
-  { label: 'Відгуки подано', value: metrics.value?.submitted_reviews ?? '—' },
-  { label: 'Відгуки схвалено', value: metrics.value?.approved_reviews ?? '—' },
+  { label: 'Подані відгуки', value: metrics.value?.submitted_reviews ?? '—' },
+  { label: 'Схвалені відгуки', value: metrics.value?.approved_reviews ?? '—' },
   { label: 'Конверсія запит → відгук', value: formatReviewConversionRate(metrics.value?.review_conversion_rate) },
   { label: 'Конверсія запит → відкриття', value: formatReviewConversionRate(metrics.value?.sent_to_open_rate) },
   { label: 'Конверсія відкриття → відгук', value: formatReviewConversionRate(metrics.value?.opened_to_submitted_rate) },
@@ -234,13 +242,45 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
 
 <template>
   <div class="space-y-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <p class="ui-eyebrow text-sm uppercase tracking-[0.3em]">Адмін · якість</p>
-        <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Відгуки після візиту</h1>
-        <p class="mt-2 max-w-3xl text-sm leading-6 text-ui-muted">Модерація відгуків, привʼязаних до підтверджених завершених записів, та спостереження за доставкою запитів.</p>
+    <div class="grid grid-cols-2 items-center gap-2 md:grid-cols-1 md:gap-4">
+      <div class="contents md:flex md:flex-wrap md:items-start md:justify-between md:gap-4">
+        <div class="col-span-2">
+          <p class="ui-eyebrow text-sm uppercase tracking-[0.3em]">Адмін · якість</p>
+          <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Відгуки після візиту</h1>
+          <p class="mt-2 max-w-3xl text-sm leading-6 text-ui-muted">Модерація відгуків, привʼязаних до підтверджених завершених записів, та спостереження за доставкою запитів.</p>
+        </div>
+        <BaseButton variant="neutral" size="sm" class="w-full max-md:h-11 max-md:px-2 md:w-auto" :loading="pending || metricsPending" @click="refreshAll"><ArrowPathIcon class="h-4 w-4" />Оновити</BaseButton>
       </div>
-      <BaseButton variant="neutral" :loading="pending || metricsPending" @click="refreshAll"><ArrowPathIcon class="h-4 w-4" />Оновити</BaseButton>
+      <BaseFilterPanel
+        v-if="!permissionDenied"
+        class="min-w-0 [&_.base-filter-panel__mobile-trigger]:!h-11 [&_.base-filter-panel__mobile-trigger]:!w-full [&_.base-filter-panel__mobile-trigger]:!px-2 [&_.base-filter-panel__mobile-status]:hidden"
+        variant="subtle"
+        padding="sm"
+        aria-label="Фільтри метрик відгуків"
+        :loading="metricsPending"
+        :active-count="metricFilterCount"
+        mobile-title="Фільтри метрик відгуків"
+        mobile-trigger-label="Метрики"
+        :show-clear="false"
+        apply-label="Застосувати до метрик"
+        fields-class="md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+        @apply="applyMetricPeriod"
+      >
+        <BaseDateRange
+          v-model:date-from="metricDraft.date_from"
+          v-model:date-to="metricDraft.date_to"
+          from-label="Дата запланованого візиту від"
+          to-label="Дата запланованого візиту до"
+        />
+        <MasterSelect
+          v-model="metricDraft.master_id"
+          :masters="masters"
+          label="Майстер для метрик"
+          all-label="Усі майстри"
+          value-type="number"
+          compact
+        />
+      </BaseFilterPanel>
     </div>
 
     <p v-if="permissionDenied" class="ui-status-warning rounded-2xl px-4 py-3 text-sm">Для перегляду й модерації відгуків потрібні права адміністратора.</p>
@@ -250,41 +290,12 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
         <BaseLoader v-if="metricsPending" label="Завантаження метрик відгуків…" />
         <p v-else-if="metricsError" class="ui-status-danger rounded-2xl px-4 py-3 text-sm">{{ apiErrorMessage(metricsError, 'Метрики відгуків недоступні: потрібен backend metrics contract.') }}</p>
         <template v-else>
-          <BaseFilterPanel
-            class="mb-3"
-            variant="subtle"
-            padding="sm"
-            aria-label="Фільтри метрик відгуків"
-            :loading="metricsPending"
-            :active-count="metricFilterCount"
-            mobile-title="Фільтри метрик відгуків"
-            mobile-trigger-label="Метрики"
-            :show-clear="false"
-            apply-label="Застосувати до метрик"
-            fields-class="md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
-            @apply="applyMetricPeriod"
-          >
-            <BaseDateRange
-              v-model:date-from="metricDraft.date_from"
-              v-model:date-to="metricDraft.date_to"
-              from-label="Дата запланованого візиту від"
-              to-label="Дата запланованого візиту до"
-            />
-            <MasterSelect
-              v-model="metricDraft.master_id"
-              :masters="masters"
-              label="Майстер для метрик"
-              all-label="Усі майстри"
-              value-type="number"
-              compact
-            />
-          </BaseFilterPanel>
           <p v-if="metricPeriodError" class="ui-status-danger mb-3 rounded-2xl px-4 py-3 text-sm" role="alert">{{ metricPeriodError }}</p>
           <p class="mb-3 text-xs leading-5 text-ui-muted">
             {{ metricScopeLabel }}. Поля вище є чернеткою до натискання кнопки. Фільтри дати подання нижче застосовуються лише до списку вже поданих відгуків.
           </p>
-          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatisticsStatCard v-for="card in metricCards" :key="card.label" :label="card.label" :value="card.value" />
+          <div class="grid auto-rows-fr grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+            <StatisticsStatCard v-for="card in metricCards" :key="card.label" :label="card.label" :value="card.value" class="h-full min-w-0" />
           </div>
           <p
             v-if="metrics?.review_form_opens_status === 'partial'"
@@ -336,7 +347,7 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
         />
       </BaseFilterPanel>
 
-      <BaseCard as="section" class="space-y-5">
+      <section class="min-w-0 space-y-5">
         <p v-if="error" class="ui-status-danger rounded-2xl px-4 py-3 text-sm">{{ apiErrorMessage(error, 'Не вдалося завантажити відгуки. Потрібен backend review list contract.') }}</p>
         <BaseTable
           sticky-actions
@@ -349,11 +360,22 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
         >
           <template #head>
             <tr class="text-xs uppercase tracking-[0.12em]">
-              <th>Майстер</th><th>Запис</th><th>Оцінка</th><th>Модерація</th><th>Запит</th><th>Подано</th><th><span class="sr-only">Дії</span></th>
+              <th scope="col" class="w-px whitespace-nowrap">Майстер</th><th>Запис</th><th>Оцінка</th><th>Модерація</th><th>Запит</th><th>Подано</th><th><span class="sr-only">Дії</span></th>
             </tr>
           </template>
               <tr v-for="review in reviews" :key="review.id">
-                <td class="font-medium text-ui-primary">{{ masterName(review.master) }}</td>
+                <td class="w-px">
+                  <NuxtLink
+                    :to="`/masters/${review.master_id}/services`"
+                    :aria-label="`Послуги майстра: ${masterName(review.master)}`"
+                    :title="masterName(review.master)"
+                    class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-subtle text-xs font-semibold text-ui-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    <span aria-hidden="true">{{ reviewMasterInitials(masterName(review.master)) || '—' }}</span>
+                    <img v-if="reviewMasterAvatar(review.master_id)" :src="reviewMasterAvatar(review.master_id)" alt="" loading="lazy"
+                      class="absolute inset-0 h-full w-full object-cover" @error="($event.target as HTMLImageElement).hidden = true">
+                  </NuxtLink>
+                </td>
                 <td class="text-ui-secondary">{{ safeBookingReference(review.booking_reference) }}</td>
                 <td><BaseBadge tone="warning">{{ formatRating(review.rating) }} ★</BaseBadge></td>
                 <td><BaseBadge :tone="reviewStatusTone(review.moderation_status)">{{ reviewModerationLabels[review.moderation_status] }}</BaseBadge></td>
@@ -361,8 +383,8 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
                 <td class="text-ui-secondary">{{ formatDateTime(review.submitted_at) }}</td>
                 <td class="text-right">
                   <div class="flex items-center justify-end gap-2">
-                    <BaseButton v-if="isAdmin && review.moderation_status === 'pending'" type="button" variant="success" size="sm" :loading="approvingIds.includes(review.id)" loading-label="Схвалення відгуку" :aria-label="`Схвалити відгук ${safeBookingReference(review.booking_reference)}`" @click="approveReview(review)"><CheckIcon class="h-4 w-4" aria-hidden="true" />Схвалити</BaseButton>
-                    <NuxtLink :to="`/reviews/${review.id}`" class="base-button base-button--neutral min-h-9 gap-2 px-3 py-2 text-xs"><EyeIcon class="h-4 w-4" />Деталі</NuxtLink>
+                    <BaseButton v-if="isAdmin && review.moderation_status === 'pending'" type="button" variant="success" size="sm" class="h-11 w-11 shrink-0 !p-0" :loading="approvingIds.includes(review.id)" loading-label="Схвалення відгуку" :aria-label="`Схвалити відгук ${safeBookingReference(review.booking_reference)}`" @click="approveReview(review)"><CheckIcon class="h-4 w-4" aria-hidden="true" /></BaseButton>
+                    <NuxtLink :to="`/reviews/${review.id}`" class="base-button base-button--neutral h-11 w-11 shrink-0 p-0" :aria-label="`Деталі відгуку #${review.id}`"><EyeIcon class="h-4 w-4" aria-hidden="true" /></NuxtLink>
                   </div>
                   <p v-if="approvalErrors[String(review.id)]" class="mt-1 max-w-64 text-xs text-ui-danger" role="alert">{{ approvalErrors[String(review.id)] }}</p>
                 </td>
@@ -372,7 +394,7 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
         <div v-if="totalPages > 1" class="flex items-center justify-between gap-3">
           <BaseButton variant="neutral" :disabled="page <= 1" @click="page -= 1">Назад</BaseButton><span class="text-sm text-ui-muted">Сторінка {{ page }} з {{ totalPages }}</span><BaseButton variant="neutral" :disabled="page >= totalPages" @click="page += 1">Далі</BaseButton>
         </div>
-      </BaseCard>
+      </section>
     </template>
   </div>
 </template>

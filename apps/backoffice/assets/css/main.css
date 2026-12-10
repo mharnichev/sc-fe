@@ -1583,13 +1583,20 @@ html[data-backoffice-theme="light"] .backoffice-booking-redirect-label {
 
 .backoffice-modal-actions {
   display: flex;
-  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
   gap: 0.5rem;
+}
+
+.backoffice-modal-actions > button {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .backoffice-modal-action-button {
   display: inline-flex;
-  width: 100%;
   min-height: 2.5rem;
   align-items: center;
   justify-content: center;
@@ -1730,9 +1737,8 @@ main :is(section, article, form):has(.dashboard-metric-help__tooltip) {
 }
 
 @media (min-width: 640px) {
-  .backoffice-modal-actions {
-    flex-direction: row;
-    justify-content: flex-end;
+  .backoffice-modal-actions > button {
+    flex: 0 1 auto;
   }
 
   .backoffice-modal-action-button {

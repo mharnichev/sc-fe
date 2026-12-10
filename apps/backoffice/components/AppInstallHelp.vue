@@ -35,8 +35,8 @@ const copy = computed(() => locale.value === 'uk' ? {
 
 <template>
   <template v-if="eligible">
-    <BaseButton variant="unstyled" type="button" class="min-h-11 rounded-xl px-3 text-sm text-[var(--bo-text-secondary)] hover:text-[var(--bo-text-primary)] focus-visible:outline focus-visible:outline-2" @click="open = true">{{ copy.cta }}</BaseButton>
-    <BaseModal v-model="open" :aria-label="copy.title" max-width-class="max-w-lg">
+    <BaseButton variant="unstyled" type="button" class="mt-2 min-h-11 w-full rounded-xl px-3 text-sm text-[var(--bo-text-secondary)] hover:text-[var(--bo-text-primary)] focus-visible:outline focus-visible:outline-2" @click="open = true">{{ copy.cta }}</BaseButton>
+    <BaseModal v-model="open" :aria-label="copy.title" max-width-class="max-w-lg" layer-class="z-[310]">
       <template #head>
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-lg font-semibold">{{ copy.title }}</h2>

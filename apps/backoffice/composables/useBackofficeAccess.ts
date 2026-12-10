@@ -13,6 +13,7 @@ export const useBackofficeAccess = (masters?: Ref<Master[]>) => {
   const auth = useAuthStore()
 
   const isAdmin = computed(() => Boolean(auth.user?.is_superuser || auth.user?.role === 'admin'))
+  const canReviewMasterRegistrations = computed(() => Boolean(auth.user?.is_active && isAdmin.value))
   const canSendMessagingCampaigns = computed(() => isAdmin.value)
   const canCreateMessagingDrafts = computed(() => isAdmin.value)
   const canViewMessagingAnalytics = computed(() => isAdmin.value)
@@ -35,6 +36,7 @@ export const useBackofficeAccess = (masters?: Ref<Master[]>) => {
 
   return {
     isAdmin,
+    canReviewMasterRegistrations,
     isBarber,
     canSendMessagingCampaigns,
     canCreateMessagingDrafts,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { EyeIcon } from '@heroicons/vue/24/outline'
+import { ArrowsUpDownIcon, ChatBubbleLeftRightIcon, CheckBadgeIcon, EyeIcon } from '@heroicons/vue/24/outline'
 
 const api = useBackofficeApi()
 const { formatDateTime, formatMoney } = useBookingFormatting()
@@ -13,6 +13,7 @@ const filters = reactive({
   sort_by: 'created_at',
   sort_order: 'desc',
 })
+const draft = reactive({ ...filters })
 const activeFilterCount = computed(() => [
   filters.search.trim(),
   filters.is_active,
@@ -63,23 +64,19 @@ const { data, pending, refresh } = await useAsyncData(
 )
 
 const applyFilters = async () => {
+  Object.assign(filters, draft)
   const shouldRefreshImmediately = page.value === 1
   page.value = 1
   if (shouldRefreshImmediately) await refresh()
 }
 
-const clearFilters = async () => {
-  const shouldRefreshImmediately = page.value === 1
-  filters.search = ''
-  filters.is_active = ''
-  filters.is_verified = ''
-  filters.telegram_connected = ''
-  filters.sort_by = 'created_at'
-  filters.sort_order = 'desc'
-  page.value = 1
-  if (shouldRefreshImmediately) {
-    await refresh()
-  }
+const clearFilters = () => {
+  draft.search = ''
+  draft.is_active = ''
+  draft.is_verified = ''
+  draft.telegram_connected = ''
+  draft.sort_by = 'created_at'
+  draft.sort_order = 'desc'
 }
 
 const next = async () => {
@@ -103,15 +100,24 @@ const prev = async () => {
       :loading="pending"
       :active-count="activeFilterCount"
       mobile-title="Фільтри клієнтів"
-      fields-class="md:grid-cols-2 xl:grid-cols-3"
+      fields-class="filter-columns-fluid"
+      @open="Object.assign(draft, filters)"
       @apply="applyFilters"
       @clear="clearFilters"
     >
-      <BaseInput v-model="filters.search" placeholder="Пошук за телефоном, email або ім’ям" aria-label="Пошук клієнтів" />
-      <BaseSelect v-model="filters.is_active" :options="activeStatusOptions" aria-label="Статус клієнта" menu-class="z-[220]" />
-      <BaseSelect v-model="filters.is_verified" :options="verificationOptions" aria-label="Верифікація клієнта" menu-class="z-[220]" />
-      <BaseSelect v-model="filters.telegram_connected" :options="telegramOptions" aria-label="Telegram клієнта" menu-class="z-[220]" />
-      <BaseSelect v-model="filters.sort_by" :options="sortOptions" aria-label="Сортування клієнтів" menu-class="z-[220]" />
+      <BaseInput v-model="draft.search" placeholder="Пошук за телефоном, email або ім’ям" aria-label="Пошук клієнтів" />
+      <BaseSelect v-model="draft.is_active" :options="activeStatusOptions" aria-label="Статус клієнта" menu-class="z-[220]">
+        <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
+      <BaseSelect v-model="draft.is_verified" :options="verificationOptions" aria-label="Верифікація клієнта" menu-class="z-[220]">
+        <template #icon><CheckBadgeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
+      <BaseSelect v-model="draft.telegram_connected" :options="telegramOptions" aria-label="Telegram клієнта" menu-class="z-[220]">
+        <template #icon><ChatBubbleLeftRightIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
+      <BaseSelect v-model="draft.sort_by" :options="sortOptions" aria-label="Сортування клієнтів" menu-class="z-[220]">
+        <template #icon><ArrowsUpDownIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
     </BaseFilterPanel>
 
     <BaseCard variant="subtle" padding="sm" class="text-sm text-ui-secondary">

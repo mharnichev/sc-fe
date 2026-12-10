@@ -6,6 +6,7 @@ import {
   LockClosedIcon,
   MoonIcon,
   SunIcon,
+  UserPlusIcon,
 } from '@heroicons/vue/24/outline'
 import logoScUrl from '@/assets/svg/logo_sc.svg?url'
 import { safeInternalRedirectPath } from '~/utils/safeRedirect'
@@ -18,6 +19,7 @@ const { isLightTheme, themeToggleLabel, toggleTheme } = useBackofficeTheme()
 const toast = useBaseToastNotification()
 const form = reactive({ email: '', password: '', totpCode: '' })
 const pending = ref(false)
+const { handleRateLimit, retrySeconds, isCoolingDown } = useAuthRetryAfter()
 const passwordVisible = ref(false)
 const stage = ref<'credentials' | 'totp_code' | 'totp_setup' | 'totp_email_reset'>('credentials')
 const setupSecret = ref('')
@@ -43,11 +45,11 @@ onMounted(async () => {
 })
 
 const submit = async () => {
-  if (pending.value || recoveryCodes.value.length) return
+  if (pending.value || recoveryCodes.value.length || isCoolingDown()) return
   pending.value = true
   try {
     const result = stage.value === 'credentials'
-      ? await auth.login(form.email, form.password)
+      ? await auth.login(form.email.trim().normalize('NFC'), form.password)
       : stage.value === 'totp_code'
         ? await auth.verifyTotp(form.totpCode)
         : stage.value === 'totp_email_reset'
@@ -72,6 +74,7 @@ const submit = async () => {
     }
     await navigateTo(loginRedirectPath.value)
   } catch (cause: unknown) {
+    if (handleRateLimit(cause)) return
     const message = stage.value !== 'credentials'
       ? 'Код неправильний або перевірка входу спливла. Поверніться до входу та повторіть спробу.'
       : typeof cause === 'object' && cause && 'data' in cause && typeof cause.data === 'object' && cause.data && 'detail' in cause.data
@@ -146,6 +149,7 @@ const copySetupSecret = async () => {
     </BaseButton>
     <section class="flex w-full max-w-md items-center justify-center">
       <form
+        method="post"
         class="liquid-glass w-full space-y-5 rounded-[1.75rem] p-5 shadow-2xl md:p-8"
         @submit.prevent="submit"
       >
@@ -245,15 +249,30 @@ const copySetupSecret = async () => {
             class="w-full rounded-2xl border border-white/10 bg-white/[0.065] text-white outline-none transition placeholder:text-white/35 focus:border-white/30"
           />
         </div>
+        <p v-if="retrySeconds" class="ui-status-warning rounded-lg p-3 text-sm" role="status">
+          Забагато спроб входу. Спробуйте ще раз через {{ retrySeconds }} с.
+        </p>
         <BaseButton
           v-if="!recoveryCodes.length"
           type="submit"
+          :disabled="pending || retrySeconds > 0"
+          variant="primary"
+          size="lg"
+          block
           :loading="pending"
           :loading-label="stage === 'credentials' ? 'Вхід...' : 'Перевірка...'"
           class="primary-login-button inline-flex h-12 items-center justify-center w-full rounded-full border border-white/12 bg-white px-5 py-3 text-sm font-medium text-black transition hover:bg-white/88 disabled:opacity-60"
         >
           {{ stage === 'credentials' ? 'Увійти в backoffice' : stage === 'totp_code' ? 'Підтвердити код' : stage === 'totp_email_reset' ? 'Відновити доступ' : 'Увімкнути 2FA та увійти' }}
         </BaseButton>
+        <NuxtLink
+          v-if="stage === 'credentials' && !recoveryCodes.length"
+          to="/register"
+          class="base-button base-button--outline min-h-11 w-full gap-2 px-5 py-3 text-center text-sm"
+        >
+          <UserPlusIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
+          <span>Новий майстре? Зареєструватися</span>
+        </NuxtLink>
         <BaseButton
           v-if="stage === 'totp_code' && !recoveryCodes.length"
           type="button"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { productDisplayImage } from '~/utils/productImages'
 import { canManageCatalog } from '~/utils/catalogAccess'
-import { EyeIcon, PencilIcon, PlusIcon, QrCodeIcon } from '@heroicons/vue/24/outline'
+import { BuildingStorefrontIcon, EyeIcon, PencilIcon, PlusIcon, QrCodeIcon, TagIcon } from '@heroicons/vue/24/outline'
 import type { Product } from '~/composables/useBackofficeApi'
 import { categoryPathLabels } from '~/utils/categoryPaths'
 
@@ -29,6 +29,7 @@ const filters = reactive({
   brand_id: normalizeBrandQuery(route.query.brand_id),
   is_active: '',
 })
+const draft = reactive({ ...filters })
 const activeFilterCount = computed(() => [
   filters.search.trim(),
   filters.category_id,
@@ -129,31 +130,28 @@ watch(() => route.query.brand_id, async value => {
   if (brandId === filters.brand_id) return
   const shouldRefreshImmediately = page.value === 1
   filters.brand_id = brandId
+  draft.brand_id = brandId
   page.value = 1
   if (shouldRefreshImmediately) await refresh()
 })
 
 const applyFilters = async () => {
+  Object.assign(filters, draft)
+  if (route.query.brand_id !== undefined && !filters.brand_id) {
+    const query = { ...route.query }
+    delete query.brand_id
+    await router.replace({ query })
+  }
   const shouldRefreshImmediately = page.value === 1
   page.value = 1
   if (shouldRefreshImmediately) await refresh()
 }
 
-const clearFilters = async () => {
-  const shouldRefreshImmediately = page.value === 1
-  filters.search = ''
-  filters.category_id = ''
-  filters.brand_id = ''
-  filters.is_active = ''
-  page.value = 1
-  if (route.query.brand_id !== undefined) {
-    const query = { ...route.query }
-    delete query.brand_id
-    await router.replace({ query })
-  }
-  if (shouldRefreshImmediately) {
-    await refresh()
-  }
+const clearFilters = () => {
+  draft.search = ''
+  draft.category_id = ''
+  draft.brand_id = ''
+  draft.is_active = ''
 }
 
 const removeProduct = async (productId: number) => {
@@ -195,7 +193,7 @@ const prev = async () => {
         <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Товари</h1>
       </div>
       <div class="flex w-full flex-wrap gap-2 sm:w-auto">
-      <BaseButton variant="secondary" class="min-h-11 w-full sm:w-auto" @click="quickSearchOpen = true"><QrCodeIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Швидкий пошук товару</BaseButton>
+      <BaseButton variant="secondary" class="min-h-11 w-full sm:w-auto" @click="quickSearchOpen = true"><QrCodeIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Сканувати штрихкод</BaseButton>
       <NuxtLink v-if="catalogEditable" to="/products/new" class="base-button base-button--primary min-h-11 gap-2 px-5 py-3 text-sm">
         <PlusIcon class="h-4 w-4" aria-hidden="true" />
         Додати товар
@@ -209,13 +207,20 @@ const prev = async () => {
       :active-count="activeFilterCount"
       mobile-title="Фільтри товарів"
       fields-class="md:grid-cols-2"
+      @open="Object.assign(draft, filters)"
       @apply="applyFilters"
       @clear="clearFilters"
     >
-      <BaseInput v-model="filters.search" type="search" placeholder="Пошук за назвою" aria-label="Пошук товарів за назвою" />
-      <BaseSelect v-model="filters.category_id" :options="categoryOptions" aria-label="Категорія" />
-      <BaseSelect v-model="filters.brand_id" :options="brandOptions" aria-label="Бренд" />
-      <BaseSelect v-model="filters.is_active" :options="visibilityOptions" aria-label="Ручна видимість товару" />
+      <BaseInput v-model="draft.search" type="search" placeholder="Пошук за назвою" aria-label="Пошук товарів за назвою" />
+      <BaseSelect v-model="draft.category_id" :options="categoryOptions" aria-label="Категорія">
+        <template #icon><TagIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
+      <BaseSelect v-model="draft.brand_id" :options="brandOptions" aria-label="Бренд">
+        <template #icon><BuildingStorefrontIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
+      <BaseSelect v-model="draft.is_active" :options="visibilityOptions" aria-label="Ручна видимість товару">
+        <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
     </BaseFilterPanel>
 
     <BaseCard variant="subtle" padding="sm" class="text-sm text-ui-secondary">

@@ -1,6 +1,6 @@
-<script setup lang="ts">
-import { ArrowDownRightIcon, ArrowUpRightIcon, ArrowsRightLeftIcon, ArrowsUpDownIcon, BanknotesIcon, CalendarDaysIcon, CheckIcon, DocumentTextIcon, FunnelIcon, PencilIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+<script setup lang='ts'>
 import TrashIcon from '~/components/TrashIcon.vue'
+import { ArrowDownRightIcon, ArrowUpRightIcon, ArrowsRightLeftIcon, ArrowsUpDownIcon, BanknotesIcon, CalendarDaysIcon, CheckIcon, DocumentTextIcon, FunnelIcon, PencilIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { canAccessShopBalance } from '~/utils/shopBalanceAccess'
 
 definePageMeta({
@@ -35,7 +35,6 @@ const lifetime = new AbortController()
 
 const auth = useAuthStore()
 const granted = ref(false)
-const filtersOpen = ref(false)
 const entryFormOpen = ref(false)
 const editingId = ref<string | null>(null)
 const entryFormTitle = computed(() => editingId.value ? 'Редагування запису' : 'Новий запис')
@@ -49,6 +48,19 @@ const comparison = ref('')
 const day = ref('')
 const filterKind = ref('')
 const sort = ref('newest')
+const filterValues = () => ({
+  month: month.value, comparison: comparison.value, day: day.value, kind: filterKind.value, sort: sort.value,
+})
+const draft = reactive(filterValues())
+function applyFilters() {
+  const periodsChanged = month.value !== draft.month || comparison.value !== draft.comparison
+  month.value = draft.month
+  comparison.value = draft.comparison
+  day.value = draft.day
+  filterKind.value = draft.kind
+  sort.value = draft.sort
+  if (periodsChanged) return loadEntries()
+}
 const isIncome = ref(false)
 const description = ref('')
 const entryDate = ref('')
@@ -74,7 +86,14 @@ const visibleEntries = computed(() => {
   )
   return sort.value === 'oldest' ? selected.reverse() : selected
 })
-const days = computed(() => [...new Set(entries.value.map(entry => entry.day))])
+const days = computed(() => {
+  if (!monthPattern.test(draft.month)) return []
+  const rows = records.value[draft.month]
+  if (rows) return [...new Set(rows.map(effectiveDate))]
+  const [year, number] = draft.month.split('-').map(Number)
+  const count = new Date(year, number, 0).getDate()
+  return Array.from({ length: count }, (_, index) => draft.month + '-' + String(index + 1).padStart(2, '0'))
+})
 const monthlyTotals = computed(() => Object.entries(records.value).map(([period, rows]) => {
   const totals: Totals = { income: BigInt(0), expense: BigInt(0) }
   for (const row of rows) totals[row.kind] += BigInt(row.amount_minor)
@@ -133,7 +152,6 @@ function openEntryForm(entry?: Entry) {
 }
 
 function clearJournal() {
-  filtersOpen.value = false
   entryToDelete.value = null
   deleting.value = false
   deleteError.value = ''
@@ -234,6 +252,7 @@ async function saveEntry() {
     month.value = effectiveDate(entry).slice(0, 7)
     day.value = ''
     filterKind.value = ''
+    Object.assign(draft, filterValues())
     await loadEntries()
   } catch (error) {
     if (auth.user?.id !== adminId || !canAccessShopBalance(auth.user) || lifetime.signal.aborted || handleAccessError(error)) return
@@ -293,19 +312,52 @@ onScopeDispose(() => {
 
 <template>
   <div v-if="canAccessShopBalance(auth.user)" class="space-y-3 sm:space-y-4">
-    <header class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-lg font-semibold sm:text-2xl">Загальний баланс</h1>
-      <div v-if="granted" class="flex flex-wrap items-center gap-2">
-        <BaseButton variant="neutral" size="sm" aria-haspopup="dialog" :disabled="saving" @click="filtersOpen = true">
-          <FunnelIcon class="h-4 w-4" aria-hidden="true" />
-          Фільтри
-        </BaseButton>
-        <BaseButton variant="primary" size="sm" :disabled="loading || saving" @click="openEntryForm()">
+    <div class="grid grid-cols-2 gap-2 md:grid-cols-1 md:gap-3">
+      <header class="contents md:flex md:flex-wrap md:items-center md:justify-between md:gap-3">
+        <h1 class="col-span-2 text-lg font-semibold sm:text-2xl">Загальний баланс</h1>
+        <BaseButton v-if="granted" variant="primary" size="sm" class="h-11 w-full min-w-0 px-2 md:h-auto md:w-auto md:px-3" :disabled="loading || saving" @click="openEntryForm()">
           <PlusIcon class="h-4 w-4" aria-hidden="true" />
           Додати запис
         </BaseButton>
-      </div>
-    </header>
+      </header>
+
+      <BaseFilterPanel
+        v-if="granted"
+        class="min-w-0 [&_.base-filter-panel__mobile-trigger]:!h-11 [&_.base-filter-panel__mobile-trigger]:!min-h-11 [&_.base-filter-panel__mobile-trigger]:!w-full [&_.base-filter-panel__mobile-trigger]:!px-2 [&_.base-filter-panel__mobile-status]:hidden"
+        fields-class="filter-columns-fluid"
+        aria-label="Фільтри загального балансу"
+        mobile-title="Фільтри загального балансу"
+        :loading="loading"
+        :disabled="saving"
+        :apply-disabled="!monthPattern.test(draft.month)"
+        :active-count="[month !== dayFormat.format(new Date()).slice(0, 7), comparison, day, filterKind, sort !== 'newest'].filter(Boolean).length"
+        :show-clear="false"
+        @open="Object.assign(draft, filterValues())"
+        @apply="applyFilters"
+      >
+        <BaseCalendar :model-value="draft.month" label="Місяць журналу" menu-class="min-w-56" mode="month" placeholder="Оберіть місяць" input-class="base-control w-full py-2 pr-1 text-xs sm:text-sm" min="2000-01" max="2099-12" :disabled="saving"
+          @update:model-value="draft.month = String($event ?? ''); draft.day = ''" />
+        <BaseCalendar :model-value="draft.comparison" label="Порівняння" menu-class="right-0 min-w-56" mode="month" placeholder="Оберіть місяць" input-class="base-control w-full py-2 pr-1 text-xs sm:text-sm" min="2000-01" max="2099-12" :disabled="saving"
+          @update:model-value="draft.comparison = String($event ?? '')" />
+        <BaseButton v-if="draft.comparison" type="button" variant="outline" size="sm" :disabled="saving" @click="draft.comparison = ''">
+          Прибрати порівняння
+        </BaseButton>
+        <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="draft.day" @update:model-value="draft.day = String($event ?? '')" label="День" :options="[{ value: '', label: 'Усі дні' }, ...days.map(value => ({ value, label: value }))]">
+          <template #icon><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" /></template>
+        </BaseSelect>
+        <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="draft.kind" @update:model-value="draft.kind = String($event ?? '')" label="Тип" :options="[
+          { value: '', label: 'Усі типи' },
+          { value: 'income', label: 'Дохід' }, { value: 'expense', label: 'Витрата' },
+        ]">
+          <template #icon><FunnelIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+        </BaseSelect>
+        <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="draft.sort" @update:model-value="draft.sort = String($event ?? '')" label="Сортування" :options="[
+          { value: 'newest', label: 'Спочатку нові' }, { value: 'oldest', label: 'Спочатку старі' },
+        ]">
+          <template #icon><ArrowsUpDownIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+        </BaseSelect>
+      </BaseFilterPanel>
+    </div>
 
     <p v-if="notice" role="status">{{ notice }}</p>
 
@@ -378,88 +430,44 @@ onScopeDispose(() => {
           </BaseTable>
         </BaseCard>
 
-        <BaseCard as="section" padding="sm" class="space-y-2">
-          <h2 class="text-base font-semibold">Підсумки за місяцями</h2>
+        <section aria-labelledby="monthly-balance-title" class="space-y-2">
+          <h2 id="monthly-balance-title" class="text-base font-semibold">Підсумки за місяцями</h2>
           <BaseEmptyState v-if="!monthlyTotals.length" compact title="За цей період записів немає" />
-          <div v-else class="grid min-w-0 gap-2 lg:grid-cols-2">
-            <article v-for="[period, totals] in monthlyTotals" :key="period" class="min-w-0 space-y-2 rounded-lg border border-ui bg-ui-subtle p-3">
+          <div v-else class="space-y-4">
+            <article v-for="[period, totals] in monthlyTotals" :key="period" class="space-y-2">
               <h3 class="flex items-center gap-2 text-sm font-semibold text-ui-primary">
-                <CalendarDaysIcon class="h-4 w-4 shrink-0 text-ui-muted" aria-hidden="true" />
+                <CalendarDaysIcon class="h-4 w-4 text-ui-muted" aria-hidden="true" />
                 {{ period }}
               </h3>
-              <dl class="grid grid-cols-2 gap-2 text-sm tabular-nums sm:grid-cols-3">
-                <div class="min-w-0">
-                  <dt class="flex items-center gap-1 text-xs text-ui-secondary">
-                    <ArrowUpRightIcon class="balance-income h-4 w-4 shrink-0" aria-hidden="true" /> Доходи
-                  </dt>
-                  <dd class="balance-income mt-1 break-words font-semibold">{{ money(totals.income) }}</dd>
-                </div>
-                <div class="min-w-0">
-                  <dt class="flex items-center gap-1 text-xs text-ui-secondary">
-                    <ArrowDownRightIcon class="balance-expense h-4 w-4 shrink-0" aria-hidden="true" /> Витрати
-                  </dt>
-                  <dd class="balance-expense mt-1 break-words font-semibold">{{ money(totals.expense) }}</dd>
-                </div>
-                <div class="col-span-2 min-w-0 border-t border-ui pt-2 sm:col-span-1 sm:border-0 sm:pt-0">
-                  <dt class="flex items-center gap-1 text-xs text-ui-secondary">
-                    <ArrowsRightLeftIcon class="h-4 w-4 shrink-0" aria-hidden="true" /> Різниця
-                  </dt>
-                  <dd class="mt-1 break-words font-semibold" :class="netTone(totals)">{{ money(totals.income - totals.expense) }}</dd>
-                </div>
+              <dl class="balance-month-grid grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <BaseCard padding="sm" class="balance-month-card balance-month-card--income">
+                  <span class="balance-month-icon"><ArrowUpRightIcon class="h-5 w-5" aria-hidden="true" /></span>
+                  <div class="w-full min-w-0">
+                    <dt class="text-xs text-ui-secondary">Доходи</dt>
+                    <dd class="mt-1 break-words font-semibold tabular-nums sm:text-lg">{{ money(totals.income) }}</dd>
+                  </div>
+                </BaseCard>
+                <BaseCard padding="sm" class="balance-month-card balance-month-card--expense">
+                  <span class="balance-month-icon"><ArrowDownRightIcon class="h-5 w-5" aria-hidden="true" /></span>
+                  <div class="w-full min-w-0">
+                    <dt class="text-xs text-ui-secondary">Витрати</dt>
+                    <dd class="mt-1 break-words font-semibold tabular-nums sm:text-lg">{{ money(totals.expense) }}</dd>
+                  </div>
+                </BaseCard>
+                <BaseCard padding="sm" class="balance-month-card balance-month-card--net">
+                  <span class="balance-month-icon"><ArrowsRightLeftIcon class="h-5 w-5" aria-hidden="true" /></span>
+                  <div class="w-full min-w-0">
+                    <dt class="text-xs text-ui-secondary">Різниця</dt>
+                    <dd class="mt-1 break-words font-semibold tabular-nums sm:text-lg" :class="netTone(totals)">{{ money(totals.income - totals.expense) }}</dd>
+                  </div>
+                </BaseCard>
               </dl>
             </article>
           </div>
-        </BaseCard>
+        </section>
       </template>
     </div>
-    <BaseModal v-model="filtersOpen" aria-label="Фільтри загального балансу" max-width-class="max-w-lg">
-      <template #head="{ close }">
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="text-base font-semibold">Фільтри</h2>
-          <BaseButton type="button" variant="icon" aria-label="Закрити фільтри" @click="close">
-            <XMarkIcon class="h-5 w-5" aria-hidden="true" />
-          </BaseButton>
-        </div>
-      </template>
-      <template #body>
-        <div class="relative rounded-lg">
-          <fieldset class="min-w-0 space-y-4" :disabled="loading || saving" :aria-busy="loading || undefined">
-            <section class="space-y-2">
-              <h3 class="text-sm font-semibold">Період</h3>
-              <div class="grid grid-cols-2 gap-2">
-                <BaseCalendar :model-value="month" label="Місяць журналу" menu-class="min-w-56" mode="month" placeholder="Оберіть місяць" input-class="base-control w-full py-2 pr-1 text-xs sm:text-sm" min="2000-01" max="2099-12" :disabled="saving"
-                  @update:model-value="month = String($event ?? ''); day = ''; loadEntries()" />
-                <BaseCalendar :model-value="comparison" label="Порівняння" menu-class="right-0 min-w-56" mode="month" placeholder="Оберіть місяць" input-class="base-control w-full py-2 pr-1 text-xs sm:text-sm" min="2000-01" max="2099-12" :disabled="saving"
-                  @update:model-value="comparison = String($event ?? ''); loadEntries()" />
-              </div>
-              <BaseButton v-if="comparison" variant="outline" size="sm" :disabled="saving" @click="comparison = ''; loadEntries()">
-                Прибрати порівняння
-              </BaseButton>
-            </section>
-            <section class="space-y-2">
-              <h3 class="text-sm font-semibold">Історія записів</h3>
-              <div class="balance-filters grid grid-cols-2 items-start gap-2">
-                <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="day" @update:model-value="day = String($event ?? '')" label="День" :options="[{ value: '', label: 'Усі дні' }, ...days.map(value => ({ value, label: value }))]">
-                  <template #icon><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" /></template>
-                </BaseSelect>
-                <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="filterKind" @update:model-value="filterKind = String($event ?? '')" label="Тип" :options="[
-                  { value: '', label: 'Усі типи' },
-                  { value: 'income', label: 'Дохід' }, { value: 'expense', label: 'Витрата' },
-                ]">
-                  <template #icon><FunnelIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
-                </BaseSelect>
-                <BaseSelect return-focus-on-tab menu-class="z-[310]" field-class="base-field col-span-2 space-y-1.5 text-sm" :model-value="sort" @update:model-value="sort = String($event ?? '')" label="Сортування" :options="[
-                  { value: 'newest', label: 'Спочатку нові' }, { value: 'oldest', label: 'Спочатку старі' },
-                ]">
-                  <template #icon><ArrowsUpDownIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
-                </BaseSelect>
-              </div>
-            </section>
-          </fieldset>
-          <BaseLoader v-if="loading" overlay label="Оновлюємо журнал…" />
-        </div>
-      </template>
-    </BaseModal>
+
 
     <BaseModal
       v-model="entryFormOpen"
@@ -468,7 +476,9 @@ onScopeDispose(() => {
       :close-on-backdrop="!saving"
       :close-on-escape="!saving"
     >
-      <template #head><h2 class="text-base font-semibold">{{ entryFormTitle }}</h2></template>
+      <template #head="{ close }">
+        <ModalHeading class="text-base" :disabled="saving" @close="close">{{ entryFormTitle }}</ModalHeading>
+      </template>
       <template #body="{ close }">
         <form class="space-y-3" @submit.prevent="saveEntry">
           <fieldset class="flex flex-wrap gap-4" :disabled="saving">
@@ -515,7 +525,9 @@ onScopeDispose(() => {
       max-width-class="max-w-lg"
       @update:model-value="selectedEntry = null"
     >
-      <template #head><h2 class="text-base font-semibold">Опис запису</h2></template>
+      <template #head="{ close }">
+        <ModalHeading class="text-base" @close="close">Опис запису</ModalHeading>
+      </template>
       <template #body="{ close }">
         <div v-if="selectedEntry">
           <div class="space-y-3">
@@ -548,7 +560,9 @@ onScopeDispose(() => {
       :close-on-escape="!deleting"
       @update:model-value="!deleting && (entryToDelete = null)"
     >
-      <template #head><h2 class="text-base font-semibold">Видалити запис?</h2></template>
+      <template #head="{ close }">
+        <ModalHeading class="text-base" :disabled="deleting" @close="close">Видалити запис?</ModalHeading>
+      </template>
       <template #body="{ close }">
         <div class="space-y-3">
           <p class="break-words">{{ entryToDelete?.description }}</p>
@@ -568,13 +582,6 @@ onScopeDispose(() => {
 </template>
 
 <style scoped>
-.balance-filters :deep(.base-field__label) {
-  display: flex;
-  align-items: center;
-  min-height: 1.25rem;
-  line-height: 1.25rem;
-}
-
 :deep(.balance-history-wrapper .base-table__mobile-hint) { display: none; }
 :deep(.balance-history-wrapper .base-table__scroll) { scrollbar-gutter: auto; }
 :deep(.balance-history) :is(th, td).balance-amount { text-align: right; }
@@ -582,6 +589,31 @@ onScopeDispose(() => {
 @media (max-width: 639px) {
   :deep(.balance-history-wrapper .balance-history) :is(th, td) { padding: .375rem .25rem; font-size: .75rem; }
 }
+.balance-month-grid { max-width: 34rem; }
+.balance-month-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .75rem;
+  min-width: 0;
+  max-width: 11rem;
+  aspect-ratio: 1;
+  background-image: linear-gradient(155deg, var(--month-tint), transparent 82%);
+}
+.balance-month-card--income { --month-tint: var(--bo-success-surface); --month-icon: var(--bo-success-text); }
+.balance-month-card--expense { --month-tint: var(--bo-danger-surface); --month-icon: var(--bo-danger-text); }
+.balance-month-card--net { --month-tint: var(--bo-info-surface); --month-icon: var(--bo-info-text); }
+.balance-month-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: .75rem;
+  background: var(--month-tint);
+  color: var(--month-icon);
+}
+
 .balance-income { color: var(--bo-success-text); }
 .balance-expense { color: var(--bo-danger-text); }
 </style>

@@ -2,6 +2,7 @@
 import {
   CalendarDaysIcon,
   CheckCircleIcon,
+  EyeIcon,
   FunnelIcon,
   LanguageIcon,
   NoSymbolIcon,
@@ -29,6 +30,7 @@ const { apiErrorMessage, formatDateTime, normalizeItems, normalizeTotal } = useB
 const page = ref(1)
 const pageSize = 100
 const filters = reactive({ search: '', is_active: '' })
+const draft = reactive({ ...filters })
 const activeFilterCount = computed(() => [filters.search.trim(), filters.is_active].filter(Boolean).length)
 const editing = ref<Promotion | null>(null)
 const promotionModalOpen = ref(false)
@@ -114,17 +116,15 @@ const handlePromotionModalUpdate = (value: boolean) => {
 }
 
 const applyFilters = async () => {
+  Object.assign(filters, draft)
   const shouldRefreshImmediately = page.value === 1
   page.value = 1
   if (shouldRefreshImmediately) await refresh()
 }
 
-const clearFilters = async () => {
-  const shouldRefreshImmediately = page.value === 1
-  filters.search = ''
-  filters.is_active = ''
-  page.value = 1
-  if (shouldRefreshImmediately) await refresh()
+const clearFilters = () => {
+  draft.search = ''
+  draft.is_active = ''
 }
 
 const toggleContextItems = computed(() => {
@@ -203,46 +203,52 @@ const confirmDeletePromotion = async () => {
 
 <template>
   <div class="space-y-4 xl:space-y-5">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p class="text-xs uppercase tracking-[0.22em] text-cyan-700 xl:text-sm xl:tracking-[0.3em]">Барбершоп</p>
-        <h1 class="mt-1 text-2xl font-semibold text-slate-900 xl:mt-2 xl:text-3xl">Акції</h1>
+    <div class="grid grid-cols-2 items-center gap-2 md:grid-cols-1 md:gap-4">
+      <div class="contents md:order-1 md:flex md:flex-wrap md:items-start md:justify-between md:gap-3">
+        <div class="col-span-2">
+          <p class="text-xs uppercase tracking-[0.22em] text-cyan-700 xl:text-sm xl:tracking-[0.3em]">Барбершоп</p>
+          <h1 class="mt-1 text-2xl font-semibold text-slate-900 xl:mt-2 xl:text-3xl">Акції</h1>
+        </div>
+        <BaseButton type="button" variant="create" size="sm" class="w-full max-md:h-11 max-md:px-2 md:w-auto" @click="openCreatePromotion">
+          <PlusIcon class="h-4 w-4" aria-hidden="true" />
+          Створити акцію
+        </BaseButton>
       </div>
-      <BaseButton type="button" class="backoffice-page-create-button inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition sm:w-auto xl:min-h-10 xl:gap-2 xl:px-4 xl:py-2.5 xl:text-sm" @click="openCreatePromotion">
-        <PlusIcon class="h-4 w-4" aria-hidden="true" />
-        Створити акцію
-      </BaseButton>
+
+      <section class="order-2 col-span-2 grid grid-cols-3 gap-2 md:order-2 md:col-span-1 md:gap-3">
+        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
+          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Усього</p>
+          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-slate-900">{{ total }}</p>
+        </article>
+        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
+          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Активні</p>
+          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-emerald-700">{{ activeCount }}</p>
+        </article>
+        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
+          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Неактивні</p>
+          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-slate-700">{{ inactiveCount }}</p>
+        </article>
+      </section>
+
+      <BaseFilterPanel
+        class="min-w-0 md:order-3 [&_.base-filter-panel__mobile-trigger]:!h-11 [&_.base-filter-panel__mobile-trigger]:!w-full [&_.base-filter-panel__mobile-trigger]:!px-2 [&_.base-filter-panel__mobile-status]:hidden"
+        :loading="pending"
+        :active-count="activeFilterCount"
+        mobile-title="Фільтри акцій"
+        padding="sm"
+        fields-class="md:grid-cols-[minmax(0,1fr)_16rem]"
+        @open="Object.assign(draft, filters)"
+        @apply="applyFilters"
+        @clear="clearFilters"
+      >
+        <BaseInput v-model="draft.search" placeholder="Пошук за кодом або назвою" aria-label="Пошук акцій за кодом або назвою" />
+        <BaseSelect v-model="draft.is_active" :options="activeStatusOptions" aria-label="Статус акції" menu-class="z-[220]">
+          <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+        </BaseSelect>
+      </BaseFilterPanel>
     </div>
 
-    <section class="grid gap-3 sm:grid-cols-3">
-      <article class="rounded-[1.25rem] border border-slate-200 bg-white p-4 shadow-sm xl:rounded-[1.5rem]">
-        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Усього</p>
-        <p class="mt-2 text-2xl font-semibold text-slate-900">{{ total }}</p>
-      </article>
-      <article class="rounded-[1.25rem] border border-slate-200 bg-white p-4 shadow-sm xl:rounded-[1.5rem]">
-        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Активні</p>
-        <p class="mt-2 text-2xl font-semibold text-emerald-700">{{ activeCount }}</p>
-      </article>
-      <article class="rounded-[1.25rem] border border-slate-200 bg-white p-4 shadow-sm xl:rounded-[1.5rem]">
-        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Неактивні</p>
-        <p class="mt-2 text-2xl font-semibold text-slate-700">{{ inactiveCount }}</p>
-      </article>
-    </section>
-
-    <BaseFilterPanel
-      :loading="pending"
-      :active-count="activeFilterCount"
-      mobile-title="Фільтри акцій"
-      padding="sm"
-      fields-class="md:grid-cols-[minmax(0,1fr)_180px]"
-      @apply="applyFilters"
-      @clear="clearFilters"
-    >
-      <BaseInput v-model="filters.search" placeholder="Пошук за кодом або назвою" aria-label="Пошук акцій за кодом або назвою" />
-      <BaseSelect v-model="filters.is_active" :options="activeStatusOptions" aria-label="Статус акції" menu-class="z-[220]" />
-    </BaseFilterPanel>
-
-    <section class="space-y-3 rounded-[1.25rem] border border-slate-200 bg-white p-3 shadow-sm xl:space-y-4 xl:rounded-[1.5rem] xl:p-4">
+    <section class="min-w-0 space-y-3 xl:space-y-4">
       <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600 xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
         {{ apiErrorMessage(error, 'Не вдалося завантажити акції з /backoffice/promotions.') }}
       </p>
@@ -267,7 +273,7 @@ const confirmDeletePromotion = async () => {
               <th>Область</th>
               <th>Період</th>
               <th>Статус</th>
-              <th><span class="sr-only">Дії</span></th>
+              <th scope="col" class="w-px !px-[4px]"><span class="sr-only">Дії</span></th>
             </tr>
         </template>
             <tr v-for="promotion in promotions" :key="promotion.id">
@@ -326,8 +332,8 @@ const confirmDeletePromotion = async () => {
                   </BaseBadge>
                 </div>
               </td>
-              <td class="service-actions">
-                <div class="flex flex-wrap gap-1.5">
+              <td class="service-actions w-px !px-[4px]">
+                <div class="flex w-max flex-col items-center gap-1.5 md:flex-row">
                   <BaseButton
                     variant="icon"
                     class="h-7 w-7"

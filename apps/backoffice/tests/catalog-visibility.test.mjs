@@ -49,8 +49,8 @@ test('product visibility uses independent pending rows and server-authoritative 
 test('product filters use base selects, submit on enter, and accept a brand query', () => {
   assert.match(productsSource, /normalizeBrandQuery\(route\.query\.brand_id\)/)
   assert.match(productsSource, /<BaseFilterPanel[\s\S]*?@apply="applyFilters"/)
-  assert.match(productsSource, /<BaseSelect v-model="filters\.brand_id" :options="brandOptions"/)
-  assert.doesNotMatch(productsSource, /<BaseSelect native v-model="filters\.(?:category_id|brand_id|is_active)"/)
+  assert.match(productsSource, /<BaseSelect v-model="draft\.brand_id" :options="brandOptions"/)
+  assert.doesNotMatch(productsSource, /<BaseSelect native v-model="draft\.(?:category_id|brand_id|is_active)"/)
   assert.match(productsSource, /fields-class="md:grid-cols-2"/)
   assert.doesNotMatch(productsSource, /xl:grid-cols-5/)
   assert.match(brandsSource, /path: '\/products', query: \{ brand_id: String\(item\.id\) \}/)
@@ -106,8 +106,8 @@ test('category views use accessible BaseTabs and render one panel at a time', ()
 
 test('category status filter uses the custom BaseSelect options API', () => {
   assert.match(categoriesSource, /const categoryStatusOptions = \[/)
-  assert.match(categoriesSource, /<BaseSelect[\s\S]*?v-model="filters\.is_active"[\s\S]*?:options="categoryStatusOptions"/)
-  assert.doesNotMatch(categoriesSource, /<BaseSelect native v-model="filters\.is_active"/)
+  assert.match(categoriesSource, /<BaseSelect[\s\S]*?v-model="draft\.is_active"[\s\S]*?:options="categoryStatusOptions"/)
+  assert.doesNotMatch(categoriesSource, /<BaseSelect native v-model="draft\.is_active"/)
 })
 
 test('category visibility confirms hides and refreshes flat and recursive views', () => {
