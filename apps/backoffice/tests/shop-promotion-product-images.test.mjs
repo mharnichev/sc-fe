@@ -12,6 +12,7 @@ const { productDisplayImage } = await import(moduleUrl(await read('../utils/prod
 const sharedUtilsUrl = new URL('../../../packages/shared-utils/src/', import.meta.url)
 const sharedSource = (await readFile(new URL('index.ts', sharedUtilsUrl), 'utf8'))
   .replace("'./sessionTransitionGate'", JSON.stringify(new URL('sessionTransitionGate.ts', sharedUtilsUrl).href))
+  .replace("'./publicSiteRedirect'", JSON.stringify(new URL('publicSiteRedirect.ts', sharedUtilsUrl).href))
 const { resolveApiAssetUrl } = await import(moduleUrl(sharedSource))
 const formSource = await read('../components/ShopPromotionFormModal.vue')
 const optionsSource = formSource.slice(formSource.indexOf('const productOptions ='), formSource.indexOf('const categoryOptions ='))

@@ -11,7 +11,7 @@ const { parse, compileScript } = nuxtRequire('@vue/compiler-sfc')
 const { createSSRApp } = nuxtRequire('vue')
 const { renderToString } = nuxtRequire('vue/server-renderer')
 const source = (await readFile(new URL('../components/BaseSelect.vue', import.meta.url), 'utf8'))
-  .replace('<script setup lang="ts">', '<script setup lang="ts">\nimport { computed, useAttrs, ref, watch, nextTick, onMounted, onBeforeUnmount } from "vue"')
+  .replace(/<script setup\b[^>]*>/, match => `${match}\nimport { computed, useAttrs, ref, watch, nextTick, onMounted, onBeforeUnmount } from "vue"`)
 const { descriptor } = parse(source)
 const script = compileScript(descriptor, { id: 'select-regression', inlineTemplate: true })
 const compiled = ts.transpileModule(script.content, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText

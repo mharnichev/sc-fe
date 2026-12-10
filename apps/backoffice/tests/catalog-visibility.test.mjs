@@ -15,7 +15,7 @@ const tabsSource = await readFile(new URL('../components/BaseTabs.vue', import.m
 test('backoffice API models effective visibility and category updates', () => {
   assert.match(apiSource, /is_effectively_visible: boolean/)
   assert.match(apiSource, /hidden_reason: 'product' \| 'category' \| 'parent_category' \| null/)
-  assert.match(apiSource, /const updateCategory = .*\{ is_active: boolean \}/)
+  assert.match(apiSource, /const updateCategory = .*payload: Partial<Pick<Category, [^\n]*'is_active'[^\n]*>>/)
   assert.match(apiSource, /method: 'PUT'/)
   assert.match(apiSource, /updateCategory,/)
 })
