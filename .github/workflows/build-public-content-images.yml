@@ -1,0 +1,81 @@
+name: Build public content images
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        application: [barbershop, blog]
+    env:
+      IMAGE_REPOSITORY: ghcr.io/mharnichev/sc-fe/admin-rewards-20261030-pr40
+      APPLICATION: ${{ matrix.application }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Build exact Linux image
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          image="${IMAGE_REPOSITORY}:content-${APPLICATION}-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker build --platform linux/amd64 --file "apps/$APPLICATION/Dockerfile" --tag "$image" \
+            --label org.opencontainers.image.source=https://github.com/mharnichev/sc-fe \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "io.soulcuts.application=$APPLICATION" .
+          echo "IMAGE_TAG=$image" >> "$GITHUB_ENV"
+
+      - name: Verify the exact image
+        run: |
+          set -euo pipefail
+          container="$(docker run -d --network none "$IMAGE_TAG")"
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          docker exec -i -e APPLICATION "$container" node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict'
+          import { setTimeout } from 'node:timers/promises'
+
+          const base = 'http://127.0.0.1:3000'
+          const blog = process.env.APPLICATION === 'blog'
+          const smokePath = blog ? '/blog/sitemap-manifest.json' : '/robots.txt'
+          let response
+          for (let attempt = 0; attempt < 30; attempt++) {
+            try {
+              response = await fetch(base + smokePath, { signal: AbortSignal.timeout(1000) })
+              break
+            } catch {
+              await setTimeout(250)
+            }
+          }
+          assert.equal(response?.status, 200)
+          if (blog) {
+            const { items } = await response.json()
+            assert.ok(items.some(({ path }) => path === '/blog/sitemap.xml'))
+            const sitemap = await fetch(`${base}/blog/sitemap.xml`, { signal: AbortSignal.timeout(1000) })
+            assert.equal(sitemap.status, 200)
+            assert.match(await sitemap.text(), /<loc>https:\/\/soulcuts\.com\.ua\/blog\//)
+          } else {
+            assert.match(await response.text(), /^Sitemap: https:\/\/soulcuts\.com\.ua\/sitemap\.xml$/m)
+          }
+          JS
+
+      - name: Publish image digest
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE_TAG"
+          image="$(docker inspect --type image --format '{{index .RepoDigests 0}}' "$IMAGE_TAG")"
+          [[ "$image" =~ @sha256:[a-f0-9]{64}$ ]]
+          printf 'Application: %s\n\nSource: \x60%s\x60\n\nImage: \x60%s\x60\n' \
+            "$APPLICATION" "$GITHUB_SHA" "$image" >> "$GITHUB_STEP_SUMMARY"
