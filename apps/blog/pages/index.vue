@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
 import { blogCanonicalUrl } from '~/utils/blogSeo'
 import { formatPostDate, formatReadMinutes, getFeaturedPost, getLatestPosts } from '~/data/posts'
 
@@ -18,6 +19,7 @@ const handleFeaturedPostClick = (source: string) => {
 const canonicalUrl = blogCanonicalUrl(String(useRuntimeConfig().public.siteUrl), '/')
 
 useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
+useBlogPageLastModified('/')
 
 useSeoMeta({
   title: () => terms.value.homeTitle,

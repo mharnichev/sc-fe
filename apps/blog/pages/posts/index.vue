@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
 import { blogCanonicalUrl } from '~/utils/blogSeo'
 import FeedbackState from '~/components/ui/FeedbackState.vue'
 import { getLocalizedPosts } from '~/data/posts'
@@ -13,6 +14,7 @@ const emptyPostsDescription = computed(() => locale.value === 'uk'
 const canonicalUrl = blogCanonicalUrl(String(useRuntimeConfig().public.siteUrl), '/posts')
 
 useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
+useBlogPageLastModified('/posts')
 
 useSeoMeta({
   title: () => terms.value.allPosts,

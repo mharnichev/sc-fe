@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { blogArticleSchema, blogCanonicalUrl, blogImageUrl, serializeBlogJsonLd } from '~/utils/blogSeo'
 import { getPostBySlug, getRelatedPosts, loadBlogPostImage, localizePost, type BlogPostImageKey } from '~/data/posts'
+import { blogLastModifiedHeader } from '~/data/pageMetadata'
 import { blogPostLastmod } from '~/data/postMetadata'
 
 type AssetModule = { default: string }
@@ -35,7 +36,7 @@ const modifiedAt = lastmod === rawPost.modifiedAt ? lastmod : undefined
 
 if (lastmod && !isUnlisted) {
   const lastModified = useResponseHeader('Last-Modified')
-  lastModified.value = new Date(`${lastmod}T00:00:00Z`).toUTCString()
+  lastModified.value = blogLastModifiedHeader(lastmod)
 }
 
 if (isUnlisted) {

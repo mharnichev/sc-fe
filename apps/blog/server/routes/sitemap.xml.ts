@@ -1,4 +1,5 @@
 import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../data/postMetadata'
+import { getBlogSitemapPageMetadata } from '../../data/pageMetadata'
 
 const xmlEscape = (value: string) => value
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
@@ -8,18 +9,17 @@ const xmlEscape = (value: string) => value
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&apos;')
 
-export const blogSitemapXml = (siteUrl: string, now = Date.now()) => {
+export const blogSitemapXml = (siteUrl: string, now?: number) => {
   const configured = new URL(siteUrl)
   if (!['http:', 'https:'].includes(configured.protocol) || configured.username || configured.password || configured.search || configured.hash || configured.pathname.replace(/\/+$/, '') !== '/blog') {
     throw new Error('Invalid blog sitemap site URL')
   }
   const base = `${configured.origin}/blog`
   const urls: Array<{ loc: string, lastmod?: string }> = [
-    { loc: `${base}/` },
-    { loc: `${base}/posts` },
-    { loc: `${base}/about` },
-    { loc: `${base}/contacts` },
-    { loc: `${base}/terms` },
+    ...getBlogSitemapPageMetadata(now).map(({ path, lastmod }) => ({
+      loc: path === '/' ? `${base}/` : `${base}${path}`,
+      lastmod,
+    })),
     ...Object.values(postMetadata).filter(isIndexableBlogPost).flatMap((post) => {
       const lastmod = blogPostLastmod(post, now)
       return lastmod && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(post.slug)

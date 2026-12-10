@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
 import communityImage from '~/assets/images/posts/barbering-museum-cover-1600.jpg'
 import cultureAwardImage from '~/assets/images/about-community-award.webp'
 import cultureSigningImage from '~/assets/images/about-community-signing.webp'
@@ -11,6 +12,7 @@ const about = computed(() => terms.value.about)
 const siteUrl = computed(() => String(runtimeConfig.public.siteUrl).replace(/\/+$/, ''))
 const pageUrl = computed(() => `${siteUrl.value}/about`)
 const socialImageUrl = computed(() => new URL(communityImage, `${siteUrl.value}/`).toString())
+useBlogPageLastModified('/about')
 
 const trackCta = (destination: 'posts' | 'booking') => {
   trackBlogEvent('navigation_click', {
