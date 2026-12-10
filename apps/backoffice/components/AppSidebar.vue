@@ -14,6 +14,7 @@ import {
   ClockIcon,
   BookOpenIcon,
   UserGroupIcon,
+  UserIcon,
   ChatBubbleLeftRightIcon,
   SparklesIcon,
   StarIcon,
@@ -53,7 +54,23 @@ const closeDesktopMenu = () => {
 }
 const { data: publicMasters } = await useAsyncData('sidebar-public-masters', () => api.getPublicMasters())
 const masterList = computed(() => publicMasters.value || [])
-const { isAdmin, isBarber, roleLabel } = useBackofficeAccess(masterList)
+const { isAdmin, isBarber, linkedMaster, roleLabel, canReviewMasterRegistrations } = useBackofficeAccess(masterList)
+const { masterName } = useBookingFormatting()
+const assetUrl = useAssetUrl()
+const profileName = computed(() => auth.user?.full_name?.trim()
+  || (linkedMaster.value ? masterName(linkedMaster.value) : auth.user?.email) || roleLabel.value)
+const profilePosition = computed(() => {
+  const master = linkedMaster.value
+  if (isAdmin.value || !master) return roleLabel.value
+  const positions = { ambassador: 'Амбасадор', senior_master: 'Старший майстер', master: 'Майстер' }
+  return master.position_uk || (master.position && positions[master.position]) || roleLabel.value
+})
+const profileAvatar = computed(() => {
+  const master = linkedMaster.value
+  return assetUrl(master?.avatar || master?.avatar_url || master?.photo || master?.photo_url)
+})
+const brokenAvatar = ref('')
+
 
 const barberShopLinks = computed(() => [
   ...(isBarber.value
@@ -84,7 +101,7 @@ const barberShopLinks = computed(() => [
         { label: 'Кампанії', to: '/messaging/campaigns', icon: ChatBubbleLeftRightIcon },
         { label: 'Сповіщення', to: '/messaging/notifications', icon: ChatBubbleLeftRightIcon },
       ]
-    : []),
+    : canReviewMasterRegistrations.value ? [{ label: 'Майстри', to: '/masters', icon: UserGroupIcon }] : []),
   ...(auth.user?.is_active && (auth.user.is_superuser || auth.user.can_manage_admin_users)
     ? [{ label: 'Адміністратори', to: '/admin/users', icon: UsersIcon }]
     : []),
@@ -245,8 +262,16 @@ const logout = async () => {
       </div>
     </template>
     <template #body>
-      <div v-if="auth.user" class="mb-4">
-        <BaseBadge>{{ roleLabel }}</BaseBadge>
+      <div v-if="auth.user" class="mb-4 flex min-w-0 items-center gap-3">
+        <div class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-subtle">
+          <img v-if="profileAvatar && profileAvatar !== brokenAvatar" :src="profileAvatar" alt=""
+            class="h-full w-full object-cover" @error="brokenAvatar = profileAvatar">
+          <UserIcon v-else class="h-5 w-5 text-ui-secondary" aria-hidden="true" />
+        </div>
+        <div class="min-w-0">
+          <p class="break-words text-sm font-semibold text-ui-primary">{{ profileName }}</p>
+          <p class="text-xs text-ui-secondary">{{ profilePosition }}</p>
+        </div>
       </div>
       <nav class="grid gap-4">
         <section
@@ -282,6 +307,7 @@ const logout = async () => {
         <ArrowRightOnRectangleIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
         <span>Вийти</span>
       </BaseButton>
+      <AppInstallHelp v-if="auth.user" />
     </template>
   </BaseModal>
 

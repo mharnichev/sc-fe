@@ -18,14 +18,16 @@ function declaration(path, name) {
 const page = declaration('../pages/products/[id].vue', 'initialValue')
 const form = declaration('../components/ProductForm.vue', 'form')
 const submit = declaration('../components/ProductForm.vue', 'submit')
+const barbershopPriceEditable = declaration('../pages/products/[id].vue', 'barbershopPriceEditable')
 const initialValue = product => new Function('product', 'computed', `${page}; return initialValue;`)({ value: product }, fn => fn())
 const initialize = initial => new Function('props', 'reactive', `${form}; return form;`)({ initialValue: initial }, value => value)
-function payload(state) {
+function payload(state, { initialBarbershopPrice = null, value = initialBarbershopPrice, editBarbershopPrice = false } = {}) {
   let result
-  new Function('form', 'catalogEditable', 'parseError', 'mergeStructuredAttributes', 'parseAttributeText', 'normalizeText', 'emit', 'toast', `${submit}; submit();`)(
+  new Function('form', 'catalogEditable', 'parseError', 'mergeStructuredAttributes', 'parseAttributeText', 'normalizeText', 'emit', 'toast', 'barbershopPriceOverride', 'initialBarbershopPrice', 'props', `${submit}; submit();`)(
     state, { value: true }, { value: '' }, value => value, () => state.attributes_json || {},
     value => value.trim() || null, (event, value) => { assert.equal(event, 'submit'); result = value },
     { warning: () => assert.fail('Unexpected validation warning') },
+    { value }, initialBarbershopPrice, { editBarbershopPrice },
   )
   return result
 }
@@ -55,6 +57,37 @@ test('explicit manual price edits and explicit clearing retain their intended pa
   assert.equal(payload(state).shop_price, 145.25)
   state.shop_price = ''
   assert.equal(payload(state).shop_price, null)
+})
+
+test('admin can set and clear the manual barbershop price without changing Shop', () => {
+  const initial = initialValue({ ...product, barbershop_price_override: '250.50' })
+  assert.equal(initial.barbershop_price_override, 250.5)
+  const state = initialize(initial)
+  for (const [value, expected] of [[289.5, 289.5], [null, null], ['', null]]) {
+    const result = payload(state, {
+      initialBarbershopPrice: initial.barbershop_price_override, value, editBarbershopPrice: true,
+    })
+    assert.equal(result.barbershop_price_override, expected)
+    assert.equal(result.shop_price, 180)
+  }
+})
+
+test('untouched and non-admin barbershop price edits are omitted', () => {
+  const state = initialize(initialValue(product))
+  assert.ok(!Object.hasOwn(payload(state, { editBarbershopPrice: true }), 'barbershop_price_override'))
+  assert.ok(!Object.hasOwn(payload(state, {
+    initialBarbershopPrice: 250, editBarbershopPrice: true,
+  }), 'barbershop_price_override'))
+  assert.ok(!Object.hasOwn(payload(state, { value: 289.5 }), 'barbershop_price_override'))
+
+  const source = readFileSync(new URL('../components/ProductForm.vue', import.meta.url), 'utf8')
+  const pageSource = readFileSync(new URL('../pages/products/[id].vue', import.meta.url), 'utf8')
+  assert.match(source, /<BaseInput v-if="editBarbershopPrice" label="Ціна барбершопу"/)
+  assert.match(pageSource, /:edit-barbershop-price="barbershopPriceEditable"/)
+  const canEditOverride = user => new Function('catalogAuth', 'computed', `${barbershopPriceEditable}; return barbershopPriceEditable;`)({ user }, getter => ({ value: getter() })).value
+  assert.equal(canEditOverride({ is_active: true, is_superuser: true }), true)
+  assert.equal(canEditOverride({ is_active: true, is_superuser: false }), false)
+  assert.equal(canEditOverride({ is_active: false, is_superuser: true }), false)
 })
 
 test('compact overview uses server role prices and never substitutes or mutates catalog prices', () => {

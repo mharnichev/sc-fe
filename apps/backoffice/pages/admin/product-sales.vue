@@ -106,7 +106,7 @@ onScopeDispose(()=>{generation++;detailGeneration++})
 <template>
  <div class="mx-auto max-w-7xl space-y-4">
   <header v-if="!embedded" class="flex flex-wrap items-center justify-between gap-2"><h1 class="text-2xl font-semibold">Продажі товарів</h1><NuxtLink to="/orders/pos" class="inline-flex min-h-11 items-center gap-2 text-sm underline"><ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />Продати товар</NuxtLink></header>
-  <BaseFilterPanel compact-mobile-actions clear-keeps-open :loading="loading" :apply-disabled="Boolean(filterError)" :active-count="Object.keys(applied).length" aria-label="Фільтри продажів" mobile-title="Фільтри продажів" @open="resetDraft" @apply="apply" @clear="query='';status='';employee='';from='';to=''">
+  <BaseFilterPanel compact-mobile-actions clear-keeps-open :loading="loading" :apply-disabled="Boolean(filterError)" :active-count="Object.keys(applied).length" aria-label="Фільтри продажів" mobile-title="Фільтри продажів" fields-class="filter-columns-fluid" @open="resetDraft" @apply="apply" @clear="query='';status='';employee='';from='';to=''">
     <BaseInput v-model="query" type="search" label="Пошук продажу" placeholder="№, товар, SKU або працівник" maxlength="120" />
     <BaseSelect v-model="status" label="Статус замовлення" :options="[{value:'',label:'Усі'},...Object.entries(orderLabels).map(([value,label])=>({value,label}))]" inline-menu />
     <BaseInput v-model="employee" label="ID працівника" inputmode="numeric" />
@@ -114,11 +114,11 @@ onScopeDispose(()=>{generation++;detailGeneration++})
     <template #summary><p v-if="filterError" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ filterError }}</p><p class="text-xs text-ui-secondary">Дати створення продажу за Києвом. Оплата, чек і видача мають окремі статуси.</p></template>
   </BaseFilterPanel>
   <p v-if="error" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ error }}</p>
-  <BaseTable caption="Історія реальних POS-продажів" min-width="68rem" :loading="loading" :empty="!rows.items.length" empty-title="Продажів не знайдено">
+  <BaseTable sticky-actions caption="Історія реальних POS-продажів" min-width="68rem" :loading="loading" :empty="!rows.items.length" empty-title="Продажів не знайдено">
     <template #head><tr><th>Продаж / дата</th><th>Працівник</th><th>Товари</th><th>Сума</th><th>Замовлення</th><th>Оплата</th><th>Чек</th><th>Видача</th><th>Деталі</th></tr></template>
     <tr v-for="sale in rows.items" :key="sale.order_id">
       <td><span class="font-semibold">Продаж #{{ sale.order_id }}</span><span class="block text-xs text-ui-secondary">{{ date(sale.created_at) }}</span></td>
-      <td>{{ sale.employee.display_name }}</td>
+      <td>{{ sale.employee.display_name }}<span class="block text-xs text-ui-secondary">ID {{ sale.employee.user_id }}</span></td>
       <td><p v-for="(item,index) in sale.items" :key="index" class="max-w-xs break-words text-sm">{{ item.name }} × {{ item.quantity }}</p></td>
       <td>{{ posMoney(sale.amount_minor) }}</td>
       <td>{{ orderLabels[sale.order_status] || sale.order_status }}</td>

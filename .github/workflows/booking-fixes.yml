@@ -68,6 +68,12 @@ jobs:
         env:
           BOOKING_TEST_APP: ${{ matrix.app }}
         run: pnpm --filter @apps/backoffice exec playwright test --config playwright.booking-fixes.config.ts
+      - name: Verify calendar interval changes against the exact backoffice image
+        if: matrix.app == 'backoffice'
+        run: >-
+          pnpm --filter @apps/backoffice exec playwright test --config playwright.calendar-mock.config.ts
+          --grep 'gap between|bulk selection skips|close an existing|fresh server schedule|open tab embeds|manual booking open-time tab|partial failure retains|unchanged retry reconciles'
+          --retries=0
       - name: Verify POS and sales against the exact backoffice image
         if: matrix.app == 'backoffice'
         run: pnpm --filter @apps/backoffice exec playwright test --config playwright.sales-mock.config.ts --retries=0
@@ -76,6 +82,9 @@ jobs:
         env:
           POS_MOBILE_WEBKIT: '1'
         run: pnpm --filter @apps/backoffice exec playwright test --config playwright.sales-mock.config.ts --retries=0
+      - name: Verify rewards filters against the exact backoffice image
+        if: matrix.app == 'backoffice'
+        run: pnpm --filter @apps/backoffice exec playwright test --config playwright.master-rewards.config.ts --retries=0 --trace=retain-on-failure --output=test-results/master-rewards
       - name: Verify PWA and mobile against the exact backoffice image
         if: matrix.app == 'backoffice'
         run: pnpm --filter @apps/backoffice exec playwright test --config playwright.pwa-mock.config.ts --retries=0
@@ -119,4 +128,5 @@ jobs:
           name: booking-${{ matrix.app }}-browser-evidence
           path: |
             apps/backoffice/test-results/booking-fixes-${{ matrix.app }}
+            apps/backoffice/test-results/master-rewards
             apps/backoffice/output/booking-statistics

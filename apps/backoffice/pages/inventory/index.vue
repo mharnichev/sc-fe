@@ -3,7 +3,7 @@ import { productDisplayImage } from '~/utils/productImages'
 import { canManageCatalog } from '~/utils/catalogAccess'
 import { ArchiveBoxIcon, ArrowDownTrayIcon, ChevronLeftIcon, ChevronRightIcon, FunnelIcon, CubeIcon, LockClosedIcon, ShoppingBagIcon, ShoppingCartIcon } from '@heroicons/vue/24/outline'
 import type { Product } from '~/composables/useBackofficeApi'
-import { inventoryApiErrorMessage } from '~/utils/inventory'
+import { inventoryApiErrorMessage, isValidSupplierPurchaseUnitCost } from '~/utils/inventory'
 provide('compactFieldHints', true)
 
 
@@ -14,6 +14,46 @@ const canPostInventory = computed(() => Boolean(auth.user?.is_superuser || auth.
 const api = useBackofficeApi()
 const route = useRoute()
 const router = useRouter()
+const priceText = ref('')
+const priceBusy = ref(false)
+const priceError = ref('')
+const priceResult = ref<Awaited<ReturnType<typeof api.updateSupplierPurchasePrices>>>([])
+const pricePreview = computed(() => priceResult.value.filter(row => row.status === 'eligible'))
+const priceApplied = ref(false)
+watch(priceText, () => { priceResult.value = []; priceApplied.value = false; priceError.value = '' })
+
+async function updatePurchasePrices(preview: boolean) {
+  priceBusy.value = true
+  priceError.value = ''
+  try {
+    const prices = preview
+      ? priceText.value.trim().split(/\r?\n/).map((line) => {
+        const cells = line.split('\t').map(cell => cell.trim())
+        const barcode = cells[0] ?? ''
+        const cost = cells[1] ?? ''
+        const extra = cells[2]
+        if (extra !== undefined || !/^\d{1,64}$/.test(barcode || '')) {
+          throw new Error('Вставте дві колонки без заголовків: штрихкод і закупівельна ціна.')
+        }
+        if (!isValidSupplierPurchaseUnitCost(cost)) {
+          throw new Error('Закупівельна ціна має бути більшою за нуль, містити не більше двох знаків після коми й не перевищувати 49 999 999,99 грн.')
+        }
+        return { barcode, purchase_unit_cost: cost.replace(',', '.') }
+      })
+      : pricePreview.value.map(({ barcode, purchase_unit_cost }) => ({ barcode, purchase_unit_cost }))
+    if (new Set(prices.map(row => row.barcode)).size !== prices.length) {
+      throw new Error('У списку є дублікати штрихкодів.')
+    }
+    priceResult.value = await api.updateSupplierPurchasePrices(prices, preview)
+    priceApplied.value = !preview
+    if (!preview) await refresh()
+  } catch (error) {
+    priceError.value = inventoryApiErrorMessage(error, 'Не вдалося оновити ціни.')
+  } finally {
+    priceBusy.value = false
+  }
+}
+
 const assetUrl = useAssetUrl()
 const pageSize = 20
 const page = computed(() => {
@@ -129,6 +169,29 @@ const stockTone = (available: number, reserved: number, toOrder: number): 'dange
     </div>
 
     <InventorySectionNav />
+    <details v-if="catalogEditable" class="space-y-3 rounded-lg border border-ui-border p-3">
+      <summary class="cursor-pointer font-semibold">Закупівельні ціни для каси</summary>
+      <label for="supplier-purchase-prices" class="block text-sm">Вставте штрихкоди й закупівельні ціни (7k) двома колонками без заголовків. Зміни застосовуються до товарів із проведеним прийманням. Ціна за одиницю — до 49 999 999,99 грн.</label>
+      <textarea id="supplier-purchase-prices" v-model="priceText" rows="4" :disabled="priceBusy" class="w-full rounded border border-ui-border bg-transparent p-2" />
+      <div class="flex flex-wrap gap-2">
+        <BaseButton :disabled="priceBusy || !priceText.trim()" @click="updatePurchasePrices(true)">Перевірити ціни</BaseButton>
+        <BaseButton v-if="pricePreview.length" variant="primary" :disabled="priceBusy" @click="updatePurchasePrices(false)">
+          Застосувати ціни ({{ pricePreview.length }})
+        </BaseButton>
+      </div>
+      <p v-if="priceError" role="alert">{{ priceError }}</p>
+      <div v-if="priceResult.length" aria-live="polite" class="space-y-2 text-sm">
+        <p v-if="priceApplied">Оновлено: {{ priceResult.filter(row => row.status === 'updated').length }}</p>
+        <p v-else>Готово до оновлення: {{ pricePreview.length }}</p>
+        <p>Пропущено: {{ priceResult.filter(row => row.status === 'not_found' || row.status === 'no_posted_receipt').length }} · Збігається з поточною ціною: {{ priceResult.filter(row => row.status === 'unchanged').length }}</p>
+        <ul v-if="pricePreview.length" class="max-h-60 overflow-auto">
+          <li v-for="row in pricePreview" :key="row.barcode">
+            {{ row.product_name }} · {{ row.barcode }} · закупівля {{ row.purchase_unit_cost }} грн · каса {{ row.barbershop_price }} грн · РРЦ {{ row.recommended_retail_price ?? "—" }}
+          </li>
+        </ul>
+      </div>
+    </details>
+
     <section class="space-y-2" aria-labelledby="stock-summary-title">
       <div class="flex min-w-0 items-center gap-1"><h2 id="stock-summary-title" class="flex items-center gap-2 text-lg font-semibold text-ui-primary">Зведення залишків</h2><BaseFieldHelp text="Кількість одиниць товару, а не найменувань. Перші три показники — за поточною сторінкою, до фільтра залишків." label="Як рахуються залишки" /></div>
       <div class="grid grid-cols-2 gap-2 xl:grid-cols-4">
@@ -136,7 +199,7 @@ const stockTone = (available: number, reserved: number, toOrder: number): 'dange
           { label: 'Є на складі', value: summary.onHand, icon: CubeIcon, tone: 'info', description: 'Усі одиниці, включно з резервом.' },
           { label: 'Зарезервовано', value: summary.reserved, icon: LockClosedIcon, tone: 'warning', description: 'Відкладено під замовлення клієнтів.' },
           { label: 'Вільно для продажу', value: summary.available, icon: ShoppingBagIcon, tone: 'success', description: 'На складі мінус зарезервоване.' },
-          { label: 'Треба докупити', value: summary.toOrder, icon: ShoppingCartIcon, description: 'Бракує для замовлень у всій черзі.' },
+          { label: 'Треба докупити', value: summary.toOrder, icon: ShoppingCartIcon, tone: undefined, description: 'Бракує для замовлень у всій черзі.' },
         ]" :key="item.label" padding="sm" class="flex flex-col" :style="item.tone ? { background: `var(--bo-${item.tone}-surface)` } : undefined">
           <div class="flex items-center justify-between gap-1 text-ui-secondary">
             <component :is="item.icon" class="h-4 w-4 shrink-0 text-ui-accent" :style="item.tone ? { color: `var(--bo-${item.tone}-text)` } : undefined" aria-hidden="true" />

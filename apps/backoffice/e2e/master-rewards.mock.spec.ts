@@ -127,7 +127,8 @@ test('master sees only me endpoints without sales grant; mobile and separate dat
   await expect(page.getByText(entry.product_name, { exact: true })).toBeVisible()
   await expect(page.getByText('Ставка для нових ручних нарахувань', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Перевірити передачу' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Цей тиждень' }).click()
+  await page.getByRole('button', { name: 'Фільтри', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Фільтри', exact: true }).getByRole('button', { name: 'Цей тиждень' }).click()
   await expect.poll(() => f.requests.filter(r => r.path === '/me/entries').length).toBeGreaterThan(1)
   expect(f.requests.every(r => r.path.startsWith('/me/') && !r.query.has('master_id') && r.method === 'GET')).toBe(true)
   for (const width of [320, 390]) { await page.setViewportSize({ width, height: 844 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true) }
@@ -179,4 +180,22 @@ test('preview freezes selection and confirms the exact immutable displayed compo
  await confirmTransfer(page)
  await expect.poll(() => f.requests.filter(r => r.path === '/settlements' && r.method === 'POST').length).toBe(1)
  expect(f.requests.find(r => r.path === '/settlements' && r.method === 'POST')!.body.entries).toEqual([{ id: 11, expected_revision: 1 }])
+})
+
+test('mobile admin sales period waits for Apply before requesting rewards', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const data = await fixture(page)
+  await page.goto('/admin/sales-rewards')
+  await expect.poll(() => data.requests.filter(request => request.path === '/entries').length).toBeGreaterThan(0)
+  await page.getByTestId('base-filter-trigger').click()
+  const filters = page.getByRole('dialog', { name: 'Період продажів' })
+  const before = data.requests.filter(request => request.path === '/entries').length
+  await filters.getByLabel('Продажі з', { exact: true }).fill('2026-10-01')
+  await filters.getByLabel('Продажі до', { exact: true }).fill('2026-10-07')
+  expect(data.requests.filter(request => request.path === '/entries')).toHaveLength(before)
+  await filters.getByRole('button', { name: 'Застосувати', exact: true }).click()
+  await expect(filters).toBeHidden()
+  await expect.poll(() => data.requests.some(request => request.path === '/entries'
+    && request.query.get('date_from') === '2026-10-01'
+    && request.query.get('date_to') === '2026-10-07')).toBe(true)
 })

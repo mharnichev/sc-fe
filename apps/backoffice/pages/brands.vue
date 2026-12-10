@@ -53,7 +53,6 @@ const applySearch = () => {
 
 const clearSearch = () => {
   search.value = ''
-  appliedSearch.value = ''
 }
 
 const isBrandActive = (brand: Brand) => brand.is_active !== false
@@ -107,6 +106,7 @@ const handleBrandVisibilityChange = (brand: Brand, event: Event) => {
       :active-count="appliedSearch ? 1 : 0"
       mobile-title="Пошук брендів"
       fields-class="md:grid-cols-1"
+      @open="search = appliedSearch"
       @apply="applySearch"
       @clear="clearSearch"
     >
@@ -127,7 +127,7 @@ const handleBrandVisibilityChange = (brand: Brand, event: Event) => {
     </div>
 
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      <article v-for="item in visibleBrands" :key="item.id" class="rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-sm" :class="{ 'opacity-65': brandVisibility(item).visible === false }">
+      <article v-for="item in visibleBrands" :key="item.id" class="rounded-[0.75rem] border border-slate-200 bg-white p-5 shadow-sm" :class="{ 'opacity-65': brandVisibility(item).visible === false }">
         <h2 class="text-lg font-semibold text-slate-900">{{ item.name }}</h2>
         <p class="mt-1 text-xs text-slate-500">{{ item.slug }}</p>
         <p class="mt-4 text-sm leading-7 text-slate-600">{{ item.description || 'Без опису' }}</p>

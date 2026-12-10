@@ -61,7 +61,7 @@ test('admin history filters survive pagination, details and reload on the old UR
   await filters.getByLabel('Пошук продажу').fill('Reuzel')
   expect(requests).toHaveLength(previousQuery)
   await page.screenshot({ path: testInfo.outputPath('admin-foundation-filters-390.png'), fullPage: true, animations: 'disabled' })
-  await filters.getByRole('button', { name: 'Застосувати' }).click()
+  await filters.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect.poll(() => requests.at(-1)?.searchParams.get('q')).toBe('Reuzel')
   await page.getByRole('button', { name: 'Далі', exact: true }).click()
   await expect.poll(() => requests.at(-1)?.searchParams.get('page')).toBe('2')

@@ -35,6 +35,17 @@ export const procurementStatusLabel = (status: ProcurementStatus | null | undefi
 export const normalizeInventoryBarcode = (value: string | null | undefined) =>
   value || ''
 
+export const isValidSupplierPurchaseUnitCost = (value: string) => {
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(value)) return false
+  const [whole = '0', fraction = ''] = value.replace(',', '.').split('.')
+  const normalizedWhole = whole.replace(/^0+(?=\d)/, '')
+  const normalizedFraction = fraction.padEnd(2, '0')
+  const positive = normalizedWhole !== '0' || normalizedFraction !== '00'
+  const withinRange = normalizedWhole.length < 8
+    || normalizedWhole.length === 8 && normalizedWhole <= '49999999'
+  return positive && withinRange
+}
+
 export const shouldSuppressBarcodeSubmission = (
   barcode: string,
   lastBarcode: string,

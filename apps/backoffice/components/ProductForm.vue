@@ -25,6 +25,7 @@ const props = defineProps<{
   categories: Category[]
   brands: Brand[]
   initialValue?: ProductPayload
+  editBarbershopPrice?: boolean
   submitLabel?: string
   loading?: boolean
 }>()
@@ -54,6 +55,9 @@ const form = reactive<ProductPayload>({
   brand_id: props.initialValue?.brand_id ?? null,
   category_id: props.initialValue?.category_id ?? null,
 })
+
+const barbershopPriceOverride = ref<number | string | null>(props.initialValue?.barbershop_price_override ?? null)
+const initialBarbershopPrice = props.initialValue?.barbershop_price_override ?? null
 
 const shopPriceRecommendation = computed(() => recommendShopPrice(form.shop_price))
 const applyShopPriceRecommendation = () => {
@@ -277,8 +281,12 @@ const submit = () => {
     return
   }
 
+  const manualPrice = barbershopPriceOverride.value == null || barbershopPriceOverride.value === '' ? null : Number(barbershopPriceOverride.value)
   emit('submit', {
     ...form,
+    ...(props.editBarbershopPrice && manualPrice !== initialBarbershopPrice
+      ? { barbershop_price_override: manualPrice }
+      : {}),
     slug: form.slug.trim(),
     name: form.name.trim(),
     description: normalizeText(form.description ?? ''),
@@ -334,6 +342,7 @@ const submit = () => {
               </template>
             </div>
           </div>
+          <BaseInput v-if="editBarbershopPrice" label="Ціна барбершопу" :input-class="compactControlClass" hint="Залиште поле порожнім, щоб ціна на касі розраховувалася автоматично." v-model.number="barbershopPriceOverride" type="number" min="0.01" max="99999999.99" step="0.01" />
           <BaseInput label="Рекомендована роздрібна ціна" :input-class="compactControlClass" v-model.number="form.recommended_retail_price" type="number" min="0" step="0.01" />
           <BaseInput label="Кількість на складі" :input-class="compactControlClass" hint="Поточний залишок товару." v-model.number="form.stock_quantity" type="number" min="0" />
           <BaseField label="Публікація" hint="Неактивний товар прихований від покупців." as="div" root-class="space-y-1.5 text-sm">

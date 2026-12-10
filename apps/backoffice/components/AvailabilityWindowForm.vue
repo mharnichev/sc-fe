@@ -199,7 +199,6 @@ const toggleDate = (date: string) => {
   if (!canPick.value || !validDate(date) || date < todayInput() || date > horizonEnd.value) return
   focusedDate.value = date
   closeError.value = ''
-  if (isExisting(date)) return
   if (isSelected(date)) drafts.value = drafts.value.filter(day => day.date !== date)
   else drafts.value.push({ date, start: form.start_time, end: form.end_time, error: '' })
   formError.value = ''
@@ -288,7 +287,10 @@ const submit = async () => {
       if (!windows.length) return false
       // Only an unchanged failed attempt may reconcile a previously committed POST.
       const retry = day.backendError && day.errorSignature === `${day.start}|${day.end}`
-      return !retry || !matches(windows, { start_at: toKyivIso(day.date, day.start), end_at: toKyivIso(day.date, day.end) })
+      const payload = { start_at: toKyivIso(day.date, day.start), end_at: toKyivIso(day.date, day.end) }
+      if (retry && matches(windows, payload)) return false
+      return windows.some(window => Date.parse(window.start_at) < Date.parse(payload.end_at)
+        && Date.parse(payload.start_at) < Date.parse(window.end_at))
     })
     const firstConflict = conflicts[0]
     if (firstConflict) {
@@ -296,7 +298,7 @@ const submit = async () => {
       focusedDate.value = firstConflict.date
       visibleMonth.value = firstConflict.date.slice(0, 7)
       drafts.value = drafts.value.filter(day => !dates.has(day.date))
-      formError.value = 'Частина обраних дат уже є у графіку. Їх прибрано з нових днів. Перевірте графік і збережіть решту.'
+      formError.value = 'Час, що перетинається з обраним інтервалом, уже є у графіку. Оберіть день повторно та змініть час.'
       return
     }
     for (const day of batch) {
@@ -342,7 +344,7 @@ const applyInitialSelection = () => {
   if (!initialSelectionPending) return
   initialSelectionPending = false
   const date = props.initialDate
-  if (date && validDate(date) && focusedDate.value === date && !isExisting(date)) drafts.value = [{ date, start: form.start_time, end: form.end_time, error: '' }]
+  if (date && validDate(date) && focusedDate.value === date) drafts.value = [{ date, start: form.start_time, end: form.end_time, error: '' }]
 }
 watch(() => props.active, () => invalidate(), { immediate: true, flush: 'sync' })
 watch(() => props.active, async active => {
@@ -463,7 +465,7 @@ onBeforeUnmount(() => { disposed = true; invalidate(); document.removeEventListe
               <span><span class="legend-dot today" />Сьогодні</span><span><ClockIcon class="inline h-3 w-3" /> Вже відкрито</span><span><CheckIcon class="inline h-3 w-3" /> Нові дні</span><span><span class="legend-dot editing" />Редагування</span>
             </div>
             <div v-if="existingWindows.length" class="mt-2 space-y-1">
-              <p class="text-[11px] leading-relaxed text-ui-secondary"><ClockIcon class="mr-0.5 inline h-3.5 w-3.5" aria-hidden="true" />Дні з годинником уже у графіку. Оберіть день, щоб переглянути та закрити його інтервали.</p>
+              <p class="text-[11px] leading-relaxed text-ui-secondary"><ClockIcon class="mr-0.5 inline h-3.5 w-3.5" aria-hidden="true" />Дні з годинником уже у графіку. Оберіть день, щоб додати інтервал або переглянути відкритий час.</p>
               <BaseButton type="button" variant="danger-outline" size="sm" :disabled="!canPick" @click="showExistingSchedule"><LockClosedIcon class="h-4 w-4" aria-hidden="true" />Закрити інтервали</BaseButton>
             </div>
             <section v-if="existingForFocusedDate.length" :id="fieldId('existing-panel')" :data-existing-date="focusedDate" class="availability-existing mt-2 rounded-lg border border-ui p-2">

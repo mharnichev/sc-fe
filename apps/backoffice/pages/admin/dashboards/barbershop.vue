@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
   ArrowPathIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ArrowRightIcon,
   CalendarDaysIcon,
   ChartBarSquareIcon,
@@ -29,6 +31,7 @@ import {
 } from '~/utils/adminDashboard'
 import type {
   DashboardActionSeverity,
+  DashboardCreatedBooking,
   DashboardServiceBreakdownItem,
 } from '~/utils/adminDashboardContract'
 import { formatModerationDuration, formatRating, formatReviewConversionRate } from '~/utils/reviews'
@@ -47,8 +50,15 @@ const auth = useAuthStore()
 const discountsSection = ref<{ refresh: () => Promise<void> } | null>(null)
 const route = useRoute()
 const router = useRouter()
-const { apiErrorMessage, formatMoney, normalizeItems, todayInput } = useBookingFormatting()
+const { apiErrorMessage, formatBookingStatus, formatDateTime, formatMoney, normalizeItems, todayInput } = useBookingFormatting()
 const { barberName, statisticsErrorMessage } = useStatisticsFormatting()
+
+const bookingSourceLabels: Record<DashboardCreatedBooking['source'], string> = {
+  web: 'Сайт',
+  backoffice: 'Бекофіс',
+  telegram: 'Телеграм',
+  unknown: 'Невідомо',
+}
 
 const presetOptions: Array<{ value: Exclude<AdminDashboardPreset, 'custom'>, label: string }> = [
   { value: 'today', label: 'Сьогодні' },
@@ -71,11 +81,22 @@ const queryMasterId = Number(route.query.master_id)
 const selectedMasterId = ref<number | null>(
   Number.isInteger(queryMasterId) && queryMasterId > 0 ? queryMasterId : null,
 )
+const appliedPreset = ref(initialRange.preset)
+const draftMasterId = ref(selectedMasterId.value)
+const draftComparison = ref(compareToPrevious.value)
+const openFilters = () => {
+  selectedPreset.value = appliedPreset.value
+  customDateFrom.value = appliedDateFrom.value
+  customDateTo.value = appliedDateTo.value
+  draftMasterId.value = selectedMasterId.value
+  draftComparison.value = compareToPrevious.value
+}
 const activeFilterCount = computed(() => [
-  selectedPreset.value !== 'today' ? selectedPreset.value : '',
+  appliedPreset.value !== '30d',
+  !compareToPrevious.value,
   selectedMasterId.value,
 ].filter(Boolean).length)
-const rangeError = ref('')
+const rangeError = computed(() => dashboardDateRangeError(customDateFrom.value, customDateTo.value))
 
 const appliedFilters = ref({
   dateFrom: initialRange.dateFrom,
@@ -128,29 +149,23 @@ const persistRange = async () => {
 const applyRange = async () => {
   const validationError = dashboardDateRangeError(customDateFrom.value, customDateTo.value)
   if (validationError) {
-    rangeError.value = validationError
     return
   }
 
-  rangeError.value = ''
   requestedDates = { dateFrom: customDateFrom.value, dateTo: customDateTo.value }
   await persistRange()
 }
 
-const selectPreset = async (preset: Exclude<AdminDashboardPreset, 'custom'>) => {
+const selectPreset = (preset: Exclude<AdminDashboardPreset, 'custom'>) => {
   const range = resolveDashboardPreset(preset, today)
   selectedPreset.value = preset
   customDateFrom.value = range.dateFrom
   customDateTo.value = range.dateTo
-  await applyRange()
 }
 
 const selectCustom = () => {
   selectedPreset.value = 'custom'
-  rangeError.value = ''
 }
-
-const updateComparison = () => persistRange()
 
 const { data: mastersData, pending: mastersPending } = await useAsyncData(
   'admin-dashboard-master-options',
@@ -158,7 +173,6 @@ const { data: mastersData, pending: mastersPending } = await useAsyncData(
   { lazy: true },
 )
 const masters = computed<Master[]>(() => normalizeItems<Master>(mastersData.value))
-watch(selectedMasterId, () => persistRange())
 
 const dashboardAsyncDataKey = computed(() => [
   'admin-decision-dashboard',
@@ -167,6 +181,11 @@ const dashboardAsyncDataKey = computed(() => [
   appliedFilters.value.compareToPrevious,
   appliedFilters.value.masterId || 'all',
 ].join(':'))
+const createdBookingsPage = ref(1)
+const createdBookingsPageSize = 10
+const bookingDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv', dateStyle: 'short' })
+watch(dashboardAsyncDataKey, () => { createdBookingsPage.value = 1 })
+
 const reviewMetricsAsyncDataKey = computed(() => [
   'admin-barbershop-review-metrics',
   appliedDateFrom.value,
@@ -335,6 +354,14 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
   dashboard.value
     ? dashboardSignalTriggerExplanation(code, dashboard.value.period.signal_thresholds)
     : 'Поріг сигналу недоступний.'
+
+const createdBookingRows = computed(() => dashboard.value?.created_bookings ?? [])
+const createdBookingsPageCount = computed(() => Math.max(1, Math.ceil(createdBookingRows.value.length / createdBookingsPageSize)))
+watch(createdBookingsPageCount, count => { createdBookingsPage.value = Math.min(createdBookingsPage.value, count) })
+const visibleCreatedBookings = computed(() => {
+  const offset = (createdBookingsPage.value - 1) * createdBookingsPageSize
+  return createdBookingRows.value.slice(offset, offset + createdBookingsPageSize)
+})
 </script>
 
 <template>
@@ -366,7 +393,9 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
           loading-overlay-label="Оновлюємо дані дашборду…"
           :show-clear="false"
           aria-label="Період аналізу"
-          @apply="applyDashboardFilters"
+          :apply-disabled="Boolean(rangeError)"
+          @open="openFilters"
+          @apply="applyRange"
         >
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -379,30 +408,33 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
             </div>
           </div>
 
-          <div class="mt-4 flex flex-wrap gap-2" aria-label="Швидкий вибір періоду">
-            <BaseButton
-              v-for="option in presetOptions"
-              :key="option.value"
-              type="button"
-              :variant="selectedPreset === option.value ? 'primary' : 'neutral'"
-              size="sm"
-              class="self-start"
-              :aria-pressed="selectedPreset === option.value"
-              @click="selectPreset(option.value)"
-            >
-              {{ option.label }}
-            </BaseButton>
-            <BaseButton
-              type="button"
-              :variant="selectedPreset === 'custom' ? 'primary' : 'neutral'"
-              size="sm"
-              class="self-start"
-              :aria-pressed="selectedPreset === 'custom'"
-              @click="selectCustom"
-            >
-              Власний період
-            </BaseButton>
-          </div>
+          <fieldset class="mt-4 min-w-0">
+            <legend class="base-field__label mb-2 inline-flex items-center gap-2"><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" />Швидкий вибір періоду</legend>
+            <div class="flex flex-wrap gap-2">
+              <BaseButton
+                v-for="option in presetOptions"
+                :key="option.value"
+                type="button"
+                :variant="selectedPreset === option.value ? 'primary' : 'neutral'"
+                size="sm"
+                class="self-start"
+                :aria-pressed="selectedPreset === option.value"
+                @click="selectPreset(option.value)"
+              >
+                {{ option.label }}
+              </BaseButton>
+              <BaseButton
+                type="button"
+                :variant="selectedPreset === 'custom' ? 'primary' : 'neutral'"
+                size="sm"
+                class="self-start"
+                :aria-pressed="selectedPreset === 'custom'"
+                @click="selectCustom"
+              >
+                Власний період
+              </BaseButton>
+            </div>
+          </fieldset>
 
           <div v-if="selectedPreset === 'custom'" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,14rem)_minmax(0,14rem)_auto] lg:items-end">
             <BaseDateRange
@@ -412,11 +444,10 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
               to-label="Дата до"
               class="sm:col-span-2 lg:col-span-2"
             />
-            <BaseButton type="submit" variant="primary">Застосувати</BaseButton>
           </div>
           <div class="mt-4 max-w-sm">
             <MasterSelect
-              v-model="selectedMasterId"
+              v-model="draftMasterId"
               label="Майстер"
               :masters="masters"
               all-label="Усі майстри"
@@ -426,16 +457,14 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
           </div>
           <p v-if="rangeError" class="mt-3 text-sm text-rose-600" role="alert">{{ rangeError }}</p>
 
-          <template #actions>
-            <BaseToggle v-model="compareToPrevious" label="Попередній рівний період" @change="updateComparison" />
-          </template>
+          <BaseToggle v-model="draftComparison" label="Попередній рівний період" />
         </BaseFilterPanel>
       </div>
     </div>
 
     <section
       v-if="error"
-      class="rounded-[1.75rem] border p-6"
+      class="rounded-[0.875rem] border p-6"
       :class="dashboardEndpointUnavailable ? 'border-amber-200 bg-amber-50' : 'border-rose-200 bg-rose-50'"
       role="status"
     >
@@ -469,7 +498,7 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
           </div>
           <p class="text-xs text-slate-400">Виручка не є прибутком: витрати, зарплати й постійні видатки не враховані.</p>
         </div>
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <div class="dashboard-kpis grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-5">
           <DashboardDecisionMetricCard
             label="Виручка"
             kind="money"
@@ -543,6 +572,46 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
         :loading="pending"
       />
 
+      <section class="min-w-0 space-y-3" aria-labelledby="created-bookings-title">
+        <div class="liquid-glass flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2">
+          <h2 id="created-bookings-title" class="flex items-center gap-2 text-base font-semibold">
+            <CalendarDaysIcon class="h-5 w-5" aria-hidden="true" />
+            Створені записи за період
+          </h2>
+          <span v-if="!pending && dashboard?.created_bookings_total != null" class="text-sm font-medium">Усього записів: {{ dashboard.created_bookings_total }}</span>
+        </div>
+        <BaseTable
+          dense
+          min-width="31rem"
+          caption="Створені записи за період"
+          :loading="pending"
+          :empty="!createdBookingRows.length"
+          :empty-title="dashboard?.created_bookings_total == null ? 'Дані про створені записи недоступні' : 'За вибраний період записів не створено'"
+        >
+          <template #head>
+            <tr><th scope="col">Запис / статус</th><th scope="col">Створено</th><th scope="col">Початок</th><th scope="col">Джерело</th></tr>
+          </template>
+          <tr v-for="booking in visibleCreatedBookings" :key="booking.id" class="relative hover:bg-ui-subtle">
+            <td>
+              <NuxtLink
+                class="inline-flex items-center gap-1 font-semibold text-ui-accent after:absolute after:inset-0 focus-visible:underline"
+                :aria-label="`Відкрити запис #${booking.id}`"
+                :to="{ path: '/bookings', query: { booking_id: booking.id, date: bookingDay.format(new Date(booking.start_at)), status: booking.status } }"
+              >#{{ booking.id }} <ArrowRightIcon class="h-3.5 w-3.5" aria-hidden="true" /></NuxtLink>
+              <span class="ml-2 text-ui-secondary">{{ formatBookingStatus(booking.status) }}</span>
+            </td>
+            <td>{{ formatDateTime(booking.created_at) }}</td>
+            <td>{{ formatDateTime(booking.start_at) }}</td>
+            <td>{{ bookingSourceLabels[booking.source] }}</td>
+          </tr>
+        </BaseTable>
+        <nav v-if="!pending && createdBookingsPageCount > 1" aria-label="Сторінки створених записів" class="liquid-glass flex items-center justify-end gap-2 rounded-xl px-3 py-2">
+          <BaseButton variant="neutral" size="sm" aria-label="Попередня сторінка" :disabled="createdBookingsPage === 1" @click="createdBookingsPage--"><ChevronLeftIcon class="h-4 w-4" aria-hidden="true" /></BaseButton>
+          <span class="text-sm" aria-live="polite">{{ createdBookingsPage }} / {{ createdBookingsPageCount }}</span>
+          <BaseButton variant="neutral" size="sm" aria-label="Наступна сторінка" :disabled="createdBookingsPage === createdBookingsPageCount" @click="createdBookingsPage++"><ChevronRightIcon class="h-4 w-4" aria-hidden="true" /></BaseButton>
+        </nav>
+      </section>
+
       <DashboardTelegramBookingsSection
         :summary="dashboard?.telegram_bookings"
         :loading="pending"
@@ -555,7 +624,7 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
       />
 
       <div class="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(21rem,0.75fr)]">
-        <section class="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="capacity-title">
+        <section class="rounded-[0.875rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="capacity-title">
           <div class="flex items-start gap-3">
             <ChartBarSquareIcon class="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
             <div>
@@ -653,7 +722,7 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
           </ul>
         </section>
 
-        <section class="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="retention-title">
+        <section class="rounded-[0.875rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="retention-title">
           <div class="flex items-start gap-3">
             <UserGroupIcon class="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
             <div>
@@ -727,7 +796,7 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
       <DashboardMastersTable :rows="dashboard?.masters || []" :masters="masters" :loading="pending" />
 
       <div class="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(20rem,0.85fr)]">
-        <section class="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="services-title">
+        <section class="rounded-[0.875rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="services-title">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 id="services-title" class="flex items-center gap-1 text-lg font-semibold text-slate-900">
@@ -770,7 +839,7 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
           </BaseTable>
         </section>
 
-        <section class="dashboard-action-center rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="actions-title">
+        <section class="dashboard-action-center rounded-[0.875rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="actions-title">
           <div class="flex items-start gap-3">
             <SparklesIcon class="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
             <div>
@@ -807,7 +876,8 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
                 <ExclamationTriangleIcon v-if="signal.severity === 'critical' || signal.severity === 'warning'" class="h-5 w-5 shrink-0" aria-hidden="true" />
                 <ClockIcon v-else class="h-5 w-5 shrink-0" aria-hidden="true" />
               </div>
-              <dl class="mt-3 grid gap-2 text-xs leading-5">
+              <details class="mt-2"><summary class="min-h-11 cursor-pointer content-center text-xs font-semibold">Причина та рекомендована дія</summary>
+              <dl class="mt-2 grid gap-2 text-xs leading-5">
                 <div>
                   <dt class="font-semibold">Зараз</dt>
                   <dd class="opacity-80">{{ formatDashboardSignalMetric(signal) }}</dd>
@@ -821,6 +891,7 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
                   <dd class="opacity-80">{{ dashboardActionNextSteps[signal.code] }}</dd>
                 </div>
               </dl>
+              </details>
               <NuxtLink :to="signal.recommended_backoffice_route" class="mt-3 inline-flex min-h-9 items-center gap-2 rounded-full border border-current px-3 py-2 text-xs font-semibold">
                 {{ dashboardActionLabels[signal.code] }}
                 <ArrowRightIcon class="h-3.5 w-3.5" aria-hidden="true" />
@@ -838,7 +909,7 @@ const actionSignalTrigger = (code: keyof typeof dashboardActionLabels) =>
 
     <DashboardUsedDiscountsSection v-if="auth.user?.is_superuser === true" :key="auth.user.id" ref="discountsSection" />
 
-    <section class="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="reputation-title">
+    <section class="rounded-[0.875rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="reputation-title">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex items-start gap-3">
           <ShieldCheckIcon class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />

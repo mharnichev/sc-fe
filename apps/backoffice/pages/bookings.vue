@@ -729,85 +729,88 @@ const deleteSelectedBlock = async () => {
 
 <template>
   <div class="space-y-4 md:space-y-6">
-    <div class="flex flex-wrap items-start justify-between gap-3 md:gap-4">
-      <div>
-        <p class="type-eyebrow ui-eyebrow text-xs md:text-sm">Календар</p>
-        <h1 class="type-page-title mt-1 text-2xl text-ui-primary md:mt-2 md:text-3xl">Бронювання</h1>
-      </div>
-      <div class="flex w-full flex-wrap gap-2 sm:w-auto md:gap-3">
-        <BaseButton type="button" variant="success" size="sm" :disabled="actionPending || (!isAdmin && !canSelectSlots)" @click="openAvailabilityPlanner"><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" />{{ isAdmin ? 'Графік майстра' : 'Мій графік' }}</BaseButton>
-        <NuxtLink v-if="!isAdmin" to="/my-bookings" class="base-button base-button--neutral min-h-9 flex-1 px-3 py-2 text-xs sm:flex-none md:min-h-11 md:px-5 md:py-3 md:text-sm">
-          Мої бронювання
-        </NuxtLink>
-      </div>
-    </div>
-
-    <BaseFilterPanel
-      padding="sm"
-      :active-count="activeFilterCount"
-      mobile-title="Фільтри календаря"
-      card-class="relative z-[140]"
-      layout-class="booking-filter-layout"
-      fields-class="!grid-cols-1 md:!contents"
-      actions-class="booking-filter-actions"
-      :loading="pending"
-      @apply="applyFilters"
-      @clear="clearFilters"
-    >
-      <div class="booking-filter-period">
-        <BaseSegmentedControl
-          :model-value="viewMode"
-          :options="calendarViewOptions"
-          aria-label="Режим календаря"
-          container-class="booking-filter-modes grid grid-cols-3 gap-1 rounded-2xl bg-ui-subtle p-1"
-          option-class="min-h-9 rounded-xl px-3 py-2 text-sm font-medium transition"
-          @update:model-value="handleViewModeUpdate"
-        />
-        <div class="booking-filter-date">
-          <BaseButton type="button" variant="icon" class="!h-11 !w-11" aria-label="Попередній період" title="Попередній період" @click="moveRange(-1)">
-            <ChevronLeftIcon class="h-5 w-5" aria-hidden="true" />
-          </BaseButton>
-          <BaseCalendar v-model="anchorDate" label="Опорна дата" field-class="booking-filter-date-input min-w-0" input-class="w-full min-h-11 min-w-0 rounded-xl px-3 py-2 text-sm" />
-          <BaseButton type="button" variant="icon" class="!h-11 !w-11" aria-label="Наступний період" title="Наступний період" @click="moveRange(1)">
-            <ChevronRightIcon class="h-5 w-5" aria-hidden="true" />
-          </BaseButton>
-          <BaseButton type="button" variant="neutral" size="sm" class="!h-11 !min-h-11 !px-3 !py-2" @click="goToToday">Сьогодні</BaseButton>
+    <div :class="isAdmin ? 'grid grid-cols-2 items-center gap-2 md:grid-cols-1 md:gap-6' : 'space-y-4 md:space-y-6'">
+      <div class="flex flex-wrap items-start justify-between gap-3 md:gap-4" :class="{ 'max-md:contents': isAdmin }">
+        <div class="col-span-2">
+          <p class="type-eyebrow ui-eyebrow text-xs md:text-sm">Календар</p>
+          <h1 class="type-page-title mt-1 text-2xl text-ui-primary md:mt-2 md:text-3xl">Бронювання</h1>
+        </div>
+        <div class="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto md:gap-3" :class="{ 'max-md:!w-full': isAdmin }">
+          <BaseButton type="button" variant="success" size="sm" :class="{ 'max-md:h-11 max-md:w-full max-md:px-2': isAdmin }" :disabled="actionPending || (!isAdmin && !canSelectSlots)" @click="openAvailabilityPlanner"><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" />{{ isAdmin ? 'Графік майстра' : 'Мій графік' }}</BaseButton>
+          <NuxtLink v-if="!isAdmin" to="/my-bookings" class="base-button base-button--neutral min-h-9 flex-1 px-3 py-2 text-xs sm:flex-none md:min-h-11 md:px-5 md:py-3 md:text-sm">
+            Мої бронювання
+          </NuxtLink>
         </div>
       </div>
 
-      <MasterSelect
-        v-if="isAdmin"
-        v-model="filters.master_id"
-        :masters="masterOptions"
-        label="Майстер"
-        all-label="Усі майстри"
-        value-type="string"
-        compact
-        @update:model-value="filters.service_id = ''"
-      />
-      <BaseSelect v-model="filters.status" :options="statusFilterOptions" label="Статус">
-        <template #selected="{ option, label }">
-          <BookingStatusBadge v-if="option?.meta" :status="option.meta" />
-          <span v-else>{{ label }}</span>
-        </template>
-        <template #option="{ option }">
-          <BookingStatusBadge v-if="option.meta" :status="option.meta" />
-          <span v-else>{{ option.label }}</span>
-        </template>
-      </BaseSelect>
-      <BaseSelect v-model="filters.service_id" :options="bookingServiceFilterOptions" label="Послуга" />
-
-      <template #summary>
-        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-ui pt-3 text-xs text-ui-secondary">
-          <p class="font-medium text-ui-primary">{{ anchorDate }} — {{ rangeEnd }}</p>
-          <div class="flex flex-wrap gap-x-4 gap-y-1">
-            <span>Бронювань: <strong class="font-semibold text-ui-primary">{{ visibleBookings.length }}</strong></span>
-            <span>Блокувань: <strong class="font-semibold text-ui-primary">{{ visibleBlocks.length }}</strong></span>
-            <span>Відкритих інтервалів: <strong class="font-semibold text-ui-primary">{{ availabilityWindows.length }}</strong></span>
+      <BaseFilterPanel
+        :class="{ 'min-w-0 [&_.base-filter-panel__mobile-trigger]:!h-11 [&_.base-filter-panel__mobile-trigger]:!w-full [&_.base-filter-panel__mobile-trigger]:!px-2 [&_.base-filter-panel__mobile-status]:hidden': isAdmin }"
+        padding="sm"
+        :active-count="activeFilterCount"
+        mobile-title="Фільтри календаря"
+        card-class="relative z-[140]"
+        layout-class="booking-filter-layout"
+        fields-class="!grid-cols-1 md:!contents"
+        actions-class="booking-filter-actions"
+        :loading="pending"
+        @apply="applyFilters"
+        @clear="clearFilters"
+      >
+        <div class="booking-filter-period">
+          <BaseSegmentedControl
+            :model-value="viewMode"
+            :options="calendarViewOptions"
+            aria-label="Режим календаря"
+            container-class="booking-filter-modes grid grid-cols-3 gap-1 rounded-2xl bg-ui-subtle p-1"
+            option-class="min-h-9 rounded-xl px-3 py-2 text-sm font-medium transition"
+            @update:model-value="handleViewModeUpdate"
+          />
+          <div class="booking-filter-date">
+            <BaseButton type="button" variant="icon" class="!h-11 !w-11" aria-label="Попередній період" title="Попередній період" @click="moveRange(-1)">
+              <ChevronLeftIcon class="h-5 w-5" aria-hidden="true" />
+            </BaseButton>
+            <BaseCalendar v-model="anchorDate" label="Опорна дата" field-class="booking-filter-date-input min-w-0" input-class="w-full min-h-11 min-w-0 rounded-xl px-3 py-2 text-sm" />
+            <BaseButton type="button" variant="icon" class="!h-11 !w-11" aria-label="Наступний період" title="Наступний період" @click="moveRange(1)">
+              <ChevronRightIcon class="h-5 w-5" aria-hidden="true" />
+            </BaseButton>
+            <BaseButton type="button" variant="neutral" size="sm" class="!h-11 !min-h-11 !px-3 !py-2" @click="goToToday">Сьогодні</BaseButton>
           </div>
         </div>
-      </template>
-    </BaseFilterPanel>
+
+        <MasterSelect
+          v-if="isAdmin"
+          v-model="filters.master_id"
+          :masters="masterOptions"
+          label="Майстер"
+          all-label="Усі майстри"
+          value-type="string"
+          compact
+          @update:model-value="filters.service_id = ''"
+        />
+        <BaseSelect v-model="filters.status" :options="statusFilterOptions" label="Статус">
+          <template #selected="{ option, label }">
+            <BookingStatusBadge v-if="option?.meta" :status="option.meta" />
+            <span v-else>{{ label }}</span>
+          </template>
+          <template #option="{ option }">
+            <BookingStatusBadge v-if="option.meta" :status="option.meta" />
+            <span v-else>{{ option.label }}</span>
+          </template>
+        </BaseSelect>
+        <BaseSelect v-model="filters.service_id" :options="bookingServiceFilterOptions" label="Послуга" />
+
+        <template #summary>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-ui pt-3 text-xs text-ui-secondary">
+            <p class="font-medium text-ui-primary">{{ anchorDate }} — {{ rangeEnd }}</p>
+            <div class="flex flex-wrap gap-x-4 gap-y-1">
+              <span>Бронювань: <strong class="font-semibold text-ui-primary">{{ visibleBookings.length }}</strong></span>
+              <span>Блокувань: <strong class="font-semibold text-ui-primary">{{ visibleBlocks.length }}</strong></span>
+              <span>Відкритих інтервалів: <strong class="font-semibold text-ui-primary">{{ availabilityWindows.length }}</strong></span>
+            </div>
+          </div>
+        </template>
+      </BaseFilterPanel>
+    </div>
 
     <div class="space-y-2 md:space-y-3">
       <p v-if="error" class="ui-status-danger rounded-xl px-3 py-2 text-xs md:rounded-2xl md:px-4 md:py-3 md:text-sm">

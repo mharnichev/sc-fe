@@ -10,6 +10,7 @@ function sessionMetadata() {
   const now = Date.now()
   const expires = new Date(now + 60 * 60_000).toISOString()
   return {
+    next_step: 'authenticated',
     session_generation: sessionGeneration,
     server_time: new Date(now).toISOString(),
     access_expires_at: new Date(now + 4 * 60_000).toISOString(),
@@ -151,11 +152,15 @@ test('calendar help, landscape menu and display-mode detection', async ({ page }
   await signInToCalendar(page)
   await expect(page.locator('.booking-calendar-grid')).toBeVisible()
   if (info.project.name === 'desktop') return
-  await install(page).click()
-  await page.getByRole('button', { name: 'Закрити', exact: true }).click()
-  await page.setViewportSize({ width: 844, height: 390 })
-  await page.getByRole('button', { name: 'Відкрити меню', exact: true }).click()
+  await expect(install(page)).toHaveCount(0)
+  const menu = page.getByRole('button', { name: 'Відкрити меню', exact: true })
+  await menu.click()
   const navigation = page.getByRole('dialog', { name: 'Навігація', exact: true })
+  await expect(navigation.getByRole('button', { name: 'Вийти', exact: true })).toBeVisible()
+  await navigation.getByRole('button', { name: 'Додати на головний екран', exact: true }).click()
+  await page.getByRole('button', { name: 'Закрити', exact: true }).click()
+  await expect(navigation).toBeVisible()
+  await page.setViewportSize({ width: 844, height: 390 })
   await expect(navigation).toBeVisible()
   await navigation.getByRole('button', { name: 'Закрити меню', exact: true }).click()
   await expect(navigation).toBeHidden()
@@ -169,5 +174,52 @@ test('calendar help, landscape menu and display-mode detection', async ({ page }
     }
   })
   await page.reload()
-  await expect(install(page)).toHaveCount(0)
+  await menu.click()
+  await expect(navigation).toBeVisible()
+  await expect(navigation.getByRole('button', { name: 'Додати на головний екран', exact: true })).toHaveCount(0)
 })
+
+for (const avatar of ['working', 'broken', 'missing', 'unlisted']) {
+  test(`release profile smoke: ${avatar} avatar and nested focus`, async ({ page }, info) => {
+    test.skip(info.project.name === 'desktop', 'Mobile navigation is tested on Chromium and WebKit.')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fixture(page)
+    if (avatar === 'unlisted') await page.route('**/api/v1/**/auth/me', route => route.fulfill({
+      json: { ...actor, full_name: null },
+    }))
+    await page.route('**/api/v1/public/masters', route => route.fulfill({ json: avatar === 'unlisted' ? [] : [{
+      id: 7, admin_user_id: 51, first_name_uk: 'Андрій', last_name_uk: 'Тест', position_uk: avatar === 'missing' ? null : 'Старший майстер',
+      is_active: false, is_online_booking_enabled: false, avatar_url: avatar === 'missing' ? null : '/fixture-profile.svg',
+    }] }))
+    await page.route('**/fixture-profile.svg', route => avatar === 'broken' ? route.fulfill({ status: 404 })
+      : route.fulfill({contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>'}))
+    await page.goto('/bookings')
+    const trigger = page.getByRole('button', { name: 'Відкрити меню', exact: true })
+    await trigger.click()
+    const menu = page.getByRole('dialog', { name: 'Навігація' })
+    const profile = menu.getByText(avatar === 'unlisted' ? actor.email : 'Fixture Master', { exact: true }).locator('../..')
+    await expect(profile.getByText(avatar === 'missing' || avatar === 'unlisted' ? 'Майстер' : 'Старший майстер', { exact: true })).toBeVisible()
+    if (avatar === 'working') {
+      await expect.poll(() => profile.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    } else {
+      await expect(profile.locator('img')).toHaveCount(0)
+      await expect(profile.locator('svg')).toBeVisible()
+    }
+    const helpTrigger = menu.getByRole('button', { name: 'Додати на головний екран' })
+    await helpTrigger.click()
+    const help = page.getByRole('dialog', { name: 'Soul Cuts на iPhone / iPad' })
+    await expect(help.getByRole('button', { name: 'Закрити', exact: true })).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(help.getByRole('button', { name: 'English', exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(help.getByRole('button', { name: 'Закрити', exact: true })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(help).toBeHidden()
+    await expect(menu).toBeVisible()
+    await expect(helpTrigger).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(trigger).toBeFocused()
+    await expect.poll(() => page.evaluate(() => document.body.style.position)).toBe('')
+  })
+}

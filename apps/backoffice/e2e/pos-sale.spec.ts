@@ -336,6 +336,7 @@ test('master can edit a priced cart while payment is unavailable, without creati
 test('admin date filters and narrow read-only history are usable without page overflow',async({page},testInfo)=>{
  const f=await setup(page,{role:'admin'});await page.setViewportSize({width:320,height:900});await page.goto('/admin/product-sales')
  await openHistoryFilters(page)
+ await expect(page.getByRole('dialog', { name: 'Фільтри продажів' })).toBeVisible()
  await page.getByLabel('ID працівника',{exact:true}).fill('17')
  await page.getByLabel('Продажі з',{exact:true}).click()
  const start=page.getByRole('dialog',{name:'Продажі з',exact:true})
@@ -352,6 +353,39 @@ test('admin date filters and narrow read-only history are usable without page ov
  expect(openOverflow).toBe(0)
 })
 
+
+test('master edits the cart while payments are unavailable without creating a checkout', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const fixture = await setup(page, { role: 'master' })
+  fixture.pause()
+  await page.goto('/orders/pos')
+  const search = page.getByLabel('Знайти товар', { exact: true })
+  await search.fill('Reuzel')
+  await search.press('Enter')
+  const add = page.getByRole('button', { name: 'Додати: Reuzel Blue', exact: true })
+  await expect(add).toBeEnabled()
+  await add.click()
+  await expect(page.getByText('Оплата тимчасово недоступна. Товари можна додавати в кошик.')).toBeVisible()
+  const bar = page.getByRole('region', { name: 'Панель кошика' })
+  await expect(bar.getByText('Кошик · 1 шт.')).toBeVisible()
+  await expect(bar.getByRole('button', { name: 'Перейти до оплати' })).toBeDisabled()
+  await bar.getByRole('button', { name: /Відкрити кошик/ }).click()
+  const cart = page.getByRole('dialog', { name: 'Кошик', exact: true })
+  const increase = cart.getByRole('button', { name: 'Збільшити кількість: Reuzel Blue' })
+  await increase.click()
+  await expect(cart.getByText('2', { exact: true })).toBeVisible()
+  await expect(increase).toBeDisabled()
+  await expect.poll(() => fixture.requests.filter(request => request.path === '/cart/quote').at(-1)?.body.items).toEqual([{ product_id: 101, quantity: 2 }])
+  await expect(cart.getByRole('button', { name: 'Перейти до оплати' })).toBeDisabled()
+  await page.screenshot({ path: testInfo.outputPath('paused-master-cart-390.png'), animations: 'disabled' })
+  await cart.getByRole('button', { name: 'Зменшити кількість: Reuzel Blue' }).click()
+  await expect(cart.getByText('1', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await add.click()
+  await expect(bar.getByText('Кошик · 2 шт.')).toBeVisible()
+  await expect(add).toBeDisabled()
+  expect(fixture.requests.filter(request => request.method === 'POST' && request.path === '/checkouts')).toEqual([])
+})
 
 test('pause creation after payment still restores and hands over the existing sale exactly once',async({page})=>{
  const f=await setup(page,{lostHandover:true});await page.goto('/orders/pos');await select(page);await expect(page.getByRole('img',{name:'QR для оплати mono'})).toBeVisible()
@@ -373,7 +407,7 @@ test('debounced typing and Enter produce one retail GET, never a checkout POST',
 })
 test('leading-zero POS camera uses only exact lean retail lookup plus UPC fallback, without cost DTO',async({page})=>{
  const f=await setup(page);const retail:string[]=[],leaks:string[]=[]
- await page.route('**/inventory/**',route=>{leaks.push(route.request().url());return route.fulfill({json:{barcode:'0123456789012',purchase_unit_cost:'12.34'}})})
+ await page.route('**/api/v1/**/inventory/**',route=>{leaks.push(route.request().url());return route.fulfill({json:{barcode:'0123456789012',purchase_unit_cost:'12.34'}})})
  await page.route('**/pos/products?**',route=>{const url=new URL(route.request().url());retail.push(url.searchParams.get('q')!);return route.fulfill({json:{items:[{...offer,barcode:url.searchParams.get('q')==='0123456789012'?'other':'123456789012'}],total:1,page:1,page_size:Number(url.searchParams.get('page_size'))}})})
  await page.addInitScript(()=>{
   Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}})
@@ -1017,7 +1051,7 @@ test('admin expired close confirms the canonical sale after a lost success and s
   await openHistoryFilters(page)
   await page.getByLabel('Статус замовлення', { exact: true }).click()
   await page.getByRole('option', { name: 'Очікує', exact: true }).click()
-  await page.getByRole('button', { name: 'Застосувати' }).click()
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   const dialog = await fixture.open(page)
   await expect(dialog.getByText(/Резерв звільниться, лише якщо/)).toBeVisible()
   await dialog.getByRole('button', { name: closeButton }).click()
@@ -1257,7 +1291,7 @@ test('personal history applies dialog filters, resets pagination and ignores sta
   const queryCount = queries.length
   await expect(history.getByRole('searchbox')).toHaveCount(0)
   await showFilters()
-  await expect(dialog.getByRole('button', { name: 'Закрити фільтри', exact:true })).toBeFocused()
+  await expect(page.getByRole('dialog', {name:'Фільтри продажів',exact:true}).getByRole('button', { name: 'Закрити фільтри', exact:true })).toBeFocused()
   await page.keyboard.press('Shift+Tab')
   await expect(dialog.getByRole('button', {name:'Скинути',exact:true})).toBeFocused()
   await selectScope('Завершені')
@@ -1352,7 +1386,7 @@ test('personal history applies dialog filters, resets pagination and ignores sta
       const details = sale(7).getByRole('button', { name: 'Деталі продажу #7' })
       await details.click()
       await expect(details).toBeFocused()
-      const closeModal = dialog.getByRole('button', { name: 'Закрити фільтри', exact:true })
+      const closeModal = page.getByRole('dialog', {name:'Фільтри продажів',exact:true}).getByRole('button', { name: 'Закрити фільтри', exact:true })
       if (destination === 'filters') await filterButton.focus()
       if (destination === 'tab') await historyTab.focus()
       if (destination === 'modal') await showFilters()

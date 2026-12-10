@@ -142,6 +142,7 @@ export interface Brand {
 
 export interface Product {
   barbershop_price?: string | null
+  barbershop_price_override?: string | null
   effective_shop_price?: string | null
   id: number
   created_at: string
@@ -199,6 +200,7 @@ export interface ProductPayload {
   price: number
   recommended_retail_price: number | null
   shop_price?: number | null
+  barbershop_price_override?: number | null
   sku: string | null
   stock_quantity: number
   is_active: boolean
@@ -668,6 +670,7 @@ export type MasterPosition = 'ambassador' | 'senior_master' | 'master'
 
 export interface Master {
   id: number
+  login_enabled?: boolean | null
   admin_user_id?: number | null
   last_name?: string | null
   first_name_uk?: string | null
@@ -1184,6 +1187,7 @@ export interface BlogSubscriptionAnalytics {
 }
 
 export interface MasterPayload {
+  login_enabled?: boolean
   full_name: string
   last_name: string | null
   first_name_en: string | null
@@ -1797,6 +1801,19 @@ export const useBackofficeApi = () => {
         page_size: normalizePageSize(pageSize),
         search: filters.search?.trim() || undefined,
       },
+    })
+
+  const updateSupplierPurchasePrices = (prices: { barcode: string, purchase_unit_cost: string }[], preview: boolean) =>
+    api<{
+      barcode: string
+      product_name: string | null
+      purchase_unit_cost: string
+      previous_purchase_unit_cost: string | null
+      recommended_retail_price: string | null
+      barbershop_price: string | null
+      status: 'eligible' | 'updated' | 'unchanged' | 'not_found' | 'no_posted_receipt'
+    }[]>('/backoffice/inventory/supplier-purchase-prices', {
+      method: 'POST', body: { prices, preview },
     })
 
   const lookupInventoryProductByBarcode = (barcode: string) =>
@@ -3047,6 +3064,7 @@ export const useBackofficeApi = () => {
     createOrderPreliminaryDocument,
     getOrderPreliminaryDocumentHtml,
     getInventoryStock,
+    updateSupplierPurchasePrices,
     lookupInventoryProductByBarcode,
     bindInventoryBarcode,
     createInventoryProduct,

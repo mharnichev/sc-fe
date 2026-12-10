@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bars3BottomLeftIcon, QueueListIcon } from '@heroicons/vue/24/outline'
+import { Bars3BottomLeftIcon, EyeIcon, QueueListIcon } from '@heroicons/vue/24/outline'
 import type { BaseTabValue } from '~/components/BaseTabs.vue'
 import type { Category } from '~/composables/useBackofficeApi'
 
@@ -10,6 +10,7 @@ const filters = reactive({
   search: '',
   is_active: '',
 })
+const draft = reactive({ ...filters })
 const activeFilterCount = computed(() => [filters.search.trim(), filters.is_active].filter(Boolean).length)
 const categoryStatusOptions = [
   { value: '', label: 'Будь-який статус' },
@@ -106,13 +107,13 @@ const confirmHideCategory = async () => {
 }
 
 const applyFilters = async () => {
+  Object.assign(filters, draft)
   await refresh()
 }
 
-const clearFilters = async () => {
-  filters.search = ''
-  filters.is_active = ''
-  await refresh()
+const clearFilters = () => {
+  draft.search = ''
+  draft.is_active = ''
 }
 </script>
 
@@ -135,16 +136,18 @@ const clearFilters = async () => {
             :loading="pending"
             :active-count="activeFilterCount"
             mobile-title="Фільтри категорій"
-            fields-class="md:grid-cols-[minmax(0,1fr)_220px]"
+            fields-class="md:grid-cols-[minmax(0,1fr)_16rem]"
+            @open="Object.assign(draft, filters)"
             @apply="applyFilters"
             @clear="clearFilters"
           >
-            <BaseInput v-model="filters.search" placeholder="Пошук категорій" aria-label="Пошук категорій" />
+            <BaseInput v-model="draft.search" placeholder="Пошук категорій" aria-label="Пошук категорій" />
             <BaseSelect
-              v-model="filters.is_active"
+              v-model="draft.is_active"
               :options="categoryStatusOptions"
-              aria-label="Ручна видимість категорії"
-            />
+              aria-label="Ручна видимість категорії">
+              <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+            </BaseSelect>
           </BaseFilterPanel>
 
           <BaseTable
