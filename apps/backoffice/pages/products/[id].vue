@@ -11,6 +11,7 @@ provide('compactFieldHints', true)
 const catalogAuth = useAuthStore()
 const { isAdmin, isBarber } = useBackofficeAccess()
 const catalogEditable = computed(() => canManageCatalog(catalogAuth.user))
+const barbershopPriceEditable = computed(() => Boolean(catalogAuth.user?.is_active && catalogAuth.user.is_superuser))
 
 const route = useRoute()
 const router = useRouter()
@@ -219,7 +220,7 @@ const productMetadata = computed(() => product.value ? [
         </div>
       </header>
       <p v-if="errorMessage" class="text-sm text-ui-danger" role="alert">{{ errorMessage }}</p>
-      <ProductForm v-if="editMode && catalogEditable" :categories="categories?.items || []" :brands="brands?.items || []" :initial-value="initialValue" :edit-barbershop-price="isAdmin" :loading="pending" submit-label="Зберегти зміни" @submit="submit" />
+      <ProductForm v-if="editMode && catalogEditable" :categories="categories?.items || []" :brands="brands?.items || []" :initial-value="initialValue" :edit-barbershop-price="barbershopPriceEditable" :loading="pending" submit-label="Зберегти зміни" @submit="submit" />
 
       <div v-else class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(260px,0.45fr)]">
         <BaseCard as="section" padding="sm" class="min-w-0 space-y-4">

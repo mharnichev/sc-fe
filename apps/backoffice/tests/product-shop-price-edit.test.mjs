@@ -18,6 +18,7 @@ function declaration(path, name) {
 const page = declaration('../pages/products/[id].vue', 'initialValue')
 const form = declaration('../components/ProductForm.vue', 'form')
 const submit = declaration('../components/ProductForm.vue', 'submit')
+const barbershopPriceEditable = declaration('../pages/products/[id].vue', 'barbershopPriceEditable')
 const initialValue = product => new Function('product', 'computed', `${page}; return initialValue;`)({ value: product }, fn => fn())
 const initialize = initial => new Function('props', 'reactive', `${form}; return form;`)({ initialValue: initial }, value => value)
 function payload(state, { initialBarbershopPrice = null, value = initialBarbershopPrice, editBarbershopPrice = false } = {}) {
@@ -82,7 +83,11 @@ test('untouched and non-admin barbershop price edits are omitted', () => {
   const source = readFileSync(new URL('../components/ProductForm.vue', import.meta.url), 'utf8')
   const pageSource = readFileSync(new URL('../pages/products/[id].vue', import.meta.url), 'utf8')
   assert.match(source, /<BaseInput v-if="editBarbershopPrice" label="Ціна барбершопу"/)
-  assert.match(pageSource, /:edit-barbershop-price="isAdmin"/)
+  assert.match(pageSource, /:edit-barbershop-price="barbershopPriceEditable"/)
+  const canEditOverride = user => new Function('catalogAuth', 'computed', `${barbershopPriceEditable}; return barbershopPriceEditable;`)({ user }, getter => ({ value: getter() })).value
+  assert.equal(canEditOverride({ is_active: true, is_superuser: true }), true)
+  assert.equal(canEditOverride({ is_active: true, is_superuser: false }), false)
+  assert.equal(canEditOverride({ is_active: false, is_superuser: true }), false)
 })
 
 test('compact overview uses server role prices and never substitutes or mutates catalog prices', () => {
