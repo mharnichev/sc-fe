@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3'
-import { shopSeoUrl } from '../../utils/shopSeo'
+import { shopSeoUrl, validShopLastmod } from '../../utils/shopSeo'
 import { sitemapEtag } from './sitemapEtag'
 
 export type ShopSitemapEntry = {
@@ -31,15 +31,6 @@ const utf8ByteLength = (value: string) => {
     if (bytes > 50 * 1024 * 1024) return bytes
   }
   return bytes
-}
-
-const validLastmod = (value: string | null | undefined) => {
-  if (!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(value)) return null
-  const timestamp = Date.parse(value)
-  if (!Number.isFinite(timestamp) || timestamp > Date.now()) return null
-  const date = value.slice(0, 10)
-  if (new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) return null
-  return new Date(timestamp).toISOString()
 }
 
 const imageUrls = (values: string[] | undefined, siteUrl: string) => {
@@ -102,7 +93,7 @@ export const sitemapUrlSetXml = (
     const loc = url.href
     if (urls.has(loc)) throw new Error('Duplicate canonical sitemap path')
     urls.add(loc)
-    const lastmod = validLastmod(entry.lastmod)
+    const lastmod = validShopLastmod(entry.lastmod)
     const images = includeImages ? imageUrls(entry.image_urls, siteUrl) : []
     locations.push([
       '  <url>',

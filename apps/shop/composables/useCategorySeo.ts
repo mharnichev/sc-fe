@@ -70,6 +70,7 @@ export const useCategorySeo = (
     () => isIndexable.value,
     () => canonical.value,
     () => category.value?.content_updated_at,
+    false,
   )
 
   useHead(() => ({

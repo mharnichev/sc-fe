@@ -1,7 +1,7 @@
 import type { MaybeRefOrGetter } from 'vue'
 import { toValue } from 'vue'
 import { setHeader } from 'h3'
-import { shopIndexableUrl } from '~/utils/shopSeo'
+import { shopHttpLastModified, shopIndexableUrl, validShopLastmod } from '~/utils/shopSeo'
 
 export const useSeo = (
   title: MaybeRefOrGetter<string>,
@@ -10,6 +10,7 @@ export const useSeo = (
   indexable: () => boolean = () => true,
   canonicalUrl?: MaybeRefOrGetter<string | null | undefined>,
   lastModified?: MaybeRefOrGetter<string | null | undefined>,
+  emitHttpLastModified = true,
 ) => {
   const route = useRoute()
   const config = useRuntimeConfig()
@@ -29,9 +30,11 @@ export const useSeo = (
       watch(canonical, (url) => {
         setHeader(event, 'X-Robots-Tag', url ? 'index, follow' : 'noindex, nofollow')
         const value = lastModified ? toValue(lastModified) : null
-        const date = value ? new Date(value) : null
-        if (url && date && Number.isFinite(date.getTime())) {
-          setHeader(event, 'X-Content-Updated-At', date.toISOString())
+        const date = validShopLastmod(value)
+        if (url && date) {
+          setHeader(event, 'X-Content-Updated-At', date)
+          const httpDate = emitHttpLastModified ? shopHttpLastModified(value) : null
+          if (httpDate) setHeader(event, 'Last-Modified', httpDate)
         }
       }, { immediate: true, flush: 'sync' })
     }

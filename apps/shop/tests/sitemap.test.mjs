@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readFile } from 'node:fs/promises'
+import ts from 'typescript-test-api'
+
+const moduleUrl = source => `data:text/javascript;base64,${Buffer.from(ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+}).outputText).toString('base64')}`
+const readSource = path => readFile(new URL(path, import.meta.url), 'utf8')
+
+const shopSeoUrl = moduleUrl(await readSource('../utils/shopSeo.ts'))
+const sitemapEtagUrl = moduleUrl(await readSource('../server/utils/sitemapEtag.ts'))
+const sitemapXmlSource = (await readSource('../server/utils/sitemapXml.ts'))
+  .replaceAll("'../../utils/shopSeo'", `'${shopSeoUrl}'`)
+  .replaceAll("'./sitemapEtag'", `'${sitemapEtagUrl}'`)
+const sitemapXmlUrl = moduleUrl(sitemapXmlSource)
+const shopSitemapSource = (await readSource('../server/utils/shopSitemap.ts'))
+  .replaceAll("'../../utils/shopSeo'", `'${shopSeoUrl}'`)
+  .replaceAll("'./sitemapXml'", `'${sitemapXmlUrl}'`)
+const shopSitemap = await import(moduleUrl(shopSitemapSource))
+const shopSeo = await import(shopSeoUrl)
+
+const siteUrl = 'https://soulcuts.com.ua'
+const appBaseURL = '/shop/'
+const productSnapshot = {
+  version: 'product-shard-1-v2',
+  lastmod: '2026-12-05T11:10:00Z',
+  items: [{
+    url_path: '/products/sample-product',
+    lastmod: '2026-11-25T12:20:41Z',
+    image_urls: ['/uploads/product.webp'],
+  }],
+}
+const categorySnapshot = {
+  version: 'category-shard-1-v4',
+  lastmod: '2026-12-04T11:10:00Z',
+  items: [{ url_path: '/catalog/hair-care' }],
+}
+
+const installRuntime = (snapshotForUrl) => {
+  const requests = []
+  Object.assign(globalThis, {
+    useRuntimeConfig: () => ({
+      apiBase: 'https://api.soulcuts.com.ua/api/v1/',
+      app: { baseURL: appBaseURL },
+      public: { siteUrl },
+    }),
+    getRequestURL: event => event.requestUrl,
+    getRequestHeader: (event, name) => event.requestHeaders.get(name.toLowerCase()),
+    setHeader: (event, name, value) => event.responseHeaders.set(name.toLowerCase(), value),
+    setResponseStatus: (event, statusCode) => { event.statusCode = statusCode },
+    createError: details => Object.assign(new Error(details.statusMessage || 'Request failed'), details),
+    $fetch: async (url, options) => {
+      requests.push({ url, options })
+      return snapshotForUrl(url)
+    },
+  })
+  return requests
+}
+
+const createEvent = (path, method = 'GET', headers = {}) => ({
+  method,
+  requestUrl: new URL(path, siteUrl),
+  requestHeaders: new Map(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value])),
+  responseHeaders: new Map([['x-robots-tag', 'noindex, nofollow']]),
+  statusCode: 200,
+})
+
+test('matches only the advertised product and category shard paths under the configured shop base', () => {
+  assert.deepEqual(shopSitemap.shopSitemapBucketRoute('/shop/sitemap-products-1.xml', appBaseURL), {
+    kind: 'products',
+    bucket: '1',
+  })
+  assert.deepEqual(shopSitemap.shopSitemapBucketRoute('/shop/sitemap-categories-12.xml', appBaseURL), {
+    kind: 'categories',
+    bucket: '12',
+  })
+  for (const path of [
+    '/shopx/sitemap-products-1.xml',
+    '/sitemap-products-1.xml',
+    '/shop/sitemap-products-1.xml/extra',
+    '/shop/sitemap-products-a.xml',
+    '/shop/sitemap.xml',
+  ]) {
+    assert.equal(shopSitemap.shopSitemapBucketRoute(path, appBaseURL), null, path)
+  }
+})
+
+test('product sitemap uses the versioned backend snapshot, item lastmod, and shard Last-Modified', async () => {
+  const requests = installRuntime(() => productSnapshot)
+  const route = shopSitemap.shopSitemapBucketRoute('/shop/sitemap-products-1.xml', appBaseURL)
+  const event = createEvent('/shop/sitemap-products-1.xml')
+  const body = await shopSitemap.serveShopSitemapBucket(event, route)
+
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].url, 'https://api.soulcuts.com.ua/api/v1/public/seo/sitemap/shop/product/1')
+  assert.equal(requests[0].options.retry, 0)
+  assert.equal(requests[0].options.timeout, 5000)
+  assert.match(body, /<loc>https:\/\/soulcuts\.com\.ua\/shop\/products\/sample-product<\/loc>/)
+  assert.match(body, /<lastmod>2026-11-25T12:20:41\.000Z<\/lastmod>/)
+  assert.match(body, /xmlns:image=/)
+  assert.equal(event.responseHeaders.get('last-modified'), 'Sat, 05 Dec 2026 11:10:00 GMT')
+  assert.equal(event.responseHeaders.get('x-robots-tag'), 'noindex, nofollow')
+  assert.match(event.responseHeaders.get('etag'), /^"sha256-[a-f0-9]{64}"$/)
+  assert.equal(event.responseHeaders.get('content-type'), 'application/xml; charset=utf-8')
+})
+
+test('category sitemap keeps snapshot URLs and lastmod without product image markup', async () => {
+  const requests = installRuntime(() => categorySnapshot)
+  const route = shopSitemap.shopSitemapBucketRoute('/shop/sitemap-categories-1.xml', appBaseURL)
+  const event = createEvent('/shop/sitemap-categories-1.xml')
+  const body = await shopSitemap.serveShopSitemapBucket(event, route)
+
+  assert.equal(requests[0].url, 'https://api.soulcuts.com.ua/api/v1/public/seo/sitemap/shop/category/1')
+  assert.match(body, /<loc>https:\/\/soulcuts\.com\.ua\/shop\/catalog\/hair-care<\/loc>/)
+  assert.doesNotMatch(body, /xmlns:image=/)
+  assert.equal(event.responseHeaders.get('last-modified'), 'Fri, 04 Dec 2026 11:10:00 GMT')
+})
+
+test('keeps canonical-host and integer bucket guards before contacting the backend', async () => {
+  const requests = installRuntime(() => productSnapshot)
+  const route = shopSitemap.shopSitemapBucketRoute('/shop/sitemap-products-1.xml', appBaseURL)
+  const wrongHost = createEvent('/shop/sitemap-products-1.xml')
+  wrongHost.requestUrl = new URL('https://www.soulcuts.com.ua/shop/sitemap-products-1.xml')
+  await assert.rejects(shopSitemap.serveShopSitemapBucket(wrongHost, route), error => error.statusCode === 404)
+
+  for (const bucket of ['0', '2147483648']) {
+    const invalidRoute = { kind: 'products', bucket }
+    await assert.rejects(
+      shopSitemap.serveShopSitemapBucket(createEvent(`/shop/sitemap-products-${bucket}.xml`), invalidRoute),
+      error => error.statusCode === 400,
+    )
+  }
+  assert.equal(requests.length, 0)
+})
+
+test('uses exact XML ETags for 304 responses and does not use Last-Modified alone as a validator', async () => {
+  const requests = installRuntime(() => productSnapshot)
+  const route = shopSitemap.shopSitemapBucketRoute('/shop/sitemap-products-1.xml', appBaseURL)
+  const firstEvent = createEvent('/shop/sitemap-products-1.xml')
+  await shopSitemap.serveShopSitemapBucket(firstEvent, route)
+  const etag = firstEvent.responseHeaders.get('etag')
+  const lastModified = firstEvent.responseHeaders.get('last-modified')
+
+  const matchingTag = createEvent('/shop/sitemap-products-1.xml', 'GET', { 'if-none-match': etag })
+  assert.equal(await shopSitemap.serveShopSitemapBucket(matchingTag, route), null)
+  assert.equal(matchingTag.statusCode, 304)
+
+  const dateOnly = createEvent('/shop/sitemap-products-1.xml', 'GET', { 'if-modified-since': lastModified })
+  assert.equal(typeof await shopSitemap.serveShopSitemapBucket(dateOnly, route), 'string')
+  assert.equal(dateOnly.statusCode, 200)
+  assert.equal(requests.length, 3)
+})
+
+test('pins dates only for fixed standalone pages and rejects invalid or future Last-Modified values', () => {
+  assert.equal(shopSeo.shopStaticPageLastmod('/contacts'), '2026-11-25T12:20:41Z')
+  assert.equal(shopSeo.shopStaticPageLastmod('/delivery-payment'), '2026-11-25T12:20:41Z')
+  for (const path of ['/', '/catalog', '/brands', '/sale', '/top']) {
+    assert.equal(shopSeo.shopStaticPageLastmod(path), null, path)
+  }
+  assert.equal(shopSeo.shopHttpLastModified('2026-12-05T11:10:00Z'), 'Sat, 05 Dec 2026 11:10:00 GMT')
+  assert.equal(shopSeo.shopHttpLastModified('invalid-date'), null)
+  assert.equal(shopSeo.shopHttpLastModified('2999-12-05T11:10:00Z'), null)
+})

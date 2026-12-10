@@ -348,6 +348,7 @@ useSeo(
     && (!offset.value || offset.value < total.value),
   undefined,
   () => categoryNode.value?.content_updated_at,
+  false,
 )
 </script>
 

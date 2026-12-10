@@ -1,4 +1,4 @@
-import { shopPublicPaths } from '../../utils/shopSeo'
+import { shopPublicPaths, shopStaticPageLastmod } from '../../utils/shopSeo'
 import { sendSitemapXml, sitemapUrlSetXml } from '../utils/sitemapXml'
 
 export default defineEventHandler((event) => {
@@ -6,6 +6,9 @@ export default defineEventHandler((event) => {
   const site = new URL(siteUrl)
   if (getRequestURL(event).host !== site.host) throw createError({ statusCode: 404 })
 
-  const xml = sitemapUrlSetXml(shopPublicPaths.map(url_path => ({ url_path })), siteUrl, app.baseURL)
+  const xml = sitemapUrlSetXml(shopPublicPaths.map(url_path => ({
+    url_path,
+    lastmod: shopStaticPageLastmod(url_path),
+  })), siteUrl, app.baseURL)
   return sendSitemapXml(event, xml)
 })
