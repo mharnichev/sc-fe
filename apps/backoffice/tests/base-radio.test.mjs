@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 const require = createRequire(import.meta.url)
 const nuxtRequire = createRequire(require.resolve('nuxt/package.json'))

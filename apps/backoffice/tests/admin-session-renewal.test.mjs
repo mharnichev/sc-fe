@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 let sequence = 0
 const importSource = source => import(`data:text/javascript;base64,${Buffer.from(ts.transpileModule(source, {

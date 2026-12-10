@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 import { deliveryReasonLabel } from '../utils/campaignAudience.mjs'
 import { DEFAULT_NEW_MASTER_SMS, validateNewMasterTemplate, renderOfferPreview, localDateTimeToIso, kyivLocalToIso, isoToKyivLocal, newMasterLaunchFingerprint } from '../utils/newMasterCampaign.mjs'
 const require = createRequire(import.meta.url)

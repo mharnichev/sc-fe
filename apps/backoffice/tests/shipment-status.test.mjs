@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 const source = await readFile(new URL('../utils/shipmentStatus.ts', import.meta.url), 'utf8')
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText
 const { shipmentStatusLabel, orderUsesNovaPoshta, storedShipmentAddressReady, shipmentAddressSummary } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`)

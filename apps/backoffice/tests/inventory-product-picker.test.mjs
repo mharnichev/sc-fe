@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 const accessSource = await readFile(new URL('../utils/catalogAccess.ts', import.meta.url), 'utf8')
 const { canManageCatalog } = await import(`data:text/javascript;base64,${Buffer.from(ts.transpileModule(accessSource, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText).toString('base64')}`)

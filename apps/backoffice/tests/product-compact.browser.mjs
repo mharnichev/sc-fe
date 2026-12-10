@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import test from 'node:test'
 import { createServer } from 'vite'
 import { chromium, expect } from '@playwright/test'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 const appRoot = fileURLToPath(new URL('../', import.meta.url))
 const appRequire = createRequire(path.join(appRoot, 'package.json'))
