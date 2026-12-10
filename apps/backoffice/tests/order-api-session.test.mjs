@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 const compile = code => ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.None } }).outputText
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no }); return { promise, resolve, reject } }
@@ -152,6 +152,7 @@ test('login establishes an HttpOnly cookie session and restores identity through
   const calls = []
   const user = { id: 3, email: 'fixture@example.invalid', is_active: true, is_superuser: false }
   const sessionMetadata = {
+    next_step: 'authenticated',
     server_time: new Date().toISOString(),
     access_expires_at: new Date(Date.now() + 4 * 60 * 1000).toISOString(),
     idle_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
@@ -242,7 +243,7 @@ test('session revalidation from another store wrapper waits for admin login to f
     createSession: async () => {
       events.push('login-start')
       revalidation = context.authDefinition.actions.revalidateSession.call(context.revalidationStore)
-      return { server_time: new Date().toISOString(), access_expires_at: new Date(Date.now() + 4 * 60 * 1000).toISOString(), idle_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), absolute_expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), session_generation: 'b'.repeat(32) }
+      return { next_step: 'authenticated', server_time: new Date().toISOString(), access_expires_at: new Date(Date.now() + 4 * 60 * 1000).toISOString(), idle_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), absolute_expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), session_generation: 'b'.repeat(32) }
     },
     me: async () => { events.push(events.includes('login-me') ? 'revalidation-me' : 'login-me'); return user },
   }
@@ -375,7 +376,7 @@ test('a principal mismatch raised during login waits until the locked transition
       const revision = context.auth.sessionRevision
       mismatch = context.auth.handlePrincipalContextChanged()
       assert.equal(context.auth.sessionRevision, revision)
-      return { server_time: new Date().toISOString(), access_expires_at: new Date(Date.now() + 4 * 60 * 1000).toISOString(), idle_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), absolute_expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), session_generation: 'c'.repeat(32) }
+      return { next_step: 'authenticated', server_time: new Date().toISOString(), access_expires_at: new Date(Date.now() + 4 * 60 * 1000).toISOString(), idle_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(), absolute_expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), session_generation: 'c'.repeat(32) }
     },
     me: async () => { calls.push('me'); return userB },
   }

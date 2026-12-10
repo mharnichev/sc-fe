@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 const require = createRequire(import.meta.url)
 const ofetchDirectory = fileURLToPath(new URL('../../../node_modules/.pnpm/node_modules', import.meta.url))

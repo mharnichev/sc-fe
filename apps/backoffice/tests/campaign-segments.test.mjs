@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { ref, computed, reactive, watch, nextTick } = createRequire(require.resolve('nuxt/package.json'))('vue')

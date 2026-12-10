@@ -63,6 +63,9 @@ importers:
       '@playwright/test':
         specifier: ^1.62.1
         version: 1.65.2
+      typescript-test-api:
+        specifier: npm:typescript@6.0.2
+        version: typescript@6.0.2
 
   apps/barbershop:
     dependencies:

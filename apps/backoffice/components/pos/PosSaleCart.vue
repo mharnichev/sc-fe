@@ -8,6 +8,7 @@ const props = defineProps<{
   rows: { offer: PosOffer; quantity: number }[]
   busy: boolean
   canPay: boolean
+  editable: boolean
   quote: PosCartQuote | null
   promo: string | null
   promotionId: number | null
@@ -116,15 +117,15 @@ function proceed() {
             </div>
             <div class="flex items-center justify-end gap-1">
               <div class="flex items-center">
-              <BaseButton variant="neutral" class="!h-11 !w-11 !p-0" :aria-label="`Зменшити кількість: ${offer.name}`" :disabled="paying || quantity <= 1" @click="changeQuantity($event, offer, quantity - 1)">
+              <BaseButton variant="neutral" class="!h-11 !w-11 !p-0" :aria-label="`Зменшити кількість: ${offer.name}`" :disabled="!editable || quantity <= 1" @click="changeQuantity($event, offer, quantity - 1)">
                 <MinusIcon class="h-5 w-5" aria-hidden="true" />
               </BaseButton>
               <span class="min-w-6 text-center text-sm tabular-nums" :aria-label="`Кількість: ${offer.name}`">{{ quantity }}</span>
-              <BaseButton variant="neutral" class="!h-11 !w-11 !p-0" :aria-label="`Збільшити кількість: ${offer.name}`" :disabled="paying || quantity >= Math.min(offer.available_quantity, maxQuantity)" @click="changeQuantity($event, offer, quantity + 1)">
+              <BaseButton variant="neutral" class="!h-11 !w-11 !p-0" :aria-label="`Збільшити кількість: ${offer.name}`" :disabled="!editable || quantity >= Math.min(offer.available_quantity, maxQuantity)" @click="changeQuantity($event, offer, quantity + 1)">
                 <PlusIcon class="h-5 w-5" aria-hidden="true" />
               </BaseButton>
               </div>
-              <BaseButton variant="danger" class="!h-11 !w-11 !p-0" :aria-label="`Прибрати: ${offer.name}`" :disabled="paying" @click="changeQuantity($event, offer, 0)">
+              <BaseButton variant="danger" class="!h-11 !w-11 !p-0" :aria-label="`Прибрати: ${offer.name}`" :disabled="!editable" @click="changeQuantity($event, offer, 0)">
                 <TrashIcon class="h-5 w-5" aria-hidden="true" />
               </BaseButton>
             </div>
@@ -136,17 +137,17 @@ function proceed() {
           inline-menu
           label="Акція"
           :options="options"
-          :disabled="paying || !!promo"
+          :disabled="!editable || !!promo"
         >
           <template #icon><TagIcon class="h-4 w-4" aria-hidden="true" /></template>
         </BaseSelect>
         <details :open="promo ? true : undefined" class="rounded-xl border border-ui px-2.5">
           <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium"><TicketIcon class="h-4 w-4 shrink-0 text-ui-secondary" aria-hidden="true" />Промокод<ChevronDownIcon class="ml-auto h-4 w-4" aria-hidden="true" /></summary>
-        <form class="space-y-1 pb-2" @submit.prevent="canApplyCode && emit('code', normalizedCode)">
-          <BaseInput v-model="promotionInput" label="Промокод" maxlength="50" input-class="base-control px-3 py-3 text-base" autocapitalize="characters" :disabled="paying"><template #icon><TicketIcon class="h-4 w-4" aria-hidden="true" /></template></BaseInput>
+        <form class="space-y-1 pb-2" @submit.prevent="editable && canApplyCode && emit('code', normalizedCode)">
+          <BaseInput v-model="promotionInput" label="Промокод" maxlength="50" input-class="base-control px-3 py-3 text-base" autocapitalize="characters" :disabled="!editable"><template #icon><TicketIcon class="h-4 w-4" aria-hidden="true" /></template></BaseInput>
           <div class="flex flex-wrap gap-2">
-            <BaseButton type="submit" variant="neutral" size="lg" :disabled="!canApplyCode || paying">Застосувати</BaseButton>
-            <BaseButton v-if="promo" variant="ghost" size="lg" :disabled="paying" @click="emit('code', null)">Прибрати промокод</BaseButton>
+            <BaseButton type="submit" variant="neutral" size="lg" :disabled="!canApplyCode || !editable">Застосувати</BaseButton>
+            <BaseButton v-if="promo" variant="ghost" size="lg" :disabled="!editable" @click="emit('code', null)">Прибрати промокод</BaseButton>
           </div>
         </form>
         </details>
@@ -159,7 +160,7 @@ function proceed() {
           </dl>
         </BaseCard>
         <p v-if="error" role="alert" class="ui-status-danger rounded-xl p-3 text-sm">{{ error }}</p>
-        <BaseButton v-if="error && !quote" variant="neutral" size="lg" :disabled="busy || paying" @click="emit('retry')">Повторити розрахунок</BaseButton>
+        <BaseButton v-if="error && !quote" variant="neutral" size="lg" :disabled="busy || !editable" @click="emit('retry')">Повторити розрахунок</BaseButton>
         <BaseButton variant="primary" size="lg" block :loading="paying" :disabled="!canPay" @click="emit('pay')">
           Перейти до оплати <ArrowRightIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
         </BaseButton>

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 const require = createRequire(import.meta.url)
 const vue = createRequire(require.resolve('nuxt/package.json'))('vue')

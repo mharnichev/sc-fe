@@ -88,6 +88,7 @@ export const usePosSale = () => {
   const session = computed(() => JSON.stringify([scope.value, auth.sessionRevision, auth.user?.is_superuser, auth.user?.can_record_sales, auth.user?.can_accept_qr_payments]))
   const access = computed(() => !!scope.value && capabilities.value?.mode === 'mono_checkbox' && capabilities.value.can_search && !!auth.user?.is_active && (auth.user.is_superuser || (auth.user.can_record_sales === true && auth.user.can_accept_qr_payments === true)) && !storageFault.value)
   const allowed = computed(() => access.value && capabilities.value?.can_start === true && !otherSelection.value)
+  const canQuoteCart = computed(() => access.value && !!cartLimits.value && !saved.value && !checkout.value && !otherSelection.value)
   const selectionKey = () => `${scope.value}:selection`
   const invoiceAttachmentKey = (actor: number, orderId: number) => salesIntentStorageKey(actor, 'pos-attach-invoice', String(orderId))
   const hasInvoiceAttachment = (orderId: number) => !!auth.user && localStorage.getItem(invoiceAttachmentKey(auth.user.id, orderId)) !== null
@@ -365,7 +366,7 @@ export const usePosSale = () => {
     searchError.value = ''
   }
   const getCartQuote = async (cart: PosCartRequest) => {
-    if (!allowed.value || !cartLimits.value || saved.value || checkout.value) throw new Error('cart unavailable')
+    if (!canQuoteCart.value) throw new Error('cart unavailable')
     const v = generation
     try {
       const quote = await api<PosCartQuote>(`${root}/cart/quote`, { method: 'POST', body: cart, retry: 0, cache: 'no-store' })
@@ -607,5 +608,5 @@ export const usePosSale = () => {
   const storageChanged = (event: StorageEvent) => { if (event.key === scope.value) reset() }
   if (import.meta.client) window.addEventListener('storage', storageChanged)
   onScopeDispose(() => { generation++; stopTimer(); if (import.meta.client) window.removeEventListener('storage', storageChanged) })
-  return { capabilities, checkout, offers, active, activeSales, activeLoading, moreActive, loadMoreActive, otherSelection, openOtherSelection: () => withSaleLock(openOtherSelection, () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), canDefer, deferCurrent, priceOffer, priceQuote, cartLimits, saved, busy, loading, searchBusy, error, searchError, storageFault, access, allowed, paymentUrl, canHandover, canStartNew, startNewIssue, init, search, getCartQuote, startCart, confirmPrice: () => withSaleLock(confirmPrice), resumeActive: (c: Parameters<typeof resumeActive>[0]) => withSaleLock(() => resumeActive(c), () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), recover: () => withSaleLock(() => recover()), readSelection: () => withSaleLock(() => recover(false)), readSaved, poll, resume: () => withSaleLock(() => command('resume')), canVerifyInvoice, verifyInvoice: () => withSaleLock(() => command('verify-invoice')), handover: () => withSaleLock(() => command('handover')), refresh: () => withSaleLock(() => command('refresh')), startNew }
+  return { capabilities, checkout, offers, active, activeSales, activeLoading, moreActive, loadMoreActive, otherSelection, openOtherSelection: () => withSaleLock(openOtherSelection, () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), canDefer, deferCurrent, priceOffer, priceQuote, cartLimits, saved, busy, loading, searchBusy, error, searchError, storageFault, access, allowed, canQuoteCart, paymentUrl, canHandover, canStartNew, startNewIssue, init, search, getCartQuote, startCart, confirmPrice: () => withSaleLock(confirmPrice), resumeActive: (c: Parameters<typeof resumeActive>[0]) => withSaleLock(() => resumeActive(c), () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), recover: () => withSaleLock(() => recover()), readSelection: () => withSaleLock(() => recover(false)), readSaved, poll, resume: () => withSaleLock(() => command('resume')), canVerifyInvoice, verifyInvoice: () => withSaleLock(() => command('verify-invoice')), handover: () => withSaleLock(() => command('handover')), refresh: () => withSaleLock(() => command('refresh')), startNew }
 }

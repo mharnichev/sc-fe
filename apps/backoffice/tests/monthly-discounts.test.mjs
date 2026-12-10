@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import vm from 'node:vm'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 
 const source = await readFile(new URL('../utils/monthlyDiscounts.ts', import.meta.url), 'utf8')
 const compile = value => ts.transpileModule(value, {

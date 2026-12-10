@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
-import ts from 'typescript'
+import ts from 'typescript-test-api'
 const source = await readFile(new URL('../utils/qrProviderSandbox.ts', import.meta.url), 'utf8')
 const { qrProviderSandboxUrl, qrProviderSandboxReceiptLabel, qrProviderSandboxBlockingReason } = await import(`data:text/javascript;base64,${Buffer.from(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText).toString('base64')}`)
 const attempt = { mode: 'provider_sandbox', simulation: true, payment_url: 'https://pay.mbnk.biz/testInvoice123' }
