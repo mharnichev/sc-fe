@@ -103,8 +103,9 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     assert.equal(await sku.locator('.catalog-product-tile__sku-text').evaluate(el => getComputedStyle(el).paddingBottom), '8px')
     assert.ok(Math.abs((await metrics()).body.height - short.body.height - skuHeight) < 1, 'only the normal-flow SKU line expands the body')
     assert.equal(await sku.textContent(), 'Product code: SKU-42')
-    assert.equal(await tile.locator('h3[itemprop="name"]').evaluate(el => el.textContent.trim()), 'Short name')
-    assert.equal(await tile.locator('h3[itemprop="name"] .catalog-product-tile__name-measure').count(), 0, 'measurement mirror stays outside semantic name')
+    const heading = tile.locator('h3.catalog-product-tile__name')
+    assert.equal(await heading.evaluate(el => el.textContent.trim()), 'Short name')
+    assert.equal(await heading.locator('.catalog-product-tile__name-measure').count(), 0, 'measurement mirror stays outside semantic name')
     const assertNoSkuOverlap = async () => {
       assert.equal(await tile.locator('.catalog-product-tile__volume').count(), 0, 'volume input never renders the removed badge')
       const overlap = await tile.evaluate(el => {
