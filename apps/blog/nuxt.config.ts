@@ -173,7 +173,8 @@ export default defineNuxtConfig({
   },
   typescript: {
     strict: true,
-    typeCheck: true,
+    // Vue SFCs are checked by the Golar lint script.
+    typeCheck: false,
   },
   app: {
     head: {
