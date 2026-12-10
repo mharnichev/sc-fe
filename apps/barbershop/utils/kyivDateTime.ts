@@ -12,21 +12,18 @@ const kyivPartsFormatter = new Intl.DateTimeFormat('en-CA', {
 })
 
 const dateTimeParts = (date: Date) => {
-  const values = Object.fromEntries(
+  const { year, month, day, hour, minute, second } = Object.fromEntries(
     kyivPartsFormatter
       .formatToParts(date)
       .filter(part => part.type !== 'literal')
       .map(part => [part.type, Number(part.value)]),
   )
 
-  return {
-    year: values.year,
-    month: values.month,
-    day: values.day,
-    hour: values.hour,
-    minute: values.minute,
-    second: values.second,
+  if (year === undefined || month === undefined || day === undefined
+    || hour === undefined || minute === undefined || second === undefined) {
+    throw new RangeError('Missing Kyiv date and time parts')
   }
+  return { year, month, day, hour, minute, second }
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')

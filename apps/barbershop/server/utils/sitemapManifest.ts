@@ -97,6 +97,8 @@ export const buildSitemapIndexXml = (siteUrl: string, sections: SectionManifest[
     '</sitemapindex>',
     '',
   ].join('\n')
-  if (Buffer.byteLength(xml) > 52_428_800) throw new Error('Sitemap index byte limit exceeded')
+  if (new TextEncoder().encode(xml).byteLength > 52_428_800) {
+    throw new Error('Sitemap index byte limit exceeded')
+  }
   return xml
 }

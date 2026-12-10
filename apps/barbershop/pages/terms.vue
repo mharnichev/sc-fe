@@ -17,7 +17,7 @@ const pageText = computed(() => locale.value === 'en'
 )
 
 const localizedTermsMarkdown = computed(() => {
-  const [ukrainianTerms, englishTerms] = termsMarkdown.split(/\r?\n---\r?\n/)
+  const [ukrainianTerms = '', englishTerms] = termsMarkdown.split(/\r?\n---\r?\n/)
   const localizedTerms = locale.value === 'en'
     ? (englishTerms || ukrainianTerms)
     : ukrainianTerms
@@ -66,7 +66,7 @@ const renderMarkdown = (markdown: string) => {
       return
     }
 
-    if (heading) {
+    if (heading?.[1] && heading[2]) {
       flushParagraph()
       closeList()
       const level = heading[1].length
@@ -81,7 +81,7 @@ const renderMarkdown = (markdown: string) => {
       return
     }
 
-    if (listItem) {
+    if (listItem?.[1]) {
       flushParagraph()
       if (!listOpen) {
         output.push('<ul>')

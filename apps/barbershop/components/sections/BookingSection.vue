@@ -1782,7 +1782,8 @@ const submit = async () => {
     return
   }
   const expectedTotalAmount = quoteController.approvedTotal()
-  if (expectedTotalAmount === null) return
+  const serviceId = selectedServiceIds.value[0]
+  if (expectedTotalAmount === null || serviceId === undefined) return
 
   state.loading = true
   state.success = ''
@@ -1801,14 +1802,14 @@ const submit = async () => {
 
   try {
     const funnelSessionId = bookingFunnel.sessionId()
-    recordReachedMasterStep(selectedMasterId.value, selectedServiceIds.value[0])
+    recordReachedMasterStep(selectedMasterId.value, serviceId)
     bookingFunnel.recordInBackground('slot_selected', {
       masterId: selectedMasterId.value,
-      serviceId: selectedServiceIds.value[0],
+      serviceId,
     })
     bookingFunnel.recordInBackground('contact_entered', {
       masterId: selectedMasterId.value,
-      serviceId: selectedServiceIds.value[0],
+      serviceId,
     })
     const bookedMasterName = masterName(selectedMaster.value)
     const bookedStartAt = selectedSlotStart.value
@@ -1835,7 +1836,7 @@ const submit = async () => {
     const bookingResult = await domain.createBooking({
       expected_total_amount: expectedTotalAmount,
       master_id: selectedMasterId.value,
-      service_id: selectedServiceIds.value[0],
+      service_id: serviceId,
       service_ids: selectedServiceIds.value,
       duration_minutes: selectedDurationMinutes.value,
       customer_name: sanitizeFormText(bookedCustomer.name, FORM_FIELD_LIMITS.fullName),
@@ -2347,7 +2348,7 @@ onBeforeUnmount(() => {
                       </div>
                       <button v-if="hasMoreAlternatives && !showAllAlternatives" type="button" class="mt-3 underline" @click="loadMoreAlternatives">{{ locale === 'en' ? 'Show all times' : 'Показати весь час' }}</button>
 
-                      <section v-if="sameMasterAlternatives.length" class="mt-4">
+                      <section v-if="sameMasterAlternatives[0]" class="mt-4">
                         <p class="text-xs font-semibold uppercase tracking-[0.16em] text-white/55">
                           {{ recoveryCopy.sameMaster(sameMasterAlternatives[0].master.name) }}
                         </p>

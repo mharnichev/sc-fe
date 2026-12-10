@@ -56,12 +56,12 @@ export const useSeo = (
       },
       ...(isPublicLocalizedPage(route.path) ? (['uk', 'en'] as const) : []).map(language => ({
         key: `alternate-${language}`,
-        rel: 'alternate',
+        rel: 'alternate' as const,
         hreflang: language,
         href: () => absoluteUrl(localizedPublicPath(unlocalizedPath(pagePath()), language)),
       })),
       ...(isPublicLocalizedPage(route.path) ? [{
-        key: 'alternate-default', rel: 'alternate', hreflang: 'x-default',
+        key: 'alternate-default', rel: 'alternate' as const, hreflang: 'x-default' as const,
         href: () => absoluteUrl(unlocalizedPath(pagePath())),
       }] : []),
     ],
