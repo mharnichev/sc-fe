@@ -36,6 +36,14 @@ const categorySnapshot = {
   lastmod: '2026-12-04T11:10:00Z',
   items: [{ url_path: '/catalog/hair-care' }],
 }
+const backendManifest = {
+  version: 'shop-sitemap-v8',
+  items: [
+    { entity_type: 'product', bucket: 1, count: 4, lastmod: '2026-12-05T11:10:00Z' },
+    { entity_type: 'category', bucket: 2, count: 1, lastmod: 'unknown' },
+    { entity_type: 'product', bucket: 3, count: 0, lastmod: '2026-12-05T11:10:00Z' },
+  ],
+}
 
 const installRuntime = (snapshotForUrl) => {
   const requests = []
@@ -115,6 +123,38 @@ test('category sitemap keeps snapshot URLs and lastmod without product image mar
   assert.match(body, /<loc>https:\/\/soulcuts\.com\.ua\/shop\/catalog\/hair-care<\/loc>/)
   assert.doesNotMatch(body, /xmlns:image=/)
   assert.equal(event.responseHeaders.get('last-modified'), 'Fri, 04 Dec 2026 11:10:00 GMT')
+})
+
+test('shop section manifest advertises fixed pages and populated API shards only', async () => {
+  const requests = installRuntime(() => backendManifest)
+  const manifest = await shopSitemap.loadShopSitemapManifest(createEvent('/shop/sitemap-manifest.json'))
+
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].url, 'https://api.soulcuts.com.ua/api/v1/public/seo/sitemap/shop/manifest')
+  assert.equal(requests[0].options.retry, 0)
+  assert.equal(requests[0].options.timeout, 5000)
+  assert.deepEqual(manifest, {
+    items: [
+      { path: '/shop/sitemap-pages.xml' },
+      { path: '/shop/sitemap-products-1.xml', lastmod: '2026-12-05T11:10:00.000Z' },
+      { path: '/shop/sitemap-categories-2.xml' },
+    ],
+  })
+})
+
+test('shop section manifest rejects duplicate populated buckets', async () => {
+  const requests = installRuntime(() => ({
+    version: 'duplicate',
+    items: [
+      { entity_type: 'product', bucket: 1, count: 1 },
+      { entity_type: 'product', bucket: 1, count: 2 },
+    ],
+  }))
+  await assert.rejects(
+    shopSitemap.loadShopSitemapManifest(createEvent('/shop/sitemap-manifest.json')),
+    /Duplicate shop sitemap bucket/,
+  )
+  assert.equal(requests.length, 1)
 })
 
 test('keeps canonical-host and integer bucket guards before contacting the backend', async () => {

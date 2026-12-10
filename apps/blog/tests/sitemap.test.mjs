@@ -85,3 +85,29 @@ test('blog sitemap rejects an incorrect canonical base', () => {
   assert.throws(() => blogSitemapXml('https://other.example/private'), /Invalid blog sitemap site URL/)
 })
 
+const sitemapManifestSource = await readFile(new URL('../data/sitemapManifest.ts', import.meta.url), 'utf8')
+const sitemapManifestData = await import(toDataUrl(sitemapManifestSource))
+const manifestHeaders = new Map()
+globalThis.__blogSitemapManifestMocks = {
+  ...sitemapManifestData,
+  defineEventHandler: handler => handler,
+  setHeader: (_event, name, value) => manifestHeaders.set(name, value),
+}
+const sitemapManifestRouteSource = (await readFile(new URL('../server/routes/sitemap-manifest.json.ts', import.meta.url), 'utf8'))
+  .replace("import { blogSitemapLeaves } from '../../data/sitemapManifest'", 'const { blogSitemapLeaves } = globalThis.__blogSitemapManifestMocks')
+  .replace('defineEventHandler((event)', 'globalThis.__blogSitemapManifestMocks.defineEventHandler((event)')
+  .replaceAll('setHeader(event,', 'globalThis.__blogSitemapManifestMocks.setHeader(event,')
+const { default: blogSitemapManifestHandler } = await import(toDataUrl(sitemapManifestRouteSource))
+
+test('blog sitemap manifest lists local sitemap leaves without guessed artifact dates', () => {
+  manifestHeaders.clear()
+  assert.deepEqual(blogSitemapManifestHandler({}), {
+    items: [{ path: '/blog/sitemap.xml' }],
+  })
+  assert.deepEqual(Object.fromEntries(manifestHeaders), {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'public, max-age=900',
+    'x-robots-tag': 'noindex',
+  })
+})
+
