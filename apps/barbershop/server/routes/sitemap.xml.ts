@@ -8,6 +8,7 @@ type ShopSitemapBucket = {
   entity_type: 'product' | 'category'
   bucket: number
   count: number
+  lastmod?: string
 }
 
 type ShopSitemapManifest = {
@@ -18,6 +19,8 @@ type ShopSitemapManifest = {
 const ROOT_SITEMAP_FRESH_MS = 60 * 1000
 const ROOT_SITEMAP_MAX_STALE_MS = 60 * 60 * 1000
 const sitemapCache = createSitemapCache(Date.now, ROOT_SITEMAP_FRESH_MS, ROOT_SITEMAP_MAX_STALE_MS)
+const requiredSitemapPaths = ['/sitemap/barbershop.xml', '/blog/sitemap.xml', '/shop/sitemap-pages.xml']
+const publicSitemapLeafPath = /^\/(?:sitemap\/[a-z\d]+(?:-[a-z\d]+)*|blog\/sitemap(?:-[a-z\d]+)*|shop\/sitemap(?:-[a-z\d]+)+)\.xml$/
 
 const xmlEscape = (value: string) => value
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
@@ -35,7 +38,19 @@ const normalizedSiteUrl = (value: string) => {
   return url.origin
 }
 
-const buildSitemapIndex = async (siteUrl: string, upstreamBase: string) => {
+const normalizeLastmod = (value: string | undefined) => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}T/.test(value)) return undefined
+  const timestamp = Date.parse(value)
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined
+}
+
+const buildSitemapIndex = async (siteUrl: string, upstreamBase: string, extraPaths: string) => {
+  const locations = new Map<string, string | undefined>()
+  for (const path of [...requiredSitemapPaths, ...extraPaths.split(',').map(path => path.trim()).filter(Boolean)]) {
+    if (!publicSitemapLeafPath.test(path)) throw new Error('Invalid public sitemap leaf path')
+    locations.set(path, undefined)
+  }
+
   const manifestUrl = `${upstreamBase.replace(/\/+$/, '')}/public/seo/sitemap/shop/manifest`
   const manifest = await $fetch<ShopSitemapManifest>(manifestUrl, {
     retry: 0,
@@ -46,7 +61,6 @@ const buildSitemapIndex = async (siteUrl: string, upstreamBase: string) => {
   }
 
   const seen = new Set<string>()
-  const shopSitemaps: string[] = []
   for (const entry of manifest.items) {
     if (!entry || !['product', 'category'].includes(entry.entity_type)
       || !Number.isSafeInteger(entry.bucket) || entry.bucket < 1
@@ -58,21 +72,19 @@ const buildSitemapIndex = async (siteUrl: string, upstreamBase: string) => {
     if (seen.has(key)) throw new Error('Duplicate shop sitemap bucket')
     seen.add(key)
     const kind = entry.entity_type === 'product' ? 'products' : 'categories'
-    shopSitemaps.push(`${siteUrl}/shop/sitemap-${kind}-${entry.bucket}.xml`)
+    locations.set(`/shop/sitemap-${kind}-${entry.bucket}.xml`, normalizeLastmod(entry.lastmod))
   }
 
-  const locations = [
-    `${siteUrl}/sitemap/barbershop.xml`,
-    `${siteUrl}/blog/sitemap.xml`,
-    `${siteUrl}/shop/sitemap-pages.xml`,
-    ...shopSitemaps,
-  ]
-  if (locations.length > 50_000) throw new Error('Sitemap index URL limit exceeded')
+  if (locations.size > 50_000) throw new Error('Sitemap index URL limit exceeded')
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...locations.map(loc => `  <sitemap><loc>${xmlEscape(loc)}</loc></sitemap>`),
+    ...Array.from(locations, ([path, lastmod]) => [
+      `  <sitemap><loc>${xmlEscape(new URL(path, siteUrl).href)}</loc>`,
+      lastmod ? `<lastmod>${lastmod}</lastmod>` : '',
+      '</sitemap>',
+    ].join('')),
     '</sitemapindex>',
     '',
   ].join('\n')
@@ -87,7 +99,11 @@ export default defineEventHandler(async (event) => {
   try {
     const upstreamBase = String(config.apiUpstreamBase || '').replace(/\/+$/, '')
     if (!upstreamBase) throw new Error('Missing sitemap upstream')
-    sitemap = await sitemapCache(JSON.stringify([siteUrl, upstreamBase]), () => buildSitemapIndex(siteUrl, upstreamBase))
+    const extraPaths = String(config.sitemapExtraPaths || '')
+    sitemap = await sitemapCache(
+      JSON.stringify([siteUrl, upstreamBase, extraPaths]),
+      () => buildSitemapIndex(siteUrl, upstreamBase, extraPaths),
+    )
   }
   catch (error) {
     console.error('[sitemap-index] Unable to read the public sitemap manifest', error)

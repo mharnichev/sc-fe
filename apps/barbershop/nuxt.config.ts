@@ -174,6 +174,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     apiBase: normalizeApiBase(process.env.NUXT_API_BASE || defaultApiUpstreamBase),
     apiUpstreamBase: normalizeApiBase(process.env.NUXT_API_UPSTREAM_BASE || defaultApiUpstreamBase),
+    sitemapExtraPaths: '',
     public: {
       dobrodeskEnabled: process.env.NUXT_PUBLIC_DOBRODESK_ENABLED !== 'false',
       dobrodeskIntegrationId: process.env.NUXT_PUBLIC_DOBRODESK_INTEGRATION_ID || 'wgt_254b61706928d132082c5ffef1ffc6ec',
