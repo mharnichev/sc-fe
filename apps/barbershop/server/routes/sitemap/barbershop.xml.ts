@@ -14,6 +14,7 @@ import {
 } from '../../../utils/seoRoutes'
 import { localizedPublicPath } from '../../../utils/localeRoutes'
 import { serviceGuideLastmod } from '../../../data/serviceGuideNames'
+import { barbershopPageEditorialLastmod } from '../../../data/pageEditorialLastmod'
 import { isPublicServiceActive } from '../../../composables/useActiveServiceCatalog'
 import {
   createSitemapCache,
@@ -29,16 +30,16 @@ type SitemapRoute = {
 }
 
 const staticRoutes: SitemapRoute[] = [
-  { loc: '/', priority: '1.0', changefreq: 'weekly' },
-  { loc: '/znyzhka-dlia-zsu', priority: '0.8', changefreq: 'monthly' },
-  { loc: '/barbershop-odesa', priority: '0.9', changefreq: 'monthly' },
-  { loc: '/services', priority: '0.8', changefreq: 'weekly' },
-  { loc: '/masters', priority: '0.8', changefreq: 'weekly' },
-  { loc: '/contacts', priority: '0.8', changefreq: 'monthly' },
-  { loc: '/about', priority: '0.6', changefreq: 'monthly' },
-  { loc: '/careers', priority: '0.6', changefreq: 'monthly' },
-  { loc: '/blog-faq', priority: '0.6', changefreq: 'monthly' },
-  { loc: '/terms', priority: '0.3', changefreq: 'yearly' },
+  { loc: '/', priority: '1.0', changefreq: 'weekly', lastmod: barbershopPageEditorialLastmod['/'] },
+  { loc: '/znyzhka-dlia-zsu', priority: '0.8', changefreq: 'monthly', lastmod: barbershopPageEditorialLastmod['/znyzhka-dlia-zsu'] },
+  { loc: '/barbershop-odesa', priority: '0.9', changefreq: 'monthly', lastmod: barbershopPageEditorialLastmod['/barbershop-odesa'] },
+  { loc: '/services', priority: '0.8', changefreq: 'weekly', lastmod: barbershopPageEditorialLastmod['/services'] },
+  { loc: '/masters', priority: '0.8', changefreq: 'weekly', lastmod: barbershopPageEditorialLastmod['/masters'] },
+  { loc: '/contacts', priority: '0.8', changefreq: 'monthly', lastmod: barbershopPageEditorialLastmod['/contacts'] },
+  { loc: '/about', priority: '0.6', changefreq: 'monthly', lastmod: barbershopPageEditorialLastmod['/about'] },
+  { loc: '/careers', priority: '0.6', changefreq: 'monthly', lastmod: barbershopPageEditorialLastmod['/careers'] },
+  { loc: '/blog-faq', priority: '0.6', changefreq: 'monthly', lastmod: barbershopPageEditorialLastmod['/blog-faq'] },
+  { loc: '/terms', priority: '0.3', changefreq: 'yearly', lastmod: barbershopPageEditorialLastmod['/terms'] },
 ]
 
 const xmlEscape = (value: string) =>
@@ -89,16 +90,20 @@ const buildSitemap = async (siteUrl: string, upstreamBase: string) => {
   const activeServiceRows = services.filter(isPublicServiceActive)
   const serviceRoutes: SitemapRoute[] = indexableServiceCatalog(catalog).map((service) => {
     const baseServiceId = serviceStableId(service)
+    const serviceMasterIds = new Set(service.barber_services
+      .filter(isPublicServiceActive)
+      .map(row => row.barber_id))
     const lastmod = latestIsoTimestamp([
-      ...catalog.filter(row => serviceStableId(row) === baseServiceId && isPublicServiceActive(row))
-        .map(row => row.updated_at || row.created_at),
       serviceGuideLastmod(baseServiceId, service.title_uk || service.name),
       ...service.barber_services
         .filter(isPublicServiceActive)
-        .map(row => row.updated_at || row.created_at),
+        .map(row => row.updated_at),
       ...activeServiceRows
         .filter(row => row.base_service_id === baseServiceId)
-        .map(row => row.updated_at || row.created_at),
+        .map(row => row.updated_at),
+      ...indexablePublicMasters(masters)
+        .filter(master => serviceMasterIds.has(master.id))
+        .map(master => master.public_content_updated_at),
     ])
 
     return {
@@ -113,10 +118,10 @@ const buildSitemap = async (siteUrl: string, upstreamBase: string) => {
     priority: '0.7',
     changefreq: 'weekly',
     lastmod: latestIsoTimestamp([
-      master.updated_at || master.created_at,
+      master.public_content_updated_at,
       ...(master.services || [])
         .filter(isPublicServiceActive)
-        .map(service => service.updated_at || service.created_at),
+        .map(service => service.updated_at),
     ]),
   }))
   const routes = [...staticRoutes, ...serviceRoutes, ...masterRoutes]
