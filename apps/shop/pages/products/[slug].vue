@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { setHeader } from 'h3'
 import type { ProductDto, ProductReviewListDto } from '@shared-types'
 import { NuxtLink } from '#components'
 import { localBrandLogoUrl, resolveApiAssetUrl } from '@shared-utils'
@@ -8,6 +9,7 @@ import { getProductDiscount } from '~/utils/product-status'
 import { productPageCopy } from '~/utils/product-page-localization'
 import { isProductEffectivelyVisible, isProductUnavailable } from '~/utils/product-visibility'
 import { catalogCharacteristicKind, localizedMetadataLabel, localizedPackageSize, localizedVolumeLabel } from '~/utils/catalog-metadata-localization'
+import { isSameShopRoute, shopRedirectRoutePath, shopRedirectSourcePath } from '~/utils/shopRedirect'
 const { runtimeMessage } = useShopRuntimeDisplay()
 
 const { categoryDisplayName } = useCategoryDisplay()
@@ -15,7 +17,9 @@ const { categoryDisplayName } = useCategoryDisplay()
 const { productDisplayName, productDisplayType, productDisplayContent } = useProductDisplay()
 
 const route = useRoute()
+const nuxtApp = useNuxtApp()
 const config = useRuntimeConfig()
+const event = useRequestEvent()
 const requestUrl = useRequestURL()
 const domain = useCatalogDomain()
 const cart = useCartStore()
@@ -54,10 +58,40 @@ const visibleProduct = computed(() => product.value && isProductEffectivelyVisib
 const indexableProduct = computed(() => visibleProduct.value?.is_indexable === false ? null : visibleProduct.value)
 const productNotFound = computed(() => isNotFoundError(productError.value)
   || Boolean(product.value && !visibleProduct.value))
+const isRedirecting = ref(false)
+const pendingProductRedirectLookups = new Set<string>()
+const redirectMissingProduct = async () => {
+  if (productPending.value || !isNotFoundError(productError.value)) return
 
-if (import.meta.server && !visibleProduct.value) {
-  const event = useRequestEvent()
-  if (event) setResponseStatus(event, !productError.value || productNotFound.value ? 404 : 503)
+  const requestedRoutePath = route.path
+  const sourcePath = shopRedirectSourcePath(requestedRoutePath, config.app.baseURL)
+  if (!sourcePath || pendingProductRedirectLookups.has(requestedRoutePath)) return
+
+  pendingProductRedirectLookups.add(requestedRoutePath)
+  try {
+    const resolution = await domain.resolveShopRedirect(sourcePath)
+    const destination = resolution
+      ? shopRedirectRoutePath(resolution.location, config.app.baseURL)
+      : null
+    if (route.path !== requestedRoutePath || productPending.value || !isNotFoundError(productError.value)
+      || !destination || isSameShopRoute(requestedRoutePath, destination, config.app.baseURL)) return
+
+    if (import.meta.server && event) setHeader(event, 'Cache-Control', 'no-store')
+    isRedirecting.value = true
+    await nuxtApp.runWithContext(() => navigateTo(destination, { redirectCode: 301, replace: true }))
+  }
+  finally {
+    pendingProductRedirectLookups.delete(requestedRoutePath)
+  }
+}
+
+await redirectMissingProduct()
+watch([productError, productPending], () => {
+  if (import.meta.client) void redirectMissingProduct()
+})
+
+if (!isRedirecting.value && import.meta.server && event && !visibleProduct.value) {
+  setResponseStatus(event, !productError.value || productNotFound.value ? 404 : 503)
 }
 
 const selectedImage = ref('')
@@ -630,7 +664,7 @@ useHead(() => {
 </script>
 
 <template>
-  <section v-if="product && visibleProduct" class="product-page">
+  <section v-if="!isRedirecting && product && visibleProduct" class="product-page">
     <div class="product-page__container">
       <CatalogBreadcrumbs :items="productBreadcrumbItems" :pending="productPending" />
 
@@ -1060,7 +1094,7 @@ useHead(() => {
   </section>
 
   <section
-    v-else-if="!productError"
+    v-else-if="!isRedirecting && !productError"
     class="product-page product-page--loading"
     :aria-label="productText.loadingProduct"
     aria-busy="true"
@@ -1138,7 +1172,7 @@ useHead(() => {
     </div>
   </section>
 
-  <section v-else class="product-page product-page--error">
+  <section v-else-if="!isRedirecting" class="product-page product-page--error">
     <FeedbackState
       kind="error"
       :title="productNotFound ? productText.notFoundTitle : productText.loadErrorTitle"

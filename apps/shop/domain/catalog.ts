@@ -1,4 +1,5 @@
 import type { CheckoutOrderRequest, CheckoutOrder } from '~/types/order'
+import type { PublicShopRedirectResolutionDto } from '~/types/shopRedirect'
 import type {
   BrandDto,
   CategoryDto,
@@ -581,6 +582,22 @@ export const useCatalogDomain = () => {
   const getProduct = async (slug: string) =>
     mapProduct(await api<PublicProductDto>(`/public/products/by-slug/${encodeURIComponent(slug)}`), resolveAssetUrl)
 
+  const resolveShopRedirect = async (path: string) => {
+    try {
+      return await $fetch<PublicShopRedirectResolutionDto>('/public/seo/redirects/resolve', {
+        baseURL: import.meta.server ? config.apiBase : config.public.apiBase,
+        query: { path },
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        retry: 0,
+        timeout: 400,
+      })
+    }
+    catch {
+      return null
+    }
+  }
+
   const getProductRecommendations = async (slug: string, signal: AbortSignal) => {
     const { items } = await api<{ items: PublicProductDto[] }>(
       `/public/products/by-slug/${encodeURIComponent(slug)}/recommendations`,
@@ -781,6 +798,7 @@ export const useCatalogDomain = () => {
     getProductsPage,
     getCatalogPage,
     getProduct,
+    resolveShopRedirect,
     getProductRecommendations,
     recordProductView,
     getCategories,

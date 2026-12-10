@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { setHeader } from 'h3'
 import legacyPaths from '~/data/legacy-category-paths.json'
 import {
   categoryGoodsPath,
@@ -6,8 +7,12 @@ import {
   categoryPathBySegments,
   categoryPathBySlug,
 } from '~/utils/category-routing'
+import { isSameShopRoute, shopRedirectRoutePath, shopRedirectSourcePath } from '~/utils/shopRedirect'
 
 const route = useRoute()
+const nuxtApp = useNuxtApp()
+const config = useRuntimeConfig()
+const event = useRequestEvent()
 const domain = useCatalogDomain()
 const segments = (Array.isArray(route.params.slug) ? route.params.slug : [route.params.slug])
   .map(String).filter(Boolean)
@@ -15,16 +20,35 @@ const isGoodsRoute = segments.at(-1) === 'goods'
 if (isGoodsRoute) segments.pop()
 const isRedirecting = ref(false)
 
+const redirectMissingShopRoute = async () => {
+  const requestedRoutePath = route.path
+  const sourcePath = shopRedirectSourcePath(requestedRoutePath, config.app.baseURL)
+  if (!sourcePath) return false
+
+  const resolution = await domain.resolveShopRedirect(sourcePath)
+  const destination = resolution
+    ? shopRedirectRoutePath(resolution.location, config.app.baseURL)
+    : null
+  if (route.path !== requestedRoutePath || !destination
+    || isSameShopRoute(requestedRoutePath, destination, config.app.baseURL)) return false
+
+  if (import.meta.server && event) setHeader(event, 'Cache-Control', 'no-store')
+  isRedirecting.value = true
+  await nuxtApp.runWithContext(() => navigateTo(destination, { redirectCode: 301, replace: true }))
+  return true
+}
+
 const { data: categoryTree, error: categoryTreeError } = await useAsyncData('shop-category-tree-catalog-routes', domain.getCategoryTree)
 if (categoryTreeError.value) throw createError({ statusCode: 503, statusMessage: 'Category data temporarily unavailable', fatal: true })
 const currentCategoryPath = categoryPathBySegments(categoryTree.value || [], segments)
 const currentCategory = currentCategoryPath.at(-1)
 
 if (currentCategory && currentCategory.status !== 'active') {
-  throw createError({ statusCode: 404, statusMessage: 'Category not found' })
+  if (!(await redirectMissingShopRoute())) {
+    throw createError({ statusCode: 404, statusMessage: 'Category not found' })
+  }
 }
-
-if (currentCategory) {
+else if (currentCategory) {
   const hasListingState = Object.keys(route.query).some(key =>
     !key.startsWith('utm_') && !['gclid', 'fbclid', 'msclkid', 'srsltid'].includes(key),
   )
@@ -67,13 +91,15 @@ else {
     )
   }
   else if (legacyCategory) {
-    isRedirecting.value = true
-    await navigateTo(
-      { path: '/catalog', query: { ...route.query, category: legacyCategory }, hash: route.hash },
-      { redirectCode: 301, replace: true },
-    )
+    if (!(await redirectMissingShopRoute())) {
+      isRedirecting.value = true
+      await nuxtApp.runWithContext(() => navigateTo(
+        { path: '/catalog', query: { ...route.query, category: legacyCategory }, hash: route.hash },
+        { redirectCode: 301, replace: true },
+      ))
+    }
   }
-  else {
+  else if (!(await redirectMissingShopRoute())) {
     throw createError({ statusCode: 404, statusMessage: 'Category not found' })
   }
 }
