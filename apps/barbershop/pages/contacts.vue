@@ -207,14 +207,13 @@ const submit = async () => {
   }
 
   const serviceIds = form.service_ids.map(Number).filter(Number.isFinite)
-  const serviceId = serviceIds[0]
   const masterId = Number(form.master_id)
   const scheduledAt = kyivLocalDateTimeToIso(form.scheduled_at)
   const appointmentDate = form.scheduled_at.slice(0, 10)
   const durationMinutes = selectedDurationMinutes.value
   const customerPhone = formatPhoneForSubmit(form.phone)
   if (
-    serviceId === undefined
+    serviceIds[0] === undefined
     || !Number.isInteger(masterId)
     || masterId <= 0
     || !scheduledAt
@@ -241,20 +240,20 @@ const submit = async () => {
       trackEvent('booking_submit_failed', { booking_location: 'contacts_page', reason: 'slot_conflict' })
       bookingFunnel.recordInBackground('stale_schedule', {
         masterId,
-        serviceId,
+        serviceId: serviceIds[0],
       })
       return
     }
 
     const funnelSessionId = bookingFunnel.sessionId()
-    recordReachedMasterStep(masterId, serviceId)
+    recordReachedMasterStep(masterId, serviceIds[0])
     bookingFunnel.recordInBackground('slot_selected', {
       masterId,
-      serviceId,
+      serviceId: serviceIds[0],
     })
     bookingFunnel.recordInBackground('contact_entered', {
       masterId,
-      serviceId,
+      serviceId: serviceIds[0],
     })
     trackEvent('booking_submit', {
       source: 'contacts_page',
@@ -265,7 +264,7 @@ const submit = async () => {
     })
     const bookingResult = await domain.createBooking({
       master_id: masterId,
-      service_id: serviceId,
+      service_id: serviceIds[0],
       service_ids: serviceIds,
       duration_minutes: durationMinutes,
       customer_name: safeCustomerName,

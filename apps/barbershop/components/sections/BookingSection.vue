@@ -1770,7 +1770,8 @@ const submit = async () => {
   if (state.loading || quoteReview.value.pending) return
   submitAttempted.value = true
 
-  if (!canSubmit.value || !selectedMasterId.value || !selectedServiceIds.value.length || !selectedSlotStart.value) {
+  const serviceId = selectedServiceIds.value[0]
+  if (!canSubmit.value || !selectedMasterId.value || serviceId === undefined || !selectedSlotStart.value) {
     goToStep(firstIncompleteStepIndex.value)
     return
   }
@@ -1782,8 +1783,7 @@ const submit = async () => {
     return
   }
   const expectedTotalAmount = quoteController.approvedTotal()
-  const serviceId = selectedServiceIds.value[0]
-  if (expectedTotalAmount === null || serviceId === undefined) return
+  if (expectedTotalAmount === null) return
 
   state.loading = true
   state.success = ''
