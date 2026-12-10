@@ -164,6 +164,13 @@ export default defineNuxtConfig({
     },
   },
   routeRules: {
+    '/newsletter/unsubscribe': {
+      headers: {
+        ...securityHeaders,
+        'Cache-Control': 'private, no-store',
+        'Referrer-Policy': 'no-referrer',
+      },
+    },
     '/**': {
       headers: securityHeaders,
     },
