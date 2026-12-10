@@ -101,6 +101,15 @@ test('barcode guards preserve exact backend identifiers including spaces, case a
   assert.equal(inventoryUtils.repeatedReceiptScanQuantity('0012345678905', '0012345678905', 1), 2)
 })
 
+test('supplier purchase price range matches the backend Numeric(10,2) limit', () => {
+  for (const cost of ['0.01', '49999999', '49999999.99', '49999999,99', '00049999999.99']) {
+    assert.equal(inventoryUtils.isValidSupplierPurchaseUnitCost(cost), true, cost)
+  }
+  for (const cost of ['0', '0.00', '50000000', '50000000.00', '49999999.999', 'not-a-price']) {
+    assert.equal(inventoryUtils.isValidSupplierPurchaseUnitCost(cost), false, cost)
+  }
+})
+
 test('inventory error extraction supports FastAPI details and conflict validation failures', () => {
   assert.match(utilsSource, /const formatDetail = \(detail: unknown\): string \| null =>/)
   assert.match(utilsSource, /value\.msg/)

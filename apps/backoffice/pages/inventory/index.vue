@@ -3,7 +3,7 @@ import { productDisplayImage } from '~/utils/productImages'
 import { canManageCatalog } from '~/utils/catalogAccess'
 import { ArchiveBoxIcon, ArrowDownTrayIcon, ChevronLeftIcon, ChevronRightIcon, FunnelIcon, CubeIcon, LockClosedIcon, ShoppingBagIcon, ShoppingCartIcon } from '@heroicons/vue/24/outline'
 import type { Product } from '~/composables/useBackofficeApi'
-import { inventoryApiErrorMessage } from '~/utils/inventory'
+import { inventoryApiErrorMessage, isValidSupplierPurchaseUnitCost } from '~/utils/inventory'
 provide('compactFieldHints', true)
 
 
@@ -28,9 +28,15 @@ async function updatePurchasePrices(preview: boolean) {
   try {
     const prices = preview
       ? priceText.value.trim().split(/\r?\n/).map((line) => {
-        const [barcode, cost, extra] = line.split('\t').map(cell => cell.trim())
-        if (extra !== undefined || !/^\d{1,64}$/.test(barcode || '') || !/^\d+([.,]\d{1,2})?$/.test(cost || '') || Number(cost.replace(',', '.')) <= 0) {
+        const cells = line.split('\t').map(cell => cell.trim())
+        const barcode = cells[0] ?? ''
+        const cost = cells[1] ?? ''
+        const extra = cells[2]
+        if (extra !== undefined || !/^\d{1,64}$/.test(barcode || '')) {
           throw new Error('Вставте дві колонки без заголовків: штрихкод і закупівельна ціна.')
+        }
+        if (!isValidSupplierPurchaseUnitCost(cost)) {
+          throw new Error('Закупівельна ціна має бути більшою за нуль, містити не більше двох знаків після коми й не перевищувати 49 999 999,99 грн.')
         }
         return { barcode, purchase_unit_cost: cost.replace(',', '.') }
       })
@@ -165,7 +171,7 @@ const stockTone = (available: number, reserved: number, toOrder: number): 'dange
     <InventorySectionNav />
     <details v-if="catalogEditable" class="space-y-3 rounded-lg border border-ui-border p-3">
       <summary class="cursor-pointer font-semibold">Закупівельні ціни для каси</summary>
-      <label for="supplier-purchase-prices" class="block text-sm">Вставте штрихкоди й закупівельні ціни (7k) двома колонками без заголовків. Зміни застосовуються до товарів із проведеним прийманням.</label>
+      <label for="supplier-purchase-prices" class="block text-sm">Вставте штрихкоди й закупівельні ціни (7k) двома колонками без заголовків. Зміни застосовуються до товарів із проведеним прийманням. Ціна за одиницю — до 49 999 999,99 грн.</label>
       <textarea id="supplier-purchase-prices" v-model="priceText" rows="4" :disabled="priceBusy" class="w-full rounded border border-ui-border bg-transparent p-2" />
       <div class="flex flex-wrap gap-2">
         <BaseButton :disabled="priceBusy || !priceText.trim()" @click="updatePurchasePrices(true)">Перевірити ціни</BaseButton>
@@ -193,7 +199,7 @@ const stockTone = (available: number, reserved: number, toOrder: number): 'dange
           { label: 'Є на складі', value: summary.onHand, icon: CubeIcon, tone: 'info', description: 'Усі одиниці, включно з резервом.' },
           { label: 'Зарезервовано', value: summary.reserved, icon: LockClosedIcon, tone: 'warning', description: 'Відкладено під замовлення клієнтів.' },
           { label: 'Вільно для продажу', value: summary.available, icon: ShoppingBagIcon, tone: 'success', description: 'На складі мінус зарезервоване.' },
-          { label: 'Треба докупити', value: summary.toOrder, icon: ShoppingCartIcon, description: 'Бракує для замовлень у всій черзі.' },
+          { label: 'Треба докупити', value: summary.toOrder, icon: ShoppingCartIcon, tone: undefined, description: 'Бракує для замовлень у всій черзі.' },
         ]" :key="item.label" padding="sm" class="flex flex-col" :style="item.tone ? { background: `var(--bo-${item.tone}-surface)` } : undefined">
           <div class="flex items-center justify-between gap-1 text-ui-secondary">
             <component :is="item.icon" class="h-4 w-4 shrink-0 text-ui-accent" :style="item.tone ? { color: `var(--bo-${item.tone}-text)` } : undefined" aria-hidden="true" />
