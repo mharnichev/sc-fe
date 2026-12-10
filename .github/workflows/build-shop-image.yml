@@ -79,6 +79,16 @@ jobs:
           trap 'docker rm -f "$cid" >/dev/null' EXIT
           docker cp "$cid:/app/.output" .output
           pnpm exec playwright test --config playwright.online-payment-mock.config.ts --retries=0
+          pnpm exec playwright test --config playwright.volume-slider-mock.config.ts --retries=0
+
+      - name: Upload exact-image browser diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shop-browser-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/shop/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Smoke final image without external network
         run: |
