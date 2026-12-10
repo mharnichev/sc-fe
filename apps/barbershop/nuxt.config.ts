@@ -172,6 +172,7 @@ export default defineNuxtConfig({
     },
   ],
   runtimeConfig: {
+    apiBase: normalizeApiBase(process.env.NUXT_API_BASE || defaultApiUpstreamBase),
     apiUpstreamBase: normalizeApiBase(process.env.NUXT_API_UPSTREAM_BASE || defaultApiUpstreamBase),
     public: {
       dobrodeskEnabled: process.env.NUXT_PUBLIC_DOBRODESK_ENABLED !== 'false',

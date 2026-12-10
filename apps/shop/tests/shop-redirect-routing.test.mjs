@@ -3,10 +3,15 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import ts from 'typescript-test-api'
 
-const source = await readFile(new URL('../utils/shopRedirect.ts', import.meta.url), 'utf8')
-const module = await import(`data:text/javascript;base64,${Buffer.from(ts.transpileModule(source, {
+const asDataModule = source => `data:text/javascript;base64,${Buffer.from(ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText).toString('base64')}`)
+}).outputText).toString('base64')}`
+const sharedSource = await readFile(new URL('../../../packages/shared-utils/src/publicSiteRedirect.ts', import.meta.url), 'utf8')
+const sharedModuleUrl = asDataModule(sharedSource)
+const source = (await readFile(new URL('../utils/shopRedirect.ts', import.meta.url), 'utf8'))
+  .replace("from '@shared-utils'", `from '${sharedModuleUrl}'`)
+const module = await import(asDataModule(source))
+const sharedRedirects = await import(sharedModuleUrl)
 
 test('builds redirect lookup paths with or without the mounted app base', () => {
   assert.equal(module.shopRedirectSourcePath('/products/old-slug', '/shop/'), '/shop/products/old-slug')
@@ -40,4 +45,13 @@ test('recognizes self redirects despite a trailing slash difference', () => {
   assert.equal(module.isSameShopRoute('/products/old-slug', '/products/old-slug/', '/shop/'), true)
   assert.equal(module.isSameShopRoute('/shop/products/old-slug', '/products/old-slug/', '/shop/'), true)
   assert.equal(module.isSameShopRoute('/products/old-slug', '/products/new-slug', '/shop/'), false)
+})
+
+test('validates same-section and cross-section redirects as root paths', () => {
+  assert.equal(module.shopRedirectRoutePath('/shop/products/new-slug', '/shop/'), '/products/new-slug')
+  assert.equal(module.shopRedirectRoutePath('/blog/posts/new-story', '/shop/'), null)
+  assert.equal(sharedRedirects.getPublicSiteRedirectLocation({ location: '/blog/posts/new-story' }), '/blog/posts/new-story')
+  assert.equal(sharedRedirects.getPublicSiteRedirectLocation({ location: 'https://attacker.example/collect' }), null)
+  assert.equal(sharedRedirects.getPublicSiteRedirectLocation({ location: '/shop/%63abinet/settings' }), null)
+  assert.equal(sharedRedirects.isPublicSiteRedirectPath('/%61pi/v1/public/seo/redirects/resolve'), false)
 })

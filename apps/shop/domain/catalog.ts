@@ -17,7 +17,7 @@ import type {
   ProductReviewListDto,
   ProductSearchResponseDto,
 } from '@shared-types'
-import { resolveApiAssetUrl } from '@shared-utils'
+import { getPublicSiteRedirectLocation, resolveApiAssetUrl } from '@shared-utils'
 
 type CatalogQueryValue = string | number | boolean | null | undefined
 type CatalogQuery = Record<string, CatalogQueryValue | CatalogQueryValue[]> & {
@@ -584,7 +584,7 @@ export const useCatalogDomain = () => {
 
   const resolveShopRedirect = async (path: string) => {
     try {
-      return await $fetch<PublicShopRedirectResolutionDto>('/public/seo/redirects/resolve', {
+      const response = await $fetch<unknown>('/public/seo/redirects/resolve', {
         baseURL: import.meta.server ? config.apiBase : config.public.apiBase,
         query: { path },
         credentials: 'omit',
@@ -592,6 +592,9 @@ export const useCatalogDomain = () => {
         retry: 0,
         timeout: 400,
       })
+
+      const location = getPublicSiteRedirectLocation(response)
+      return location ? { location } satisfies PublicShopRedirectResolutionDto : null
     }
     catch {
       return null

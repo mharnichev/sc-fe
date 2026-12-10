@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { setHeader } from 'h3'
+import { isSamePublicSiteRedirectPath } from '@shared-utils'
 import legacyPaths from '~/data/legacy-category-paths.json'
 import {
   categoryGoodsPath,
@@ -26,15 +27,22 @@ const redirectMissingShopRoute = async () => {
   if (!sourcePath) return false
 
   const resolution = await domain.resolveShopRedirect(sourcePath)
-  const destination = resolution
+  const internalDestination = resolution
     ? shopRedirectRoutePath(resolution.location, config.app.baseURL)
     : null
-  if (route.path !== requestedRoutePath || !destination
-    || isSameShopRoute(requestedRoutePath, destination, config.app.baseURL)) return false
+  const destination = internalDestination || resolution?.location || null
+  const isSameDestination = internalDestination
+    ? isSameShopRoute(requestedRoutePath, internalDestination, config.app.baseURL)
+    : Boolean(resolution && isSamePublicSiteRedirectPath(sourcePath, resolution.location))
+  if (route.path !== requestedRoutePath || !destination || isSameDestination) return false
 
   if (import.meta.server && event) setHeader(event, 'Cache-Control', 'no-store')
   isRedirecting.value = true
-  await nuxtApp.runWithContext(() => navigateTo(destination, { redirectCode: 301, replace: true }))
+  await nuxtApp.runWithContext(() => navigateTo(destination, {
+    redirectCode: 301,
+    replace: true,
+    external: !internalDestination,
+  }))
   return true
 }
 

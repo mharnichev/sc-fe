@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import { setHeader } from 'h3'
+import {
+  getPublicSiteRedirectLocation,
+  isPublicSiteRedirectPath,
+  isSamePublicSiteRedirectPath,
+  publicSiteRedirectSourcePath,
+} from '@shared-utils'
 import FeedbackState from '~/components/ui/FeedbackState.vue'
 
 const props = defineProps<{
@@ -8,7 +15,51 @@ const props = defineProps<{
 }>()
 
 const { locale } = useTerms()
+const route = useRoute()
+const nuxtApp = useNuxtApp()
+const config = useRuntimeConfig()
 const isNotFound = computed(() => props.error.statusCode === 404)
+const sourcePath = isNotFound.value
+  ? publicSiteRedirectSourcePath(route.path, config.app.baseURL)
+  : null
+const lookupPath = sourcePath && isPublicSiteRedirectPath(sourcePath) ? sourcePath : null
+const { data: resolvedLocation } = await useAsyncData(`barbershop-site-redirect:${lookupPath || 'not-found'}`, async () => {
+  if (!lookupPath) return null
+
+  try {
+    const response = await $fetch<unknown>('/public/seo/redirects/resolve', {
+      baseURL: import.meta.server ? config.apiBase : config.public.apiBase,
+      query: { path: lookupPath },
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      retry: 0,
+      timeout: 400,
+    })
+
+    return getPublicSiteRedirectLocation(response)
+  }
+  catch {
+    return null
+  }
+})
+const redirectLocation = resolvedLocation.value && lookupPath
+  && !isSamePublicSiteRedirectPath(lookupPath, resolvedLocation.value)
+  ? resolvedLocation.value
+  : null
+
+if (redirectLocation) {
+  if (import.meta.server) {
+    const event = useRequestEvent()
+    if (event) setHeader(event, 'Cache-Control', 'no-store')
+  }
+
+  await nuxtApp.runWithContext(() => navigateTo(redirectLocation, {
+    redirectCode: 301,
+    replace: true,
+    external: true,
+  }))
+}
+
 const title = computed(() => locale.value === 'uk'
   ? (isNotFound.value ? 'Такої сторінки немає' : 'Щось пішло не так')
   : (isNotFound.value ? 'This page does not exist' : 'Something went wrong'))

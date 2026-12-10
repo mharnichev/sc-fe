@@ -7,6 +7,7 @@ const isProduction = process.env.NODE_ENV === 'production'
 const developmentApiBase = 'http://localhost:8000/api/v1'
 const productionApiBase = 'https://api.soulcuts.com.ua/api/v1'
 const defaultApiBase = isProduction ? productionApiBase : developmentApiBase
+const sharedUtilsPath = new URL('../../packages/shared-utils/src/index.ts', import.meta.url).pathname
 
 const normalizeApiBase = (value: string) => {
   const trimmed = value.trim()
@@ -34,6 +35,7 @@ const normalizeApiBase = (value: string) => {
   return `${url.origin}${url.pathname.replace(/\/+$/, '')}`
 }
 
+const serverApiBase = normalizeApiBase(process.env.NUXT_API_BASE || defaultApiBase)
 const apiBase = normalizeApiBase(process.env.NUXT_PUBLIC_API_BASE || defaultApiBase)
 const originFromUrl = (value: string) => {
   try {
@@ -155,6 +157,7 @@ export default defineNuxtConfig({
     },
   ],
   runtimeConfig: {
+    apiBase: serverApiBase,
     public: {
       siteUrl,
       apiBase,
@@ -175,6 +178,9 @@ export default defineNuxtConfig({
     strict: true,
     // Vue SFCs are checked by the Golar lint script.
     typeCheck: false,
+  },
+  alias: {
+    '@shared-utils': sharedUtilsPath,
   },
   app: {
     head: {
