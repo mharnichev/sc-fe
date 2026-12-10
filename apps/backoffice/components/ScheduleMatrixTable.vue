@@ -1,6 +1,8 @@
 <script setup lang="ts">
 interface ScheduleMatrixDay {
   date: string
+  dayNumber: number
+  weekday: string
   isToday: boolean
 }
 

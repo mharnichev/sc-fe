@@ -19,6 +19,11 @@ interface FilterRow {
   value_name: string
 }
 
+interface GalleryRow {
+  url: string
+  index: number
+}
+
 const catalogAuth = useAuthStore()
 const catalogEditable = computed(() => canManageCatalog(catalogAuth.user))
 
@@ -72,6 +77,7 @@ const attributesText = ref(
   form.attributes_json ? JSON.stringify(form.attributes_json, null, 2) : '',
 )
 const galleryUrls = ref<string[]>([])
+const galleryRows = computed<GalleryRow[]>(() => galleryUrls.value.map((url, index) => ({ url, index })))
 const filterRows = ref<FilterRow[]>([])
 const parseError = ref('')
 const toast = useBaseToastNotification()
@@ -240,6 +246,10 @@ const addGalleryUrl = () => {
 
 const removeGalleryUrl = (index: number) => {
   galleryUrls.value.splice(index, 1)
+}
+
+const updateGalleryUrl = (index: number, value: string) => {
+  galleryUrls.value[index] = value
 }
 
 const addFilterRow = () => {
@@ -417,24 +427,15 @@ const submitAddressChange = () => {
                 </BaseButton>
               </div>
               <div v-if="galleryUrls.length" class="space-y-3">
-                <div v-for="(_, index) in galleryUrls" :key="index" class="grid gap-2 sm:grid-cols-[1fr_auto]">
-                  <BaseInput
-                    v-model="galleryUrls[index]"
-                    :label="`Зображення ${index + 1}`"
-                    type="url"
-                    placeholder="https://cdn.example.com/product.webp"
-                    :input-class="compactControlClass"
-                 />
-                  <BaseButton
-                    type="button"
-                    class="inline-flex h-10 w-10 sm:mt-6 items-center justify-center rounded-full border border-rose-300 text-rose-600 transition hover:bg-rose-50"
-                    aria-label="Видалити зображення з галереї"
-                    title="Видалити"
-                    @click="removeGalleryUrl(index)"
-                  >
-                    <TrashIcon class="h-4 w-4" aria-hidden="true" />
-                  </BaseButton>
-                </div>
+                <ProductGalleryUrlField
+                  v-for="row in galleryRows"
+                  :key="row.index"
+                  :model-value="row.url"
+                  :position="row.index + 1"
+                  :input-class="compactControlClass"
+                  @update:model-value="updateGalleryUrl(row.index, $event)"
+                  @remove="removeGalleryUrl(row.index)"
+                />
               </div>
               <p v-else class="rounded-lg bg-ui-subtle px-3 py-2 text-xs text-ui-muted">
                 Додаткові зображення не задані.
