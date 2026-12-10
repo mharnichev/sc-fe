@@ -37,6 +37,7 @@ type PublicProductParameters =
   | undefined
 
 interface PublicCategoryDto {
+  content_updated_at?: string | null
   description_en?: string | null
   name_en?: string | null
   id: number
@@ -46,6 +47,9 @@ interface PublicCategoryDto {
   parent_id?: number | null
   status?: string
   is_active?: boolean
+  seo_title?: string | null
+  seo_description?: string | null
+  is_indexable?: boolean
   children?: PublicCategoryDto[]
 }
 
@@ -76,6 +80,7 @@ interface PublicProductVolumeVariantDto {
 }
 
 interface PublicProductDto {
+  content_updated_at?: string | null
   description_en?: string | null
   short_description_en?: string | null
   ingredients_en?: string | null
@@ -113,6 +118,7 @@ interface PublicProductDto {
   is_available_for_purchase: boolean
   seo_title?: string | null
   seo_description?: string | null
+  is_indexable?: boolean
   meta_keywords?: string | null
   category: PublicCategoryDto | null
   brand: PublicBrandDto | null
@@ -255,12 +261,16 @@ const mapCategory = (category?: PublicCategoryDto | null): CategoryDto => {
 
   return {
     id: category.id,
+    content_updated_at: category.content_updated_at ?? null,
     name: category.name,
     name_en: category.name_en ?? null,
     slug: category.slug,
     description: category.description,
     description_en: category.description_en ?? null,
     status: resolveStatus(category.status, category.is_active),
+    seo_title: category.seo_title ?? null,
+    seo_description: category.seo_description ?? null,
+    is_indexable: category.is_indexable,
   }
 }
 
@@ -389,6 +399,7 @@ const mapProduct = (product: PublicProductDto, resolveAssetUrl: (url: string) =>
 
   return {
     id: product.id,
+    content_updated_at: product.content_updated_at ?? null,
     category_id: product.category_id ?? product.category?.id ?? 0,
     brand_id: product.brand_id ?? product.brand?.id ?? 0,
     name: product.model_name ?? product.name,
@@ -418,6 +429,7 @@ const mapProduct = (product: PublicProductDto, resolveAssetUrl: (url: string) =>
     is_available_for_purchase: product.is_available_for_purchase,
     seo_title: product.seo_title ?? null,
     seo_description: product.seo_description ?? null,
+    is_indexable: product.is_indexable,
     meta_keywords: product.meta_keywords ?? null,
     category: mapCategory(product.category),
     brand: mapBrand(product.brand),

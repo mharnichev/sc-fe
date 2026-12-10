@@ -87,7 +87,7 @@ export default defineNuxtConfig({
   app: {
     baseURL: process.env.NUXT_APP_BASE_URL || '/shop/',
     head: {
-      titleTemplate: '%s | Atelier Supply',
+      titleTemplate: '%s | Soul Cuts',
       viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
       meta: [{ name: 'theme-color', content: '#ffffff' }],
     },

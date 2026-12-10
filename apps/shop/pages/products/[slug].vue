@@ -38,10 +38,10 @@ const {
   productDataKey,
   () => domain.getProduct(String(route.params.slug)),
 )
-const { data: reviewsPage, pending: reviewsPending, refresh: refreshReviews } = await useAsyncData<ProductReviewListDto>(
+const { data: reviewsPage, pending: reviewsPending, error: reviewsError, refresh: refreshReviews } = await useAsyncData<ProductReviewListDto>(
   productReviewsDataKey,
   async () => product.value ? await domain.getProductReviews(product.value.id) : emptyReviews,
-  { watch: [() => product.value?.id] },
+  { server: false, lazy: true, watch: [() => product.value?.id] },
 )
 
 const isNotFoundError = (error: unknown) => {
@@ -50,11 +50,12 @@ const isNotFoundError = (error: unknown) => {
   return [candidate.statusCode, candidate.status, candidate.data?.statusCode].some(value => Number(value) === 404)
 }
 
-const indexableProduct = computed(() => product.value && isProductEffectivelyVisible(product.value) ? product.value : null)
+const visibleProduct = computed(() => product.value && isProductEffectivelyVisible(product.value) ? product.value : null)
+const indexableProduct = computed(() => visibleProduct.value?.is_indexable === false ? null : visibleProduct.value)
 const productNotFound = computed(() => isNotFoundError(productError.value)
-  || Boolean(product.value && !indexableProduct.value))
+  || Boolean(product.value && !visibleProduct.value))
 
-if (import.meta.server && !indexableProduct.value) {
+if (import.meta.server && !visibleProduct.value) {
   const event = useRequestEvent()
   if (event) setResponseStatus(event, !productError.value || productNotFound.value ? 404 : 503)
 }
@@ -537,8 +538,8 @@ const deleteReview = async (reviewId: number) => {
   }
 }
 
-const seoName = computed(() => indexableProduct.value ? productDisplayName(indexableProduct.value) : '')
-const seoImages = computed(() => (indexableProduct.value?.images ?? []).flatMap(({ image }) => {
+const seoName = computed(() => visibleProduct.value ? productDisplayName(visibleProduct.value) : '')
+const seoImages = computed(() => (visibleProduct.value?.images ?? []).flatMap(({ image }) => {
   try {
     const url = new URL(image, config.public.siteUrl)
     return ['https:', 'http:'].includes(url.protocol) ? [url.href] : []
@@ -556,7 +557,7 @@ const seoDescriptionExcerpt = computed(() => {
   return `${lastSpace > 0 ? excerpt.slice(0, lastSpace) : excerpt}…`
 })
 const seoDescription = computed(() => {
-  const item = indexableProduct.value
+  const item = visibleProduct.value
   if (!item) return terms.value.seo.productFallbackDescription
   return (locale.value === 'en' ? '' : htmlToText(item.seo_description))
     || shortProductDescription.value
@@ -565,13 +566,15 @@ const seoDescription = computed(() => {
 })
 
 useSeo(
-  () => (locale.value === 'en' ? '' : htmlToText(indexableProduct.value?.seo_title)) || seoName.value || terms.value.seo.productFallbackTitle,
+  () => (locale.value === 'en' ? '' : htmlToText(visibleProduct.value?.seo_title)) || seoName.value || terms.value.seo.productFallbackTitle,
   () => seoDescription.value,
   {
     ogImage: () => seoImages.value[0],
     twitterCard: () => seoImages.value.length ? 'summary_large_image' : 'summary',
   },
   () => Boolean(indexableProduct.value),
+  undefined,
+  () => indexableProduct.value?.content_updated_at,
 )
 
 const router = useRouter()
@@ -627,7 +630,7 @@ useHead(() => {
 </script>
 
 <template>
-  <section v-if="product && indexableProduct" class="product-page">
+  <section v-if="product && visibleProduct" class="product-page">
     <div class="product-page__container">
       <CatalogBreadcrumbs :items="productBreadcrumbItems" :pending="productPending" />
 
@@ -896,7 +899,9 @@ useHead(() => {
             <span>{{ reviewsCount }} {{ terms.product.total }}</span>
           </div>
 
-          <div v-if="reviewsPending" class="product-reviews__muted">{{ terms.product.loadingReviews }}</div>
+          <div v-if="reviewsPending || !reviewsPage" class="product-reviews__muted">
+            {{ reviewsError ? (locale === 'uk' ? 'Не вдалося завантажити відгуки.' : 'Reviews could not be loaded.') : terms.product.loadingReviews }}
+          </div>
           <article v-for="review in reviewsPage?.items || []" :key="review.id" class="product-review">
             <div class="product-review__header">
               <div>
@@ -918,7 +923,7 @@ useHead(() => {
               {{ terms.product.delete }}
             </BaseButton>
           </article>
-          <div v-if="!reviewsPending && !(reviewsPage?.items || []).length" class="product-reviews__empty">
+          <div v-if="reviewsPage && !reviewsPending && !reviewsError && !reviewsPage.items.length" class="product-reviews__empty">
             <img src="/images/mascots/reviews-empty.webp" alt="" width="88" height="88" loading="lazy" decoding="async">
             <p class="product-reviews__muted">{{ terms.product.noReviews }}</p>
           </div>

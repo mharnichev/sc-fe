@@ -1,6 +1,7 @@
 export type EntityStatus = 'active' | 'inactive' | 'draft' | 'pending' | 'confirmed' | 'paid' | 'new'
 
 export interface CategoryDto {
+  content_updated_at?: string | null
   description_en?: string | null
   name_en?: string | null
   id: number
@@ -8,6 +9,9 @@ export interface CategoryDto {
   slug: string
   description: string | null
   status: string
+  seo_title?: string | null
+  seo_description?: string | null
+  is_indexable?: boolean
 }
 
 export interface CategoryPathItemDto {
@@ -45,6 +49,7 @@ export interface ProductImageDto {
 }
 
 export interface ProductDto {
+  content_updated_at?: string | null
   description_en?: string | null
   short_description_en?: string | null
   ingredients_en?: string | null
@@ -71,6 +76,7 @@ export interface ProductDto {
   seo_title: string | null
   seo_description: string | null
   meta_keywords: string | null
+  is_indexable?: boolean
   category: CategoryDto
   brand: BrandDto
   images: ProductImageDto[]

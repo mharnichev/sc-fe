@@ -1,4 +1,6 @@
 import type { MaybeRefOrGetter } from 'vue'
+import { toValue } from 'vue'
+import { setHeader } from 'h3'
 import { shopIndexableUrl } from '~/utils/shopSeo'
 
 export const useSeo = (
@@ -6,15 +8,34 @@ export const useSeo = (
   description: MaybeRefOrGetter<string>,
   extras: Parameters<typeof useSeoMeta>[0] = {},
   indexable: () => boolean = () => true,
+  canonicalUrl?: MaybeRefOrGetter<string | null | undefined>,
+  lastModified?: MaybeRefOrGetter<string | null | undefined>,
 ) => {
   const route = useRoute()
   const config = useRuntimeConfig()
   const { locale } = useShopLocale()
   const canonical = computed(() => {
     if (!indexable()) return null
+    const explicit = canonicalUrl ? toValue(canonicalUrl) : null
+    if (explicit) return new URL(explicit, config.public.siteUrl).href
+
     const url = new URL(route.fullPath, config.public.siteUrl)
     return shopIndexableUrl(config.public.siteUrl, config.app.baseURL, route.path, url.searchParams)
   })
+
+  if (import.meta.server) {
+    const event = useRequestEvent()
+    if (event) {
+      watch(canonical, (url) => {
+        setHeader(event, 'X-Robots-Tag', url ? 'index, follow' : 'noindex, nofollow')
+        const value = lastModified ? toValue(lastModified) : null
+        const date = value ? new Date(value) : null
+        if (url && date && Number.isFinite(date.getTime())) {
+          setHeader(event, 'X-Content-Updated-At', date.toISOString())
+        }
+      }, { immediate: true, flush: 'sync' })
+    }
+  }
 
   useHead(() => ({
     link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
@@ -22,7 +43,7 @@ export const useSeo = (
   useSeoMeta({
     title,
     description,
-    ogSiteName: 'Atelier Supply',
+    ogSiteName: 'Soul Cuts',
     ogType: 'website',
     ogLocale: () => locale.value === 'en' ? 'en_GB' : 'uk_UA',
     ogTitle: title,

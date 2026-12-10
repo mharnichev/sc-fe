@@ -18,10 +18,11 @@ const { terms } = useShopLocale()
 
 const slugSegments = computed(() => props.segments.map(item => String(item || '')).filter(Boolean))
 
-const { data: categoryTree, pending: categoryTreePending } = await useAsyncData(
+const { data: categoryTree, pending: categoryTreePending, error: categoryTreeError } = await useAsyncData(
   'shop-category-tree-catalog-routes',
   domain.getCategoryTree,
 )
+if (categoryTreeError.value) throw createError({ statusCode: 503, statusMessage: 'Category data temporarily unavailable', fatal: true })
 const categoryPath = computed(() => categoryPathBySegments(categoryTree.value || [], slugSegments.value))
 const currentCategory = computed(() => categoryPath.value[categoryPath.value.length - 1] || null)
 
@@ -39,11 +40,11 @@ const breadcrumbs = computed<CategoryRouteCrumb[]>(() =>
 )
 
 const goodsPath = computed(() => categoryGoodsPath(categoryPath.value))
+const canonicalPath = computed(() => currentCategory.value && categoryPath.value.length
+  ? categoryLandingPath(categoryPath.value)
+  : null)
 
-useSeo(
-  () => (currentCategory.value ? categoryDisplayName(currentCategory.value) : '') || terms.value.seo.catalogTitle,
-  () => (currentCategory.value ? categoryDisplayDescription(currentCategory.value) : '') || terms.value.seo.catalogDescription,
-)
+useCategorySeo(categoryPath, canonicalPath, () => Boolean(currentCategory.value?.children.length))
 </script>
 
 <template>
