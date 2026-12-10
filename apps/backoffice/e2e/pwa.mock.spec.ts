@@ -10,6 +10,7 @@ function sessionMetadata() {
   const now = Date.now()
   const expires = new Date(now + 60 * 60_000).toISOString()
   return {
+    next_step: 'authenticated',
     session_generation: sessionGeneration,
     server_time: new Date(now).toISOString(),
     access_expires_at: new Date(now + 4 * 60_000).toISOString(),
@@ -182,7 +183,7 @@ for (const avatar of ['working', 'broken', 'missing', 'unlisted']) {
   test(`release profile smoke: ${avatar} avatar and nested focus`, async ({ page }, info) => {
     test.skip(info.project.name === 'desktop', 'Mobile navigation is tested on Chromium and WebKit.')
     await page.setViewportSize({ width: 390, height: 844 })
-    await fixture(page, true)
+    await fixture(page)
     if (avatar === 'unlisted') await page.route('**/api/v1/**/auth/me', route => route.fulfill({
       json: { ...actor, full_name: null },
     }))
