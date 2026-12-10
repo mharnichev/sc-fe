@@ -9,6 +9,7 @@ import {
   BuildingStorefrontIcon,
   ShoppingBagIcon,
   TicketIcon,
+  ArrowUturnLeftIcon,
   UsersIcon,
   CalendarDaysIcon,
   ClockIcon,
@@ -117,6 +118,7 @@ const onlineStoreLinks = computed(() => [
         { label: 'Акції товарів', to: '/shop-promotions', icon: TicketIcon },
         { label: 'Категорії', to: '/categories', icon: TagIcon },
         { label: 'Бренди', to: '/brands', icon: BuildingStorefrontIcon },
+        ...(catalogEditable.value ? [{ label: 'Перенаправлення', to: '/redirects', icon: ArrowUturnLeftIcon }] : []),
         { label: 'Замовлення', to: '/orders', icon: ShoppingBagIcon },
       ]
     : []),

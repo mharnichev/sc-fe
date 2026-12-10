@@ -515,7 +515,7 @@ const submitAddressChange = () => {
   <ConfirmActionModal
     v-model="confirmAddressChange"
     title="Змінити адресу товару?"
-    message="Старе посилання може перестати працювати. Перед зміною адреси узгодьте постійне перенаправлення зі старого посилання на нове."
+    message="Адресу товару буде змінено. Перевірити перенаправлення зі старої адреси можна в розділі «Перенаправлення»."
     confirm-label="Змінити адресу"
     @confirm="submitAddressChange"
   />

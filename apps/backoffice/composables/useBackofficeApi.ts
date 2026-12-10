@@ -46,6 +46,12 @@ import type {
   ProcurementStatus,
   ProductInventorySettingsUpdate,
 } from '~/types/inventory'
+import type {
+  ShopRedirectCreatePayload,
+  ShopRedirectListResponse,
+  ShopRedirect,
+  ShopRedirectUpdatePayload,
+} from '~/types/shopRedirect'
 import { parseAdminDashboardResponse } from '~/utils/adminDashboardContract'
 import { parseBookingRecoverySummary, type BookingRecoverySummary } from '~/utils/bookingRecoveryContract'
 import { parseMonthlyDiscountsResponse } from '~/utils/monthlyDiscounts'
@@ -1694,6 +1700,27 @@ export const useBackofficeApi = () => {
 
   const getCategoryTree = () => api<CategoryTreeNode[]>('/backoffice/categories/tree')
 
+  const getShopRedirects = (limit = 50, offset = 0, search = '') =>
+    api<ShopRedirectListResponse>('/backoffice/shop-redirects', {
+      query: {
+        search: search.trim() || undefined,
+        limit: Math.min(Math.max(limit, 1), 100),
+        offset: Math.max(offset, 0),
+      },
+    })
+
+  const createShopRedirect = (payload: ShopRedirectCreatePayload) =>
+    api<ShopRedirect>('/backoffice/shop-redirects', {
+      method: 'POST',
+      body: payload,
+    })
+
+  const updateShopRedirect = (redirectId: number, payload: ShopRedirectUpdatePayload) =>
+    api<ShopRedirect>(`/backoffice/shop-redirects/${redirectId}`, {
+      method: 'PUT',
+      body: payload,
+    })
+
   const updateCategory = (categoryId: number | string, payload: Partial<Pick<Category, 'description' | 'is_active' | 'seo_title' | 'seo_description' | 'is_indexable'>>) =>
     api<Category>(`/backoffice/categories/${categoryId}`, {
       method: 'PUT',
@@ -3013,6 +3040,9 @@ export const useBackofficeApi = () => {
     deleteProductImage,
     getCategories,
     getCategoryTree,
+    getShopRedirects,
+    createShopRedirect,
+    updateShopRedirect,
     updateCategory,
     getBrands,
     updateBrand,
