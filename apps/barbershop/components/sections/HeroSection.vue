@@ -63,64 +63,69 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section data-header-theme="dark" class="relative flex min-h-screen items-end overflow-hidden bg-neutral-950 text-white">
-    <div class="pointer-events-none absolute inset-0 opacity-70" aria-hidden="true">
-      <img
-        ref="poster"
-        :src="posterUrl"
-        alt=""
-        class="h-full w-full object-cover"
-        fetchpriority="high"
-        decoding="async"
-      >
-      <video
-        v-if="videoSource"
-        autoplay
-        muted
-        loop
-        playsinline
-        preload="none"
-        class="absolute inset-0 h-full w-full object-cover"
-        :class="{ 'opacity-0': !isVideoPlaying }"
-        @playing="isVideoPlaying = true"
-        @error="isVideoPlaying = false"
-      >
-        <source :src="videoSource" type="video/webm; codecs=vp9">
-        <source src="/videos/hero/soulcuts-fallback.mp4" type="video/mp4">
-      </video>
+  <section data-header-theme="dark" class="relative flex min-h-[90vh] flex-col overflow-hidden bg-neutral-950 text-white md:min-h-screen">
+    <div class="relative flex flex-1 flex-col justify-end">
+      <div class="pointer-events-none absolute inset-0 opacity-70" aria-hidden="true">
+        <img
+          ref="poster"
+          :src="posterUrl"
+          alt=""
+          class="h-full w-full object-cover"
+          fetchpriority="high"
+          decoding="async"
+        >
+        <video
+          v-if="videoSource"
+          autoplay
+          muted
+          loop
+          playsinline
+          preload="none"
+          class="absolute inset-0 h-full w-full object-cover"
+          :class="{ 'opacity-0': !isVideoPlaying }"
+          @playing="isVideoPlaying = true"
+          @error="isVideoPlaying = false"
+        >
+          <source :src="videoSource" type="video/webm; codecs=vp9">
+          <source src="/videos/hero/soulcuts-fallback.mp4" type="video/mp4">
+        </video>
+      </div>
+      <div class="hero-video-gradient pointer-events-none absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/45 to-neutral-950/20" />
+
+      <div class="site-container relative flex flex-col items-center gap-3 pb-3 pt-36 text-center">
+        <div>
+          <SectionLabel>
+            {{ terms.home.hero.eyebrowPrefix }}
+            <a
+              :href="terms.home.contact.mapUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-white/80 transition hover:text-white"
+              @click="trackContactClick('map', 'hero')"
+            >
+              <BaseHoverUnderlineText>{{ terms.home.hero.location }}</BaseHoverUnderlineText>
+            </a>
+          </SectionLabel>
+        </div>
+
+        <div class="flex max-w-[22rem] flex-col gap-1 sm:max-w-none sm:gap-0">
+          <h1 class="section-title max-w-5xl text-center text-2xl font-semibold uppercase leading-[0.95] tracking-normal max-md:!pt-0 sm:text-2xl md:text-3xl">
+            <LocaleLink
+              to="/barbershop-odesa"
+              class="hero-title-link transition-colors hover:text-white/80"
+            >
+              <BaseHoverUnderlineText>{{ terms.home.hero.title }}</BaseHoverUnderlineText>
+            </LocaleLink>
+          </h1>
+
+          <p class="section-description text-[12px] leading-6 text-white/65 sm:text-base sm:leading-8 sm:text-white/60">
+            {{ terms.home.hero.text }}
+          </p>
+        </div>
+      </div>
     </div>
-    <div class="absolute inset-0 z-10 bg-gradient-to-t from-neutral-950 via-neutral-950/45 to-neutral-950/20" />
 
-    <div class="site-container justify-end relative z-30 flex flex-col min-h-screen items-center text-center gap-3 pb-6 pt-36 md:pb-10">
-      <div>
-        <SectionLabel>
-          {{ terms.home.hero.eyebrowPrefix }}
-          <a
-            :href="terms.home.contact.mapUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-white/80 transition hover:text-white"
-            @click="trackContactClick('map', 'hero')"
-          >
-            <BaseHoverUnderlineText>{{ terms.home.hero.location }}</BaseHoverUnderlineText>
-          </a>
-        </SectionLabel>
-      </div>
-
-      <div class="flex max-w-[22rem] flex-col sm:max-w-none">
-        <h1 class="section-title max-w-5xl text-center text-2xl font-semibold uppercase leading-[0.95] tracking-normal max-md:!pt-0 sm:text-2xl md:text-3xl">
-          <LocaleLink
-            to="/barbershop-odesa"
-            class="hero-title-link transition-colors hover:text-white/80"
-          >
-            <BaseHoverUnderlineText>{{ terms.home.hero.title }}</BaseHoverUnderlineText>
-          </LocaleLink>
-        </h1>
-
-        <p class="section-description text-sm leading-6 text-white/65 sm:text-base sm:leading-8 sm:text-white/60">
-          {{ terms.home.hero.text }}
-        </p>
-      </div>
+    <div class="site-container flex flex-col items-center gap-3 pb-6 text-center md:pb-10">
       <div class="max-w-3xl flex w-full flex-col gap-3 sm:flex-row">
         <div class="flex min-w-0 flex-1 flex-col gap-1.5">
           <span
