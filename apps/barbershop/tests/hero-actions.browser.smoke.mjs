@@ -82,7 +82,8 @@ const consent = async page => {
 
 const checkChat = async (page, bar, supportRequests) => {
   const sandbox = page.locator('#dobrodesk-support-sandbox')
-  await bar.getByRole('button', { name: 'Підтримка' }).click()
+  const launcher = bar.getByRole('button', { name: 'Підтримка' })
+  await launcher.click()
   const dialog = page.getByRole('dialog', { name: 'Підтримка' })
   await expect(dialog.locator('#dobrodesk-support-sandbox')).toBeVisible()
   assert.deepEqual(supportRequests, [supportUrl, providerUrl])
@@ -107,14 +108,21 @@ const checkChat = async (page, bar, supportRequests) => {
     data: { source: 'soulcuts-support', type: 'closed' },
   })))
   await expect(dialog).toBeVisible()
-  // The iframe's position changes while its parent modal is entering.
-  const modal = page.locator('.base-modal').filter({ has: dialog })
-  await expect(modal).not.toHaveClass(/base-modal-enter-active/)
-  await frame.getByRole('button', { name: 'Close fixture chat' }).click()
+  // Exercise the provider's real cross-origin event without hit-testing its fixture button.
+  const providerClose = frame.getByRole('button', { name: 'Close fixture chat' })
+  await expect(providerClose).toBeVisible()
+  await providerClose.evaluate(button => button.click())
   await expect(dialog).toBeHidden()
   await expect(sandbox).toHaveCount(0)
 
-  await bar.getByRole('button', { name: 'Підтримка' }).click()
+  await launcher.click()
+  await expect(dialog.locator('#dobrodesk-support-sandbox')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Закрити підтримку' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(sandbox).toHaveCount(0)
+  await expect(launcher).toBeFocused()
+
+  await launcher.click()
   await expect(dialog.locator('#dobrodesk-support-sandbox')).toBeVisible()
   await page.setViewportSize({ width: 576, height: 844 })
   await expect(dialog).toBeHidden()
