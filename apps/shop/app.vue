@@ -16,4 +16,7 @@
 
 <script setup lang="ts">
 const auth = useCustomerAuthStore()
+if (useRuntimeConfig().public.searchIndexingEnabled !== true) {
+  useSeoMeta({ robots: 'noindex, follow' })
+}
 </script>

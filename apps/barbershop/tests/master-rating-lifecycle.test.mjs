@@ -1,18 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFile, realpath } from 'node:fs/promises'
-import { createRequire } from 'node:module'
+import { createRequire, stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
-import ts from 'typescript'
 
 const require = createRequire(await realpath(new URL('../node_modules/nuxt/package.json', import.meta.url)))
 const { reactive, ref, computed, watch, nextTick } = require('vue')
 const component = await readFile(new URL('../components/ui/MasterRatingBlock.vue', import.meta.url), 'utf8')
 const cacheSource = await readFile(new URL('../utils/masterTrustCache.ts', import.meta.url), 'utf8')
-const compile = source => ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText
-const cache = await import(`data:text/javascript;base64,${Buffer.from(compile(cacheSource)).toString('base64')}`)
-const script = compile(component.match(/<script setup[^>]*>([\s\S]*?)<\/script>/)[1]
+const cache = await import(`data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(cacheSource)).toString('base64')}`)
+const script = stripTypeScriptTypes(component.match(/<script setup[^>]*>([\s\S]*?)<\/script>/)[1]
   .replace(/^import .*$/gm, '').replaceAll('import.meta.client', 'true')).replace(/export \{\};?/, '')
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
 const settle = async () => { for (let i = 0; i < 15; i++) await Promise.resolve(); await nextTick() }

@@ -10,7 +10,7 @@ export interface BaseSelectOption<TMeta = unknown> {
 
 <script setup lang="ts" generic="TOption extends BaseSelectOption = BaseSelectOption">
 import { CheckIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
-import { useId } from 'vue'
+import { useId, useTemplateRef } from 'vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -33,6 +33,7 @@ const props = withDefaults(defineProps<{
   ariaLabel?: string
   fieldClass?: string
   triggerClass?: string
+  searchable?: boolean
 }>(), {
   modelValue: undefined,
   value: undefined,
@@ -49,6 +50,8 @@ const emit = defineEmits<{
 const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
 const menuRef = ref<HTMLElement | null>(null)
+const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
+const search = ref('')
 const menuStyle = ref<Record<string, string>>({})
 const attrs = useAttrs()
 const passthroughAttrs = computed(() => {
@@ -75,6 +78,12 @@ const selectedOption = computed(() =>
 )
 
 const selectedLabel = computed(() => selectedOption.value?.label || props.placeholder)
+const visibleOptions = computed(() => {
+  const term = search.value.trim().toLocaleLowerCase('uk-UA')
+  if (!props.searchable || !term) return props.options
+  return props.options.filter(option => option.label.toLocaleLowerCase('uk-UA').includes(term))
+})
+const searchLabel = computed(() => props.label ? `Пошук · ${props.label}` : 'Пошук варіанта')
 
 const selectOption = async (option: TOption) => {
   if (option.disabled) return
@@ -104,7 +113,17 @@ const openAndFocus = async (position: 'first' | 'last' | 'selected') => {
   if (props.disabled) return
   open.value = true
   await nextTick()
+  if (props.searchable && position === 'selected') {
+    searchInput.value?.focus({ preventScroll: true })
+    return
+  }
   focusMenuOption(position)
+}
+
+const toggleMenu = () => {
+  if (open.value) open.value = false
+  else if (props.searchable) void openAndFocus('selected')
+  else open.value = true
 }
 
 const closeAndFocusTrigger = async () => {
@@ -142,6 +161,18 @@ const handleMenuKeydown = (event: KeyboardEvent) => {
       void closeAndFocusTrigger()
     } else {
       open.value = false
+      if (props.searchable) rootRef.value?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+    }
+    return
+  }
+  if (event.target === searchInput.value) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      focusMenuOption(event.key === 'ArrowDown' ? 'first' : 'last')
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      const availableOptions = visibleOptions.value.filter(option => !option.disabled)
+      if (availableOptions.length === 1) void selectOption(availableOptions[0]!)
     }
     return
   }
@@ -163,13 +194,16 @@ const updateMenuPosition = () => {
 
   const rect = trigger.getBoundingClientRect()
   const viewportPadding = 16
-  const left = Math.max(
-    viewportPadding,
-    Math.min(rect.left, window.innerWidth - rect.width - viewportPadding),
-  )
+  const viewport = window.visualViewport
+  const viewportWidth = viewport?.width ?? document.documentElement.clientWidth
+  const viewportLeft = viewport?.offsetLeft ?? 0
+  const viewportTop = viewport?.offsetTop ?? 0
+  const viewportBottom = viewportTop + (viewport?.height ?? window.innerHeight)
+  const width = Math.max(0, Math.min(rect.width, viewportWidth - 2 * viewportPadding))
+  const left = Math.max(viewportLeft + viewportPadding, Math.min(rect.left, viewportLeft + viewportWidth - width - viewportPadding))
   const menuGap = 8
-  const availableBelow = Math.max(0, window.innerHeight - rect.bottom - viewportPadding - menuGap)
-  const availableAbove = Math.max(0, rect.top - viewportPadding - menuGap)
+  const availableBelow = Math.max(0, viewportBottom - rect.bottom - viewportPadding - menuGap)
+  const availableAbove = Math.max(0, rect.top - viewportTop - viewportPadding - menuGap)
   const opensAbove = availableBelow < 160 && availableAbove > availableBelow
   const availableHeight = opensAbove ? availableAbove : availableBelow
 
@@ -178,7 +212,7 @@ const updateMenuPosition = () => {
     top: opensAbove ? 'auto' : `${rect.bottom + menuGap}px`,
     bottom: opensAbove ? `${window.innerHeight - rect.top + menuGap}px` : 'auto',
     left: `${left}px`,
-    width: `${rect.width}px`,
+    width: `${width}px`,
     maxHeight: `${Math.max(48, Math.min(288, availableHeight))}px`,
   }
 }
@@ -210,15 +244,20 @@ const addPositionListeners = () => {
   if (typeof window === 'undefined') return
   window.addEventListener('resize', updateMenuPosition)
   window.addEventListener('scroll', updateMenuPosition, true)
+  window.visualViewport?.addEventListener('resize', updateMenuPosition)
+  window.visualViewport?.addEventListener('scroll', updateMenuPosition)
 }
 
 const removePositionListeners = () => {
   if (typeof window === 'undefined') return
   window.removeEventListener('resize', updateMenuPosition)
   window.removeEventListener('scroll', updateMenuPosition, true)
+  window.visualViewport?.removeEventListener('resize', updateMenuPosition)
+  window.visualViewport?.removeEventListener('scroll', updateMenuPosition)
 }
 
 watch(open, async value => {
+  if (!value) search.value = ''
   if (!value || props.inlineMenu) {
     removePositionListeners()
     return
@@ -261,7 +300,7 @@ onBeforeUnmount(() => {
     :error-id="errorId"
     :required="required"
     :disabled="disabled"
-    :root-class="fieldClass || 'base-field space-y-1.5 text-sm'"
+    :root-class="fieldClass || 'base-field min-w-0 space-y-1.5 text-sm'"
     as="div"
   >
     <template v-if="$slots.icon" #icon>
@@ -297,7 +336,7 @@ onBeforeUnmount(() => {
         :id="fieldId"
         type="button"
         variant="unstyled"
-        class="base-select__trigger base-control flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm disabled:cursor-not-allowed"
+        class="base-select__trigger base-control flex min-h-11 w-full min-w-0 items-center justify-between gap-3 px-4 py-2.5 text-left text-sm disabled:cursor-not-allowed"
         :class="triggerClass"
         :aria-expanded="open"
         :aria-label="ariaLabel || (!hasField ? selectedLabel : undefined)"
@@ -307,8 +346,9 @@ onBeforeUnmount(() => {
         :aria-controls="listboxId"
         aria-haspopup="listbox"
         :aria-description="attrs['aria-description']"
+        :title="selectedLabel"
         :disabled="disabled"
-        @click="open = !open"
+        @click="toggleMenu"
         @keydown="handleTriggerKeydown"
       >
         <span :id="valueId" class="backoffice-select-label min-w-0 truncate font-medium" :class="selectedOption ? 'backoffice-select-label--selected' : 'backoffice-select-label--placeholder'">
@@ -322,36 +362,50 @@ onBeforeUnmount(() => {
       <Teleport to="body" :disabled="inlineMenu">
         <div
           v-if="open"
-          :id="listboxId"
           ref="menuRef"
           class="base-select__menu overflow-y-auto rounded-xl p-1.5 md:rounded-2xl"
-          :class="inlineMenu ? 'mt-1 max-h-48' : ['booking-select-menu', menuClass]"
+          :class="[inlineMenu ? 'mt-1 max-h-48' : ['booking-select-menu', menuClass], searchable && 'scroll-pt-14']"
           :style="inlineMenu ? undefined : menuStyle"
-          role="listbox"
-          :aria-labelledby="hasField ? labelId : undefined"
           @keydown="handleMenuKeydown"
         >
-          <BaseButton
-            v-for="option in options"
-            :key="String(option.value ?? '')"
-            type="button"
-            variant="unstyled"
-            class="base-select__option flex w-full min-w-0 items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50"
-            :class="{ 'is-selected': valuesMatch(currentValue, option.value), 'min-h-11': inlineMenu }"
-            :disabled="option.disabled"
-            role="option"
-            :aria-selected="valuesMatch(currentValue, option.value)"
-            @click="selectOption(option)"
-          >
-            <slot name="option" :option="option" :selected="valuesMatch(currentValue, option.value)">
-              <span class="min-w-0 truncate font-medium">{{ option.label }}</span>
-            </slot>
-            <CheckIcon
-              v-if="valuesMatch(currentValue, option.value)"
-              class="backoffice-select-check h-4 w-4 shrink-0 text-cyan-600"
-              aria-hidden="true"
-            />
-          </BaseButton>
+          <div v-if="searchable" class="sticky top-0 z-10 rounded-lg bg-ui-surface p-1">
+            <input
+              ref="searchInput"
+              v-model="search"
+              type="search"
+              :aria-label="searchLabel"
+              placeholder="Пошук за назвою"
+              autocomplete="off"
+              class="base-control min-h-11 w-full min-w-0 px-3 text-sm"
+            >
+          </div>
+          <div :id="listboxId" role="listbox" :aria-labelledby="hasField ? labelId : undefined">
+            <BaseButton
+              v-for="option in visibleOptions"
+              :key="String(option.value ?? '')"
+              type="button"
+              variant="unstyled"
+              class="base-select__option flex w-full min-w-0 items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50"
+              :class="{ 'is-selected': valuesMatch(currentValue, option.value), 'min-h-11': inlineMenu || searchable }"
+              :disabled="option.disabled"
+              :title="option.label"
+              role="option"
+              :aria-selected="valuesMatch(currentValue, option.value)"
+              @click="selectOption(option)"
+            >
+              <slot name="option" :option="option" :selected="valuesMatch(currentValue, option.value)">
+                <span class="min-w-0 truncate font-medium">{{ option.label }}</span>
+              </slot>
+              <CheckIcon
+                v-if="valuesMatch(currentValue, option.value)"
+                class="backoffice-select-check h-4 w-4 shrink-0 text-cyan-600"
+                aria-hidden="true"
+              />
+            </BaseButton>
+          </div>
+          <p v-if="searchable && !visibleOptions.length" role="status" class="px-3 py-2 text-sm text-ui-muted">
+            Нічого не знайдено.
+          </p>
         </div>
       </Teleport>
     </div>

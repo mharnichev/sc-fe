@@ -70,6 +70,7 @@ interface PublicBrandDto {
 }
 
 interface PublicProductVolumeVariantDto {
+  name: string
   name_en?: string | null
   id: number
   slug: string
@@ -82,6 +83,7 @@ interface PublicProductVolumeVariantDto {
 
 interface PublicProductDto {
   content_updated_at?: string | null
+  image_alts?: Record<string, string>
   description_en?: string | null
   short_description_en?: string | null
   ingredients_en?: string | null
@@ -133,6 +135,15 @@ interface PublicProductDto {
   volume_variants?: PublicProductVolumeVariantDto[]
 }
 
+export type ProductOfferAvailability = 'InStock' | 'OutOfStock' | 'BackOrder'
+
+export interface PublicProductDetailDto extends PublicProductDto {
+  offer_availability: ProductOfferAvailability
+  gtin: string | null
+  variant_group_key: string | null
+  volume_variant_cards: PublicProductDto[]
+}
+
 type ShopProductDto = ProductDto & {
   usage?: string | null
   usage_en?: string | null
@@ -141,6 +152,7 @@ type ShopProductDto = ProductDto & {
   is_top?: boolean | null
   is_popular?: boolean | null
   volume_variants: Array<{
+    name: string
     name_en?: string | null
     id: number
     slug: string
@@ -249,12 +261,12 @@ const cleanQuery = (query: CatalogQuery) =>
   )
 
 const buildListQuery = (query: CatalogQuery) => {
-  const { limit, ...rest } = query
+  const { limit, attribute_value_ids, ...rest } = query
 
-  return cleanQuery({
-    ...rest,
-    page_size: rest.page_size ?? limit,
-  })
+  return {
+    ...cleanQuery({ ...rest, page_size: rest.page_size ?? limit }),
+    ...(Array.isArray(attribute_value_ids) && attribute_value_ids.length ? { attribute_value_ids } : {}),
+  }
 }
 
 const mapCategory = (category?: PublicCategoryDto | null): CategoryDto => {
@@ -334,14 +346,15 @@ const mapProductImages = (product: PublicProductDto, resolveAssetUrl: (url: stri
   if (product.images?.length) {
     const mappedImages: ProductImageDto[] = []
     product.images.forEach((image, index) => {
-      const url = resolveAssetUrl(imageUrlFromPublicImage(image))
+      const source = imageUrlFromPublicImage(image)
+      const url = resolveAssetUrl(source)
       if (!url) return
 
       mappedImages.push({
         id: typeof image === 'string' ? undefined : image.id,
         image: url,
         image_url: url,
-        alt: typeof image === 'string' ? null : image.alt ?? null,
+        alt: (typeof image === 'string' ? product.image_alts?.[source] : image.alt) ?? null,
         sort_order: typeof image === 'string' ? index : image.sort_order ?? index,
       })
     })
@@ -544,6 +557,7 @@ export const useCatalogDomain = () => {
   const api = useApi()
   const config = useRuntimeConfig()
   const requestUrl = useRequestURL()
+  const request = import.meta.server ? useRequestEvent() : undefined
   const resolveAssetUrl = (url: string) =>
     resolveApiAssetUrl(url, String(config.public.apiBase), requestUrl.origin)
 
@@ -579,8 +593,21 @@ export const useCatalogDomain = () => {
     return response.items
   }
 
-  const getProduct = async (slug: string) =>
-    mapProduct(await api<PublicProductDto>(`/public/products/by-slug/${encodeURIComponent(slug)}`), resolveAssetUrl)
+  const getProduct = async (slug: string) => {
+    const failure = request?.context.publicProductLoadError
+    if (failure?.slug === slug) throw failure.error
+    const snapshot = request?.context.publicProductSeo
+    const product = snapshot?.slug === slug ? snapshot.product : await api<PublicProductDetailDto>(
+      `/public/products/by-slug/${encodeURIComponent(slug)}`,
+    )
+    return {
+      ...mapProduct(product, resolveAssetUrl),
+      offer_availability: product.offer_availability,
+      gtin: product.gtin,
+      variant_group_key: product.variant_group_key,
+      volume_variant_cards: (product.volume_variant_cards ?? []).map(variant => mapProduct(variant, resolveAssetUrl)),
+    }
+  }
 
   const resolveShopRedirect = async (path: string) => {
     try {
@@ -723,8 +750,8 @@ export const useCatalogDomain = () => {
     return load(() => fetchBrands(options))
   }
 
-  const getProductReviews = async (productId: number) =>
-    mapReviewList(await api<PublicReviewList>(`/public/products/${productId}/reviews`))
+  const getProductReviews = async (productId: number, offset = 0) =>
+    mapReviewList(await api<PublicReviewList>(`/public/products/${productId}/reviews`, { query: { limit: 12, offset } }))
 
   const createProductReview = async (productId: number, body: { rating: number, comment: string | null }) =>
     mapReview(await api<PublicReview>(`/public/products/${productId}/reviews`, { method: 'POST', body }))

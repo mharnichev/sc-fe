@@ -4,6 +4,7 @@ import { serviceGuide } from '~/data/serviceGuides'
 import { seoBookingPath } from '~/utils/seoBooking'
 import {
   indexablePublicMasters,
+  isPublicMasterActive,
   indexableServiceCatalog,
   masterProfileName,
   masterSeoPath,
@@ -127,6 +128,14 @@ if (!service) {
 }
 
 const servicePath = serviceSeoPath(service)
+const baseServiceId = serviceStableId(service)
+if (baseServiceId === null) {
+  throw createError({ statusCode: 404, statusMessage: 'Service not found' })
+}
+const { data: seoOverride, error: seoOverrideError } = await useAsyncData(
+  `service-seo-override-${baseServiceId}`,
+  () => domain.getLocalEditorialSeoOverride('base_service', baseServiceId),
+)
 const firstVisitOffer = computed(() => firstVisitOffers(offers.value)
   .find(offer => offer.applies_to_all_masters && offerAppliesToService(offer, serviceStableId(service))) || null)
 const serviceName = computed(() => localizedService.serviceName(service))
@@ -139,6 +148,10 @@ const bookingPath = seoBookingPath({ serviceSlug: serviceSeoSlug(service) })
 const indexableMasters = computed(() => indexablePublicMasters(masters.value))
 const indexableMastersById = computed(() =>
   new Map(indexableMasters.value.map(master => [master.id, master])),
+)
+
+const publicMastersById = computed(() =>
+  new Map(masters.value.filter(isPublicMasterActive).map(master => [master.id, master])),
 )
 
 const localizedMasterName = (master: PublicMasterDto) => {
@@ -155,9 +168,9 @@ const localizedMasterName = (master: PublicMasterDto) => {
 
 const barberOffers = computed(() =>
   service.barber_services.flatMap((offer) => {
-    const master = indexableMastersById.value.get(offer.barber_id)
-    const path = master ? masterSeoPath(master) : ''
-    if (!master || !path) return []
+    const master = publicMastersById.value.get(offer.barber_id)
+    if (!master) return []
+    const path = indexableMastersById.value.has(master.id) ? masterSeoPath(master) : ''
 
     return [{
       id: offer.id,
@@ -246,7 +259,7 @@ const copy = computed(() => locale.value === 'en'
       services: 'Усі послуги',
     })
 
-const seoTitle = computed(() =>
+const defaultSeoTitle = computed(() =>
   locale.value === 'en'
     ? `${serviceName.value} in Odesa`
     : `${serviceName.value} в Одесі`,
@@ -256,13 +269,31 @@ const sentence = (value: string) => {
   if (!normalized) return ''
   return /[.!?…]$/.test(normalized) ? normalized : `${normalized}.`
 }
-const seoDescription = computed(() =>
+const defaultSeoDescription = computed(() =>
   [
     sentence(guide.value?.intro || serviceDescription.value),
     priceSummary.value ? `${copy.value.price}: ${priceSummary.value}.` : '',
     durationSummary.value ? `${copy.value.duration}: ${durationSummary.value}.` : '',
   ].filter(Boolean).join(' '),
 )
+
+const seoTitle = computed(() => {
+  const override = locale.value === 'en' ? seoOverride.value?.seo_title_en : seoOverride.value?.seo_title_uk
+  return override?.trim() || defaultSeoTitle.value
+})
+const seoDescription = computed(() => {
+  const override = locale.value === 'en' ? seoOverride.value?.seo_description_en : seoOverride.value?.seo_description_uk
+  return override?.trim() || defaultSeoDescription.value
+})
+const socialTitle = computed(() => {
+  const override = locale.value === 'en' ? seoOverride.value?.social_title_en : seoOverride.value?.social_title_uk
+  return override?.trim() || seoTitle.value
+})
+const socialDescription = computed(() => {
+  const override = locale.value === 'en' ? seoOverride.value?.social_description_en : seoOverride.value?.social_description_uk
+  return override?.trim() || seoDescription.value
+})
+const socialImage = computed(() => seoOverride.value?.social_image_url || undefined)
 
 const faqItems = computed(() => [
   ...(guide.value?.faq || []),
@@ -293,6 +324,11 @@ useSeo(
   seoDescription,
   {
     path: servicePath,
+    image: socialImage,
+    imageAlt: computed(() => socialTitle.value),
+    indexable: computed(() => !seoOverrideError.value && seoOverride.value?.is_indexable !== false),
+    socialTitle,
+    socialDescription,
     breadcrumbs: () => [
       { name: terms.value.pages.services.title, path: '/services' },
       { name: serviceName.value, path: servicePath },
@@ -409,11 +445,13 @@ if (faqItems.value.length) {
             class="border border-stone-200 bg-stone-50 p-5"
           >
             <LocaleLink
+              v-if="offer.path"
               :to="offer.path"
               class="text-xl font-semibold text-stone-950"
             >
               <BaseHoverUnderlineText>{{ offer.name }}</BaseHoverUnderlineText>
             </LocaleLink>
+            <h3 v-else class="text-xl font-semibold text-stone-950">{{ offer.name }}</h3>
             <dl class="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-sm text-stone-700">
               <div>
                 <dt class="type-meta text-xs text-stone-500">{{ copy.price }}</dt>

@@ -7,6 +7,13 @@ const ukrainianLetters: Record<string, string> = {
   щ: 'shch', ь: '', ю: 'iu', я: 'ia',
 }
 
+const ukrainianInitials: Record<string, string> = { є: 'ye', ї: 'yi', й: 'y', ю: 'yu', я: 'ya' }
+
 export const catalogAddressFromName = (name: string) => slugify(
-  name.normalize('NFC').toLowerCase().replace(/[а-щьюяєіїґ'’ʼ]/g, letter => ukrainianLetters[letter] ?? ''),
+  name.normalize('NFC').toLowerCase().replace(/[а-щьюяєіїґ'’ʼ]+/g, word =>
+    word.replace(/зг|[а-щьюяєіїґ'’ʼ]/g, (letter, offset) => {
+      if (letter === 'зг') return 'zgh'
+      return (offset === 0 ? ukrainianInitials[letter] : undefined) ?? ukrainianLetters[letter] ?? ''
+    }),
+  ),
 ).slice(0, 255).replace(/-$/, '')

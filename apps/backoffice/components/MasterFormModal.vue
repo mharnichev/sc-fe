@@ -20,7 +20,13 @@ import {
   UserIcon,
   XMarkIcon,
 } from '@heroicons/vue/24/outline'
-import type { Master, MasterFormPayload, MasterPayload, MasterPosition } from '~/composables/useBackofficeApi'
+import type {
+  LocalEditorialSeoOverrideUpdatePayload,
+  Master,
+  MasterFormPayload,
+  MasterPayload,
+  MasterPosition,
+} from '~/composables/useBackofficeApi'
 import MasterImageCropDialog from './master/MasterImageCropDialog.vue'
 
 type MasterImageKind = 'photo' | 'avatar' | 'passport_photo'
@@ -60,6 +66,21 @@ const form = reactive<MasterPayload>({
 })
 const formError = ref('')
 const saving = ref(false)
+const seoLoading = ref(false)
+const seoError = ref('')
+const emptySeoForm = (): LocalEditorialSeoOverrideUpdatePayload => ({
+  seo_title_uk: null,
+  seo_title_en: null,
+  seo_description_uk: null,
+  seo_description_en: null,
+  social_title_uk: null,
+  social_title_en: null,
+  social_description_uk: null,
+  social_description_en: null,
+  social_image_url: null,
+  is_indexable: true,
+})
+const seoForm = reactive<LocalEditorialSeoOverrideUpdatePayload>(emptySeoForm())
 const photoFile = ref<File | null>(null)
 const avatarFile = ref<File | null>(null)
 const passportPhotoFile = ref<File | null>(null)
@@ -230,6 +251,25 @@ const fillForm = (master?: Master | null) => {
   formError.value = ''
 }
 
+const resetForm = async (master?: Master | null) => {
+  fillForm(master)
+  Object.assign(seoForm, emptySeoForm())
+  seoError.value = ''
+  if (!master) return
+
+  seoLoading.value = true
+  try {
+    const seo = await api.adminGetLocalEditorialSeoOverride('master', master.id)
+    Object.assign(seoForm, Object.fromEntries(Object.entries(seo).filter(([field]) => field in seoForm)))
+  }
+  catch (cause) {
+    seoError.value = apiErrorMessage(cause, 'Не вдалося завантажити SEO-поля майстра.')
+  }
+  finally {
+    seoLoading.value = false
+  }
+}
+
 const close = () => {
   cropTarget.value = null
   emit('update:modelValue', false)
@@ -306,7 +346,7 @@ const validate = () => {
 }
 
 const submit = async () => {
-  if (cropTarget.value) return
+  if (cropTarget.value || seoLoading.value || seoError.value) return
   formError.value = validate()
   if (formError.value) {
     toast.warning(formError.value)
@@ -332,21 +372,33 @@ const submit = async () => {
     bookingRedirectMasterId: formBookingRedirectMasterId.value,
   }
 
+  const isEditing = Boolean(editing.value)
+  let savedMasterId: number
   try {
     if (editing.value) {
       const { password: _password, ...updatePayload } = payload
       await api.adminUpdateMaster(editing.value.id, updatePayload)
-      emit('saved', 'Майстра оновлено.')
+      savedMasterId = editing.value.id
     }
     else {
-      await api.adminCreateMaster(payload)
-      emit('saved', 'Майстра створено.')
+      const master = await api.adminCreateMaster(payload)
+      savedMasterId = master.id
     }
-    close()
   }
   catch (cause) {
     formError.value = apiErrorMessage(cause, 'Не вдалося зберегти майстра.')
     toast.error(formError.value)
+    saving.value = false
+    return
+  }
+
+  close()
+  emit('saved', isEditing ? 'Майстра оновлено.' : 'Майстра створено.')
+  try {
+    await api.adminUpdateLocalEditorialSeoOverride('master', savedMasterId, seoForm)
+  }
+  catch (cause) {
+    toast.error(apiErrorMessage(cause, 'Профіль збережено, але SEO-поля не оновлено. Відкрийте його знову й повторіть спробу.'))
   }
   finally {
     saving.value = false
@@ -363,7 +415,7 @@ watch(
       redirectSelectOpen.value = false
       return
     }
-    if (open) fillForm(master)
+    if (open) void resetForm(master)
   },
   { immediate: true },
 )
@@ -607,6 +659,32 @@ onBeforeUnmount(() => {
           </span>
           <BaseTextarea v-model="form.description" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 sm:px-4" />
         </label>
+        <section class="space-y-4 rounded-2xl border border-slate-200 p-4">
+          <div>
+            <h3 class="font-semibold text-slate-900">Пошуковий вигляд і поширення</h3>
+            <p class="mt-1 text-sm leading-6 text-slate-600">Порожні поля використовують наявні назву й опис профілю.</p>
+          </div>
+          <p v-if="seoLoading" class="text-sm text-slate-600">Завантаження SEO-полів…</p>
+          <p v-if="seoError" class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ seoError }}</p>
+          <div class="grid gap-4 md:grid-cols-2">
+            <fieldset class="space-y-3">
+              <legend class="mb-2 text-sm font-medium text-slate-700">Українська</legend>
+              <BaseInput v-model="seoForm.seo_title_uk" label="Заголовок для пошуку" :disabled="seoLoading || disabled" />
+              <BaseTextarea v-model="seoForm.seo_description_uk" label="Опис для пошуку" rows="3" :disabled="seoLoading || disabled" />
+              <BaseInput v-model="seoForm.social_title_uk" label="Заголовок для поширення" :disabled="seoLoading || disabled" />
+              <BaseTextarea v-model="seoForm.social_description_uk" label="Опис для поширення" rows="3" :disabled="seoLoading || disabled" />
+            </fieldset>
+            <fieldset class="space-y-3">
+              <legend class="mb-2 text-sm font-medium text-slate-700">English</legend>
+              <BaseInput v-model="seoForm.seo_title_en" label="Search title" :disabled="seoLoading || disabled" />
+              <BaseTextarea v-model="seoForm.seo_description_en" label="Search description" rows="3" :disabled="seoLoading || disabled" />
+              <BaseInput v-model="seoForm.social_title_en" label="Share title" :disabled="seoLoading || disabled" />
+              <BaseTextarea v-model="seoForm.social_description_en" label="Share description" rows="3" :disabled="seoLoading || disabled" />
+            </fieldset>
+          </div>
+          <BaseInput v-model="seoForm.social_image_url" label="Фото для поширення (необов’язково)" :disabled="seoLoading || disabled" />
+          <BaseToggle v-model="seoForm.is_indexable" label="Дозволити пошуковим системам індексувати профіль" :disabled="seoLoading || disabled" />
+        </section>
         <p class="flex gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-500 sm:px-4">
           <InformationCircleIcon class="mt-0.5 h-4 w-4 shrink-0 text-cyan-700" aria-hidden="true" />
           <span>Після створення майстра активні базові послуги копіюються автоматично. Використовуйте дію «Послуги» у списку, щоб керувати особистими послугами майстра.</span>
@@ -627,12 +705,12 @@ onBeforeUnmount(() => {
           </BaseToggle>
         </div>
         <div class="backoffice-modal-actions">
-          <BaseButton type="submit" :disabled="saving || disabled || Boolean(cropTarget)" class="backoffice-modal-action-button backoffice-modal-action-primary">
+          <BaseButton type="submit" :disabled="saving || disabled || seoLoading || Boolean(seoError) || Boolean(cropTarget)" class="backoffice-modal-action-button backoffice-modal-action-primary">
             <PlusIcon v-if="!editing && !saving" class="h-4 w-4" aria-hidden="true" />
             <PencilSquareIcon v-else-if="editing && !saving" class="h-4 w-4" aria-hidden="true" />
             {{ saving ? 'Збереження...' : 'Зберегти майстра' }}
           </BaseButton>
-          <BaseButton type="button" class="backoffice-modal-action-button backoffice-modal-action-secondary" @click="fillForm(editing)">
+          <BaseButton type="button" :disabled="seoLoading" class="backoffice-modal-action-button backoffice-modal-action-secondary" @click="resetForm(editing)">
             <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
             Скинути
           </BaseButton>

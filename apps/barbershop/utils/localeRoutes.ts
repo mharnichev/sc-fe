@@ -11,7 +11,7 @@ export const unlocalizedPath = (path: string) => {
 export const isPublicLocalizedPage = (path: string) => {
   if (!path.startsWith('/') || path.startsWith('//')) return false
   const base = unlocalizedPath(path)
-  return publicPages.has(base) || /^\/(services|masters)\/[a-z0-9-]+$/.test(base)
+  return publicPages.has(base) || /^\/(services|masters|locations)\/[a-z0-9-]+$/.test(base)
 }
 
 export const publicRouteLocale = (path: string): PublicLocale =>

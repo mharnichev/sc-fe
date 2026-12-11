@@ -29,16 +29,11 @@ const route = useRoute()
 const isHome = computed(() => route.path === '/')
 const isScrolled = ref(false)
 const { locale, localeOptions, setLocale, terms } = useShopLocale()
-const { data: initialHeaderCategories } = await useAsyncData(
-  'shop-header-category-tree',
-  domain.getCategoryTree,
-)
-
 const shopHeader = ref<HTMLElement | null>(null)
 const desktopSearch = ref<{ closeSearch: () => void } | null>(null)
 const mobileSearchButton = ref<HTMLButtonElement | null>(null)
 const mobileSearchPanel = ref<HTMLElement | null>(null)
-const categoryTree = ref<CategoryTreeNodeDto[]>(initialHeaderCategories.value || [])
+const categoryTree = ref<CategoryTreeNodeDto[]>([])
 const activeCategory = ref<CategoryTreeNodeDto | null>(null)
 const activeMenuKey = ref<string | null>(null)
 const activeMenuAnchor = shallowRef<HTMLElement | null>(null)
@@ -127,6 +122,9 @@ const loadCategories = async () => {
   categoryLoadPromise ||= domain.getCategoryTree()
     .then(categories => {
       categoryTree.value = categories
+    })
+    .catch(() => {
+      // The visible navigation links stay usable if the optional submenu data is unavailable.
     })
     .finally(() => {
       categoryLoadPromise = undefined

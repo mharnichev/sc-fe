@@ -4,20 +4,11 @@ import { canManageCatalog } from '~/utils/catalogAccess'
 import { categoryPathLabels } from '~/utils/categoryPaths'
 import { catalogAddressFromName } from '~/utils/catalogAddress'
 import { ArrowPathIcon, CodeBracketIcon, CubeIcon, PhotoIcon, PlusIcon, TagIcon } from '@heroicons/vue/24/outline'
-import { slugify } from '@shared-utils'
 import type { Brand, Category, ProductPayload } from '~/composables/useBackofficeApi'
 
 provide('compactFieldHints', true)
 const formId = `product-form-${useId()}`
 const compactControlClass = 'base-control min-h-10 w-full px-3 py-2 text-sm'
-
-interface FilterRow {
-  id: string
-  group_slug: string
-  group_name: string
-  value_slug: string
-  value_name: string
-}
 
 interface GalleryRow {
   url: string
@@ -37,6 +28,17 @@ const props = defineProps<{
 }>()
 
 const categoryLabels = computed(() => categoryPathLabels(props.categories))
+const categoryOptions = computed(() => [
+  { value: null, label: 'Без категорії' },
+  ...props.categories.map(category => ({
+    value: category.id,
+    label: categoryLabels.value.get(category.id) || category.name,
+  })),
+])
+const brandOptions = computed(() => [
+  { value: null, label: 'Без бренду' },
+  ...props.brands.map(brand => ({ value: brand.id, label: brand.name })),
+])
 
 const emit = defineEmits<{
   submit: [value: ProductPayload]
@@ -44,10 +46,18 @@ const emit = defineEmits<{
 
 const form = reactive<ProductPayload>({
   name: props.initialValue?.name ?? '',
+  name_en: props.initialValue?.name_en ?? null,
+  product_type: props.initialValue?.product_type ?? null,
+  product_type_en: props.initialValue?.product_type_en ?? null,
   slug: props.initialValue?.slug ?? '',
   description: props.initialValue?.description ?? null,
+  description_en: props.initialValue?.description_en ?? null,
   ingredients: props.initialValue?.ingredients ?? null,
+  ingredients_en: props.initialValue?.ingredients_en ?? null,
   short_description: props.initialValue?.short_description ?? null,
+  short_description_en: props.initialValue?.short_description_en ?? null,
+  usage: props.initialValue?.usage ?? null,
+  usage_en: props.initialValue?.usage_en ?? null,
   seo_title: props.initialValue?.seo_title ?? null,
   seo_description: props.initialValue?.seo_description ?? null,
   is_indexable: props.initialValue?.is_indexable ?? true,
@@ -61,6 +71,9 @@ const form = reactive<ProductPayload>({
   external_url: props.initialValue?.external_url ?? null,
   availability_status: props.initialValue?.availability_status ?? null,
   attributes_json: props.initialValue?.attributes_json ?? null,
+  attribute_value_ids: props.initialValue?.attribute_value_ids ?? [],
+  variant_group_key: props.initialValue?.variant_group_key ?? null,
+  volume_ml: props.initialValue?.volume_ml ?? null,
   brand_id: props.initialValue?.brand_id ?? null,
   category_id: props.initialValue?.category_id ?? null,
 })
@@ -78,7 +91,6 @@ const attributesText = ref(
 )
 const galleryUrls = ref<string[]>([])
 const galleryRows = computed<GalleryRow[]>(() => galleryUrls.value.map((url, index) => ({ url, index })))
-const filterRows = ref<FilterRow[]>([])
 const parseError = ref('')
 const toast = useBaseToastNotification()
 const autoAddress = ref(!props.initialValue)
@@ -97,26 +109,6 @@ const generateAddress = () => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const labelFromSlug = (value: string) =>
-  value
-    .split(/[-_]/)
-    .filter(Boolean)
-    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ')
-
-const filterRowId = () =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `filter-${Date.now()}-${Math.random().toString(16).slice(2)}`
-
-const emptyFilterRow = (): FilterRow => ({
-  id: filterRowId(),
-  group_slug: '',
-  group_name: '',
-  value_slug: '',
-  value_name: '',
-})
-
 const normalizedGalleryUrls = () =>
   galleryUrls.value.map(url => url.trim()).filter(Boolean)
 
@@ -131,80 +123,12 @@ const parseAttributeText = () => {
   return parsed
 }
 
-const filterValueRows = (groupSlug: string, groupName: string, value: unknown): FilterRow[] => {
-  if (Array.isArray(value)) {
-    return value.flatMap(item => filterValueRows(groupSlug, groupName, item))
-  }
-
-  if (isRecord(value)) {
-    const slug = typeof value.slug === 'string' ? value.slug : ''
-    const name = typeof value.name === 'string' ? value.name : slug
-    return [{
-      id: filterRowId(),
-      group_slug: groupSlug,
-      group_name: groupName,
-      value_slug: slug || slugify(name),
-      value_name: name || slug,
-    }]
-  }
-
-  if (['string', 'number', 'boolean'].includes(typeof value)) {
-    const label = String(value)
-    return [{
-      id: filterRowId(),
-      group_slug: groupSlug,
-      group_name: groupName,
-      value_slug: slugify(label),
-      value_name: label,
-    }]
-  }
-
-  return []
-}
-
-const rowsFromFilters = (filters: unknown): FilterRow[] => {
-  if (!isRecord(filters)) return []
-
-  return Object.entries(filters).flatMap(([groupSlug, value]) =>
-    filterValueRows(groupSlug, labelFromSlug(groupSlug), value),
-  )
-}
-
-const buildFilters = () => {
-  const groups = new Map<string, { groupName: string, values: Array<{ slug: string, name: string }> }>()
-
-  for (const row of filterRows.value) {
-    const groupName = row.group_name.trim()
-    const groupSlug = row.group_slug.trim() || (groupName ? slugify(groupName) : '')
-    const valueName = row.value_name.trim()
-    const valueSlug = row.value_slug.trim() || (valueName ? slugify(valueName) : '')
-
-    if (!groupSlug || !valueSlug) continue
-
-    const group = groups.get(groupSlug) || { groupName, values: [] }
-    group.groupName = groupName || group.groupName
-    group.values.push({ slug: valueSlug, name: valueName || valueSlug })
-    groups.set(groupSlug, group)
-  }
-
-  return Object.fromEntries(
-    [...groups.entries()].map(([groupSlug, group]) => {
-      const values = group.values.map(value => ({ slug: value.slug, name: value.name }))
-      return [groupSlug, values.length === 1 ? values[0] : values]
-    }),
-  )
-}
-
 const mergeStructuredAttributes = (attributes: Record<string, unknown>) => {
   const next = { ...attributes }
   const imageUrls = normalizedGalleryUrls()
-  const filters = buildFilters()
 
   if (imageUrls.length) next.image_urls = imageUrls
   else delete next.image_urls
-
-  if (Object.keys(filters).length) next.filters = filters
-  else delete next.filters
 
   return next
 }
@@ -226,7 +150,6 @@ const syncStructuredFromAttributes = (attributes: Record<string, unknown> | null
   galleryUrls.value = Array.isArray(normalizedAttributes.image_urls)
     ? normalizedAttributes.image_urls.filter((image): image is string => typeof image === 'string')
     : []
-  filterRows.value = rowsFromFilters(normalizedAttributes.filters)
 }
 
 const syncStructuredFromAttributesText = () => {
@@ -252,19 +175,6 @@ const updateGalleryUrl = (index: number, value: string) => {
   galleryUrls.value[index] = value
 }
 
-const addFilterRow = () => {
-  filterRows.value.push(emptyFilterRow())
-}
-
-const removeFilterRow = (rowId: string) => {
-  filterRows.value = filterRows.value.filter(row => row.id !== rowId)
-}
-
-const normalizeFilterRowSlugs = (row: FilterRow) => {
-  if (!row.group_slug.trim() && row.group_name.trim()) row.group_slug = slugify(row.group_name)
-  if (!row.value_slug.trim() && row.value_name.trim()) row.value_slug = slugify(row.value_name)
-}
-
 const galleryPreviewUrls = computed(() => {
   const images = new Set<string>()
   if (form.image_url?.trim()) images.add(form.image_url.trim())
@@ -274,7 +184,7 @@ const galleryPreviewUrls = computed(() => {
 
 syncStructuredFromAttributes(form.attributes_json)
 
-watch([galleryUrls, filterRows], syncAttributesTextFromStructured, { deep: true })
+watch(galleryUrls, syncAttributesTextFromStructured, { deep: true })
 
 watch(
   () => props.initialValue,
@@ -308,16 +218,29 @@ const submit = () => {
   }
 
   const manualPrice = barbershopPriceOverride.value == null || barbershopPriceOverride.value === '' ? null : Number(barbershopPriceOverride.value)
+  const { attribute_value_ids: selectedAttributeIds = [], ...productFields } = form
+  const initialAttributeIds = props.initialValue?.attribute_value_ids ?? []
+  const attributesChanged = selectedAttributeIds.length !== initialAttributeIds.length
+    || selectedAttributeIds.some(id => !initialAttributeIds.includes(id))
   emit('submit', {
-    ...form,
+    ...productFields,
+    ...(attributesChanged ? { attribute_value_ids: selectedAttributeIds } : {}),
     ...(props.editBarbershopPrice && manualPrice !== initialBarbershopPrice
       ? { barbershop_price_override: manualPrice }
       : {}),
     slug: form.slug.trim(),
     name: form.name.trim(),
+    name_en: normalizeText(form.name_en ?? ''),
+    product_type: normalizeText(form.product_type ?? ''),
+    product_type_en: normalizeText(form.product_type_en ?? ''),
     description: normalizeText(form.description ?? ''),
+    description_en: normalizeText(form.description_en ?? ''),
     ingredients: normalizeText(form.ingredients ?? ''),
+    ingredients_en: normalizeText(form.ingredients_en ?? ''),
     short_description: normalizeText(form.short_description ?? ''),
+    short_description_en: normalizeText(form.short_description_en ?? ''),
+    usage: normalizeText(form.usage ?? ''),
+    usage_en: normalizeText(form.usage_en ?? ''),
     seo_title: normalizeText(form.seo_title ?? ''),
     seo_description: normalizeText(form.seo_description ?? ''),
     sku: normalizeText(form.sku ?? ''),
@@ -329,6 +252,8 @@ const submit = () => {
     recommended_retail_price: form.recommended_retail_price === null ? null : Number(form.recommended_retail_price),
     stock_quantity: Number(form.stock_quantity),
     attributes_json: attributesJson,
+    variant_group_key: normalizeText(form.variant_group_key ?? ''),
+    volume_ml: form.volume_ml ? Number(form.volume_ml) : null,
     brand_id: form.brand_id || null,
     category_id: form.category_id || null,
   })
@@ -347,8 +272,8 @@ const submitAddressChange = () => {
 
 <template>
   <form v-if="catalogEditable" class="space-y-3 [&_.base-field__label]:min-h-8" @submit.prevent="requestSubmit">
-    <div class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-      <BaseCard as="section" padding="sm" class="space-y-3">
+    <div class="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+      <BaseCard as="section" padding="sm" class="min-w-0 space-y-3">
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <h2 class="flex items-center gap-2 text-base font-semibold text-ui-primary"><CubeIcon class="h-4 w-4 text-ui-muted" aria-hidden="true" />Основна інформація</h2>
           <BaseButton
@@ -364,7 +289,7 @@ const submitAddressChange = () => {
           <BaseInput label="Назва" :input-class="compactControlClass" v-model="form.name" required />
           <BaseInput label="Адреса товару" :input-class="compactControlClass" hint="Частина посилання після /products/. Якщо адреса зайнята, додайте бренд, об’єм або артикул." v-model="form.slug" maxlength="255" required @update:model-value="autoAddress = false" />
           <BaseInput label="SKU" :input-class="compactControlClass" v-model="form.sku" />
-          <BaseInput label="Статус доступності" :input-class="compactControlClass" hint="Значення доступності з каталогу, наприклад in_stock." v-model="form.availability_status" placeholder="in_stock" />
+          <BaseInput label="Тип товару" :input-class="compactControlClass" v-model="form.product_type" maxlength="255" />
           <BaseInput label="Ціна" :input-class="compactControlClass" hint="Базова ціна товару. Ціну сайту можна задати окремо." v-model.number="form.price" type="number" min="0.01" step="0.01" required />
           <div class="min-w-0 space-y-2">
             <BaseInput :id="`${formId}-shop-price`" :aria-describedby="`${formId}-shop-price-policy ${formId}-shop-price-recommendation`" label="Наша ціна в магазині" :input-class="compactControlClass" hint="Ціна для сайту та замовлень. Акції застосовуються до неї." v-model.number="form.shop_price" type="number" min="0.01" step="0.01" />
@@ -390,30 +315,65 @@ const submitAddressChange = () => {
         <BaseTextarea label="Короткий опис" :textarea-class="compactControlClass" v-model="form.short_description" rows="2" />
         <BaseTextarea label="Опис" :textarea-class="compactControlClass" v-model="form.description" rows="4" />
         <BaseTextarea label="Склад" :textarea-class="compactControlClass" v-model="form.ingredients" rows="3" />
+        <BaseTextarea label="Спосіб застосування" :textarea-class="compactControlClass" v-model="form.usage" rows="3" />
+        <details class="rounded-xl border border-ui px-3 py-2.5">
+          <summary class="cursor-pointer text-sm font-medium text-ui-primary">Англійська версія</summary>
+          <div class="mt-3 space-y-3">
+            <BaseInput label="Назва англійською" :input-class="compactControlClass" v-model="form.name_en" minlength="2" maxlength="255" />
+            <BaseInput label="Тип товару англійською" :input-class="compactControlClass" v-model="form.product_type_en" maxlength="255" />
+            <BaseTextarea label="Короткий опис англійською" :textarea-class="compactControlClass" v-model="form.short_description_en" rows="2" />
+            <BaseTextarea label="Опис англійською" :textarea-class="compactControlClass" v-model="form.description_en" rows="4" />
+            <BaseTextarea label="Склад англійською" :textarea-class="compactControlClass" v-model="form.ingredients_en" rows="3" />
+            <BaseTextarea label="Спосіб застосування англійською" :textarea-class="compactControlClass" v-model="form.usage_en" rows="3" />
+          </div>
+        </details>
         <details class="rounded-xl border border-ui px-3 py-2.5">
           <summary class="cursor-pointer text-sm font-medium text-ui-primary">Вигляд у пошуку</summary>
           <SearchAppearanceFields v-model:title="form.seo_title" v-model:description="form.seo_description" v-model:discoverable="form.is_indexable" :page-name="form.name" class="mt-3" />
         </details>
       </BaseCard>
 
-      <BaseCard as="section" padding="sm" class="space-y-3">
+      <BaseCard as="section" padding="sm" class="min-w-0 space-y-3">
         <h2 class="flex items-center gap-2 text-base font-semibold text-ui-primary"><TagIcon class="h-4 w-4 text-ui-muted" aria-hidden="true" />Зв’язки та медіа</h2>
-        <BaseSelect :id="`${formId}-category`" :aria-labelledby="`${formId}-category-label`" label="Категорія" :class="compactControlClass" hint="Категорія визначає розділ товару в каталозі." native v-model="form.category_id">
-            <option :value="null">Без категорії</option>
-            <option v-for="category in categories" :key="category.id" :value="category.id">
-              {{ categoryLabels.get(category.id) || category.name }}
-            </option>
-          </BaseSelect>
-        <BaseSelect :id="`${formId}-brand`" :aria-labelledby="`${formId}-brand-label`" label="Бренд" hint="Виробник товару для пошуку та фільтрації каталогу." :class="compactControlClass" native v-model="form.brand_id">
-            <option :value="null">Без бренду</option>
-            <option v-for="brand in brands" :key="brand.id" :value="brand.id">
-              {{ brand.name }}
-            </option>
-          </BaseSelect>
+        <BaseSelect
+          :id="`${formId}-category`"
+          :model-value="form.category_id"
+          :options="categoryOptions"
+          :searchable="categories.length > 10"
+          label="Категорія"
+          hint="Категорія визначає розділ товару в каталозі."
+          @update:model-value="form.category_id = typeof $event === 'number' ? $event : null"
+        >
+          <template #option="{ option }">
+            <span class="min-w-0 font-medium [overflow-wrap:anywhere]">{{ option.label }}</span>
+          </template>
+        </BaseSelect>
+        <BaseSelect
+          :id="`${formId}-brand`"
+          :model-value="form.brand_id"
+          :options="brandOptions"
+          :searchable="brands.length > 10"
+          label="Бренд"
+          hint="Виробник товару для пошуку та фільтрації каталогу."
+          @update:model-value="form.brand_id = typeof $event === 'number' ? $event : null"
+        >
+          <template #option="{ option }">
+            <span class="min-w-0 font-medium [overflow-wrap:anywhere]">{{ option.label }}</span>
+          </template>
+        </BaseSelect>
+        <ProductCatalogAttributes
+          :model-value="form.attribute_value_ids ?? []"
+          @update:model-value="form.attribute_value_ids = $event"
+        />
+        <div class="grid gap-3 sm:grid-cols-2">
+          <BaseInput label="Об’єм, мл" :input-class="compactControlClass" v-model.number="form.volume_ml" type="number" min="1" step="1" />
+          <BaseInput label="Група об’ємів" :input-class="compactControlClass" hint="Задайте однаковий код для різних об’ємів того самого товару." v-model="form.variant_group_key" maxlength="64" />
+        </div>
         <details class="rounded-xl border border-ui px-3 py-2.5">
           <summary class="cursor-pointer text-sm font-medium text-ui-primary"><PhotoIcon class="mr-1 inline h-4 w-4 text-ui-muted" aria-hidden="true" />Зовнішні URL / старі зображення</summary>
           <div class="mt-3 space-y-3">
             <BaseInput label="URL зображення" :input-class="compactControlClass" hint="Старе зовнішнє посилання. Завантажені фото керуються в галереї товару." v-model="form.image_url" />
+            <BaseInput label="Доступність у постачальника" :input-class="compactControlClass" hint="Показана на сайті наявність залежить від складу й дозволу на передзамовлення." v-model="form.availability_status" maxlength="32" />
             <div class="space-y-3">
               <div class="flex items-center justify-between gap-3">
                 <h3 class="text-sm font-semibold text-ui-primary">Галерея</h3>
@@ -456,46 +416,12 @@ const submitAddressChange = () => {
           </div>
         </details>
         <BaseInput label="Зовнішній URL" :input-class="compactControlClass" hint="Посилання на товар у зовнішньому джерелі." v-model="form.external_url" />
-        <div class="space-y-3">
-          <div class="flex items-center justify-between gap-3">
-            <h3 class="text-sm font-semibold text-ui-primary">Фільтри каталогу</h3>
-            <BaseButton
-              type="button"
-              class="inline-flex min-h-9 items-center justify-center gap-2 rounded-full border border-slate-300 px-3 py-2 text-xs font-medium text-ui-secondary transition hover:bg-slate-50"
-              @click="addFilterRow"
-            >
-              <PlusIcon class="h-4 w-4" aria-hidden="true" />
-              Додати
-            </BaseButton>
-          </div>
-          <div v-if="filterRows.length" class="space-y-3">
-            <div v-for="row in filterRows" :key="row.id" class="space-y-2 rounded-xl border border-ui p-3">
-              <div class="grid gap-2 sm:grid-cols-2">
-                <BaseInput label="Group slug" :input-class="compactControlClass" hint="Технічний ключ групи, наприклад color." v-model="row.group_slug" placeholder="color" />
-                <BaseInput label="Group name" :input-class="compactControlClass" hint="Назва групи. Порожній slug буде згенеровано автоматично." v-model="row.group_name" placeholder="Color" @blur="normalizeFilterRowSlugs(row)" />
-                <BaseInput label="Value slug" :input-class="compactControlClass" hint="Технічний ключ значення, наприклад black." v-model="row.value_slug" placeholder="black" />
-                <BaseInput label="Value name" :input-class="compactControlClass" hint="Назва значення. Порожній slug буде згенеровано автоматично." v-model="row.value_name" placeholder="Black" @blur="normalizeFilterRowSlugs(row)" />
-              </div>
-              <BaseButton
-                type="button"
-                class="inline-flex min-h-9 items-center justify-center gap-2 rounded-full border border-rose-300 px-3 py-2 text-xs font-medium text-rose-600 transition hover:bg-rose-50"
-                @click="removeFilterRow(row.id)"
-              >
-                <TrashIcon class="h-4 w-4" aria-hidden="true" />
-                Видалити фільтр
-              </BaseButton>
-            </div>
-          </div>
-          <p v-else class="rounded-lg bg-ui-subtle px-3 py-2 text-xs text-ui-muted">
-            Фільтри каталогу не задані.
-          </p>
-        </div>
         <details :open="Boolean(parseError)" class="rounded-xl border border-ui px-3 py-2.5">
           <summary class="cursor-pointer text-sm font-medium text-ui-primary"><CodeBracketIcon class="mr-1 inline h-4 w-4 text-ui-muted" aria-hidden="true" />Додаткові атрибути JSON</summary>
           <BaseTextarea
             v-model="attributesText"
             label="Атрибути JSON"
-            hint="Додаткові атрибути товару у форматі JSON. Галерея та фільтри синхронізуються з полями вище."
+            hint="Історичні атрибути та дані постачальника у форматі JSON. Галерея синхронізується з полем вище."
             :error="parseError"
             rows="6"
             field-class="mt-3 space-y-1.5 text-sm"

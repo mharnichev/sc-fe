@@ -94,6 +94,9 @@ const barberShopLinks = computed(() => [
         { label: 'Бронювання', to: '/bookings', icon: CalendarDaysIcon },
         { label: 'Майстри', to: '/masters', icon: UserGroupIcon },
         { label: 'Базові послуги', to: '/services', icon: SparklesIcon },
+        ...(auth.user?.is_active && auth.user.is_superuser
+          ? [{ label: 'Локації', to: '/local-locations', icon: BuildingStorefrontIcon }]
+          : []),
         { label: 'Доступність', to: '/time-blocks', icon: ClockIcon },
         { label: 'Акції', to: '/promotions', icon: TicketIcon },
         { label: 'Клієнти', to: '/customers', icon: UsersIcon },
@@ -116,7 +119,9 @@ const onlineStoreLinks = computed(() => [
         { label: 'Дашборд магазину', to: '/admin/dashboards/store', icon: HomeIcon },
         ...(catalogEditable.value ? [{ label: 'Товари', to: '/products', icon: CubeIcon }] : []),
         { label: 'Акції товарів', to: '/shop-promotions', icon: TicketIcon },
+        ...(catalogEditable.value ? [{ label: 'Сторінки магазину', to: '/shop-editorial', icon: BookOpenIcon }] : []),
         { label: 'Категорії', to: '/categories', icon: TagIcon },
+        ...(catalogEditable.value ? [{ label: 'Атрибути товарів', to: '/catalog-attributes', icon: TagIcon }] : []),
         { label: 'Бренди', to: '/brands', icon: BuildingStorefrontIcon },
         { label: 'Замовлення', to: '/orders', icon: ShoppingBagIcon },
       ]
@@ -126,6 +131,9 @@ const onlineStoreLinks = computed(() => [
 const blogLinks = computed(() => [
   ...(isAdmin.value
     ? [
+        ...(auth.user?.is_active && auth.user.is_superuser
+          ? [{ label: 'Статті', to: '/blog/posts', icon: BookOpenIcon }]
+          : []),
         { label: 'Статистика', to: '/blog/statistics', icon: BookOpenIcon },
       ]
     : []),

@@ -1,3 +1,5 @@
+import { barbershopPageEditorialLastmod } from './data/pageEditorialLastmod'
+
 declare const process: {
   env: Record<string, string | undefined>
 }
@@ -142,6 +144,11 @@ const staticAssetHeaders = {
   'Cache-Control': 'public, max-age=604800, stale-while-revalidate=86400',
 }
 
+// Only code-owned pages can bypass runtime rendering. CMS, booking and XML stay live.
+const codeOwnedPages = ['/about', '/blog-faq', '/terms'] as const
+const localizedRoutes = (paths: readonly string[]) => paths.flatMap(path => [path, `/en${path}`])
+const liveEditorialRoutes = localizedRoutes(['/barbershop-odesa', '/locations/**', '/masters', '/masters/**', '/services', '/services/**'])
+
 export default defineNuxtConfig({
   hooks: {
     'pages:extend'(pages) {
@@ -184,6 +191,11 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    prerender: {
+      crawlLinks: false,
+      failOnError: true,
+      routes: localizedRoutes(codeOwnedPages),
+    },
     publicAssets: [
       {
         dir: sharedBrandLogosPath,
@@ -193,6 +205,16 @@ export default defineNuxtConfig({
     ],
   },
   routeRules: {
+    ...Object.fromEntries(codeOwnedPages.flatMap(path => localizedRoutes([path]).map(route => [route, {
+      headers: {
+        ...securityHeaders,
+        'Cache-Control': 'public, no-cache',
+        'X-Content-Updated-At': barbershopPageEditorialLastmod[path],
+      },
+    }]))),
+    ...Object.fromEntries(liveEditorialRoutes.map(path => [path, {
+      headers: { ...securityHeaders, 'Cache-Control': 'no-store' },
+    }])),
     '/booking': {
       headers: {
         ...securityHeaders,

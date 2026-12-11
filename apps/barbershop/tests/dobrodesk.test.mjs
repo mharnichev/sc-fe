@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 const source = await readFile(new URL('../utils/dobrodesk.ts', import.meta.url), 'utf8')
-const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const js = stripTypeScriptTypes(source)
 const { barbershopSupportAppearance, createDobrodeskLifecycle, isDobrodeskEnabled, isDobrodeskPublicRoute } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`)
 const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes }); return { promise, resolve } }
 const tick = () => new Promise(resolve => setImmediate(resolve))
@@ -166,7 +166,7 @@ test('plugin loads only from support clicks inside a cross-origin sandbox', asyn
 
 test('support document fails closed on main-site hosts and is private to the intended embed origin', async () => {
   const source = await readFile(new URL('../server/routes/support-widget.get.ts', import.meta.url), 'utf8')
-  const code = ts.transpileModule(source.replace(/^import .*\n/, 'const barbershopSupportAppearance = {};\n'), { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText
+  const code = stripTypeScriptTypes(source.replace(/^import .*\n/, 'const barbershopSupportAppearance = {};\n'))
   globalThis.defineEventHandler = handler => handler
   globalThis.getRequestURL = event => new URL(event.url)
   globalThis.useRuntimeConfig = () => ({ public: { siteUrl: 'https://soulcuts.com.ua', dobrodeskEnabled: true, dobrodeskIntegrationId: 'wgt_public' } })

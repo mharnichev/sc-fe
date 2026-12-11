@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { BrandDto } from '@shared-types'
 import { isMonochromeBrandLogo, localBrandLogoUrl, resolveApiAssetUrl } from '@shared-utils'
+import { shopBrandPagePath } from '~/utils/shopEditorial'
 
 const domain = useCatalogDomain()
 const config = useRuntimeConfig()
@@ -152,7 +153,7 @@ useSeo(() => terms.value.seo.brandsTitle, () => copy.value.description)
         <h2 :id="`brand-heading-${group.letter}`">{{ group.letter }}</h2>
         <TransitionGroup tag="ul" name="brand-filter" class="brands-page__grid" @before-leave="pinLeavingItem">
           <li v-for="brand in group.items" :key="brand.id">
-            <NuxtLink class="brands-page__card" :to="{ path: '/catalog', query: { brand: brand.slug } }">
+            <NuxtLink class="brands-page__card" :to="shopBrandPagePath(brand) ?? { path: '/catalog', query: { brand: brand.slug } }">
               <h3>{{ brand.name }}</h3>
               <span class="brands-page__logo">
                 <span v-if="logoUrl(brand) && isMonochromeBrandLogo(brand.slug)" class="brands-page__logo-mask" :style="{ '--brand-logo-url': `url(${JSON.stringify(logoUrl(brand))})` }" aria-hidden="true" />

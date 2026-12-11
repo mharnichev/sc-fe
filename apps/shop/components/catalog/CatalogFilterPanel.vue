@@ -63,7 +63,7 @@ const isSelected = (groupSlug: string, valueSlug: string) =>
 
 const isDisabled = (groupSlug: string, valueSlug: string) => {
   if (props.disabled || props.pending) return true
-  if (groupSlug === 'type' || groupSlug === 'brand') return false
+  if (groupSlug !== 'category') return false
   const selected = props.selectedFilters[groupSlug] || []
   return selected.length > 0 && !selected.includes(valueSlug)
 }

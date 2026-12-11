@@ -128,7 +128,11 @@ const handleBrandVisibilityChange = (brand: Brand, event: Event) => {
 
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       <article v-for="item in visibleBrands" :key="item.id" class="rounded-[0.75rem] border border-slate-200 bg-white p-5 shadow-sm" :class="{ 'opacity-65': brandVisibility(item).visible === false }">
-        <h2 class="text-lg font-semibold text-slate-900">{{ item.name }}</h2>
+        <h2 class="text-lg font-semibold text-slate-900">
+          <NuxtLink :to="`/brands/${item.id}/edit`" class="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700">
+            {{ item.name }}
+          </NuxtLink>
+        </h2>
         <p class="mt-1 text-xs text-slate-500">{{ item.slug }}</p>
         <p class="mt-4 text-sm leading-7 text-slate-600">{{ item.description || 'Без опису' }}</p>
         <div class="mt-4 space-y-3">

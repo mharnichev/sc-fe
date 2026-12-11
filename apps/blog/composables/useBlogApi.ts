@@ -7,7 +7,7 @@ export const useBlogApi = () => {
   const config = useRuntimeConfig()
 
   return $fetch.create({
-    baseURL: config.public.apiBase,
+    baseURL: import.meta.server ? config.apiBase : config.public.apiBase,
     credentials: 'omit',
     retry: 0,
     onRequest({ request }) {

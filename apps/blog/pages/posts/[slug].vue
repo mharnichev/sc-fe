@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { blogArticleSchema, blogCanonicalUrl, blogImageUrl, serializeBlogJsonLd } from '~/utils/blogSeo'
-import { getPostBySlug, getRelatedPosts, loadBlogPostImage, localizePost, type BlogPostImageKey } from '~/data/posts'
+import { formatPostDate, getPostBySlug, getRelatedPosts, loadBlogPostImage, localizePost, type BlogPost, type BlogPostImageKey } from '~/data/posts'
 import { blogLastModifiedHeader } from '~/data/pageMetadata'
 import { blogPostLastmod } from '~/data/postMetadata'
+import { useBlogEditorialContent } from '~/composables/useBlogEditorialContent'
+import type { BlogEditorialPostDetail } from '~/data/blogEditorial'
 
 type AssetModule = { default: string }
 
@@ -19,33 +21,125 @@ if (typeof slug !== 'string' || !slug) {
 }
 
 const rawPost = getPostBySlug(slug)
+const runtimeConfig = useRuntimeConfig()
+const siteUrl = String(runtimeConfig.public.siteUrl)
+const editorialContent = useBlogEditorialContent()
+const redirectTarget = ref<string | null>(null)
+const isRedirecting = ref(false)
+const { data: editorialPost, error: editorialError } = await useAsyncData<BlogEditorialPostDetail | null>(
+  `blog-editorial-post-${slug}`,
+  async () => {
+    if (rawPost) return null
+    try {
+      return await editorialContent.getPublished(slug, locale.value)
+    }
+    catch (error) {
+      const failure = error as { statusCode?: number, response?: { status?: number } }
+      const statusCode = failure.response?.status ?? failure.statusCode
+      if (statusCode !== 404) throw error
 
-if (!rawPost) {
+      let location: string | null = null
+      try {
+        location = await editorialContent.resolveRedirect(`/blog/posts/${encodeURIComponent(slug)}`)
+      }
+      catch (redirectError) {
+        const redirectFailure = redirectError as { statusCode?: number, response?: { status?: number } }
+        if ((redirectFailure.response?.status ?? redirectFailure.statusCode) !== 404) throw redirectError
+      }
+      if (location) {
+        const target = new URL(location, siteUrl)
+        const siteOrigin = new URL(siteUrl).origin
+        const blogPrefix = new URL(blogCanonicalUrl(siteUrl)).pathname.replace(/\/$/, '')
+        const targetPath = target.pathname === blogPrefix
+          ? '/'
+          : target.pathname.startsWith(`${blogPrefix}/`)
+            ? target.pathname.slice(blogPrefix.length)
+            : null
+        if (target.origin === siteOrigin && targetPath && targetPath !== route.path) {
+          redirectTarget.value = `${targetPath}${target.search}${target.hash}`
+        }
+      }
+      return null
+    }
+  },
+  { watch: [locale] },
+)
+
+if (editorialError.value) {
   throw createError({
-    statusCode: 404,
-    statusMessage: 'Post not found',
+    statusCode: 503,
+    statusMessage: 'Blog content is temporarily unavailable',
   })
 }
 
-const isUnlisted = rawPost.visibility === 'unlisted'
-const runtimeConfig = useRuntimeConfig()
-const siteUrl = String(runtimeConfig.public.siteUrl)
-const articleUrl = blogCanonicalUrl(siteUrl, `/posts/${rawPost.slug}`)
-const lastmod = blogPostLastmod(rawPost)
-const modifiedAt = lastmod === rawPost.modifiedAt ? lastmod : undefined
-
-if (lastmod && !isUnlisted) {
-  const lastModified = useResponseHeader('Last-Modified')
-  lastModified.value = blogLastModifiedHeader(lastmod)
+if (!rawPost && !editorialPost.value) {
+  if (!redirectTarget.value) {
+    throw createError({ statusCode: 404, statusMessage: 'Post not found' })
+  }
+  await navigateTo(redirectTarget.value, { redirectCode: 301 })
+  isRedirecting.value = true
 }
 
-if (isUnlisted) {
+const articleSlug = rawPost?.slug ?? editorialPost.value?.slug ?? slug
+const articleUrl = blogCanonicalUrl(siteUrl, `/posts/${articleSlug}`)
+const isUnlisted = rawPost?.visibility === 'unlisted'
+const isNoindex = computed(() => Boolean(isUnlisted || editorialPost.value?.is_noindex))
+const lastmod = rawPost
+  ? blogPostLastmod(rawPost)
+  : editorialPost.value?.modified_at.slice(0, 10) || null
+const modifiedAt = rawPost
+  ? lastmod === rawPost.modifiedAt ? lastmod : undefined
+  : editorialPost.value?.modified_at
+
+if (lastmod) {
+  const lastModified = useResponseHeader('Last-Modified')
+  lastModified.value = rawPost
+    ? blogLastModifiedHeader(lastmod)
+    : new Date(editorialPost.value!.modified_at).toUTCString()
+}
+
+if (isNoindex.value) {
   const robotsHeader = useResponseHeader('X-Robots-Tag')
   robotsHeader.value = 'noindex, nofollow, noarchive, nosnippet'
 }
 
-const post = computed(() => localizePost(rawPost, locale.value))
-const relatedPosts = computed(() => getRelatedPosts(rawPost.slug, locale.value))
+const post = computed(() => localizePost(rawPost as BlogPost, locale.value))
+const relatedPosts = computed(() => rawPost ? getRelatedPosts(rawPost.slug, locale.value) : [])
+const editorialParagraphs = computed(() => editorialPost.value?.body
+  ?.split(/\r?\n\s*\r?\n/)
+  .map(paragraph => paragraph.trim())
+  .filter(Boolean) || [])
+const editorialCoverUrl = computed(() => editorialPost.value?.cover_url
+  ? blogImageUrl(siteUrl, editorialPost.value.cover_url)
+  : null)
+const pageTitle = computed(() => rawPost
+  ? post.value.title
+  : editorialPost.value?.seo_title || editorialPost.value?.title || '')
+const pageDescription = computed(() => rawPost
+  ? post.value.excerpt
+  : editorialPost.value?.seo_description || editorialPost.value?.summary || '')
+const editorialArticleSchema = computed(() => {
+  const editorial = editorialPost.value
+  if (!editorial) return null
+  const publisherUrl = `${new URL(blogCanonicalUrl(siteUrl)).origin}/`
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    '@id': `${articleUrl}#article`,
+    url: articleUrl,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl },
+    headline: editorial.title,
+    description: editorial.seo_description || editorial.summary || editorial.title,
+    ...(editorialCoverUrl.value ? { image: [editorialCoverUrl.value] } : {}),
+    datePublished: editorial.published_at,
+    dateModified: editorial.modified_at,
+    author: { '@type': 'Organization', name: 'Soul Cuts', url: publisherUrl },
+    publisher: { '@type': 'Organization', name: 'Soul Cuts', url: publisherUrl },
+    inLanguage: locale.value === 'uk' ? 'uk-UA' : 'en',
+    articleSection: 'Blog',
+    isPartOf: { '@type': 'Blog', name: 'Soulcuts Journal', url: blogCanonicalUrl(siteUrl) },
+  }
+})
 const postContent = ref<HTMLElement | null>(null)
 const contentBackground = ref('')
 const resolvedImageSources = ref<Partial<Record<BlogPostImageKey, string>>>({})
@@ -84,7 +178,7 @@ const contentBackgroundLoaders = [
   () => import('~/assets/images/background/bg-dark-1.png') as Promise<AssetModule>,
   () => import('~/assets/images/background/bg-dark-2.png') as Promise<AssetModule>,
 ]
-const contentBackgroundIndex = [...rawPost.slug].reduce((sum, character) => sum + character.charCodeAt(0), 0) % contentBackgroundLoaders.length
+const contentBackgroundIndex = [...articleSlug].reduce((sum, character) => sum + character.charCodeAt(0), 0) % contentBackgroundLoaders.length
 const contentBackgroundStyle = computed(() =>
   contentBackground.value ? { backgroundImage: `url(${contentBackground.value})` } : undefined,
 )
@@ -126,6 +220,7 @@ const observePostMedia = () => {
 }
 
 onMounted(() => {
+  if (!rawPost) return
   trackBlogEvent('post_view', {
     post_slug: rawPost.slug,
     post_title: post.value.title,
@@ -140,59 +235,127 @@ onBeforeUnmount(() => {
 const handlePostBookingClick = () => {
   trackBlogEvent('navigation_click', {
     destination: 'barbershop_booking',
-    post_slug: rawPost.slug,
+    post_slug: articleSlug,
     source: 'post_share_cta',
   })
 }
 
 useSeoMeta({
-  title: () => post.value.title,
-  description: () => post.value.excerpt,
-  robots: isUnlisted ? 'noindex, nofollow, noarchive, nosnippet' : 'index, follow',
-  ogTitle: () => post.value.title,
-  ogDescription: () => post.value.excerpt,
-  ogImage: () => blogImageUrl(siteUrl, post.value.coverImage),
+  title: () => pageTitle.value,
+  description: () => pageDescription.value,
+  robots: () => isNoindex.value ? 'noindex, nofollow, noarchive, nosnippet' : 'index, follow',
+  ogTitle: () => pageTitle.value,
+  ogDescription: () => pageDescription.value,
+  ogImage: () => rawPost ? blogImageUrl(siteUrl, post.value.coverImage) : editorialCoverUrl.value || undefined,
   ogType: 'article',
   ogUrl: articleUrl,
-  articlePublishedTime: rawPost.publishedAt,
+  articlePublishedTime: rawPost?.publishedAt || editorialPost.value?.published_at,
   articleModifiedTime: modifiedAt,
   twitterCard: 'summary_large_image',
 })
 
-useHead(() => ({
-  script: [{
-    key: 'blog-article',
-    type: 'application/ld+json',
-    innerHTML: serializeBlogJsonLd(blogArticleSchema(siteUrl, post.value, locale.value, modifiedAt)),
-  }],
-  link: [
-    {
-      rel: 'canonical',
-      href: articleUrl,
-    },
-    {
-      rel: 'preload',
-      as: 'image',
-      type: 'image/avif',
-      imagesrcset: post.value.coverImageMobileAvifSrcset,
-      imagesizes: '100vw',
-      media: '(max-width: 767px)',
-      fetchpriority: 'high',
-    },
-    {
-      rel: 'preload',
-      as: 'image',
-      type: 'image/avif',
-      imagesrcset: post.value.coverImageAvifSrcset,
-      imagesizes: '100vw',
-      media: '(min-width: 768px)',
-      fetchpriority: 'high',
-    },
-  ],
-}))
+useHead(() => {
+  if (isRedirecting.value) return {}
+  if (editorialPost.value) {
+    return {
+      script: [{
+        key: 'blog-article',
+        type: 'application/ld+json',
+        innerHTML: serializeBlogJsonLd(editorialArticleSchema.value),
+      }],
+      link: [{ rel: 'canonical', href: articleUrl }],
+    }
+  }
+  return {
+    script: [{
+      key: 'blog-article',
+      type: 'application/ld+json',
+      innerHTML: serializeBlogJsonLd(blogArticleSchema(siteUrl, post.value, locale.value, modifiedAt)),
+    }],
+    link: [
+      { rel: 'canonical', href: articleUrl },
+      {
+        rel: 'preload', as: 'image', type: 'image/avif',
+        imagesrcset: post.value.coverImageMobileAvifSrcset,
+        imagesizes: '100vw', media: '(max-width: 767px)', fetchpriority: 'high',
+      },
+      {
+        rel: 'preload', as: 'image', type: 'image/avif',
+        imagesrcset: post.value.coverImageAvifSrcset,
+        imagesizes: '100vw', media: '(min-width: 768px)', fetchpriority: 'high',
+      },
+    ],
+  }
+})
 </script>
 
 <template>
+  <div v-if="isRedirecting" class="site-container py-20 text-center text-sm text-neutral-500" role="status">
+    Перенаправлення…
+  </div>
+  <article v-else-if="editorialPost" class="bg-neutral-950">
+    <header class="relative min-h-[calc(100svh+8rem)] sm:min-h-[calc(100svh+10rem)]">
+      <div class="sticky top-0 h-[100svh] overflow-hidden bg-neutral-950">
+        <picture v-if="editorialCoverUrl" class="absolute inset-0 h-full w-full">
+          <img
+            :src="editorialCoverUrl"
+            :alt="editorialPost.cover_alt || ''"
+            class="h-full w-full object-cover"
+            width="1600"
+            height="1060"
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+          >
+        </picture>
+        <div class="absolute inset-0 bg-black/45" aria-hidden="true" />
+        <div class="relative z-10 flex h-full w-full flex-col items-start justify-end px-4 pb-12 pt-24 text-left sm:px-6 sm:pb-16 lg:px-8">
+          <h1 id="blog-editorial-title" class="blog-feature-title w-full max-w-none break-words text-white">
+            {{ editorialPost.title }}
+          </h1>
+        </div>
+      </div>
+    </header>
+
+    <div class="post-content-reveal relative z-10 -mt-10 bg-repeat text-neutral-100 shadow-none sm:-mt-12">
+      <div class="site-container py-12 sm:py-16">
+        <div class="mx-auto max-w-3xl">
+          <p v-if="editorialPost.summary" class="text-xl font-medium leading-9 text-neutral-200">
+            {{ editorialPost.summary }}
+          </p>
+          <p class="type-meta mt-5 text-xs text-neutral-500">
+            <time :datetime="editorialPost.published_at">{{ formatPostDate(editorialPost.published_at, locale) }}</time>
+          </p>
+          <div class="mt-8 space-y-7 text-lg leading-9 text-neutral-300">
+            <p v-for="(paragraph, index) in editorialParagraphs" :key="index" class="whitespace-pre-line">
+              {{ paragraph }}
+            </p>
+          </div>
+        </div>
+      </div>
+      <BlogSocialSharing :title="editorialPost.title" />
+      <section class="site-container pb-4 sm:pb-8">
+        <div class="mx-auto max-w-3xl py-8 text-center sm:py-10">
+          <h2 class="text-2xl font-black leading-tight text-white sm:text-3xl">
+            {{ terms.postBookingCtaTitle }}
+          </h2>
+          <p class="mx-auto mt-4 max-w-2xl text-base leading-8 text-white/65">
+            {{ terms.postBookingCtaText }}
+          </p>
+          <BaseButton
+            href="/#booking-stepper"
+            class="mt-6 w-full sm:w-auto"
+            variant="light"
+            effect="waves"
+            @click="handlePostBookingClick"
+          >
+            {{ terms.bookAppointment }}
+          </BaseButton>
+        </div>
+      </section>
+    </div>
+  </article>
+  <template v-else>
   <article class="bg-neutral-950">
     <header class="relative min-h-[calc(100svh+8rem)] sm:min-h-[calc(100svh+10rem)]">
         <div class="sticky top-0 h-[100svh] overflow-hidden bg-neutral-950">
@@ -323,6 +486,7 @@ useHead(() => ({
       </div>
     </div>
   </section>
+  </template>
 </template>
 
 <style scoped>

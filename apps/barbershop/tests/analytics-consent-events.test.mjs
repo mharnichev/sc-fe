@@ -2,13 +2,12 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import vm from 'node:vm'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 const source = (await readFile(new URL('../composables/useAnalytics.ts', import.meta.url), 'utf8'))
   .replaceAll('import.meta.client', 'true')
-const code = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText
+const code = stripTypeScriptTypes(source.replace(/^export /m, ''))
+  + '\nexports.useAnalytics = useAnalytics'
 
 function setup() {
   const consent = { value: false }

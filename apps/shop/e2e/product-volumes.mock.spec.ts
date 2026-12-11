@@ -66,7 +66,13 @@ async function fixture(page: Page) {
     reads.push(path)
     if (path.includes('/products/by-slug/')) {
       const product = products.find(item => path.endsWith('/' + item.slug))
-      return route.fulfill({ status: product ? 200 : 404, json: product || { detail: 'Unknown fixture' } })
+      return route.fulfill({ status: product ? 200 : 404, json: product ? {
+        ...product,
+        offer_availability: 'InStock',
+        gtin: null,
+        variant_group_key: 'volume-fixture',
+        volume_variant_cards: products,
+      } : { detail: 'Unknown fixture' } })
     }
     if (path.endsWith('/categories/tree')) return route.fulfill({ json: [category] })
     if (path.endsWith('/brands')) return route.fulfill({ json: { items: [brand], total: 1 } })
@@ -213,7 +219,8 @@ for (const width of [320, 390, 575, 768, 1440]) {
       await expect(page).toHaveURL(new RegExp('/shop/products/' + products[0]!.slug + '$'))
       await expect(page.locator('h1.product-buy__name')).toHaveText(products[0]!.name)
       await expectNoPageOverflow(page)
-      for (const product of products) expect(reads).toContain('/api/v1/public/products/by-slug/' + product.slug)
+      const productReads = new Set(reads.filter(path => path.includes('/products/by-slug/')))
+      expect(productReads).toEqual(new Set([products[0], products[3]].map(product => '/api/v1/public/products/by-slug/' + product!.slug)))
       expect(writes).toEqual([])
     })
   })

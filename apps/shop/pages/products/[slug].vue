@@ -10,6 +10,7 @@ import { getProductDiscount } from '~/utils/product-status'
 import { productPageCopy } from '~/utils/product-page-localization'
 import { isProductEffectivelyVisible, isProductUnavailable } from '~/utils/product-visibility'
 import { catalogCharacteristicKind, localizedMetadataLabel, localizedPackageSize, localizedVolumeLabel } from '~/utils/catalog-metadata-localization'
+import { shopBrandPagePath } from '~/utils/shopEditorial'
 import { isSameShopRoute, shopRedirectRoutePath, shopRedirectSourcePath } from '~/utils/shopRedirect'
 const { runtimeMessage } = useShopRuntimeDisplay()
 
@@ -48,6 +49,29 @@ const { data: reviewsPage, pending: reviewsPending, error: reviewsError, refresh
   async () => product.value ? await domain.getProductReviews(product.value.id) : emptyReviews,
   { server: false, lazy: true, watch: [() => product.value?.id] },
 )
+const moreReviewsPending = ref(false)
+const moreReviewsFailed = ref(false)
+const loadMoreReviews = async () => {
+  if (!product.value || !reviewsPage.value || moreReviewsPending.value) return
+  const productId = product.value.id
+  const current = reviewsPage.value
+  moreReviewsPending.value = true
+  moreReviewsFailed.value = false
+  try {
+    const next = await domain.getProductReviews(productId, current.items.length)
+    if (product.value?.id === productId && reviewsPage.value === current) {
+      const knownIds = new Set(current.items.map(review => review.id))
+      reviewsPage.value = { ...next, items: [...current.items, ...next.items.filter(review => !knownIds.has(review.id))] }
+    }
+  }
+  catch {
+    if (product.value?.id === productId) moreReviewsFailed.value = true
+  }
+  finally {
+    moreReviewsPending.value = false
+  }
+}
+watch(() => product.value?.id, () => { moreReviewsFailed.value = false })
 
 const isNotFoundError = (error: unknown) => {
   if (!error || typeof error !== 'object') return false
@@ -362,11 +386,13 @@ const productCode = computed(() => product.value?.sku || String(product.value?.i
 const availableVolumeVariants = computed(() =>
   (product.value?.volume_variants ?? []).filter(variant => variant.is_available),
 )
-const volumeVariantIds = computed(() => availableVolumeVariants.value.map(variant => variant.id))
+const volumeVariantProducts = computed(() => {
+  const availableIds = new Set(availableVolumeVariants.value.map(variant => variant.id))
+  return (product.value?.volume_variant_cards ?? []).filter(card => availableIds.has(card.id))
+})
 const volumeVariantLabels = computed(() => Object.fromEntries(
   availableVolumeVariants.value.map(variant => [variant.id, localizedVolumeLabel(variant, locale.value)]),
 ))
-const volumeVariantsKey = computed(() => `shop-volume-variants:${volumeVariantIds.value.join(',')}`)
 const revealFocusedVolume = (event: FocusEvent) => {
   const target = event.target
   if (!window.matchMedia('(max-width: 575px)').matches
@@ -375,20 +401,6 @@ const revealFocusedVolume = (event: FocusEvent) => {
 
   target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
 }
-const { data: volumeVariantProducts } = useAsyncData(
-  volumeVariantsKey,
-  async () => {
-    const current = product.value
-    const variants = availableVolumeVariants.value
-    if (!current || variants.length < 2) return []
-
-    const results = await Promise.allSettled(
-      variants.map(variant => variant.id === current.id ? current : domain.getProduct(variant.slug)),
-    )
-    return results.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
-  },
-  { default: () => [], lazy: true },
-)
 const shopAsset = useShopAsset()
 const brandLogoUrl = computed(() => {
   const brand = product.value?.brand
@@ -397,10 +409,7 @@ const brandLogoUrl = computed(() => {
   return resolveApiAssetUrl(brand.logo_url, String(config.public.apiBase), requestUrl.origin)
     || shopAsset(localBrandLogoUrl(brand.slug))
 })
-const brandCatalogRoute = computed(() => ({
-  path: '/catalog',
-  query: { brand: product.value?.brand.slug || undefined },
-}))
+const brandPagePath = computed(() => shopBrandPagePath(product.value?.brand))
 const volumeLabel = computed(() => localizedMetadataLabel('volume', 'Об’єм', locale.value))
 const productVolume = computed(() => {
   const current = product.value
@@ -621,6 +630,8 @@ useSeo(
 )
 
 const router = useRouter()
+const offerAvailability = computed(() => visibleProduct.value?.offer_availability
+  || (visibleProduct.value && isProductUnavailable(visibleProduct.value) ? 'OutOfStock' : 'InStock'))
 useHead(() => {
   const item = indexableProduct.value
   if (!item) return {}
@@ -634,31 +645,52 @@ useHead(() => {
     name: crumb.name,
     item: crumb.to ? absoluteUrl(crumb.to) : url,
   }))
+  const variants = item.volume_variants.filter(variant => item.volume_variant_cards.some(card => card.id === variant.id && card.is_indexable !== false))
+    .sort((a, b) => a.volume_ml - b.volume_ml || a.id - b.id)
+  const groupId = item.variant_group_key && variants.length > 1
+    ? new URL(router.resolve('/').href, config.public.siteUrl).href + '#product-group-' + encodeURIComponent(item.variant_group_key)
+    : null
+  const currentVariant = variants.find(variant => variant.id === item.id)
+  const productSchema = {
+    '@type': 'Product',
+    '@id': url + '#product',
+    url,
+    name: seoName.value,
+    description: plainProductDescription.value || undefined,
+    sku: item.sku || undefined,
+    gtin: item.gtin || undefined,
+    size: currentVariant ? `${currentVariant.volume_ml} ml` : undefined,
+    isVariantOf: groupId ? { '@id': groupId } : undefined,
+    image: seoImages.value.length ? seoImages.value : undefined,
+    brand: item.brand.name ? { '@type': 'Brand', name: item.brand.name } : undefined,
+    aggregateRating: rating > 0 && rating <= 5 && reviewsCount.value > 0 ? {
+      '@type': 'AggregateRating',
+      ratingValue: rating,
+      reviewCount: reviewsCount.value,
+    } : undefined,
+    offers: item.price.trim() && Number.isFinite(Number(item.price)) && Number(item.price) > 0 ? {
+      '@type': 'Offer',
+      url,
+      priceCurrency: 'UAH',
+      price: item.price,
+      availability: `https://schema.org/${offerAvailability.value}`,
+    } : undefined,
+  }
   const data = {
     '@context': 'https://schema.org',
     '@graph': [
-      {
-        '@type': 'Product',
-        '@id': url + '#product',
-        url,
-        name: seoName.value,
-        description: plainProductDescription.value || undefined,
-        sku: item.sku || undefined,
-        image: seoImages.value.length ? seoImages.value : undefined,
-        brand: item.brand.name ? { '@type': 'Brand', name: item.brand.name } : undefined,
-        aggregateRating: rating > 0 && rating <= 5 && reviewsCount.value > 0 ? {
-          '@type': 'AggregateRating',
-          ratingValue: rating,
-          reviewCount: reviewsCount.value,
-        } : undefined,
-        offers: item.price.trim() && Number.isFinite(Number(item.price)) && Number(item.price) > 0 ? {
-          '@type': 'Offer',
-          url,
-          priceCurrency: 'UAH',
-          price: item.price,
-          availability: isProductUnavailable(item) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
-        } : undefined,
-      },
+      productSchema,
+      ...(groupId ? [{
+        '@type': 'ProductGroup',
+        '@id': groupId,
+        productGroupID: item.variant_group_key,
+        name: (locale.value === 'en' ? variants[0]?.name_en : null) || variants[0]?.name || seoName.value,
+        variesBy: ['https://schema.org/size'],
+        hasVariant: variants.map(variant => variant.id === item.id ? { '@id': productSchema['@id'] } : {
+          '@type': 'Product',
+          url: absoluteUrl('/products/' + encodeURIComponent(variant.slug)),
+        }),
+      }] : []),
       { '@type': 'BreadcrumbList', itemListElement: breadcrumbList },
     ],
   }
@@ -753,10 +785,10 @@ useHead(() => {
             <div>
               <div class="product-buy__header">
                 <component
-                  :is="product.brand.slug ? NuxtLink : 'span'"
-                  v-if="product.brand.name"
+                  :is="brandPagePath ? NuxtLink : 'span'"
+                  v-if="product.brand.id && product.brand.name"
                   class="product-buy__brand"
-                  :to="product.brand.slug ? brandCatalogRoute : undefined"
+                  :to="brandPagePath"
                 >
                   <img v-if="brandLogoUrl" :src="brandLogoUrl" alt="" width="40" height="24">
                   <BaseHoverUnderlineText>{{ product.brand.name }}</BaseHoverUnderlineText>
@@ -811,6 +843,9 @@ useHead(() => {
                     <span>{{ formatPrice(product.price) }}</span>
                     <span v-if="productVolume" class="product-buy__volume">({{ productVolume }})</span>
                   </p>
+                <p v-if="offerAvailability !== 'InStock'" class="product-buy__type">
+                  {{ offerAvailability === 'BackOrder' ? productText.backOrder : productText.outOfStock }}
+                </p>
                 </div>
               </div>
               <BaseButton
@@ -968,6 +1003,19 @@ useHead(() => {
               {{ terms.product.delete }}
             </BaseButton>
           </article>
+          <BaseButton
+            v-if="reviewsPage && reviewsPage.items.length < reviewsPage.total"
+            type="button"
+            variant="outline-dark"
+            size="sm"
+            :disabled="moreReviewsPending"
+            @click="loadMoreReviews"
+          >
+            {{ productText.moreReviews }}
+          </BaseButton>
+          <p v-if="moreReviewsFailed" class="product-page__error" role="status">
+            {{ locale === 'uk' ? 'Не вдалося завантажити відгуки.' : 'Reviews could not be loaded.' }}
+          </p>
           <div v-if="reviewsPage && !reviewsPending && !reviewsError && !reviewsPage.items.length" class="product-reviews__empty">
             <img src="/images/mascots/reviews-empty.webp" alt="" width="88" height="88" loading="lazy" decoding="async">
             <p class="product-reviews__muted">{{ terms.product.noReviews }}</p>
@@ -1062,7 +1110,7 @@ useHead(() => {
             <img
               :key="selectedModalImage"
               :src="selectedModalImage"
-              :alt="productDisplayName(product)"
+              :alt="galleryImages[selectedModalImageIndex]?.alt || productDisplayName(product)"
               class="product-gallery-modal__image"
               :class="{ 'product-gallery-modal__image--zoomed': isGalleryImageZoomed }"
             >

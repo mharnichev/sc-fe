@@ -11,6 +11,7 @@ const { categoryDisplayName, categoryDisplayDescription } = useCategoryDisplay()
 const props = withDefaults(defineProps<{
   topOnly?: boolean
   saleOnly?: boolean
+  categorySlug?: string
 }>(), {
   topOnly: false,
   saleOnly: false,
@@ -27,7 +28,9 @@ const requestUrl = useRequestURL()
 const shopAsset = useShopAsset()
 const saleTitle = computed(() => terms.value.seo.saleTitle)
 const saleDescription = computed(() => terms.value.seo.saleDescription)
-const catalogKeyPrefix = props.saleOnly ? 'shop-sale' : props.topOnly ? 'shop-top' : 'shop-catalog'
+const catalogKeyPrefix = props.categorySlug
+  ? `shop-category-${props.categorySlug}`
+  : props.saleOnly ? 'shop-sale' : props.topOnly ? 'shop-top' : 'shop-catalog'
 
 const readQueryValue = (value: unknown) =>
   Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
@@ -43,7 +46,9 @@ const readIntegerQuery = (value: unknown, fallback: number) => {
 }
 
 const filterDraft = ref<LocationQueryRaw | null>(null)
-const filterQuery = computed(() => filterDraft.value ?? route.query)
+const filterQuery = computed(() => filterDraft.value ?? (props.categorySlug
+  ? { ...route.query, category: props.categorySlug }
+  : route.query))
 
 const limit = computed(() => Math.min(100, readIntegerQuery(filterQuery.value.limit, SHOP_CATALOG_PAGE_SIZE) || SHOP_CATALOG_PAGE_SIZE))
 const offset = computed(() => readIntegerQuery(filterQuery.value.offset, 0))
@@ -52,6 +57,30 @@ const query = computed(() => readQueryValue(filterQuery.value.q))
 const category = computed(() => readQueryValue(filterQuery.value.category))
 const types = computed(() => readQueryList(filterQuery.value.type))
 const selectedBrands = computed(() => readQueryList(filterQuery.value.brand))
+const attributeTokens = computed(() => {
+  const groups = new Set<string>()
+  const tokens = new Set<string>()
+  for (const token of readQueryList(filterQuery.value.attribute)) {
+    const match = /^([a-z0-9]+(?:-[a-z0-9]+)*):([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(token)
+    if (!match || match[1].length > 255 || match[2].length > 255) continue
+    const group = match[1]
+    if (!groups.has(group) && groups.size === 12) continue
+    groups.add(group)
+    tokens.add(token)
+    if (tokens.size === 32) break
+  }
+  return [...tokens]
+})
+const selectedAttributes = computed(() => {
+  const groups = new Map<string, string[]>()
+  for (const token of attributeTokens.value) {
+    const [group, value] = token.split(':') as [string, string]
+    const values = groups.get(group) ?? []
+    if (!values.includes(value)) values.push(value)
+    groups.set(group, values)
+  }
+  return Object.fromEntries(groups)
+})
 const priceMin = ref('')
 const priceMax = ref('')
 const isFilterDrawerOpen = ref(false)
@@ -78,6 +107,7 @@ const apiQuery = computed(() => ({
   category: category.value || undefined,
   type: types.value.length ? types.value : undefined,
   brand: selectedBrands.value.length ? selectedBrands.value : undefined,
+  attribute: attributeTokens.value.length ? attributeTokens.value : undefined,
   q: query.value || undefined,
   limit: limit.value,
   offset: offset.value,
@@ -225,18 +255,29 @@ const filterGroups = computed<CategoryFilterGroupDto[]>(() => {
         .map(node => ({ slug: node.slug, name: categoryDisplayName(node), count: 0 })),
     }] : []),
     ...groups.filter(group => group.values.length),
+    ...Object.values(facets ?? {}).filter(group => !['brand', 'type', 'category'].includes(group.slug)),
   ]
 })
 const quickTypes = computed(() => category.value || types.value.length
   ? filterGroups.value.find(group => group.slug === 'type')?.values || []
   : [])
 const panelSelectedFilters = computed(() => ({
+  ...selectedAttributes.value,
   ...(category.value ? { category: [category.value] } : {}),
   ...(types.value.length ? { type: types.value } : {}),
   ...(selectedBrands.value.length ? { brand: selectedBrands.value } : {}),
 }))
-const selectedFilterCount = computed(() => types.value.length + selectedBrands.value.length + urlFlagCount.value
+const selectedFilterCount = computed(() => types.value.length + selectedBrands.value.length + attributeTokens.value.length + urlFlagCount.value
   + Number(Boolean(query.value)) + Number(Boolean(category.value)) + Number(Boolean(priceMin.value || priceMax.value)))
+
+const filterDestination = (query: LocationQueryRaw) => {
+  if (!props.categorySlug) return { path: route.path, query }
+
+  const { category: selected, ...filters } = query
+  if (selected === props.categorySlug) return { path: route.path, query: filters }
+
+  return { path: '/catalog', query }
+}
 
 const updateQuery = (patch: Record<string, string | string[] | undefined>) => {
   if (applyTimer) clearTimeout(applyTimer)
@@ -256,7 +297,7 @@ const updateQuery = (patch: Record<string, string | string[] | undefined>) => {
     priceMax.value = readQueryValue(nextQuery.priceMax)
     return
   }
-  return router.push({ path: route.path, query: nextQuery })
+  return router.push(filterDestination(nextQuery))
 }
 
 const isFilterPreviewPending = computed(() => productsPending.value
@@ -266,15 +307,19 @@ const isFilterPreviewPending = computed(() => productsPending.value
 const confirmFilters = async () => {
   if (isFilterPreviewPending.value || productsError.value) return
   if (filterDraft.value) {
-    const destination = { path: route.path, query: filterDraft.value }
+    const destination = filterDestination(filterDraft.value)
     if (router.resolve(destination).fullPath !== route.fullPath && await router.push(destination)) return
   }
   isFilterDrawerOpen.value = false
 }
 
 const setFilter = (group: string, value: string, checked: boolean) => {
-  if (group === 'category') return updateQuery({ category: checked ? value : undefined, type: undefined })
-  if (group !== 'type' && group !== 'brand') return
+  if (group === 'category') return updateQuery({ category: checked ? value : undefined, type: undefined, attribute: undefined })
+  if (group !== 'type' && group !== 'brand') {
+    const token = `${group}:${value}`
+    const values = checked ? [...new Set([...attributeTokens.value, token])].sort() : attributeTokens.value.filter(item => item !== token)
+    return updateQuery({ attribute: values.length ? values : undefined })
+  }
   const current = group === 'type' ? types.value : selectedBrands.value
   const values = checked ? [...new Set([...current, value])] : current.filter(item => item !== value)
   return updateQuery({ [group]: values.length ? values : undefined })
@@ -282,7 +327,7 @@ const setFilter = (group: string, value: string, checked: boolean) => {
 const removeFilter = (group: string, value: string) => setFilter(group, value, false)
 const setOrdering = (value: string) => updateQuery({ ordering: value || undefined, sort: undefined })
 const clearFilters = () => updateQuery({
-  q: undefined, category: undefined, type: undefined, brand: undefined,
+  q: undefined, category: undefined, type: undefined, brand: undefined, attribute: undefined,
   priceMin: undefined, priceMax: undefined, price_min: undefined, price_max: undefined,
   in_stock: undefined, is_top: undefined, has_discount: undefined,
 })
@@ -328,7 +373,15 @@ onBeforeUnmount(() => {
 
 const seoPage = computed(() => Math.floor(offset.value / limit.value) + 1)
 
-useSeo(
+if (props.categorySlug) {
+  useCategorySeo(categoryPath, () => route.path, () => Boolean(
+    categoryNode.value
+    && !productsError.value
+    && (!route.path.replace(/\/+$/, '').endsWith('/goods') || !categoryNode.value.children.length)
+    && (!offset.value || offset.value < total.value),
+  ))
+}
+else useSeo(
   () => {
     const savedTitle = locale.value === 'en' ? '' : categoryNode.value?.seo_title?.trim()
     const title = props.saleOnly ? saleTitle.value : props.topOnly ? terms.value.seo.topTitle
@@ -373,7 +426,7 @@ useSeo(
             :aria-expanded="introExpanded"
             :aria-controls="introId"
             @click="introExpanded = !introExpanded"
-          >{{ introExpanded ? terms.catalog.collapse : terms.home.showMore }}</BaseButton>
+          />
         </div>
         <p v-else-if="!category && !selectedBrand" class="catalog-route__description section-subtitle">{{ terms.catalog.intro }}</p>
       </header>
@@ -444,7 +497,7 @@ useSeo(
           size="sm"
           :aria-pressed="types.includes(type.slug)"
           @click="setFilter('type', type.slug, !types.includes(type.slug))"
-        >{{ type.name }}</BaseButton>
+        />
       </div>
 
       <div ref="catalogToolbar" class="catalog-route__head-side-bar">
@@ -459,8 +512,9 @@ useSeo(
             :aria-expanded="isSortOpen"
             @click="isSortOpen = true"
           >
-            {{ terms.catalog.sort }}
-            <BaseIcon name="chevron-down" size="xxs" />
+            <template #trailing>
+              <BaseIcon name="chevron-down" size="xxs" />
+            </template>
           </BaseButton>
           <CatalogFilterTrigger
             :count="selectedFilterCount"

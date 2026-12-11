@@ -2,14 +2,12 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import vm from 'node:vm'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 const page = await readFile(new URL('../pages/contacts.vue', import.meta.url), 'utf8')
 const source = page.match(/const submit = async \(\) => \{[\s\S]*?\n\}/)?.[0]
 assert.ok(source)
-const code = ts.transpileModule(`${source}\nglobalThis.submit = submit`, {
-  compilerOptions: { target: ts.ScriptTarget.ES2022 },
-}).outputText
+const code = stripTypeScriptTypes(`${source}\nglobalThis.submit = submit`)
 
 test('contacts submission and events use the validated snapshot while availability is pending', async () => {
   let resolveSlots

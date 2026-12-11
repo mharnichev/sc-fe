@@ -1,0 +1,16 @@
+import type { PublicProductDetailDto } from '../domain/catalog'
+
+export interface PublicProductSeoRequest {
+  slug: string
+  product: PublicProductDetailDto
+  revision: string
+  htmlKey: string
+  sequence: number
+}
+
+declare module 'h3' {
+  interface H3EventContext {
+    publicProductSeo?: PublicProductSeoRequest
+    publicProductLoadError?: { slug: string, error: unknown }
+  }
+}

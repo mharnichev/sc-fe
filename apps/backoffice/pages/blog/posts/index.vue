@@ -1,0 +1,142 @@
+<script setup lang="ts">
+import { ArrowPathIcon, PlusIcon } from '@heroicons/vue/24/outline'
+import type { BlogEditorialStatus } from '~/types/blogEditorial'
+
+definePageMeta({
+  middleware: () => {
+    const auth = useAuthStore()
+    if (!auth.user?.is_superuser) return navigateTo('/dashboard')
+  },
+})
+
+const api = useBlogEditorialApi()
+const page = ref(1)
+const searchInput = ref('')
+const search = ref('')
+const statusFilter = ref<BlogEditorialStatus | ''>('')
+const pageSize = 30
+const { data, pending, error, refresh } = await useAsyncData(
+  'blog-editorial-posts',
+  () => api.list({ page: page.value, page_size: pageSize, search: search.value, status: statusFilter.value }),
+  { watch: [page, search, statusFilter] },
+)
+
+const posts = computed(() => data.value?.items || [])
+const totalPages = computed(() => Math.max(1, Math.ceil((data.value?.total || 0) / pageSize)))
+const errorText = computed(() => error.value ? 'Не вдалося завантажити матеріали. Перевірте з’єднання та спробуйте ще раз.' : '')
+const submitSearch = () => {
+  page.value = 1
+  search.value = searchInput.value.trim()
+}
+const formatDate = (value: string | null) => value
+  ? new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value))
+  : '—'
+const statusLabel = (status: BlogEditorialStatus) => status === 'published' ? 'Опубліковано' : 'Чернетка'
+const statusClass = (status: BlogEditorialStatus) => status === 'published'
+  ? 'bg-emerald-50 text-emerald-800'
+  : 'bg-slate-100 text-slate-700'
+</script>
+
+<template>
+  <main class="space-y-5">
+    <header class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-semibold text-slate-900 sm:text-3xl">Матеріали блогу</h1>
+        <p class="mt-1 text-sm text-slate-500">Створюйте, редагуйте та публікуйте статті.</p>
+      </div>
+      <NuxtLink
+        to="/blog/posts/new"
+        class="inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-900 px-4 text-sm font-medium text-white transition hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
+      >
+        <PlusIcon class="h-4 w-4" aria-hidden="true" />
+        Нова стаття
+      </NuxtLink>
+    </header>
+
+    <form class="flex flex-wrap items-end gap-3" @submit.prevent="submitSearch">
+      <BaseInput
+        v-model="searchInput"
+        label="Пошук"
+        type="search"
+        placeholder="Назва або URL"
+        class="w-full sm:max-w-sm"
+      />
+      <BaseSelect
+        v-model="statusFilter"
+        label="Статус"
+        :options="[
+          { value: '', label: 'Усі матеріали' },
+          { value: 'draft', label: 'Чернетки' },
+          { value: 'published', label: 'Опубліковані' },
+        ]"
+        class="w-full sm:max-w-52"
+        @update:model-value="page = 1"
+      />
+      <BaseButton type="submit" variant="secondary" class="min-h-11 px-4">
+        Шукати
+      </BaseButton>
+      <BaseButton
+        type="button"
+        variant="secondary"
+        :disabled="pending"
+        class="min-h-11 min-w-11 px-3"
+        aria-label="Оновити список"
+        title="Оновити список"
+        @click="refresh"
+      >
+        <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
+      </BaseButton>
+    </form>
+
+    <p v-if="errorText" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+      {{ errorText }}
+    </p>
+
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Статті блогу">
+      <div v-if="pending" class="px-4 py-10 text-center text-sm text-slate-500" role="status">
+        Завантаження матеріалів…
+      </div>
+      <div v-else-if="!posts.length" class="px-4 py-10 text-center">
+        <p class="font-medium text-slate-900">Матеріалів поки немає</p>
+        <p class="mt-1 text-sm text-slate-500">Створіть першу статтю для блогу.</p>
+      </div>
+      <div v-else class="divide-y divide-slate-100">
+        <article v-for="post in posts" :key="post.id" class="px-4 py-4 sm:px-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <NuxtLink
+                :to="`/blog/posts/${post.id}`"
+                class="text-base font-semibold text-slate-900 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
+              >
+                {{ post.title.uk || post.title.en || 'Без назви' }}
+              </NuxtLink>
+              <p class="mt-1 break-all text-sm text-slate-500">/blog/posts/{{ post.slug }}</p>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+              <span class="rounded-full px-2.5 py-1 text-xs font-medium" :class="statusClass(post.status)">
+                {{ statusLabel(post.status) }}
+              </span>
+              <span v-if="post.is_noindex" class="text-xs text-slate-500">noindex</span>
+            </div>
+          </div>
+          <p v-if="post.summary.uk || post.summary.en" class="mt-2 line-clamp-2 text-sm leading-6 text-slate-600">
+            {{ post.summary.uk || post.summary.en }}
+          </p>
+          <p class="mt-2 text-xs text-slate-500">
+            {{ post.status === 'published' ? 'Опубліковано' : 'Оновлено' }}: {{ formatDate(post.published_at || post.updated_at) }}
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <nav v-if="totalPages > 1" class="flex items-center justify-between gap-3" aria-label="Сторінки матеріалів">
+      <BaseButton type="button" variant="secondary" :disabled="page <= 1 || pending" class="min-h-11 px-4" @click="page--">
+        Назад
+      </BaseButton>
+      <p class="text-sm text-slate-500">Сторінка {{ page }} з {{ totalPages }}</p>
+      <BaseButton type="button" variant="secondary" :disabled="page >= totalPages || pending" class="min-h-11 px-4" @click="page++">
+        Далі
+      </BaseButton>
+    </nav>
+  </main>
+</template>

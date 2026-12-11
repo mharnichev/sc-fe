@@ -8,7 +8,7 @@ import {
   type CategoryRouteCrumb,
 } from '~/utils/category-routing'
 
-const { categoryDisplayName, categoryDisplayDescription } = useCategoryDisplay()
+const { categoryDisplayName } = useCategoryDisplay()
 
 const DEFAULT_LIMIT = 20
 const reservedQueryKeys = new Set([
@@ -109,7 +109,6 @@ if (categoryTreeError.value) throw createError({ statusCode: 503, statusMessage:
 if (productsError.value) throw createError({ statusCode: 503, statusMessage: 'Product data temporarily unavailable', fatal: true })
 const categoryPath = computed(() => categoryPathBySegments(categoryTree.value || [], slugSegments.value))
 const currentCategory = computed(() => categoryPath.value[categoryPath.value.length - 1] || null)
-const categoryDescription = computed(() => currentCategory.value ? categoryDisplayDescription(currentCategory.value) : '')
 
 if (!categorySlug.value || !categoryPath.value.length) {
   throw createError({ statusCode: 404, statusMessage: 'Category not found', fatal: true })
@@ -180,13 +179,8 @@ const setOrdering = async (value: string) => {
 }
 
 const setFilter = (group: string, value: string, checked: boolean) => {
-  if (checked) {
-    selectedFilters[group] = [value]
-  }
-  else {
-    delete selectedFilters[group]
-  }
-
+  if (!checked) return removeFilter(group, value)
+  selectedFilters[group] = [...new Set([...(selectedFilters[group] || []), value])].sort()
   resetOffset()
   void applyState()
 }
@@ -256,8 +250,6 @@ useCategorySeo(
           <BaseScribbleOutline>{{ (currentCategory ? categoryDisplayName(currentCategory) : '') || categorySlug }}</BaseScribbleOutline>
         </h1>
       </div>
-      <p v-if="categoryDescription" class="section-subtitle">{{ categoryDescription }}</p>
-
       <div class="category__head-side-bar">
         <CatalogSortTabs
           class="category__tab-list"

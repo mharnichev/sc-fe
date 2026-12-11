@@ -8,6 +8,7 @@ const sharedUtilsUrl = new URL('../../../packages/shared-utils/src/', import.met
 const sharedSource = (await readFile(new URL('index.ts', sharedUtilsUrl), 'utf8'))
   .replace("'./sessionTransitionGate'", JSON.stringify(new URL('sessionTransitionGate.ts', sharedUtilsUrl).href))
   .replace("'./publicSiteRedirect'", JSON.stringify(new URL('publicSiteRedirect.ts', sharedUtilsUrl).href))
+  .replace("'./sitemapEtag'", JSON.stringify(new URL('sitemapEtag.ts', sharedUtilsUrl).href))
 const sharedUrl = `data:text/javascript;base64,${Buffer.from(compile(sharedSource)).toString('base64')}`
 const source = (await readFile(new URL('../composables/useAssetUrl.ts', import.meta.url), 'utf8'))
   .replace("'../../../packages/shared-utils/src/index'", JSON.stringify(sharedUrl))

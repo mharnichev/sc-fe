@@ -1,18 +1,28 @@
 <script setup lang="ts">
 const { locale } = useTerms()
 const shouldMountFloatingActions = ref(false)
+const isPhoneViewport = ref(false)
+let phoneViewport: MediaQueryList | undefined
+
+const updatePhoneViewport = () => {
+  isPhoneViewport.value = phoneViewport?.matches ?? false
+}
 
 const mountFloatingActions = () => {
   shouldMountFloatingActions.value = true
 }
 
 onMounted(() => {
+  phoneViewport = window.matchMedia('not all and (min-width: 576px)')
+  updatePhoneViewport()
+  phoneViewport.addEventListener('change', updatePhoneViewport)
   window.addEventListener('scroll', mountFloatingActions, { once: true, passive: true })
   window.addEventListener('pointerdown', mountFloatingActions, { once: true })
   window.addEventListener('keydown', mountFloatingActions, { once: true })
 })
 
 onBeforeUnmount(() => {
+  phoneViewport?.removeEventListener('change', updatePhoneViewport)
   window.removeEventListener('scroll', mountFloatingActions)
   window.removeEventListener('pointerdown', mountFloatingActions)
   window.removeEventListener('keydown', mountFloatingActions)
@@ -39,9 +49,9 @@ if (import.meta.server) {
     <div class="footer-reveal">
       <Footer class="footer-reveal__content" />
     </div>
-    <ClientOnly v-if="shouldMountFloatingActions">
-      <LazyCookieConsentBanner />
-      <LazyFloatingBookingDrawer />
+    <ClientOnly>
+      <LazyCookieConsentBanner v-if="shouldMountFloatingActions" />
+      <LazyFloatingBookingDrawer v-if="isPhoneViewport || shouldMountFloatingActions" />
     </ClientOnly>
   </div>
 </template>

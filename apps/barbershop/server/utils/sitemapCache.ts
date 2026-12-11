@@ -1,4 +1,4 @@
-export const SITEMAP_FRESH_MS = 15 * 60 * 1000
+export const SITEMAP_FRESH_MS = 60 * 1000
 export const SITEMAP_MAX_STALE_MS = 24 * 60 * 60 * 1000
 export const SITEMAP_UPSTREAM_TIMEOUT_MS = 5000
 

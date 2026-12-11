@@ -23,7 +23,7 @@ const runtimeMocks = {
     latestIsoTimestamp: () => undefined,
     masterSeoPath: value => value.slug === 'safe' ? '/masters/safe' : '/admin/private',
     serviceSeoPath: value => value.slug === 'safe' ? '/services/safe' : '/booking/private',
-    serviceStableId: () => 1,
+    serviceStableId: value => value.base_service_id ?? (value.slug === 'safe' ? 1 : 2),
   },
   defineEventHandler: handler => handler,
   useRuntimeConfig: () => runtimeMocks.config,
@@ -47,24 +47,42 @@ const routeSource = `const { defineEventHandler, useRuntimeConfig, setHeader, ge
 const { default: handleSitemap } = await import(dataUrl(routeSource))
 
 test('successful sitemap uses bounded upstream requests and excludes private paths', async () => {
-  runtimeMocks.config = { public: { siteUrl: 'https://soulcuts.com.ua' }, apiUpstreamBase: 'https://api.example/v1' }
+  runtimeMocks.config = { public: { siteUrl: 'https://soulcuts.com.ua' }, apiBase: 'https://api.example/v1' }
   const requests = []
   runtimeMocks.fetch = async (url, options) => {
     requests.push({ url, options })
-    if (url.endsWith('/public/service-catalog')) return [{ slug: 'safe', barber_services: [] }, { slug: 'private', barber_services: [] }]
-    if (url.endsWith('/public/masters')) return [{ slug: 'safe', services: [] }, { slug: 'private', services: [] }]
+    if (url.endsWith('/public/service-catalog')) return [
+      { id: 1, base_service_id: 1, slug: 'safe', barber_services: [] },
+      { id: 2, base_service_id: 2, slug: 'private', barber_services: [] },
+    ]
+    if (url.endsWith('/public/masters')) return [
+      { id: 10, slug: 'safe', services: [] },
+      { id: 11, slug: 'private', services: [] },
+    ]
+    if (url.endsWith('/public/local-editorial/locations/sitemap')) return [
+      { url_path: '/barbershop-odesa', lastmod: '2026-12-10T09:00:00.000Z' },
+      { url_path: '/locations/odesa-north', lastmod: '2026-12-11T09:00:00.000Z' },
+      { url_path: '/admin/private', lastmod: '2026-12-11T10:00:00.000Z' },
+    ]
+    if (url.endsWith('/public/local-editorial/seo/sitemap')) return [
+      { target_type: 'base_service', target_id: 1, lastmod: '2026-12-10T09:00:00.000Z' },
+      { target_type: 'master', target_id: 10, lastmod: '2026-12-10T09:00:00.000Z' },
+    ]
     return []
   }
   const event = { headers: {} }
   const xml = await handleSitemap(event)
-  assert.equal(requests.length, 3)
+  assert.equal(requests.length, 5)
   assert.match(xml, /https:\/\/soulcuts\.com\.ua\/znyzhka-dlia-zsu/)
   assert.ok(requests.every(request => request.options.timeout === 5000 && request.options.retry === 0))
   assert.match(xml, /https:\/\/soulcuts\.com\.ua\/services\/safe/)
   assert.match(xml, /https:\/\/soulcuts\.com\.ua\/masters\/safe/)
+  assert.match(xml, /https:\/\/soulcuts\.com\.ua\/locations\/odesa-north/)
   assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/en\/<\/loc>/)
   assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/en\/services\/safe<\/loc>/)
   assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/en\/masters\/safe<\/loc>/)
+  assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/en\/locations\/odesa-north<\/loc>/)
+  assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/barbershop-odesa<\/loc>\s*<lastmod>2026-12-10T09:00:00\.000Z<\/lastmod>/)
   assert.doesNotMatch(xml, /\/admin\/private|\/booking\/private/)
   assert.equal(event.headers['x-sitemap-freshness'], 'fresh')
 })
@@ -72,7 +90,7 @@ test('successful sitemap uses bounded upstream requests and excludes private pat
 test('sitemap uses a weak ETag, returns 304 for it, and returns changed XML with the old tag', async () => {
   const originalConfig = runtimeMocks.config
   const originalFetch = runtimeMocks.fetch
-  runtimeMocks.config = { public: { siteUrl: 'https://sitemap-validator.example' }, apiUpstreamBase: 'https://api.example/etag' }
+  runtimeMocks.config = { public: { siteUrl: 'https://sitemap-validator.example' }, apiBase: 'https://api.example/etag' }
   runtimeMocks.fetch = async () => []
 
   try {
@@ -99,7 +117,7 @@ test('sitemap uses a weak ETag, returns 304 for it, and returns changed XML with
 })
 
 test('fixed sitemap routes use the exact editorial source dates in both locales', async () => {
-  runtimeMocks.config = { public: { siteUrl: 'https://editorial.example' }, apiUpstreamBase: 'https://api.example/v1' }
+  runtimeMocks.config = { public: { siteUrl: 'https://editorial.example' }, apiBase: 'https://api.example/v1' }
   runtimeMocks.fetch = async (url) => {
     if (url.endsWith('/public/service-catalog') || url.endsWith('/public/masters') || url.endsWith('/public/services')) return []
     return []
@@ -109,7 +127,6 @@ test('fixed sitemap routes use the exact editorial source dates in both locales'
   const dates = [
     ['/', '2026-11-28T08:00:30.000Z'],
     ['/znyzhka-dlia-zsu', '2026-10-21T06:02:12.000Z'],
-    ['/barbershop-odesa', '2026-11-28T08:00:30.000Z'],
     ['/services', '2026-07-30T06:26:49.000Z'],
     ['/masters', '2026-11-28T08:00:30.000Z'],
     ['/contacts', '2026-10-19T12:11:09.000Z'],
@@ -123,10 +140,12 @@ test('fixed sitemap routes use the exact editorial source dates in both locales'
     assert.match(entry(path), new RegExp(`<lastmod>${lastmod}<\\/lastmod>`))
     assert.match(entry(localizedPath), new RegExp(`<lastmod>${lastmod}<\\/lastmod>`))
   }
+  assert.equal(entry('/barbershop-odesa'), undefined)
+  assert.equal(entry('/en/barbershop-odesa'), undefined)
 })
 
 test('cold upstream timeout returns 502 rather than static-only XML', async () => {
-  runtimeMocks.config = { public: { siteUrl: 'https://other.example' }, apiUpstreamBase: 'https://api.example/v1' }
+  runtimeMocks.config = { public: { siteUrl: 'https://other.example' }, apiBase: 'https://api.example/v1' }
   runtimeMocks.fetch = async () => { throw new Error('timeout') }
   const originalError = console.error
   console.error = () => {}
@@ -138,10 +157,10 @@ test('cold upstream timeout returns 502 rather than static-only XML', async () =
   }
 })
 
-test('sitemap lastmod uses the latest real API or guide edit and stays absent without modification evidence', async () => {
+test('sitemap lastmod uses public API, guide and editorial modification dates', async () => {
   const mockedSeo = runtimeMocks.seo
   runtimeMocks.seo = realSeo
-  runtimeMocks.config = { public: { siteUrl: 'https://lastmod.example' }, apiUpstreamBase: 'https://api.example/v1' }
+  runtimeMocks.config = { public: { siteUrl: 'https://lastmod.example' }, apiBase: 'https://api.example/v1' }
   const catalogItem = (id, name, overrides = {}) => ({
     catalog_id: `base:${id}`, base_service_id: id, source_type: 'base',
     title_uk: name, name, price: 400, duration_minutes: 30,
@@ -165,6 +184,11 @@ test('sitemap lastmod uses the latest real API or guide edit and stays absent wi
         { id: 1500, base_service_id: 15, updated_at: '2026-10-23T08:00:00Z' },
       ],
     }]
+    if (url.endsWith('/public/local-editorial/seo/sitemap')) return [
+      ...[3, 7, 8, 10].map(target_id => ({ target_type: 'base_service', target_id, lastmod: '2026-10-01T00:00:00Z' })),
+      { target_type: 'base_service', target_id: 999, lastmod: '2026-10-20T05:00:00Z' },
+      { target_type: 'master', target_id: 1, lastmod: '2026-10-01T00:00:00Z' },
+    ]
     return [
       { id: 300, base_service_id: 3, updated_at: '2026-10-18T08:00:00Z' },
       { id: 301, base_service_id: 3, is_active: false, updated_at: '2026-10-23T08:00:00Z' },
@@ -181,7 +205,7 @@ test('sitemap lastmod uses the latest real API or guide edit and stays absent wi
     assert.match(entry(realSeo.serviceSeoPath(catalog[1])), /<lastmod>2026-10-22T09:00:00\.000Z<\/lastmod>/)
     assert.match(entry(realSeo.serviceSeoPath(catalog[2])), /<lastmod>2026-10-22T10:00:00\.000Z<\/lastmod>/)
     assert.match(entry(realSeo.serviceSeoPath(catalog[3])), /<lastmod>2026-10-22T11:00:00\.000Z<\/lastmod>/)
-    assert.doesNotMatch(entry(realSeo.serviceSeoPath(catalog[4])), /<lastmod>/)
+    assert.match(entry(realSeo.serviceSeoPath(catalog[4])), /<lastmod>2026-10-20T05:00:00\.000Z<\/lastmod>/)
     assert.match(entry('/'), /<lastmod>2026-11-28T08:00:30\.000Z<\/lastmod>/)
     assert.match(entry(realSeo.masterSeoPath({ id: 1, full_name_uk: 'Майстер' })), /<lastmod>2026-10-21T18:00:00\.000Z<\/lastmod>/)
     assert.doesNotMatch(xml, /zsu-15|2026-10-24/)

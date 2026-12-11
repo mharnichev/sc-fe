@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import vm from 'node:vm'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 const source = await readFile(new URL('../utils/dobrodeskSandbox.ts', import.meta.url), 'utf8')
-const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
+const code = stripTypeScriptTypes(source.replace(/^export /m, ''))
+  + '\nexports.createSandboxedDobroDeskWidget = createSandboxedDobroDeskWidget'
 const harness = () => {
   const listeners = new Set(), commands = [], attributes = {}, timers = new Map()
   const frame = {

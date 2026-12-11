@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 const source = await readFile(new URL('../utils/bookingQuote.ts', import.meta.url), 'utf8')
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const compiled = stripTypeScriptTypes(source)
 const { createBookingQuoteReview, isBookingQuote, isPromotionConflict, isCampaignOfferError } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`)
 const payload = { master_id: 1, service_ids: [10], start_at: '2026-10-06T12:00:00+03:00', customer_phone: '+380501234567', promotion_code: null }
 const quote = (percent = 20) => ({ subtotal_amount: 1000, discount_amount: percent * 10, total_amount: 1000 - percent * 10, applied_promotion: { id: 1, code: null, name_uk: 'Перший візит', name_en: 'First visit', discount_percent: percent, application_mode: 'automatic', eligibility_type: 'first_visit' }, eligibility: { status: 'applied', explanation: 'Checked again when booking.' } })

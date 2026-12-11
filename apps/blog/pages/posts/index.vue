@@ -3,9 +3,24 @@ import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
 import { blogCanonicalUrl } from '~/utils/blogSeo'
 import FeedbackState from '~/components/ui/FeedbackState.vue'
 import { getLocalizedPosts } from '~/data/posts'
+import { useBlogEditorialContent } from '~/composables/useBlogEditorialContent'
+import { postMetadata } from '~/data/postMetadata'
 
 const { locale, terms } = useBlogLocale()
-const posts = computed(() => getLocalizedPosts(locale.value))
+const staticPosts = computed(() => getLocalizedPosts(locale.value))
+const staticSlugs = new Set(Object.values(postMetadata).map(post => post.slug))
+const editorialContent = useBlogEditorialContent()
+const { data: editorialPosts, error: editorialError } = await useAsyncData(
+  'blog-editorial-post-list',
+  () => editorialContent.listPublished(locale.value),
+  { watch: [locale] },
+)
+const posts = computed(() => [
+  ...staticPosts.value.map(post => ({ kind: 'static' as const, slug: post.slug, publishedAt: post.publishedAt, post })),
+  ...(editorialPosts.value || [])
+    .filter(post => !staticSlugs.has(post.slug))
+    .map(post => ({ kind: 'editorial' as const, slug: post.slug, publishedAt: post.published_at, post })),
+].sort((first, second) => Date.parse(second.publishedAt) - Date.parse(first.publishedAt)))
 const emptyPostsTitle = computed(() => locale.value === 'uk' ? 'Поки без нових історій' : 'No new stories yet')
 const emptyPostsDescription = computed(() => locale.value === 'uk'
   ? 'Ми вже готуємо наступний матеріал. Загляньте трохи пізніше.'
@@ -14,7 +29,21 @@ const emptyPostsDescription = computed(() => locale.value === 'uk'
 const canonicalUrl = blogCanonicalUrl(String(useRuntimeConfig().public.siteUrl), '/posts')
 
 useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
-useBlogPageLastModified('/posts')
+const pageLastmod = useBlogPageLastModified('/posts')
+const latestEditorialDate = computed(() => (editorialPosts.value || [])
+  .filter(post => !staticSlugs.has(post.slug))
+  .map(post => Date.parse(post.modified_at))
+  .filter(Number.isFinite)
+  .map(timestamp => new Date(timestamp).toISOString())
+  .sort()
+  .at(-1) || null)
+const listLastmod = computed(() => [pageLastmod, latestEditorialDate.value]
+  .filter((value): value is string => Boolean(value))
+  .sort()
+  .at(-1) || pageLastmod)
+if (listLastmod.value) {
+  useResponseHeader('Last-Modified').value = new Date(listLastmod.value).toUTCString()
+}
 
 useSeoMeta({
   title: () => terms.value.allPosts,
@@ -39,7 +68,10 @@ useSeoMeta({
     <section class="section-y">
       <div class="site-container">
         <div v-if="posts.length" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <PostCard v-for="post in posts" :key="post.slug" :post="post" />
+          <template v-for="item in posts" :key="item.slug">
+            <PostCard v-if="item.kind === 'static'" :post="item.post" />
+            <BlogEditorialPostCard v-else :post="item.post" />
+          </template>
         </div>
         <FeedbackState
           v-else
@@ -50,6 +82,9 @@ useSeoMeta({
           :description="emptyPostsDescription"
           style="--feedback-state-surface: #0a0a0a"
         />
+        <p v-if="editorialError && !posts.length" class="mt-5 text-center text-sm text-neutral-500" role="status">
+          {{ locale === 'uk' ? 'Нові матеріали поки недоступні.' : 'New articles are temporarily unavailable.' }}
+        </p>
       </div>
     </section>
   </div>

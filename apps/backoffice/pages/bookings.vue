@@ -859,7 +859,7 @@ const deleteSelectedBlock = async () => {
               {{ bookingListMeta(booking) }}
             </p>
           </div>
-          <div class="flex items-center justify-start gap-2 md:flex-wrap md:justify-end md:gap-3">
+          <div class="flex min-w-0 flex-wrap items-center justify-start gap-2 md:justify-end md:gap-3">
             <BookingStatusBadge :status="booking.status" />
             <BaseBadge
               v-if="isRedirectedBooking(booking)"

@@ -7,7 +7,8 @@ const route = useRoute()
 const { terms } = useShopLocale()
 const isHydrated = ref(false)
 const isCabinet = computed(() => route.path === '/cabinet' || route.path.startsWith('/cabinet/'))
-const isCatalogRoute = computed(() => ['/catalog', '/products', '/brands', '/top', '/sale'].some(path => route.path === path || route.path.startsWith(`${path}/`)))
+const isCatalogRoute = computed(() => route.meta.shopCatalog === true
+  || ['/catalog', '/products', '/brands', '/top', '/sale'].some(path => route.path === path || route.path.startsWith(`${path}/`)))
 const isCheckoutRoute = computed(() => ['/checkout', '/payment'].some(path => route.path === path || route.path.startsWith(`${path}/`)))
 const isFavoritesRoute = computed(() => route.path === '/favorites' || route.path.startsWith('/favorites/'))
 const cabinetLinks = computed(() => [
