@@ -130,8 +130,8 @@ const attach = async () => {
     <p v-if="!isAllowed" class="text-sm text-ui-secondary">Прив’язка зараз недоступна.</p>
     <template v-else>
       <p class="text-sm text-ui-secondary">Знайдіть цей запит у mono за reference і часом. Введіть ID вже створеного рахунку.</p>
-      <form class="flex flex-wrap items-end gap-2" @submit.prevent="attach">
-        <BaseInput class="min-w-0 flex-1" :model-value="pending?.invoice_id ?? draft" label="ID рахунку mono" :maxlength="100" :disabled="!!pending || command.busy.value || requiresRead || reading" autocomplete="off" @update:model-value="draft = String($event ?? '')" />
+      <form class="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" @submit.prevent="attach">
+        <BaseInput :model-value="pending?.invoice_id ?? draft" label="ID рахунку mono" :maxlength="100" :disabled="!!pending || command.busy.value || requiresRead || reading" autocomplete="off" @update:model-value="draft = String($event ?? '')" />
         <BaseButton variant="neutral" size="lg" type="submit" :disabled="!canAttach" :loading="command.busy.value">
           {{ pending ? 'Повторити прив’язку' : 'Прив’язати наявний рахунок' }}
         </BaseButton>

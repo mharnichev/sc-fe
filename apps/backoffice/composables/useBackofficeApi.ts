@@ -127,8 +127,10 @@ export interface PaginatedResponse<T> {
 export interface Category {
   id: number
   name: string
+  name_en?: string | null
   slug: string
   description: string | null
+  description_en?: string | null
   seo_title?: string | null
   seo_description?: string | null
   is_indexable?: boolean
@@ -138,8 +140,65 @@ export interface Category {
   hidden_reason: 'category' | 'parent_category' | null
 }
 
+export interface CategoryPayload {
+  name: string
+  name_en: string | null
+  slug: string
+  description: string | null
+  description_en: string | null
+  parent_id: number | null
+  is_active: boolean
+  seo_title: string | null
+  seo_description: string | null
+  is_indexable: boolean
+}
+
+export interface CategoryUpdateDetails {
+  name?: string
+  name_en?: string | null
+  slug?: string
+  description_en?: string | null
+  parent_id?: number | null
+}
+
 export interface CategoryTreeNode extends Category {
   children: CategoryTreeNode[]
+}
+
+export interface CatalogAttributeValue {
+  id: number
+  attribute_id: number
+  slug: string
+  name: string
+}
+
+export interface CatalogAttribute {
+  id: number
+  slug: string
+  name: string
+  is_filterable: boolean
+  values: CatalogAttributeValue[]
+}
+
+export interface CatalogAttributePayload {
+  name: string
+  slug?: string
+  is_filterable: boolean
+  initial_value?: CatalogAttributeValuePayload
+}
+
+export interface CatalogAttributeUpdatePayload {
+  name: string
+  is_filterable: boolean
+}
+
+export interface CatalogAttributeValuePayload {
+  name: string
+  slug?: string
+}
+
+export interface CatalogAttributeValueUpdatePayload {
+  name: string
 }
 
 export interface Brand {
@@ -158,12 +217,20 @@ export interface Product {
   created_at: string
   updated_at: string
   name: string
+  name_en?: string | null
+  product_type?: string | null
+  product_type_en?: string | null
   model_name: string | null
   package_size: string | null
   slug: string
   description: string | null
+  description_en?: string | null
   ingredients: string | null
+  ingredients_en?: string | null
   short_description: string | null
+  short_description_en?: string | null
+  usage?: string | null
+  usage_en?: string | null
   seo_title?: string | null
   seo_description?: string | null
   is_indexable?: boolean
@@ -184,6 +251,7 @@ export interface Product {
   external_url: string | null
   availability_status: string | null
   attributes_json: Record<string, unknown> | null
+  attribute_value_ids: number[]
   variant_group_key: string | null
   volume_ml: number | null
   brand_id: number | null
@@ -206,10 +274,18 @@ export interface ProductImage {
 
 export interface ProductPayload {
   name: string
+  name_en: string | null
+  product_type: string | null
+  product_type_en: string | null
   slug: string
   description: string | null
+  description_en: string | null
   ingredients: string | null
+  ingredients_en: string | null
   short_description: string | null
+  short_description_en: string | null
+  usage: string | null
+  usage_en: string | null
   seo_title: string | null
   seo_description: string | null
   is_indexable: boolean
@@ -224,6 +300,9 @@ export interface ProductPayload {
   external_url: string | null
   availability_status: string | null
   attributes_json: Record<string, unknown> | null
+  attribute_value_ids?: number[]
+  variant_group_key: string | null
+  volume_ml: number | null
   brand_id: number | null
   category_id: number | null
 }
@@ -779,6 +858,104 @@ export interface BaseService {
   created_at?: string
   updated_at?: string
 }
+
+export interface LocalLocationHours {
+  day_of_week: number[]
+  opens: string
+  closes: string
+}
+
+export interface LocalEditorialLocation {
+  id: number
+  slug: string
+  public_path: string
+  name_uk: string
+  name_en: string
+  city_uk: string
+  city_en: string
+  address_uk: string
+  address_en: string
+  phone: string
+  opening_hours: LocalLocationHours[]
+  map_url: string
+  photo_url: string | null
+  photo_alt_uk: string | null
+  photo_alt_en: string | null
+  seo_title_uk: string | null
+  seo_title_en: string | null
+  seo_description_uk: string | null
+  seo_description_en: string | null
+  social_title_uk: string | null
+  social_title_en: string | null
+  social_description_uk: string | null
+  social_description_en: string | null
+  social_image_url: string | null
+  is_published: boolean
+  is_indexable: boolean
+  content_updated_at: string
+  created_at: string
+  updated_at: string
+}
+
+export interface LocalEditorialLocationCreatePayload {
+  slug: string
+  name_uk: string
+  name_en: string
+  city_uk: string
+  city_en: string
+  address_uk: string
+  address_en: string
+  phone: string
+  opening_hours: LocalLocationHours[]
+  map_url: string
+  photo_url: string | null
+  photo_alt_uk: string | null
+  photo_alt_en: string | null
+  seo_title_uk: string | null
+  seo_title_en: string | null
+  seo_description_uk: string | null
+  seo_description_en: string | null
+  social_title_uk: string | null
+  social_title_en: string | null
+  social_description_uk: string | null
+  social_description_en: string | null
+  social_image_url: string | null
+  is_published: boolean
+  is_indexable: boolean
+}
+
+export type LocalEditorialLocationUpdatePayload = Partial<Omit<LocalEditorialLocationCreatePayload, 'slug'>>
+
+export type LocalEditorialSeoTargetType = 'master' | 'base_service'
+
+export interface LocalEditorialSeoOverride {
+  target_type: LocalEditorialSeoTargetType
+  target_id: number
+  seo_title_uk: string | null
+  seo_title_en: string | null
+  seo_description_uk: string | null
+  seo_description_en: string | null
+  social_title_uk: string | null
+  social_title_en: string | null
+  social_description_uk: string | null
+  social_description_en: string | null
+  social_image_url: string | null
+  is_indexable: boolean
+  content_updated_at: string
+}
+
+export type LocalEditorialSeoOverrideUpdatePayload = Partial<Pick<LocalEditorialSeoOverride,
+  | 'seo_title_uk'
+  | 'seo_title_en'
+  | 'seo_description_uk'
+  | 'seo_description_en'
+  | 'social_title_uk'
+  | 'social_title_en'
+  | 'social_description_uk'
+  | 'social_description_en'
+  | 'social_image_url'
+  | 'is_indexable'
+>>
 
 export interface MasterService {
   id: number | string
@@ -1701,6 +1878,45 @@ export const useBackofficeApi = () => {
 
   const getCategoryTree = () => api<CategoryTreeNode[]>('/backoffice/categories/tree')
 
+  const getCatalogAttributes = () =>
+    api<CatalogAttribute[]>('/backoffice/catalog-attributes')
+
+  const createCatalogAttribute = (payload: CatalogAttributePayload) =>
+    api<CatalogAttribute>('/backoffice/catalog-attributes', {
+      method: 'POST',
+      body: payload,
+    })
+
+  const updateCatalogAttribute = (attributeId: number | string, payload: CatalogAttributeUpdatePayload) =>
+    api<CatalogAttribute>(`/backoffice/catalog-attributes/${attributeId}`, {
+      method: 'PUT',
+      body: payload,
+    })
+
+  const createCatalogAttributeValue = (attributeId: number | string, payload: CatalogAttributeValuePayload) =>
+    api<CatalogAttributeValue>(`/backoffice/catalog-attributes/${attributeId}/values`, {
+      method: 'POST',
+      body: payload,
+    })
+
+  const updateCatalogAttributeValue = (
+    attributeId: number | string,
+    valueId: number | string,
+    payload: CatalogAttributeValueUpdatePayload,
+  ) => api<CatalogAttributeValue>(`/backoffice/catalog-attributes/${attributeId}/values/${valueId}`, {
+    method: 'PUT',
+    body: payload,
+  })
+
+  const getCategory = (categoryId: number | string) =>
+    api<Category>(`/backoffice/categories/${categoryId}`)
+
+  const createCategory = (payload: CategoryPayload) =>
+    api<Category>('/backoffice/categories', {
+      method: 'POST',
+      body: payload,
+    })
+
   const getSeoRedirects = (limit = 50, offset = 0, search = '', section?: SeoRedirectSection) =>
     api<SeoRedirectListResponse>('/backoffice/seo/redirects', {
       query: {
@@ -1723,7 +1939,7 @@ export const useBackofficeApi = () => {
       body: payload,
     })
 
-  const updateCategory = (categoryId: number | string, payload: Partial<Pick<Category, 'description' | 'is_active' | 'seo_title' | 'seo_description' | 'is_indexable'>>) =>
+  const updateCategory = (categoryId: number | string, payload: Partial<Pick<Category, 'description' | 'is_active' | 'seo_title' | 'seo_description' | 'is_indexable'>> & CategoryUpdateDetails) =>
     api<Category>(`/backoffice/categories/${categoryId}`, {
       method: 'PUT',
       body: payload,
@@ -2338,6 +2554,41 @@ export const useBackofficeApi = () => {
     api(`/backoffice/admin/services/${serviceId}`, {
       method: 'DELETE',
     })
+
+  const adminGetLocalEditorialLocations = () =>
+    api<LocalEditorialLocation[]>('/backoffice/local-editorial/locations')
+
+  const adminGetLocalEditorialLocation = (locationId: number | string) =>
+    api<LocalEditorialLocation>(`/backoffice/local-editorial/locations/${locationId}`)
+
+  const adminCreateLocalEditorialLocation = (payload: LocalEditorialLocationCreatePayload) =>
+    api<LocalEditorialLocation>('/backoffice/local-editorial/locations', {
+      method: 'POST',
+      body: payload,
+    })
+
+  const adminUpdateLocalEditorialLocation = (locationId: number | string, payload: LocalEditorialLocationUpdatePayload) =>
+    api<LocalEditorialLocation>(`/backoffice/local-editorial/locations/${locationId}`, {
+      method: 'PATCH',
+      body: payload,
+    })
+
+  const adminUnpublishLocalEditorialLocation = (locationId: number | string) =>
+    api<void>(`/backoffice/local-editorial/locations/${locationId}`, {
+      method: 'DELETE',
+    })
+
+  const adminGetLocalEditorialSeoOverride = (targetType: LocalEditorialSeoTargetType, targetId: number | string) =>
+    api<LocalEditorialSeoOverride>(`/backoffice/local-editorial/seo/${targetType}/${targetId}`)
+
+  const adminUpdateLocalEditorialSeoOverride = (
+    targetType: LocalEditorialSeoTargetType,
+    targetId: number | string,
+    payload: LocalEditorialSeoOverrideUpdatePayload,
+  ) => api<LocalEditorialSeoOverride>(`/backoffice/local-editorial/seo/${targetType}/${targetId}`, {
+    method: 'PATCH',
+    body: payload,
+  })
 
   const adminGetPromotions = (page = 1, pageSize = 100, filters: { search?: string, is_active?: boolean | null } = {}) =>
     api<PaginatedResponse<Promotion>>('/backoffice/promotions', {
@@ -3042,6 +3293,13 @@ export const useBackofficeApi = () => {
     deleteProductImage,
     getCategories,
     getCategoryTree,
+    getCatalogAttributes,
+    createCatalogAttribute,
+    updateCatalogAttribute,
+    createCatalogAttributeValue,
+    updateCatalogAttributeValue,
+    getCategory,
+    createCategory,
     getSeoRedirects,
     createSeoRedirect,
     updateSeoRedirect,
@@ -3172,6 +3430,13 @@ export const useBackofficeApi = () => {
     adminCreateBaseService,
     adminUpdateBaseService,
     adminDeleteBaseService,
+    adminGetLocalEditorialLocations,
+    adminGetLocalEditorialLocation,
+    adminCreateLocalEditorialLocation,
+    adminUpdateLocalEditorialLocation,
+    adminUnpublishLocalEditorialLocation,
+    adminGetLocalEditorialSeoOverride,
+    adminUpdateLocalEditorialSeoOverride,
     adminGetPromotions,
     adminCreatePromotion,
     adminUpdatePromotion,

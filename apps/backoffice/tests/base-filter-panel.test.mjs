@@ -10,8 +10,8 @@ const buttonTags = [...(source + actions).matchAll(/<BaseButton\b[\s\S]*?>/g)].m
 const appRoot = new URL('..', import.meta.url)
 const migratedFilterFiles = [
   '../pages/products/index.vue',
-  '../pages/brands.vue',
-  '../pages/categories.vue',
+  '../pages/brands/index.vue',
+  '../pages/categories/index.vue',
   '../pages/customers/index.vue',
   '../pages/masters/index.vue',
   '../pages/services/index.vue',

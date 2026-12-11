@@ -56,7 +56,7 @@ const deliveryLabel = (order: OrderSummary) =>
         <BaseButton :variant="archive === 'archived' ? 'primary' : 'neutral'" :aria-pressed="archive === 'archived'" @click="selectArchive('archived')">Архів</BaseButton>
       </nav>
       <form class="flex flex-wrap items-end gap-2" role="search" @submit.prevent="submitSearch">
-        <BaseInput v-model="searchDraft" type="search" :maxlength="120" label="Пошук замовлень" placeholder="Номер, ім’я, телефон або email" class="min-w-0 flex-1" />
+        <BaseInput v-model="searchDraft" type="search" :maxlength="120" label="Пошук замовлень" placeholder="Номер, ім’я, телефон або email" field-class="base-field flex-1 space-y-1.5 text-sm" />
         <BaseButton variant="neutral" type="submit">Знайти</BaseButton>
       </form>
     </BaseCard>

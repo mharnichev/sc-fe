@@ -21,7 +21,7 @@ const paddingClass = computed(() => ({
 <template>
   <component
     :is="as"
-    class="base-card rounded-[1.5rem]"
+    class="base-card min-w-0 rounded-[1.5rem]"
     :class="[
       variant === 'surface' ? '' : `base-card--${variant}`,
       interactive ? 'base-card--interactive' : '',

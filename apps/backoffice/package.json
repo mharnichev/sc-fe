@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@heroicons/vue": "^2.1.5",
+    "@litopis/dom": "0.5.2",
+    "@litopis/vue": "0.5.2",
     "@nuxtjs/tailwindcss": "^6.12.1",
     "@pinia/nuxt": "^0.11.3",
     "@sentry/vue": "10.76.2",

@@ -1,23 +1,19 @@
 <script setup lang="ts">
-import { Bars3BottomLeftIcon, EyeIcon, QueueListIcon } from '@heroicons/vue/24/outline'
+import { Bars3BottomLeftIcon, EyeIcon, PlusIcon, QueueListIcon } from '@heroicons/vue/24/outline'
 import type { BaseTabValue } from '~/components/BaseTabs.vue'
-import type { Category } from '~/composables/useBackofficeApi'
+import type { Category, CategoryTreeNode } from '~/composables/useBackofficeApi'
 import { canManageCatalog } from '~/utils/catalogAccess'
 
 const api = useBackofficeApi()
 const toast = useBaseToastNotification()
 const { apiErrorMessage } = useBookingFormatting()
+const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const catalogEditable = computed(() => canManageCatalog(auth.user))
-const categoryForSearch = ref<Category | null>(null)
-const categoryDescription = ref<string | null>(null)
-const searchTitle = ref<string | null>(null)
-const searchDescription = ref<string | null>(null)
-const searchDiscoverable = ref(true)
-const searchSaving = ref(false)
 const filters = reactive({
-  search: '',
-  is_active: '',
+  search: typeof route.query.search === 'string' ? route.query.search : '',
+  is_active: route.query.is_active === 'true' || route.query.is_active === 'false' ? route.query.is_active : '',
 })
 const draft = reactive({ ...filters })
 const activeFilterCount = computed(() => [filters.search.trim(), filters.is_active].filter(Boolean).length)
@@ -26,7 +22,7 @@ const categoryStatusOptions = [
   { value: 'true', label: 'Показані' },
   { value: 'false', label: 'Приховані' },
 ]
-const activeView = ref<BaseTabValue>('flat')
+const activeView = ref<BaseTabValue>(route.query.view === 'tree' ? 'tree' : 'flat')
 const categoryViewTabs = [
   {
     value: 'flat',
@@ -43,13 +39,37 @@ const categoryViewTabs = [
 ]
 
 const [{ data, pending, refresh }, { data: tree, refresh: refreshTree }] = await Promise.all([
-  useAsyncData('backoffice-categories', () =>
+  useAsyncData(() => `backoffice-categories-${encodeURIComponent(filters.search)}-${filters.is_active || 'all'}`, () =>
     api.getCategories(1, 200, {
       search: filters.search || undefined,
       is_active: filters.is_active === '' ? null : filters.is_active === 'true',
     })),
   useAsyncData('backoffice-category-tree', () => api.getCategoryTree()),
 ])
+
+const flattenCategoryTree = (nodes: CategoryTreeNode[]): Category[] => nodes.flatMap(({ children, ...category }) => [
+  category,
+  ...flattenCategoryTree(children),
+])
+const categoryById = computed(() => new Map(flattenCategoryTree(tree.value || []).map(category => [category.id, category])))
+const categoryParentLabel = (category: Category) => category.parent_id == null
+  ? '—'
+  : categoryById.value.get(category.parent_id)?.name || `Категорія #${category.parent_id}`
+
+watch(activeView, view => {
+  void router.replace({
+    path: '/categories',
+    query: { ...route.query, view: view === 'tree' ? 'tree' : undefined },
+  })
+})
+
+watch(() => [route.query.search, route.query.is_active, route.query.view], ([search, isActive, view]) => {
+  const nextSearch = typeof search === 'string' ? search : ''
+  const nextStatus = isActive === 'true' || isActive === 'false' ? isActive : ''
+  Object.assign(filters, { search: nextSearch, is_active: nextStatus })
+  Object.assign(draft, filters)
+  activeView.value = view === 'tree' ? 'tree' : 'flat'
+})
 
 const pendingCategoryIds = ref<Set<number>>(new Set())
 const categoryToHide = ref<Category | null>(null)
@@ -77,42 +97,8 @@ const refreshCategories = async () => {
   await Promise.all([refresh(), refreshTree()])
 }
 
-const openSearchSettings = (category: Category) => {
-  categoryForSearch.value = category
-  categoryDescription.value = category.description
-  searchTitle.value = category.seo_title ?? null
-  searchDescription.value = category.seo_description ?? null
-  searchDiscoverable.value = category.is_indexable !== false
-}
-
-const closeSearchSettings = () => {
-  if (!searchSaving.value) categoryForSearch.value = null
-}
-
-const saveCategorySearch = async () => {
-  if (!categoryForSearch.value || searchSaving.value || !catalogEditable.value) return
-  searchSaving.value = true
-  try {
-    await api.updateCategory(categoryForSearch.value.id, {
-      description: categoryDescription.value?.trim() || null,
-      seo_title: searchTitle.value?.trim() || null,
-      seo_description: searchDescription.value?.trim() || null,
-      is_indexable: searchDiscoverable.value,
-    })
-    categoryForSearch.value = null
-    toast.success('Вигляд категорії у пошуку збережено.')
-    await refreshCategories()
-  }
-  catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося зберегти налаштування пошуку.'))
-  }
-  finally {
-    searchSaving.value = false
-  }
-}
-
 const updateCategoryVisibility = async (category: Category) => {
-  if (isCategoryPending(category.id)) return false
+  if (!catalogEditable.value || isCategoryPending(category.id)) return false
   setCategoryPending(category.id, true)
   try {
     await api.updateCategory(category.id, { is_active: !category.is_active })
@@ -151,7 +137,14 @@ const confirmHideCategory = async () => {
 
 const applyFilters = async () => {
   Object.assign(filters, draft)
-  await refresh()
+  await router.push({
+    path: '/categories',
+    query: {
+      search: filters.search.trim() || undefined,
+      is_active: filters.is_active || undefined,
+      view: activeView.value === 'tree' ? 'tree' : undefined,
+    },
+  })
 }
 
 const clearFilters = () => {
@@ -162,9 +155,19 @@ const clearFilters = () => {
 
 <template>
   <div class="space-y-6">
-    <div>
-      <p class="text-sm uppercase tracking-[0.3em] text-cyan-700">Каталог</p>
-      <h1 class="mt-2 text-3xl font-semibold text-slate-900">Категорії</h1>
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="text-sm uppercase tracking-[0.3em] text-cyan-700">Каталог</p>
+        <h1 class="mt-2 text-3xl font-semibold text-slate-900">Категорії</h1>
+      </div>
+      <NuxtLink
+        v-if="catalogEditable"
+        :to="{ path: '/categories/new', query: { returnTo: route.fullPath } }"
+        class="base-button base-button--primary min-h-11 gap-2 px-4"
+      >
+        <PlusIcon class="h-4 w-4" aria-hidden="true" />
+        Створити категорію
+      </NuxtLink>
     </div>
     <BaseTabs v-model="activeView" :tabs="categoryViewTabs" aria-label="Вигляд категорій">
       <template #default="{ activeTab, panelId, tabId }">
@@ -211,11 +214,20 @@ const clearFilters = () => {
             </template>
             <tr v-for="item in data?.items || []" :key="item.id" :class="{ 'opacity-65': !item.is_effectively_visible }">
               <td>
-                <button v-if="catalogEditable" type="button" class="text-left font-medium text-ui-primary underline-offset-2 hover:underline" @click="openSearchSettings(item)">{{ item.name }}</button>
-                <p v-else class="font-medium text-ui-primary">{{ item.name }}</p>
-                <p class="text-xs text-ui-muted">{{ item.slug }}</p>
+                <NuxtLink
+                  v-if="catalogEditable"
+                  :to="{ path: `/categories/${item.id}/edit`, query: { returnTo: route.fullPath } }"
+                  class="inline-flex min-h-11 flex-col justify-center font-medium text-ui-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
+                >
+                  {{ item.name }}
+                  <span class="text-xs text-ui-muted" aria-hidden="true">{{ item.slug }}</span>
+                </NuxtLink>
+                <template v-else>
+                  <p class="font-medium text-ui-primary">{{ item.name }}</p>
+                  <p class="text-xs text-ui-muted">{{ item.slug }}</p>
+                </template>
               </td>
-              <td class="text-ui-secondary">{{ item.parent_id || '—' }}</td>
+              <td class="text-ui-secondary">{{ categoryParentLabel(item) }}</td>
               <td>
                 <BaseBadge :tone="item.is_active ? 'success' : 'neutral'">
                   {{ item.is_active ? 'активний' : 'неактивний' }}
@@ -230,6 +242,7 @@ const clearFilters = () => {
                 <BaseToggle
                   :checked="item.is_active"
                   :loading="isCategoryPending(item.id)"
+                  :disabled="!catalogEditable"
                   :aria-label="`${item.is_active ? 'Приховати' : 'Показати'} категорію ${item.name}`"
                   @change="handleCategoryVisibilityChange(item, $event)"
                 />
@@ -259,6 +272,7 @@ const clearFilters = () => {
               :key="node.id"
               :node="node"
               :pending-ids="pendingCategoryIds"
+              :editable="catalogEditable"
               @toggle="requestCategoryVisibility"
             />
           </div>
@@ -266,26 +280,6 @@ const clearFilters = () => {
       </template>
     </BaseTabs>
   </div>
-  <BaseModal
-    :model-value="Boolean(categoryForSearch)"
-    max-width-class="max-w-lg"
-    aria-label="Вигляд категорії у пошуку"
-    :close-on-backdrop="!searchSaving"
-    :close-on-escape="!searchSaving"
-    @update:model-value="value => { if (!value) closeSearchSettings() }"
-  >
-    <template #head>
-      <h2 class="text-lg font-semibold text-ui-primary">{{ categoryForSearch?.name }} у пошуку</h2>
-    </template>
-    <form v-if="categoryForSearch" class="space-y-4" @submit.prevent="saveCategorySearch">
-      <BaseTextarea v-model="categoryDescription" label="Текст на сторінці категорії" rows="3" hint="Опишіть, які товари тут є і як покупцеві обрати потрібний." />
-      <SearchAppearanceFields v-model:title="searchTitle" v-model:description="searchDescription" v-model:discoverable="searchDiscoverable" :page-name="categoryForSearch.name" />
-      <div class="flex justify-end gap-2">
-        <BaseButton type="button" variant="secondary" :disabled="searchSaving" @click="closeSearchSettings">Скасувати</BaseButton>
-        <BaseButton type="submit" variant="primary" :loading="searchSaving" :disabled="searchSaving">Зберегти</BaseButton>
-      </div>
-    </form>
-  </BaseModal>
   <ConfirmActionModal
     v-model="isHideConfirmOpen"
     title="Приховати категорію?"

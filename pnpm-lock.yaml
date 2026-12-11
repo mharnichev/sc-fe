@@ -29,6 +29,12 @@ importers:
       '@heroicons/vue':
         specifier: ^2.1.5
         version: 2.2.0(vue@3.5.47(typescript@7.0.2))
+      '@litopis/dom':
+        specifier: 0.5.2
+        version: 0.5.2
+      '@litopis/vue':
+        specifier: 0.5.2
+        version: 0.5.2(vue@3.5.47(typescript@7.0.2))
       '@nuxtjs/tailwindcss':
         specifier: ^6.12.1
         version: 6.14.0(magicast@0.5.5)
@@ -567,6 +573,20 @@ packages:
     resolution: {integrity: sha512-sYcHglGKTxGF+hQ6x67xDfkE9o+NhVlRHBqq6gLywaMc6CojK/5vFZByphdonKinYlMLkEkacm+HEse9HzwgTA==}
     engines: {node: '>= 12'}
     deprecated: Please upgrade to v15 or higher. All reported bugs in this version are fixed in newer releases, dependencies have been updated, and security has been improved.
+
+  '@litopis/core@0.5.2':
+    resolution: {integrity: sha512-tC8Vk0KKfrSadWOLfkVzBGxJB1gxVLGrUek9NHHqWWmU8dON7XAv9y/fUQniXaNFmfXL/zXd7rfJjKKDxFhT0A==}
+    engines: {node: '>=22.0.0'}
+
+  '@litopis/dom@0.5.2':
+    resolution: {integrity: sha512-4Pus+/aPiv3QYpQQqoavIigzCdgNmbGCPeZlIsYk83PQdohykWcNH9LyL/db7cMYVW0lZXcPoo5Hd2dUfnQk+w==}
+    engines: {node: '>=22.0.0'}
+
+  '@litopis/vue@0.5.2':
+    resolution: {integrity: sha512-Uf0xP5FBvltYow8RsVuAwBJcZNyaaeBF5w59g0vzCIIgnm2s3u+y72awUvxM96usKGGkxt+I4PRXwNqkJPsJbA==}
+    engines: {node: '>=22.0.0'}
+    peerDependencies:
+      vue: '>=3.4.0'
 
   '@mapbox/node-pre-gyp@2.0.3':
     resolution: {integrity: sha512-uwPAhccfFJlsfCxMYTwOdVfOz3xqyj8xYL3zJj8f0pb30tLohnnFPhLuqp4/qoEz8sNxe4SESZedcBojRefIzg==}
@@ -4401,6 +4421,17 @@ snapshots:
       path-to-regexp: 6.3.0
     transitivePeerDependencies:
       - supports-color
+
+  '@litopis/core@0.5.2': {}
+
+  '@litopis/dom@0.5.2':
+    dependencies:
+      '@litopis/core': 0.5.2
+
+  '@litopis/vue@0.5.2(vue@3.5.47(typescript@7.0.2))':
+    dependencies:
+      '@litopis/dom': 0.5.2
+      vue: 3.5.47(typescript@7.0.2)
 
   '@mapbox/node-pre-gyp@2.0.3':
     dependencies:

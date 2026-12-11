@@ -279,7 +279,7 @@ const clearFilters = () => {
             <div v-else class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-ui-subtle text-sm font-semibold text-ui-muted">
               {{ masterInitials(master) }}
             </div>
-            <div>
+            <div class="min-w-0 [overflow-wrap:anywhere]">
               <p class="font-medium text-ui-primary">{{ masterName(master) }}</p>
               <p class="text-sm text-ui-muted">{{ masterPositionLabel(master) }}</p>
               <p class="text-sm text-ui-muted">{{ master.phone || master.email || 'Без контактів' }}</p>

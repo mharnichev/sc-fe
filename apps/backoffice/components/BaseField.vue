@@ -35,6 +35,7 @@ const componentTag = computed(() => compactFieldHints ? 'div' : props.as)
   <component
     :is="componentTag"
     :for="!compactFieldHints && as === 'label' ? id : undefined"
+    class="min-w-0"
     :class="[rootClass, disabled ? 'opacity-70' : '']"
   >
     <span

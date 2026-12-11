@@ -9,4 +9,4 @@ export const canManageCatalog = (user: CatalogActor | null | undefined) => Boole
   user && (user.is_superuser || (user.role !== 'master' && user.master_id == null)),
 )
 
-export const isCatalogManagementPath = (path: string) => /^\/(?:products|redirects)(?:\/|$)/i.test(path)
+export const isCatalogManagementPath = (path: string) => /^(?:\/(?:products|redirects|catalog-attributes)(?:\/|$)|\/categories\/(?:new|[0-9]+\/edit)\/?$)/i.test(path)

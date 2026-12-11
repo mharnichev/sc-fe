@@ -124,10 +124,18 @@ const initialValue = computed<ProductPayload | undefined>(() => {
   if (!product.value) return undefined
   return {
     name: product.value.name,
+    name_en: product.value.name_en ?? null,
+    product_type: product.value.product_type ?? null,
+    product_type_en: product.value.product_type_en ?? null,
     slug: product.value.slug,
     description: product.value.description,
+    description_en: product.value.description_en ?? null,
     ingredients: product.value.ingredients,
+    ingredients_en: product.value.ingredients_en ?? null,
     short_description: product.value.short_description,
+    short_description_en: product.value.short_description_en ?? null,
+    usage: product.value.usage ?? null,
+    usage_en: product.value.usage_en ?? null,
     seo_title: product.value.seo_title ?? null,
     seo_description: product.value.seo_description ?? null,
     is_indexable: product.value.is_indexable ?? true,
@@ -142,6 +150,9 @@ const initialValue = computed<ProductPayload | undefined>(() => {
     external_url: product.value.external_url,
     availability_status: product.value.availability_status,
     attributes_json: product.value.attributes_json,
+    attribute_value_ids: product.value.attribute_value_ids,
+    variant_group_key: product.value.variant_group_key,
+    volume_ml: product.value.volume_ml,
     brand_id: product.value.brand_id,
     category_id: product.value.category_id,
   }
@@ -228,7 +239,7 @@ const productMetadata = computed(() => product.value ? [
       <p v-if="errorMessage" class="text-sm text-ui-danger" role="alert">{{ errorMessage }}</p>
       <ProductForm v-if="editMode && catalogEditable" :categories="categories?.items || []" :brands="brands?.items || []" :initial-value="initialValue" :edit-barbershop-price="barbershopPriceEditable" :loading="pending" submit-label="Зберегти зміни" @submit="submit" />
 
-      <div v-else class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(260px,0.45fr)]">
+      <div v-else class="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(260px,0.45fr)]">
         <BaseCard as="section" padding="sm" class="min-w-0 space-y-4">
           <h2 class="flex items-center gap-2 text-base font-semibold text-ui-primary"><DocumentTextIcon class="h-4 w-4 text-ui-muted" aria-hidden="true" />Огляд товару</h2>
           <dl class="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -240,7 +251,7 @@ const productMetadata = computed(() => product.value ? [
               <dd class="mt-1 break-words text-lg font-semibold text-ui-primary">{{ metric.value }}</dd>
             </div>
           </dl>
-          <div class="grid gap-3 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div class="space-y-1 sm:col-span-2">
               <h3 class="flex items-center gap-1.5 text-sm font-medium text-ui-primary">Короткий опис<BaseFieldHelp label="Короткий опис" text="Стислий опис товару для швидкого ознайомлення в каталозі." /></h3>
               <p class="break-words whitespace-pre-line text-sm leading-5 text-ui-secondary">{{ product.short_description || 'Без короткого опису' }}</p>
@@ -288,7 +299,7 @@ const productMetadata = computed(() => product.value ? [
         </BaseCard>
       </div>
 
-      <div class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(260px,0.45fr)]">
+      <div class="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(260px,0.45fr)]">
         <ProductImagesManager v-if="catalogEditable" v-show="editMode" :product-id="product.id" :initial-images="managedImages" :display-image-urls="product.display_image_urls" :display-image-sources="product.images" :legacy-image-urls="legacyGalleryImages" @change="managedImages = $event; refreshProduct()" />
         <BaseCard v-if="!editMode || !catalogEditable" as="section" padding="sm" class="min-w-0 space-y-2">
           <h2 class="flex items-center gap-2 text-base font-semibold text-ui-primary"><PhotoIcon class="h-4 w-4" aria-hidden="true" />Зображення</h2>

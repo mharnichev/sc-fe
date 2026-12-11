@@ -6,14 +6,17 @@ const props = withDefaults(defineProps<{
   node: CategoryTreeNode
   pendingIds?: Set<number>
   depth?: number
+  editable?: boolean
 }>(), {
   pendingIds: () => new Set<number>(),
   depth: 0,
+  editable: true,
 })
 
 const emit = defineEmits<{
   toggle: [category: Category]
 }>()
+const route = useRoute()
 
 const visibilityLabel = computed(() => {
   if (props.node.is_effectively_visible) return 'Показана'
@@ -47,7 +50,12 @@ const handleVisibilityChange = (event: Event) => {
         </span>
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <p class="font-semibold text-ui-primary">{{ node.name }}</p>
+            <NuxtLink
+              v-if="editable"
+              :to="{ path: `/categories/${node.id}/edit`, query: { returnTo: route.fullPath } }"
+              class="inline-flex min-h-11 items-center font-semibold text-ui-primary underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
+            >{{ node.name }}</NuxtLink>
+            <p v-else class="font-semibold text-ui-primary">{{ node.name }}</p>
             <span class="category-tree-node__level">Рівень {{ depth + 1 }}</span>
           </div>
           <p class="mt-0.5 text-xs text-ui-muted">{{ node.slug }}</p>
@@ -63,6 +71,7 @@ const handleVisibilityChange = (event: Event) => {
       <BaseToggle
         :checked="node.is_active"
         :loading="pendingIds.has(node.id)"
+        :disabled="!editable"
         :aria-label="`${node.is_active ? 'Приховати' : 'Показати'} категорію ${node.name}`"
         @change="handleVisibilityChange"
       />
@@ -75,6 +84,7 @@ const handleVisibilityChange = (event: Event) => {
         :node="child"
         :pending-ids="pendingIds"
         :depth="depth + 1"
+        :editable="editable"
         @toggle="emit('toggle', $event)"
       />
     </div>
