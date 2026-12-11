@@ -1,4 +1,4 @@
-import { sitemapEtag } from '../utils/sitemapEtag'
+import { matchesIfNoneMatch, sitemapEtag } from '@shared-utils'
 import { buildSitemapIndexXml, sitemapOrigin, sitemapSectionSources } from '../utils/sitemapManifest'
 import {
   createSitemapCache,
@@ -50,7 +50,7 @@ export default defineEventHandler(async (event) => {
   setHeader(event, 'ETag', etag)
   setHeader(event, 'x-sitemap-freshness', sitemap.freshness)
   if (sitemap.freshness === 'stale') setHeader(event, 'x-sitemap-error', 'upstream-unavailable')
-  if (getRequestHeader(event, 'if-none-match') === etag) {
+  if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), etag)) {
     setResponseStatus(event, 304)
     return null
   }

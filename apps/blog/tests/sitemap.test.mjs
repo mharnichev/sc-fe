@@ -4,6 +4,7 @@ import { stripTypeScriptTypes } from 'node:module'
 import test from 'node:test'
 
 const toDataUrl = source => `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString('base64')}`
+const sitemapEtagUrl = toDataUrl(await readFile(new URL('../../../packages/shared-utils/src/sitemapEtag.ts', import.meta.url), 'utf8'))
 const metadataSource = await readFile(new URL('../data/postMetadata.ts', import.meta.url), 'utf8')
 const metadata = await import(toDataUrl(metadataSource))
 globalThis.__blogSitemapMetadataMocks = {
@@ -32,13 +33,17 @@ globalThis.__blogSitemapRuntimeMocks = {
   postMetadata: globalThis.__blogSitemapMetadataMocks.postMetadata,
   getBlogSitemapPageMetadata: pageMetadata.getBlogSitemapPageMetadata,
   defineEventHandler: handler => handler,
-  useRuntimeConfig: () => ({ public: { siteUrl: 'https://soulcuts.com.ua/blog' } }),
-  setHeader: () => {},
+  config: { public: { siteUrl: 'https://soulcuts.com.ua/blog' } },
+  useRuntimeConfig: () => globalThis.__blogSitemapRuntimeMocks.config,
+  getRequestHeader: (event, name) => event.requestHeaders.get(name.toLowerCase()),
+  setHeader: (event, name, value) => event.responseHeaders.set(name.toLowerCase(), value),
+  setResponseStatus: (event, statusCode) => { event.statusCode = statusCode },
 }
-const routeSource = `const { defineEventHandler, useRuntimeConfig, setHeader } = globalThis.__blogSitemapRuntimeMocks\n${(await readFile(new URL('../server/routes/sitemap.xml.ts', import.meta.url), 'utf8'))
+const routeSource = `const { defineEventHandler, useRuntimeConfig, setHeader, getRequestHeader, setResponseStatus } = globalThis.__blogSitemapRuntimeMocks\n${(await readFile(new URL('../server/routes/sitemap.xml.ts', import.meta.url), 'utf8'))
   .replace("import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../data/postMetadata'", 'const { blogPostLastmod, isIndexableBlogPost, postMetadata } = globalThis.__blogSitemapRuntimeMocks')
-  .replace("import { getBlogSitemapPageMetadata } from '../../data/pageMetadata'", 'const { getBlogSitemapPageMetadata } = globalThis.__blogSitemapRuntimeMocks')}`
-const { blogSitemapXml } = await import(toDataUrl(routeSource))
+  .replace("import { getBlogSitemapPageMetadata } from '../../data/pageMetadata'", 'const { getBlogSitemapPageMetadata } = globalThis.__blogSitemapRuntimeMocks')
+  .replace("import { matchesIfNoneMatch, sitemapEtag } from '@shared-utils'", `import { matchesIfNoneMatch, sitemapEtag } from '${sitemapEtagUrl}'`)}`
+const { blogSitemapXml, default: handleBlogSitemap } = await import(toDataUrl(routeSource))
 
 test('post pages and the sitemap share one publication metadata source', () => {
   const declared = Object.values(metadata.postMetadata)
@@ -78,6 +83,38 @@ test('blog sitemap includes published public posts and excludes private, future,
   assert.doesNotMatch(xml, /private-story|future-story|bad\/slug|newsletter\/unsubscribe/)
   assert.equal((xml.match(/<loc>/g) || []).length, 9)
   assert.equal((xml.match(/<lastmod>/g) || []).length, 9)
+})
+
+test('blog sitemap uses a weak ETag for 304 responses and returns changed XML with the old tag', async () => {
+  const firstEvent = { requestHeaders: new Map(), responseHeaders: new Map(), statusCode: 200 }
+  const firstXml = await handleBlogSitemap(firstEvent)
+  const etag = firstEvent.responseHeaders.get('etag')
+  assert.match(etag, /^W\/"sha256-[a-f0-9]{64}"$/)
+
+  const matchingEvent = {
+    requestHeaders: new Map([['if-none-match', etag]]),
+    responseHeaders: new Map(),
+    statusCode: 200,
+  }
+  assert.equal(await handleBlogSitemap(matchingEvent), null)
+  assert.equal(matchingEvent.statusCode, 304)
+
+  const originalSiteUrl = globalThis.__blogSitemapRuntimeMocks.config.public.siteUrl
+  globalThis.__blogSitemapRuntimeMocks.config.public.siteUrl = 'https://changed.example/blog'
+  try {
+    const changedEvent = {
+      requestHeaders: new Map([['if-none-match', etag]]),
+      responseHeaders: new Map(),
+      statusCode: 200,
+    }
+    const changedXml = await handleBlogSitemap(changedEvent)
+    assert.notEqual(changedXml, firstXml)
+    assert.notEqual(changedEvent.responseHeaders.get('etag'), etag)
+    assert.equal(changedEvent.statusCode, 200)
+  }
+  finally {
+    globalThis.__blogSitemapRuntimeMocks.config.public.siteUrl = originalSiteUrl
+  }
 })
 
 test('blog sitemap rejects an incorrect canonical base', () => {

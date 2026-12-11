@@ -9,10 +9,10 @@ const moduleUrl = source => `data:text/javascript;base64,${Buffer.from(ts.transp
 const readSource = path => readFile(new URL(path, import.meta.url), 'utf8')
 
 const shopSeoUrl = moduleUrl(await readSource('../utils/shopSeo.ts'))
-const sitemapEtagUrl = moduleUrl(await readSource('../server/utils/sitemapEtag.ts'))
+const sitemapEtagUrl = moduleUrl(await readSource('../../../packages/shared-utils/src/sitemapEtag.ts'))
 const sitemapXmlSource = (await readSource('../server/utils/sitemapXml.ts'))
   .replaceAll("'../../utils/shopSeo'", `'${shopSeoUrl}'`)
-  .replaceAll("'./sitemapEtag'", `'${sitemapEtagUrl}'`)
+  .replaceAll("'@shared-utils'", `'${sitemapEtagUrl}'`)
 const sitemapXmlUrl = moduleUrl(sitemapXmlSource)
 const shopSitemapSource = (await readSource('../server/utils/shopSitemap.ts'))
   .replaceAll("'../../utils/shopSeo'", `'${shopSeoUrl}'`)
@@ -109,7 +109,7 @@ test('product sitemap uses the versioned backend snapshot, item lastmod, and sha
   assert.match(body, /xmlns:image=/)
   assert.equal(event.responseHeaders.get('last-modified'), 'Sat, 05 Dec 2026 11:10:00 GMT')
   assert.equal(event.responseHeaders.get('x-robots-tag'), 'noindex, nofollow')
-  assert.match(event.responseHeaders.get('etag'), /^"sha256-[a-f0-9]{64}"$/)
+  assert.match(event.responseHeaders.get('etag'), /^W\/"sha256-[a-f0-9]{64}"$/)
   assert.equal(event.responseHeaders.get('content-type'), 'application/xml; charset=utf-8')
 })
 
@@ -174,11 +174,12 @@ test('keeps canonical-host and integer bucket guards before contacting the backe
   assert.equal(requests.length, 0)
 })
 
-test('uses exact XML ETags for 304 responses and does not use Last-Modified alone as a validator', async () => {
-  const requests = installRuntime(() => productSnapshot)
+test('uses weak If-None-Match comparison for 304 responses and returns changed XML with the old tag', async () => {
+  let activeSnapshot = productSnapshot
+  const requests = installRuntime(() => activeSnapshot)
   const route = shopSitemap.shopSitemapBucketRoute('/shop/sitemap-products-1.xml', appBaseURL)
   const firstEvent = createEvent('/shop/sitemap-products-1.xml')
-  await shopSitemap.serveShopSitemapBucket(firstEvent, route)
+  const firstXml = await shopSitemap.serveShopSitemapBucket(firstEvent, route)
   const etag = firstEvent.responseHeaders.get('etag')
   const lastModified = firstEvent.responseHeaders.get('last-modified')
 
@@ -186,10 +187,28 @@ test('uses exact XML ETags for 304 responses and does not use Last-Modified alon
   assert.equal(await shopSitemap.serveShopSitemapBucket(matchingTag, route), null)
   assert.equal(matchingTag.statusCode, 304)
 
+  const strongListTag = createEvent('/shop/sitemap-products-1.xml', 'GET', { 'if-none-match': `"other", ${etag.slice(2)}` })
+  assert.equal(await shopSitemap.serveShopSitemapBucket(strongListTag, route), null)
+  assert.equal(strongListTag.statusCode, 304)
+
+  const wildcardTag = createEvent('/shop/sitemap-products-1.xml', 'GET', { 'if-none-match': '*' })
+  assert.equal(await shopSitemap.serveShopSitemapBucket(wildcardTag, route), null)
+  assert.equal(wildcardTag.statusCode, 304)
+
   const dateOnly = createEvent('/shop/sitemap-products-1.xml', 'GET', { 'if-modified-since': lastModified })
   assert.equal(typeof await shopSitemap.serveShopSitemapBucket(dateOnly, route), 'string')
   assert.equal(dateOnly.statusCode, 200)
-  assert.equal(requests.length, 3)
+
+  activeSnapshot = {
+    ...productSnapshot,
+    items: [{ ...productSnapshot.items[0], lastmod: '2026-12-01T00:00:00Z' }],
+  }
+  const changedXmlEvent = createEvent('/shop/sitemap-products-1.xml', 'GET', { 'if-none-match': etag })
+  const changedXml = await shopSitemap.serveShopSitemapBucket(changedXmlEvent, route)
+  assert.notEqual(changedXml, firstXml)
+  assert.notEqual(changedXmlEvent.responseHeaders.get('etag'), etag)
+  assert.equal(changedXmlEvent.statusCode, 200)
+  assert.equal(requests.length, 6)
 })
 
 test('pins dates only for fixed standalone pages and rejects invalid or future Last-Modified values', () => {

@@ -1,4 +1,4 @@
-import { sitemapEtag } from '../../utils/sitemapEtag'
+import { matchesIfNoneMatch, sitemapEtag } from '@shared-utils'
 import type {
   PublicMasterDto,
   PublicServiceCatalogItemDto,
@@ -167,7 +167,7 @@ export default defineEventHandler(async (event) => {
   setHeader(event, 'x-sitemap-last-success', new Date(result.fetchedAt).toISOString())
   const etag = await sitemapEtag(result.xml)
   setHeader(event, 'ETag', etag)
-  if (getRequestHeader(event, 'if-none-match') === etag) {
+  if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), etag)) {
     setResponseStatus(event, 304)
     return null
   }

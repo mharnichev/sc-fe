@@ -6,6 +6,7 @@ import test from 'node:test'
 const dataUrl = source => `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString('base64')}`
 const cacheSource = await readFile(new URL('../server/utils/sitemapCache.ts', import.meta.url), 'utf8')
 const cacheUrl = dataUrl(cacheSource)
+const sitemapEtagUrl = dataUrl(await readFile(new URL('../../../packages/shared-utils/src/sitemapEtag.ts', import.meta.url), 'utf8'))
 const localeUrl = dataUrl(await readFile(new URL('../utils/localeRoutes.ts', import.meta.url), 'utf8'))
 const guideUrl = dataUrl(await readFile(new URL('../data/serviceGuideNames.ts', import.meta.url), 'utf8'))
 const pageLastmodUrl = dataUrl(await readFile(new URL('../data/pageEditorialLastmod.ts', import.meta.url), 'utf8'))
@@ -29,7 +30,6 @@ const runtimeMocks = {
   setHeader: (event, key, value) => { event.headers[key] = value },
   getRequestHeader: (event, key) => event.headers[key],
   setResponseStatus: (event, status) => { event.status = status },
-  sitemapEtag: async xml => `"${Buffer.from(xml).toString('base64url')}"`,
   createError: options => Object.assign(new Error(options.statusMessage), options),
   $fetch: (...args) => runtimeMocks.fetch(...args),
 }
@@ -37,9 +37,9 @@ globalThis.__barbershopSitemapRuntimeMocks = runtimeMocks
 
 const routeSource = `const { defineEventHandler, useRuntimeConfig, setHeader, getRequestHeader, setResponseStatus, createError, $fetch } = globalThis.__barbershopSitemapRuntimeMocks\n${(await readFile(new URL('../server/routes/sitemap/barbershop.xml.ts', import.meta.url), 'utf8'))
   .replace("'../../../utils/localeRoutes'", JSON.stringify(localeUrl))
-  .replace("import { sitemapEtag } from '../../utils/sitemapEtag'", 'const { sitemapEtag } = globalThis.__barbershopSitemapRuntimeMocks')
-  .replace(/import type \{[\s\S]*?\} from '\.\.\/\.\.\/\.\.\/utils\/seoRoutes'\n/, '')
-  .replace(/import \{[\s\S]*?\} from '\.\.\/\.\.\/\.\.\/utils\/seoRoutes'\n/, 'const { indexablePublicMasters, indexableServiceCatalog, latestIsoTimestamp, masterSeoPath, serviceSeoPath, serviceStableId } = globalThis.__barbershopSitemapRuntimeMocks.seo\n')
+  .replace("import { matchesIfNoneMatch, sitemapEtag } from '@shared-utils'", `import { matchesIfNoneMatch, sitemapEtag } from '${sitemapEtagUrl}'`)
+  .replace(/import type \{[^}]*\} from '\.\.\/\.\.\/\.\.\/utils\/seoRoutes'\n/, '')
+  .replace(/import \{[^}]*\} from '\.\.\/\.\.\/\.\.\/utils\/seoRoutes'\n/, 'const { indexablePublicMasters, indexableServiceCatalog, latestIsoTimestamp, masterSeoPath, serviceSeoPath, serviceStableId } = globalThis.__barbershopSitemapRuntimeMocks.seo\n')
   .replace("'../../../data/serviceGuideNames'", JSON.stringify(guideUrl))
   .replace("'../../../data/pageEditorialLastmod'", JSON.stringify(pageLastmodUrl))
   .replace("'../../../composables/useActiveServiceCatalog'", JSON.stringify(activeUrl))
@@ -67,6 +67,35 @@ test('successful sitemap uses bounded upstream requests and excludes private pat
   assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/en\/masters\/safe<\/loc>/)
   assert.doesNotMatch(xml, /\/admin\/private|\/booking\/private/)
   assert.equal(event.headers['x-sitemap-freshness'], 'fresh')
+})
+
+test('sitemap uses a weak ETag, returns 304 for it, and returns changed XML with the old tag', async () => {
+  const originalConfig = runtimeMocks.config
+  const originalFetch = runtimeMocks.fetch
+  runtimeMocks.config = { public: { siteUrl: 'https://sitemap-validator.example' }, apiUpstreamBase: 'https://api.example/etag' }
+  runtimeMocks.fetch = async () => []
+
+  try {
+    const firstEvent = { headers: {} }
+    const firstXml = await handleSitemap(firstEvent)
+    const etag = firstEvent.headers.ETag
+    assert.match(etag, /^W\/"sha256-[a-f0-9]{64}"$/)
+
+    const matchingEvent = { headers: { 'if-none-match': etag } }
+    assert.equal(await handleSitemap(matchingEvent), null)
+    assert.equal(matchingEvent.status, 304)
+
+    runtimeMocks.config = { ...runtimeMocks.config, public: { siteUrl: 'https://changed-sitemap-validator.example' } }
+    const changedEvent = { headers: { 'if-none-match': etag } }
+    const changedXml = await handleSitemap(changedEvent)
+    assert.notEqual(changedXml, firstXml)
+    assert.notEqual(changedEvent.headers.ETag, etag)
+    assert.equal(changedEvent.status, undefined)
+  }
+  finally {
+    runtimeMocks.config = originalConfig
+    runtimeMocks.fetch = originalFetch
+  }
 })
 
 test('fixed sitemap routes use the exact editorial source dates in both locales', async () => {
