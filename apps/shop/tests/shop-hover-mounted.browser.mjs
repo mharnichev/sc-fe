@@ -135,18 +135,20 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     assert.equal(await sku.evaluate(el => getComputedStyle(el).overflow), 'hidden', 'slide animation is clipped inside the normal-flow SKU row')
     const holdSkuTransition = () => sku.evaluate(element => {
       const hold = event => {
-        if (event.propertyName !== 'max-height') return
-        element.removeEventListener('transitionrun', hold)
+        if (event.target !== element || event.propertyName !== 'max-height') return
         const transition = element.getAnimations().find(animation => animation.transitionProperty === 'max-height')
-        if (transition) {
-          transition.pause()
-          transition.currentTime = 120
-        }
+        if (!transition) return
+        element.removeEventListener('transitionstart', hold)
+        transition.pause()
+        transition.currentTime = 120
       }
-      element.addEventListener('transitionrun', hold)
+      element.addEventListener('transitionstart', hold)
     })
-    const resumeSkuTransition = () => sku.evaluate(element => {
-      for (const animation of element.getAnimations()) if (animation.playState === 'paused') animation.play()
+    const resumeSkuTransition = () => sku.evaluate(async element => {
+      const transition = element.getAnimations().find(animation => animation.transitionProperty === 'max-height' && animation.playState === 'paused')
+      if (!transition) throw new Error('Expected the SKU height transition to be paused')
+      transition.play()
+      await transition.finished
     })
     for (const width of [220, 300, 450]) {
       for (const hasVolume of [true, false]) {
