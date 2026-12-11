@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 const source = await readFile(new URL('../pages/znyzhka-dlia-zsu.vue', import.meta.url), 'utf8')
 const footer = await readFile(new URL('../components/sections/Footer.vue', import.meta.url), 'utf8')
@@ -11,9 +11,7 @@ test('military page provides both locales, matching FAQ data and safe booking li
   for (const locale of ['uk', 'en']) {
     let seo
     let faq
-    const compiled = ts.transpileModule(script, {
-      compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 },
-    }).outputText
+    const compiled = stripTypeScriptTypes(script)
     const run = new Function('useTerms', 'ref', 'computed', 'useSeo', 'useFaqStructuredData', `${compiled}\nreturn page.value`)
     const page = run(
       () => ({ locale: { value: locale }, terms: { value: { home: { contact: { address: 'Test address', phone: '+380 00' } } } } }),

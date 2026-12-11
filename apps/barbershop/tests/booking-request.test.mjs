@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 const source = await readFile(new URL('../utils/bookingRequest.ts', import.meta.url), 'utf8')
-const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const js = stripTypeScriptTypes(source)
 const { createBookingRequest, bookingContextKey } = await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`)
 const deferred = () => { let resolve; let reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no }); return { promise, resolve, reject } }
 test('context normalizes service sets and includes duration', () => {

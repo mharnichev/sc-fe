@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 test('booking master cards use regular photos in a transparent two-column mobile layout', async () => {
   const source = await readFile(new URL('../components/sections/BookingSection.vue', import.meta.url), 'utf8')
@@ -30,9 +30,7 @@ test('booking master cards use regular photos in a transparent two-column mobile
 })
 
 const utilitySource = await readFile(new URL('../utils/bookingCustomer.ts', import.meta.url), 'utf8')
-const utilityCompiled = ts.transpileModule(utilitySource, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText
+const utilityCompiled = stripTypeScriptTypes(utilitySource)
 const bookingCustomer = await import(`data:text/javascript;base64,${Buffer.from(utilityCompiled).toString('base64')}`)
 
 const memoryStorage = (initial = new Map()) => ({

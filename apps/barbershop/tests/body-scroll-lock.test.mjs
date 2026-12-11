@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 const source = (await readFile(new URL('../utils/bodyScrollLock.ts', import.meta.url), 'utf8'))
   .replaceAll('import.meta.client', 'true')
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText
+const compiled = stripTypeScriptTypes(source)
 
 test('nested modals keep body scrolling locked until the last modal closes', async () => {
   const classes = new Set()

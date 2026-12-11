@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8')
 
 test('repeat booking accepts only opaque fragment tokens', async () => {
   const source = await read('../utils/repeatBooking.ts')
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText
+  const compiled = stripTypeScriptTypes(source)
   const utility = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`)
 
   assert.equal(utility.repeatBookingTokenFromHash(`#${'aB_9-'.repeat(7)}`), 'aB_9-'.repeat(7))

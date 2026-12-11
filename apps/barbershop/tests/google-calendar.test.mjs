@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8')
 const utilitySource = await read('../utils/googleCalendar.ts')
-const utilityCompiled = ts.transpileModule(utilitySource, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText
+const utilityCompiled = stripTypeScriptTypes(utilitySource)
 const calendar = await import(`data:text/javascript;base64,${Buffer.from(utilityCompiled).toString('base64')}`)
 
 const calendarParams = input => new URL(input).searchParams

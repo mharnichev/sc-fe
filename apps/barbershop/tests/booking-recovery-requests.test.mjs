@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
-const compile = source => ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText
+const compile = source => stripTypeScriptTypes(source)
 const source = await readFile(new URL('../components/sections/BookingSection.vue', import.meta.url), 'utf8')
 const requestSource = await readFile(new URL('../utils/bookingRequest.ts', import.meta.url), 'utf8')
 const { createBookingRequest } = await import(`data:text/javascript;base64,${Buffer.from(compile(requestSource)).toString('base64')}`)

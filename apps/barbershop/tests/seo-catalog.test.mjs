@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 const moduleUrl = async (path, replacements = []) => {
   let source = await readFile(new URL(path, import.meta.url), 'utf8')
   for (const [from, to] of replacements) source = source.replace(from, to)
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText
+  const compiled = stripTypeScriptTypes(source)
   return `data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`
 }
 const guideUrl = await moduleUrl('../data/serviceGuideNames.ts')

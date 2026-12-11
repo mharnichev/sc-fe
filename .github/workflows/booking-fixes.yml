@@ -68,6 +68,29 @@ jobs:
         env:
           BOOKING_TEST_APP: ${{ matrix.app }}
         run: pnpm --filter @apps/backoffice exec playwright test --config playwright.booking-fixes.config.ts
+      - name: Verify Barbershop hero and support against the exact public image
+        if: matrix.app == 'barbershop'
+        env:
+          BARBERSHOP_RELEASE_ORIGIN: http://127.0.0.1:4193
+          BARBERSHOP_CHROME_CHANNEL: chrome
+          HOME_SEO_ORIGIN: http://127.0.0.1:4193
+          DOBRODESK_ORIGIN: http://127.0.0.1:4193
+          NUXT_PUBLIC_SITE_URL: http://127.0.0.1:4193
+          NUXT_API_UPSTREAM_BASE: http://127.0.0.1:4183/api/v1
+        run: |
+          set -euo pipefail
+          pnpm --filter @apps/backoffice exec playwright install chrome
+          node apps/barbershop/tests/home-seo.browser.smoke.mjs --api &
+          api_pid=$!
+          HOST=127.0.0.1 PORT=4193 node apps/barbershop/.output/server/index.mjs &
+          public_pid=$!
+          trap 'kill "$api_pid" "$public_pid" 2>/dev/null || true' EXIT
+          curl --fail --retry 20 --retry-connrefused --retry-delay 1 --silent --show-error \
+            http://127.0.0.1:4183/api/v1/public/masters --output /dev/null
+          curl --fail --retry 20 --retry-connrefused --retry-delay 1 --silent --show-error \
+            "$BARBERSHOP_RELEASE_ORIGIN/" --output /dev/null
+          node apps/barbershop/tests/hero-actions.browser.smoke.mjs
+          node apps/barbershop/tests/dobrodesk.browser.smoke.mjs
       - name: Verify calendar interval changes against the exact backoffice image
         if: matrix.app == 'backoffice'
         run: >-
