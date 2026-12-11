@@ -18,13 +18,13 @@ const useShopCookieOptions = (options = {}) => ({
 })
 
 export const useShopLocale = () => {
-  const locale = useCookie<ShopLocaleCode>('shop-locale', useShopCookieOptions({
-    default: () => 'uk',
+  const preference = useCookie<ShopLocaleCode>('shop-locale', useShopCookieOptions({
     maxAge: LOCALE_COOKIE_MAX_AGE,
   }))
+  const locale = computed<ShopLocaleCode>(() => preference.value === 'en' ? 'en' : 'uk')
 
   const setLocale = (nextLocale: ShopLocaleCode) => {
-    locale.value = nextLocale
+    preference.value = nextLocale
   }
 
   const terms = computed(() => shopTerms[locale.value] || shopTerms.uk)

@@ -1,6 +1,6 @@
 import type { MaybeRefOrGetter } from 'vue'
 import { toValue } from 'vue'
-import { setHeader } from 'h3'
+import { getRequestURL, setHeader } from 'h3'
 import { shopHttpLastModified, shopIndexableUrl, validShopLastmod } from '~/utils/shopSeo'
 
 export const useSeo = (
@@ -23,12 +23,17 @@ export const useSeo = (
     const url = new URL(route.fullPath, config.public.siteUrl)
     return shopIndexableUrl(config.public.siteUrl, config.app.baseURL, route.path, url.searchParams)
   })
+  const robots = computed(() => {
+    if (!canonical.value) return 'noindex, nofollow'
+    if (config.public.searchIndexingEnabled !== true) return 'noindex, follow'
+  })
 
   if (import.meta.server) {
     const event = useRequestEvent()
     if (event) {
+      const isCanonicalHost = getRequestURL(event).host === new URL(config.public.siteUrl).host
       watch(canonical, (url) => {
-        setHeader(event, 'X-Robots-Tag', url ? 'index, follow' : 'noindex, nofollow')
+        setHeader(event, 'X-Robots-Tag', isCanonicalHost ? (robots.value ?? 'index, follow') : 'noindex, nofollow')
         const value = lastModified ? toValue(lastModified) : null
         const date = validShopLastmod(value)
         if (url && date) {
@@ -52,7 +57,7 @@ export const useSeo = (
     ogTitle: title,
     ogDescription: description,
     ogUrl: () => canonical.value ?? undefined,
-    robots: () => canonical.value ? undefined : 'noindex, nofollow',
     ...extras,
+    robots: () => robots.value,
   })
 }

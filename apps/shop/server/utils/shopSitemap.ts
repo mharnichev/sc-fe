@@ -75,7 +75,8 @@ export const buildShopSitemapManifest = (
 }
 
 export const loadShopSitemapManifest = async (event: H3Event): Promise<ShopSitemapManifest> => {
-  const { apiBase, app } = useRuntimeConfig(event)
+  const { apiBase, app, public: { searchIndexingEnabled } } = useRuntimeConfig(event)
+  if (searchIndexingEnabled !== true) return { items: [] }
 
   const upstreamBase = String(apiBase || '').replace(/\/+$/, '')
   if (!upstreamBase) throw new Error('Missing shop sitemap upstream')
@@ -98,13 +99,14 @@ export const shopSitemapBucketRoute = (pathname: string, appBaseUrl: string): Sh
 }
 
 export const serveShopSitemapBucket = async (event: H3Event, route: ShopSitemapBucketRoute) => {
-  const { apiBase, app, public: { siteUrl } } = useRuntimeConfig(event)
+  const { apiBase, app, public: { siteUrl, searchIndexingEnabled } } = useRuntimeConfig(event)
   const site = new URL(siteUrl)
   if (getRequestURL(event).host !== site.host) throw createError({ statusCode: 404 })
 
   if (!/^[1-9]\d*$/.test(route.bucket) || Number(route.bucket) > SHOP_SITEMAP_MAX_BUCKET) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid sitemap bucket' })
   }
+  if (searchIndexingEnabled !== true) return sendSitemapXml(event, sitemapUrlSetXml([], siteUrl, app.baseURL), null)
 
   try {
     const collection = route.kind === 'products' ? 'product' : 'category'

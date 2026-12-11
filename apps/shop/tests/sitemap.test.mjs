@@ -45,13 +45,13 @@ const backendManifest = {
   ],
 }
 
-const installRuntime = (snapshotForUrl) => {
+const installRuntime = (snapshotForUrl, searchIndexingEnabled = true) => {
   const requests = []
   Object.assign(globalThis, {
     useRuntimeConfig: () => ({
       apiBase: 'https://api.soulcuts.com.ua/api/v1/',
       app: { baseURL: appBaseURL },
-      public: { siteUrl },
+      public: { siteUrl, searchIndexingEnabled },
     }),
     getRequestURL: event => event.requestUrl,
     getRequestHeader: (event, name) => event.requestHeaders.get(name.toLowerCase()),
@@ -140,6 +140,17 @@ test('shop section manifest advertises fixed pages and populated API shards only
       { path: '/shop/sitemap-categories-2.xml' },
     ],
   })
+})
+
+test('prelaunch returns an empty manifest and shard without reading the catalog', async () => {
+  const requests = installRuntime(() => backendManifest, false)
+  assert.deepEqual(await shopSitemap.loadShopSitemapManifest(createEvent('/shop/sitemap-manifest.json')), { items: [] })
+  const route = shopSitemap.shopSitemapBucketRoute('/shop/sitemap-products-1.xml', appBaseURL)
+  const event = createEvent('/shop/sitemap-products-1.xml')
+  const xml = await shopSitemap.serveShopSitemapBucket(event, route)
+  assert.doesNotMatch(xml, /<loc>/)
+  assert.equal(event.responseHeaders.get('cache-control'), 'no-store')
+  assert.equal(requests.length, 0)
 })
 
 test('shop section manifest rejects duplicate populated buckets', async () => {

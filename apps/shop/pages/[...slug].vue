@@ -10,6 +10,8 @@ import {
 } from '~/utils/category-routing'
 import { isSameShopRoute, shopRedirectRoutePath, shopRedirectSourcePath } from '~/utils/shopRedirect'
 
+definePageMeta({ shopCatalog: true })
+
 const route = useRoute()
 const nuxtApp = useNuxtApp()
 const config = useRuntimeConfig()
@@ -47,7 +49,7 @@ const redirectMissingShopRoute = async () => {
 }
 
 const categoryTree = segments.length
-  ? await useAsyncData('shop-category-tree-catalog-routes', domain.getCategoryTree)
+  ? await useAsyncData('shop-category-tree-all-goods', domain.getCategoryTree)
   : null
 if (categoryTree?.error.value) throw createError({ statusCode: 503, statusMessage: 'Category data temporarily unavailable', fatal: true })
 const resolvedCategoryTree = categoryTree?.data.value || []
@@ -117,8 +119,9 @@ else {
 </script>
 
 <template>
-  <template v-if="!isRedirecting">
-    <CatalogCategoryGoodsRoute v-if="isGoodsRoute" :segments="segments" />
-    <CatalogCategoryLandingRoute v-else :segments="segments" />
-  </template>
+  <CatalogAllGoodsRoute
+    v-if="!isRedirecting && currentCategory"
+    :key="currentCategory.slug"
+    :category-slug="currentCategory.slug"
+  />
 </template>

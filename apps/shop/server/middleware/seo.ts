@@ -13,4 +13,7 @@ export default defineEventHandler((event) => {
       && !shopIndexableUrl(config.public.siteUrl, config.app.baseURL, path, request.searchParams))) {
     setHeader(event, 'X-Robots-Tag', 'noindex, nofollow')
   }
+  else if (config.public.searchIndexingEnabled !== true) {
+    setHeader(event, 'X-Robots-Tag', 'noindex, follow')
+  }
 })

@@ -117,10 +117,10 @@ export const sitemapUrlSetXml = (
   return xml
 }
 
-export const sendSitemapXml = async (event: H3Event, xml: string, maxAge = 60) => {
+export const sendSitemapXml = async (event: H3Event, xml: string, maxAge: number | null = 60) => {
   const etag = await sitemapEtag(xml)
   setHeader(event, 'Content-Type', 'application/xml; charset=utf-8')
-  setHeader(event, 'Cache-Control', `public, max-age=${maxAge}, stale-while-revalidate=300`)
+  setHeader(event, 'Cache-Control', maxAge === null ? 'no-store' : `public, max-age=${maxAge}, stale-while-revalidate=300`)
   setHeader(event, 'ETag', etag)
   if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), etag)) {
     setResponseStatus(event, 304)
