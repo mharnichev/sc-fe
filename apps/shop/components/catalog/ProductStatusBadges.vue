@@ -55,7 +55,7 @@ const badges = computed(() => {
         :title="badge.label"
       >
         <BaseIcon :name="badge.icon" size="xxs" />
-        <span>{{ badge.label }}</span>
+        <span class="sc-control-label">{{ badge.label }}</span>
       </span>
     </template>
   </div>

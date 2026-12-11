@@ -12,7 +12,7 @@ watch(() => props.count, (value, previous) => {
     <span class="sr-only">{{ count }}</span>
     <span v-for="part in digits" :key="part.place" class="nav-cart-counter__digit" aria-hidden="true">
       <Transition :name="`nav-cart-${direction}`">
-        <span :key="part.digit" class="nav-cart-counter__value">{{ part.digit }}</span>
+        <span :key="part.digit" class="nav-cart-counter__value sc-control-label">{{ part.digit }}</span>
       </Transition>
     </span>
   </span>
@@ -21,15 +21,17 @@ watch(() => props.count, (value, previous) => {
 <style scoped>
 .nav-cart-counter {
   display: inline-flex;
+  align-items: center;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .nav-cart-counter__digit {
-  display: inline-grid;
+  display: grid;
+  place-items: center;
   overflow: hidden;
-  width: 1ch;
-  line-height: 1.2;
-  text-align: center;
+  inline-size: 1ch;
+  block-size: 1.2em;
 }
 
 .nav-cart-counter__value { grid-area: 1 / 1; }

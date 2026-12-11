@@ -6,7 +6,7 @@ const iconRequests = new Map<string, Promise<string>>()
 const props = withDefaults(defineProps<{
   name: string
   category?: string
-  size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  size?: 'xxxs' | 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'
   label?: string
   effect?: 'none' | 'button' | 'heart'
   variant?: 'dark' | 'light'
@@ -189,6 +189,11 @@ a:not([aria-disabled="true"]):focus-visible .base-icon--effect-button {
   --base-icon-fill-y: 0%;
 
   color: var(--base-icon-hover-text);
+}
+
+.base-icon--xxxs {
+  width: 0.625rem;
+  height: 0.625rem;
 }
 
 .base-icon--xxs {

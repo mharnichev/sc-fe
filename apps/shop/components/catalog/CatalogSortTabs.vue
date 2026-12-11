@@ -73,7 +73,7 @@ const switchTab = (value: string) => {
         class="catalog-sort-tabs__icon"
         :class="tab.iconClass"
       />
-      <span class="catalog-sort-tabs__label">{{ tab.label }}</span>
+      <span class="catalog-sort-tabs__label sc-control-label">{{ tab.label }}</span>
     </component>
   </div>
 </template>
@@ -125,7 +125,7 @@ const switchTab = (value: string) => {
   color: #5d626c;
   font-size: 0.625rem;
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1.25;
   text-transform: uppercase;
   text-overflow: ellipsis;
   white-space: nowrap;

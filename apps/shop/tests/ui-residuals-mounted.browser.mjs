@@ -88,9 +88,16 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     const cartMetrics = async locator => locator.evaluate(el => {
       const style = getComputedStyle(el), box = el.getBoundingClientRect()
       const arrow = el.querySelector('.catalog-product-tile__cart-arrow').getBoundingClientRect()
+      const content = el.querySelector('.sc-button__text')
+      const group = content.getBoundingClientRect()
+      const label = content.querySelector('.sc-button__label').getBoundingClientRect()
+      const centerX = rect => rect.x + rect.width / 2
+      const centerY = rect => rect.y + rect.height / 2
       return { width: box.width, height: box.height, font: style.fontSize, padding: style.paddingLeft,
-        arrow: arrow.width, gap: getComputedStyle(el.querySelector('.sc-button__text')).gap,
-        label: getComputedStyle(el.querySelector('.catalog-product-tile__cart-label')).paddingLeft }
+        arrow: arrow.width, gap: getComputedStyle(content).gap,
+        centered: Math.abs(centerX(group) - centerX(box)) < 1
+          && Math.abs(centerY(label) - centerY(box)) < 1
+          && Math.abs(centerY(arrow) - centerY(box)) < 1 }
     })
     const verifyTileControls = async (surface, mobileMode) => {
       await surface.emulateMedia({ reducedMotion: 'reduce' })
@@ -258,7 +265,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       console.info(`tile controls ${mobileMode ? 'mobile' : 'desktop'}:`, JSON.stringify({ bodyBox, topBox, favoriteBox, stripBox, dotBox }))
     }
     assert.deepEqual(await cartMetrics(page.locator('.catalog-product-tile__desktop-layout .catalog-product-tile__cart--buy')),
-      { width: 92, height: 32, font: '12px', padding: '10px', arrow: 16, gap: '4px', label: '4px' })
+      { width: 92, height: 32, font: '12px', padding: '10px', arrow: 16, gap: '4px', centered: true })
     assert.equal(await page.locator('.catalog-product-tile__desktop-layout .catalog-product-tile__primary').evaluate(el => getComputedStyle(el).gap), '4px')
     const button = page.locator('#button-fixture > .sc-button')
     for (const kind of ['button', 'href', 'to']) {
@@ -332,8 +339,9 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     assert.equal(await dots.first().locator('.catalog-product-tile__dot').evaluate(el => getComputedStyle(el).width), '6px')
     const compactStrip = await strip.evaluate(el => {
       const box = el.getBoundingClientRect(), style = getComputedStyle(el), pill = getComputedStyle(el, '::before')
-      return { width: box.width, height: box.height, background: style.backgroundColor,
-        pillHeight: box.height - parseFloat(pill.top) - parseFloat(pill.bottom), pillBackground: pill.backgroundColor }
+      const normalizePixel = value => Math.round(value * 1000) / 1000
+      return { width: normalizePixel(box.width), height: normalizePixel(box.height), background: style.backgroundColor,
+        pillHeight: normalizePixel(box.height - parseFloat(pill.top) - parseFloat(pill.bottom)), pillBackground: pill.backgroundColor }
     })
     assert.deepEqual(compactStrip, { width: 72, height: 44, background: 'rgba(0, 0, 0, 0)', pillHeight: 22, pillBackground: 'rgb(255, 255, 255)' })
     await dots.nth(2).click()
@@ -374,7 +382,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     await mobile.addStyleTag({ content: styles.join('\n') })
     await mobile.addScriptTag({ content: bundle.outputFiles[0].text })
     const mobileBuy = mobile.locator('.catalog-product-tile__mobile-layout .catalog-product-tile__cart--buy')
-    const expectedMobileBuy = { width: 72, height: 24, font: '10px', padding: '8px', arrow: 12, gap: '3px', label: '0px' }
+    const expectedMobileBuy = { width: 72, height: 24, font: '10px', padding: '8px', arrow: 12, gap: '3px', centered: true }
     assert.deepEqual(await cartMetrics(mobileBuy), expectedMobileBuy)
     assert.equal(await mobile.locator('.catalog-product-tile__body').evaluate(el => getComputedStyle(el).paddingInline), '12px')
     const assertMobilePriceSlot = async () => {

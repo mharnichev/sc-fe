@@ -816,13 +816,15 @@ useHead(() => {
               <BaseButton
                 class="product-buy__button"
                 type="button"
+                :label="isInCart ? terms.product.removeFromCart : terms.product.addToCart"
                 :variant="isInCart ? 'outline-dark' : 'dark'"
                 :disabled="cart.syncing || (isProductUnavailable(product) && !isInCart)"
                 block
                 @click="toggleCart"
               >
-                <BaseIcon :name="isInCart ? 'check' : 'shopping-cart'" size="xxs" />
-                {{ isInCart ? terms.product.removeFromCart : terms.product.addToCart }}
+                <template #leading>
+                  <BaseIcon :name="isInCart ? 'check' : 'shopping-cart'" size="xxs" />
+                </template>
               </BaseButton>
             </div>
             <p v-if="cart.error" class="product-page__error">{{ runtimeMessage(cart.error) }}</p>
@@ -1206,7 +1208,6 @@ useHead(() => {
 }
 @media (max-width: 520px) {
   .product-details :deep(.base-tabs [role="tab"]) {
-    flex: 1 0 auto;
     padding-inline: 0.125rem;
     font-size: clamp(0.75rem, 3.6vw, 0.875rem);
     white-space: nowrap;
@@ -2299,6 +2300,7 @@ useHead(() => {
   }
 
   .product-buy__button {
+    min-height: 3rem;
     max-width: 13rem;
   }
 }

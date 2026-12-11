@@ -52,7 +52,7 @@ const onBlur = (event: Event) => {
       :aria-label="terms.quantity.decrease"
       @click="update(model - step)"
     >
-      -
+      <BaseIcon name="minus" size="xxxs" />
     </button>
     <input
       :value="model"
@@ -73,12 +73,18 @@ const onBlur = (event: Event) => {
       :aria-label="terms.quantity.increase"
       @click="update(model + step)"
     >
-      +
+      <BaseIcon name="plus" size="xxxs" />
     </button>
   </div>
 </template>
 
 <style scoped>
+.base-quantity-stepper__input {
+  box-sizing: border-box;
+  padding-block: 0.25rem;
+  line-height: 1.25;
+}
+
 .base-quantity-stepper--stacked {
   grid-template-columns: 2.6rem 2rem;
   grid-template-rows: repeat(2, 1.4rem);

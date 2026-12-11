@@ -420,7 +420,9 @@ onBeforeUnmount(() => {
             <button class="shop-header__action" type="button" :aria-label="terms.common.favorites" @click="openFavorites">
               <span class="shop-header__action-icon">
                 <BaseIcon name="heart" size="xs" effect="heart" />
-                <span v-if="favorites.count" class="shop-header__badge">{{ favorites.count }}</span>
+                <span v-if="favorites.count" class="shop-header__badge">
+                  <span class="sc-control-label">{{ favorites.count }}</span>
+                </span>
               </span>
               <span class="sr-only">{{ terms.common.favorites }}</span>
             </button>
@@ -449,8 +451,8 @@ onBeforeUnmount(() => {
               :aria-pressed="locale === option.code"
               @click="setLocale(option.code)"
             >
-              <span class="shop-header__locale-short">{{ option.shortLabel }}</span>
-              <span class="shop-header__locale-label">{{ option.label }}</span>
+              <span class="shop-header__locale-short sc-control-label">{{ option.shortLabel }}</span>
+              <span class="sc-control-label">{{ option.label }}</span>
             </button>
           </div>
         </div>
@@ -833,6 +835,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   min-width: 1rem;
   height: 1rem;
+  padding-inline: 0.125rem;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
@@ -854,6 +857,10 @@ onBeforeUnmount(() => {
 }
 
 .shop-header__locale-btn {
+  display: inline-flex;
+  min-block-size: 1.5rem;
+  align-items: center;
+  justify-content: center;
   border: 0;
   border-radius: 999px;
   background: transparent;
