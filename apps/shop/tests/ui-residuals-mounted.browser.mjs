@@ -74,6 +74,7 @@ const bundle = await build({ stdin: { contents: entry, resolveDir: dirname(runti
 
 for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
   test(`${name}: mounted loading and preview interactions`, { timeout: 60000 }, async t => {
+    const usesMacWebKit = name === 'webkit' && process.platform === 'darwin'
     const browser = await engine.launch({ headless: true })
     t.after(() => browser.close())
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
@@ -327,11 +328,15 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     assert.equal(await strip.evaluate(el => getComputedStyle(el).pointerEvents), 'auto')
     await page.keyboard.press('Enter')
     assert.equal(await dots.nth(1).getAttribute('aria-pressed'), 'true')
-    await page.keyboard.press('Tab')
+    // macOS WebKit limits Tab to text controls unless Option is held.
+    await page.keyboard.press(usesMacWebKit ? 'Alt+Tab' : 'Tab')
     await page.keyboard.press('Space')
     assert.equal(await dots.nth(2).getAttribute('aria-pressed'), 'true')
     await page.keyboard.press('Escape')
     assert.equal(await dots.first().getAttribute('aria-pressed'), 'true')
+    await strip.evaluate(el => Promise.all(el.getAnimations()
+      .filter(animation => animation.transitionProperty === 'transform')
+      .map(animation => animation.finished)))
     for (const dot of await dots.all()) {
       const box = await dot.boundingBox()
       assert.ok(box.width >= 24 && box.height >= 44)
@@ -345,6 +350,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     })
     assert.deepEqual(compactStrip, { width: 72, height: 44, background: 'rgba(0, 0, 0, 0)', pillHeight: 22, pillBackground: 'rgb(255, 255, 255)' })
     await dots.nth(2).click()
+    if (usesMacWebKit) await dots.nth(2).focus()
     await button.focus()
     assert.equal(await dots.first().getAttribute('aria-pressed'), 'true')
     await page.mouse.move(1000, 800)

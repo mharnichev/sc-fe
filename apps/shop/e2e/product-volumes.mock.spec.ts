@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+declare const process: { readonly platform: string }
+
 type VolumeTouch = { type: string, trusted: boolean, touches: number, href: string | null }
 
 const category = { id: 1, slug: 'volume-fixture-category', name: 'Догляд', children: [], description: null }
@@ -188,9 +190,10 @@ for (const width of [320, 390, 575, 768, 1440]) {
       // The real link remains keyboard-focusable and Enter switches products.
       await grid.evaluate(element => element.scrollLeft = 0)
       await grid.locator(':scope > li').first().locator('.catalog-product-tile__link').focus()
+      const tabTraversalKey = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
       for (let index = 0; index < 4; index++) {
-        if (index > 0) await page.keyboard.press('Tab')
-        await page.keyboard.press('Tab')
+        if (index > 0) await page.keyboard.press(tabTraversalKey)
+        await page.keyboard.press(tabTraversalKey)
         const control = cards.nth(index).locator('.catalog-product-tile__cart--volume:visible')
         await expect(control).toBeFocused()
         const geometry = await control.evaluate(element => {
