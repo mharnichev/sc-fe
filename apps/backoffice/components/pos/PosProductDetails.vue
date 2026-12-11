@@ -6,34 +6,12 @@ import { productDisplayImages } from '~/utils/productImages'
 
 const props = defineProps<{ offer: PosOffer | null }>()
 const emit = defineEmits<{ close: [] }>()
-const api = useBackofficeApi()
 const { isAdmin, isBarber } = useBackofficeAccess()
 const { formatMoney } = useBookingFormatting()
 const assetUrl = useAssetUrl()
-const photos = ref<string[]>([])
 const failed = ref<string[]>([])
-const busy = ref(false)
-const error = ref(false)
-const visiblePhotos = computed(() => photos.value.filter(url => !failed.value.includes(url)))
-
-watch(() => props.offer, async (offer, _, onCleanup) => {
-  let current = true
-  onCleanup(() => { current = false })
-  photos.value = offer?.image_url ? [offer.image_url] : []
-  failed.value = []
-  error.value = false
-  busy.value = !!offer
-  if (!offer) return
-  try {
-    // The photo-only endpoint does not serialize product cost or inventory.
-    const images = await api.getProductImages(offer.id)
-    if (current) photos.value = productDisplayImages({ images, image_url: offer.image_url })
-  } catch {
-    if (current) error.value = true
-  } finally {
-    if (current) busy.value = false
-  }
-}, { immediate: true })
+const visiblePhotos = computed(() => productDisplayImages(props.offer).filter(url => !failed.value.includes(url)))
+watch(() => props.offer, () => { failed.value = [] })
 </script>
 
 <template>
@@ -60,9 +38,7 @@ watch(() => props.offer, async (offer, _, onCleanup) => {
         <div v-if="visiblePhotos.length" class="grid grid-cols-2 gap-1.5 sm:grid-cols-3" aria-label="Фото товару">
           <img v-for="(url, index) in visiblePhotos" :key="url" :src="assetUrl(url)" :alt="`${offer.name} · фото ${index + 1}`" class="aspect-square w-full rounded-lg border border-ui bg-ui-subtle object-contain" loading="lazy" @error="failed.push(url)">
         </div>
-        <BaseLoader v-if="busy" inline size="sm" label="Завантажуємо фото" />
-        <p v-else-if="error" role="status" class="text-xs text-ui-secondary">Не вдалося завантажити всі фото.</p>
-        <BaseEmptyState v-else-if="!visiblePhotos.length" compact title="Фото відсутні"><template #icon><PhotoIcon class="h-5 w-5" aria-hidden="true" /></template></BaseEmptyState>
+        <BaseEmptyState v-else compact title="Фото відсутні"><template #icon><PhotoIcon class="h-5 w-5" aria-hidden="true" /></template></BaseEmptyState>
       </div>
     </template>
   </BaseModal>

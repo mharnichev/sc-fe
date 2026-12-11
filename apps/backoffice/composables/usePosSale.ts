@@ -7,20 +7,31 @@ const positive = (value: unknown): value is number => typeof value === 'number' 
 type SaleSelection = { intent_id: string; currency: 'UAH'; selection_only: true }
 type SaleCommand = 'resume' | 'refresh' | 'handover' | 'verify-invoice'
 interface SavedSale { key?: string; body: PosCreate | PosCartCreate | SaleSelection; offer?: PosOffer; proposed?: PosOffer; proposedQuote?: PosCartQuote; itemNames?: Record<number, string>; checkout_id?: string; command?: { operation: SaleCommand; key: string; revision: number } }
-type ActiveSale = Pick<PosCheckout, 'checkout_id' | 'order_id' | 'status' | 'amount_minor' | 'revision'> & { products: string }
+type ActiveSale = Pick<PosCheckout, 'checkout_id' | 'order_id' | 'status' | 'amount_minor' | 'revision'> & { products: string; payment_status?: PosCheckout['payment']['status']; intent_id?: string; employee?: PosCheckout['employee']; can_close?: boolean; product_ids?: number[] }
 interface DeferredSale { record: SavedSale; summary: ActiveSale }
 const saleSummary = (c: PosCheckout): ActiveSale => ({
   checkout_id: c.checkout_id, order_id: c.order_id, status: c.status, amount_minor: c.amount_minor, revision: c.revision,
-  products: c.items.map(item => item.name).join(', '),
+  intent_id: c.intent_id, employee: c.employee, payment_status: c.payment?.status, can_close: c.actions?.can_close === true, products: c.items.map(item => item.name).join(', '), product_ids: c.items.map(item => item.product_id),
 })
 const unresolvedCreate = (c: PosCheckout) => c.status === 'requires_review' && c.payment.status === 'unknown'
   && c.payment.invoice_id === null && c.payment.qr_payload === null && c.receipt.status === 'not_requested'
   && c.handover.status === 'not_ready' && ['pending', 'confirmed'].includes(c.order_status)
   && c.blocking_reasons?.includes('creation_unknown')
+const canParkBoundInvoice = (c: PosCheckout) => {
+  if (!c.payment.invoice_id || !['pending', 'confirmed', 'paid'].includes(c.order_status)) return false
+  if (c.payment.status === 'paid') return !!c.payment.confirmed_at
+    && (c.status === 'paid_receipt_pending' || c.status === 'ready_to_handover') && c.handover.status !== 'handed_over'
+  return ((c.status === 'awaiting_payment' && c.payment.status === 'pending')
+    || (c.status === 'payment_processing' && c.payment.status === 'processing'))
+    && c.payment.confirmed_at === null && c.receipt.status === 'not_requested' && c.handover.status === 'not_ready'
+}
+const canParkCheckout = (c: PosCheckout) => canParkBoundInvoice(c) || unresolvedCreate(c)
 const hasVerifiableInvoice = (c: PosCheckout) => c.actions.can_verify_invoice === true
   && unresolvedCreate(c) && c.payment.confirmed_at === null && !c.actions.can_resume
-export const posExpiredClosure = (c: PosCheckout) => c.order_status === 'cancelled' && c.status === 'requires_review'
-  && c.payment.status === 'expired' && c.payment.invoice_id === null && c.payment.qr_payload === null && c.payment.confirmed_at === null
+export const posExpiredClosure = (c: Pick<PosCheckout, 'order_status' | 'status' | 'payment' | 'receipt' | 'handover' | 'blocking_reasons'>) => c.order_status === 'cancelled' && c.status === 'requires_review'
+  && c.payment.status === 'expired'
+  && (c.payment.invoice_id === null || c.blocking_reasons?.includes('master_mono_sale_closed') === true)
+  && c.payment.qr_payload === null && c.payment.confirmed_at === null
   && c.receipt.status === 'not_requested' && c.handover.status === 'not_ready'
   && !c.blocking_reasons?.includes('master_mono_closed_conflict')
 export const posRefundClosed = (c: PosCheckout) => c.order_status === 'cancelled'
@@ -39,11 +50,6 @@ function matchesQuote(quote: PosCartQuote, cart: PosCartRequest) {
 }
 export const posCanAddOffer = (offer: PosOffer) => offer.available_quantity > 0 && (offer.can_sell
   || (offer.blocking_reasons.length === 1 && offer.blocking_reasons[0] === 'unsupported_zero_total_pos'))
-export const posDiscountLabels = {
-  automatic: 'Автоматична акція',
-  selected_promotion: 'Обрана акція',
-  promo_code: 'Промокод',
-}
 const reasonLabels: Record<string, string> = {
   creation_unknown: 'Рахунок міг бути створений. Перечитайте стан цього продажу.',
   master_mono_disabled: 'Інтеграція mono недоступна.',
@@ -62,16 +68,25 @@ export const usePosSale = () => {
   const active = shallowRef<PosPage<PosCheckout>>({ items: [], total: 0, page: 1, page_size: 20 })
   const deferred = shallowRef<DeferredSale[]>([])
   const otherSelection = shallowRef<SavedSale | null>(null)
-  const activeLoading = ref(false)
-  const moreActive = computed(() => active.value.total > active.value.items.length)
+  const activeLoading = ref(false), activeError = ref('')
+  const searchActiveSales = shallowRef<ActiveSale[] | null>(null)
+  let activeRequest = 0
   const activeSales = computed(() => {
     const summaries = new Map(deferred.value.map(row => [row.summary.checkout_id, row.summary]))
+    const selected = checkout.value
+    if (selected && !['completed', 'cancelled'].includes(selected.order_status)) summaries.set(selected.checkout_id, saleSummary(selected))
+    else if (selected) summaries.delete(selected.checkout_id)
     for (const c of active.value.items) {
+      if (c.checkout_id === selected?.checkout_id && ['completed', 'cancelled'].includes(selected.order_status)) continue
       const previous = summaries.get(c.checkout_id)
       if (c.employee?.user_id === auth.user?.id && uuid(c.checkout_id) && Array.isArray(c.items)
-        && (!previous || c.revision > previous.revision)) summaries.set(c.checkout_id, saleSummary(c))
+        && (!previous || c.revision >= previous.revision)) summaries.set(c.checkout_id, saleSummary(c))
     }
     return [...summaries.values()]
+  })
+  const activePage = computed(() => {
+    const summaries = new Map(activeSales.value.map(row => [row.checkout_id, row]))
+    return active.value.items.flatMap(row => summaries.get(row.checkout_id) ?? [])
   })
   const saved = shallowRef<SavedSale | null>(null), priceOffer = shallowRef<PosOffer | null>(null)
   const priceQuote = computed(() => saved.value?.proposedQuote || null)
@@ -88,7 +103,7 @@ export const usePosSale = () => {
   const session = computed(() => JSON.stringify([scope.value, auth.sessionRevision, auth.user?.is_superuser, auth.user?.can_record_sales, auth.user?.can_accept_qr_payments]))
   const access = computed(() => !!scope.value && capabilities.value?.mode === 'mono_checkbox' && capabilities.value.can_search && !!auth.user?.is_active && (auth.user.is_superuser || (auth.user.can_record_sales === true && auth.user.can_accept_qr_payments === true)) && !storageFault.value)
   const allowed = computed(() => access.value && capabilities.value?.can_start === true && !otherSelection.value)
-  const canQuoteCart = computed(() => access.value && !!cartLimits.value && !saved.value && !checkout.value && !otherSelection.value)
+  const canQuoteCart = computed(() => access.value && !!cartLimits.value)
   const selectionKey = () => `${scope.value}:selection`
   const invoiceAttachmentKey = (actor: number, orderId: number) => salesIntentStorageKey(actor, 'pos-attach-invoice', String(orderId))
   const hasInvoiceAttachment = (orderId: number) => !!auth.user && localStorage.getItem(invoiceAttachmentKey(auth.user.id, orderId)) !== null
@@ -113,7 +128,13 @@ export const usePosSale = () => {
     return true
   }
   const canDefer = computed(() => allowed.value && !!checkout.value && !!saved.value?.checkout_id
-    && saved.value.checkout_id === checkout.value.checkout_id && !saved.value.command && unresolvedCreate(checkout.value))
+    && saved.value.checkout_id === checkout.value.checkout_id && !saved.value.command && canParkCheckout(checkout.value))
+  const canStartSeparate = (cart: PosCartRequest) => {
+    const selected = checkout.value
+    return canDefer.value && !!selected && canParkBoundInvoice(selected)
+      && (selected.items.length !== cart.items.length || selected.items.some(line =>
+        !cart.items.some(item => item.product_id === line.product_id && item.quantity === line.quantity)))
+  }
   const canStartNew = computed(() => {
     const c = checkout.value, record = saved.value
     if (!allowed.value || error.value || !c?.actions.can_start_new || !record
@@ -175,12 +196,12 @@ export const usePosSale = () => {
     if (status === 404) return 'Продаж не знайдено або немає доступу до нього.'
     return 'Результат ще не підтверджено. Відновіть цей самий продаж; не створюйте нову оплату.'
   }
-  const withSaleLock = async (work: () => Promise<void>, onBusy?: () => void) => {
+  const withSaleLock = async (work: () => Promise<void>, onBusy?: () => void, wait = false) => {
     const v = generation, key = scope.value
     if (!key || storageFault.value) return
     if (!navigator.locks) { error.value = 'Для безпечної оплати відкрийте POS в актуальному браузері.'; return }
     try {
-      await navigator.locks.request(key, { ifAvailable: true }, async lock => {
+      await navigator.locks.request(key, { ifAvailable: !wait }, async lock => {
         if (!current(v)) return
         if (!lock) { onBusy?.(); return }
         if (localStorage.getItem(key) !== storageSnapshot) { reset(); return }
@@ -212,7 +233,7 @@ export const usePosSale = () => {
       persist({ ...saved.value, checkout_id: c.checkout_id, proposed: undefined, proposedQuote: undefined, command: resolved ? undefined : pending })
     }
   }
-  const read = <T,>(path: string, query?: Record<string, string | number>) => api<T>(`${root}${path}`, { query, retry: 0, cache: 'no-store' })
+  const read = <T,>(path: string, query?: Record<string, string | number | number[]>) => api<T>(`${root}${path}`, { query, retry: 0, cache: 'no-store' })
   const command = async (operation: SaleCommand) => {
     if (busy.value || loading.value || !access.value || !checkout.value || !saved.value) return
     if (saved.value.command && saved.value.command.operation !== operation) return
@@ -342,25 +363,59 @@ export const usePosSale = () => {
         const cap = await read<PosCapabilities>('/capabilities')
         if (!current(v)) return
         capabilities.value = cap
+        const requestId = ++activeRequest
         const list = await read<PosPage<PosCheckout>>('/checkouts/active', { page: 1, page_size: 20 })
         if (!current(v)) return
-        active.value = list
+        if (requestId === activeRequest) active.value = list
       } catch (cause) { if (current(v)) error.value = message(cause) }
       finally { if (current(v)) loading.value = false }
       if (current(v) && access.value && saved.value && !priceOffer.value && !priceQuote.value) await withSaleLock(() => recover(false))
     })()
     initFlight = request; void request.finally(() => { if (current(v)) initFlight = null }); return request
   }
+  const readActive = async (page: number, productIds?: number[]) => {
+    const query: Record<string, string | number | number[]> = productIds ? { page, page_size: 50, product_id: productIds } : { page, page_size: 20, sort: 'priority' }
+    const result = await read<PosPage<PosCheckout>>('/checkouts/active', query)
+    if (result.page !== page || !Array.isArray(result.items) || !positive(result.page_size)
+      || !Number.isSafeInteger(result.total) || result.total < 0) throw new Error('invalid active page')
+    return result
+  }
+  const searchOpenSales = async (v: number, request: number, productIds: number[]) => {
+    const matches: ActiveSale[] = []
+    try {
+      for (let page = 1; ; page++) {
+        const result = await readActive(page, productIds)
+        if (!current(v) || request !== searchGeneration) return
+        for (const c of result.items) {
+          if (c.employee?.user_id === auth.user?.id && uuid(c.checkout_id) && Array.isArray(c.items)
+            && !['completed', 'cancelled'].includes(c.order_status)) matches.push(saleSummary(c))
+        }
+        if (!result.items.length || page * result.page_size >= result.total) break
+      }
+      searchActiveSales.value = matches
+    } catch { /* Search results remain usable if the open-sales list is unavailable. */ }
+  }
   const search = async (query: string, page = 1) => {
     if (!access.value) return
     const v = generation, request = ++searchGeneration
-    searchBusy.value = true; searchError.value = ''
-    try { const result = await read<PosPage<PosOffer>>('/products', { q: query.slice(0,120), page, page_size: 20 }); if (current(v) && request === searchGeneration) offers.value = result }
-    catch { if (current(v) && request === searchGeneration) searchError.value = 'Не вдалося знайти товари. Спробуйте ще раз.' }
+    searchBusy.value = true; searchError.value = ''; searchActiveSales.value = null
+    try {
+      const result = await read<PosPage<PosOffer>>('/products', { q: query.slice(0,120), page, page_size: 20 })
+      if (current(v) && request === searchGeneration) {
+        offers.value = result
+        if (result.items.length) void searchOpenSales(v, request, result.items.map(item => item.id))
+      }
+    }
+    catch {
+      if (!current(v) || request !== searchGeneration) return
+      clearSearchResults()
+      searchError.value = 'Не вдалося знайти товари. Спробуйте ще раз.'
+    }
     finally { if (current(v) && request === searchGeneration) searchBusy.value = false }
   }
   const clearSearchResults = () => {
     searchGeneration++
+    searchActiveSales.value = null
     offers.value = { items: [], total: 0, page: 1, page_size: 20 }
     searchBusy.value = false
     searchError.value = ''
@@ -378,12 +433,17 @@ export const usePosSale = () => {
       throw cause
     }
   }
-  const startCart = (cart: PosCartRequest, quote: PosCartQuote, itemNames: Record<number, string>) => withSaleLock(async () => {
-    if (!allowed.value || !cartLimits.value || busy.value || loading.value || saved.value || !matchesQuote(quote, cart)) return
+  const startCart = (cart: PosCartRequest, quote: PosCartQuote, itemNames: Record<number, string>, options?: { separate?: boolean; onSubmitted?: (intentId: string) => void }) => withSaleLock(async () => {
+    if (!allowed.value || !cartLimits.value || busy.value || loading.value || !matchesQuote(quote, cart)) return
+    const v = generation
+    if (options?.separate && canStartSeparate(cart)) await parkCurrent()
+    if (!current(v) || !allowed.value || saved.value || checkout.value) return
+    const intentId = crypto.randomUUID()
     persist({
       key: crypto.randomUUID(), itemNames,
-      body: { ...cart, intent_id: crypto.randomUUID(), currency: 'UAH', quote_revision: quote.quote_revision },
+      body: { ...cart, intent_id: intentId, currency: 'UAH', quote_revision: quote.quote_revision },
     })
+    options?.onSubmitted?.(intentId)
     await create()
   })
   const confirmPrice = async () => {
@@ -400,45 +460,55 @@ export const usePosSale = () => {
     try { persist({ ...saved.value, body: { ...saved.value.body, expected_amount_minor: priceOffer.value.amount_minor }, offer: priceOffer.value, proposed: undefined }); priceOffer.value = null; await create() }
     catch (cause) { error.value = message(cause) }
   }
+  const hasPendingClose = (c: PosCheckout) => {
+    const actor = c.employee.user_id
+    return localStorage.getItem(salesIntentStorageKey(actor, 'pos-close-expired-unpaid', String(c.order_id))) !== null
+      || localStorage.getItem(salesIntentStorageKey(actor, 'pos-close-checkout', c.checkout_id)) !== null
+  }
+  const parkCurrent = async () => {
+    if (!canDefer.value || busy.value || loading.value || !checkout.value || !saved.value) return
+    const record = saved.value, c = checkout.value, v = generation
+    loading.value = true; error.value = ''; stopTimer()
+    try {
+      if (hasInvoiceAttachment(c.order_id) || hasPendingClose(c)) {
+        error.value = 'Є незавершена дія з рахунком. Спочатку перечитайте стан цього продажу.'
+        return
+      }
+      const freshCapabilities = await read<PosCapabilities>('/capabilities')
+      if (!current(v)) return
+      capabilities.value = freshCapabilities
+      if (!allowed.value) {
+        error.value = 'Нові продажі зараз недоступні. Поточний продаж залишився відкритим.'
+        return
+      }
+      const latest = await read<PosCheckout>(`/checkouts/${c.checkout_id}`)
+      if (!current(v)) return
+      validateCheckout(latest)
+      if (latest.checkout_id !== c.checkout_id || latest.intent_id !== c.intent_id || latest.order_id !== c.order_id) throw new Error('foreign checkout')
+      if (latest.revision < c.revision || latest.payment.invoice_id !== c.payment.invoice_id || !canParkCheckout(latest)) {
+        accept(latest, v)
+        error.value = 'Стан продажу змінився. Перевірте його перед наступною дією.'
+        return
+      }
+      if (hasInvoiceAttachment(c.order_id) || hasPendingClose(c)) {
+        error.value = 'Є незавершена дія з рахунком. Спочатку перечитайте стан цього продажу.'
+        return
+      }
+      persist(null, [{ record, summary: saleSummary(latest) }, ...deferred.value.filter(row => row.summary.checkout_id !== c.checkout_id)])
+      checkout.value = null
+      priceOffer.value = null
+      return true
+    } catch (cause) { if (current(v)) error.value = message(cause) }
+    finally { if (current(v)) { loading.value = false; schedule() } }
+    return false
+  }
   const deferCurrent = async () => {
-    let didDefer = false
+    let deferred = false
     await withSaleLock(async () => {
-      if (!canDefer.value || busy.value || loading.value || !checkout.value || !saved.value) return
-      const record = saved.value, c = checkout.value, v = generation
-      loading.value = true; error.value = ''; stopTimer()
-      try {
-        if (hasInvoiceAttachment(c.order_id)) {
-          error.value = 'Є незавершена звірка рахунку. Спочатку перечитайте стан цього продажу.'
-          return
-        }
-        const freshCapabilities = await read<PosCapabilities>('/capabilities')
-        if (!current(v)) return
-        capabilities.value = freshCapabilities
-        if (!allowed.value) {
-          error.value = 'Нові продажі зараз недоступні. Поточний продаж залишився відкритим.'
-          return
-        }
-        const latest = await read<PosCheckout>(`/checkouts/${c.checkout_id}`)
-        if (!current(v)) return
-        validateCheckout(latest)
-        if (latest.revision < c.revision || !unresolvedCreate(latest)) {
-          accept(latest, v)
-          error.value = 'Стан продажу змінився. Перевірте його перед наступною дією.'
-          return
-        }
-        if (hasInvoiceAttachment(c.order_id)) {
-          error.value = 'Є незавершена звірка рахунку. Спочатку перечитайте стан цього продажу.'
-          return
-        }
-        persist(null, [{ record, summary: saleSummary(latest) }, ...deferred.value.filter(row => row.summary.checkout_id !== c.checkout_id)])
-        checkout.value = null
-        priceOffer.value = null
-        clearSearchResults()
-        didDefer = true
-      } catch (cause) { if (current(v)) error.value = message(cause) }
-      finally { if (current(v)) { loading.value = false; schedule() } }
+      deferred = await parkCurrent() === true
+      if (deferred) clearSearchResults()
     })
-    return didDefer
+    return deferred
   }
   const selectExisting = async (record: SavedSale, parked = deferred.value, expectedOrderId?: number, pinCheckout = false) => {
     const v = generation, originalJournal = storageSnapshot
@@ -458,6 +528,23 @@ export const usePosSale = () => {
       accept(latest, v)
     } catch (cause) { if (current(v)) error.value = message(cause) }
     finally { if (current(v)) { loading.value = false; schedule() } }
+  }
+  const reconcileClosedActive = async (closed: PosCheckout) => {
+    if (closed.order_status !== 'cancelled' || closed.employee.user_id !== auth.user?.id) return
+    await withSaleLock(async () => {
+      const selected = checkout.value
+      if (selected?.checkout_id === closed.checkout_id && selected.order_id === closed.order_id
+          && selected.intent_id === closed.intent_id && selected.revision <= closed.revision) accept(closed, generation)
+      const remaining = deferred.value.filter(({ record, summary }) => summary.checkout_id !== closed.checkout_id
+        || summary.order_id !== closed.order_id || record.body.intent_id !== closed.intent_id || summary.revision >= closed.revision)
+      if (remaining.length === deferred.value.length || !storageSnapshot) return
+      const journal = JSON.parse(storageSnapshot)
+      const raw = journal.current || remaining.length ? JSON.stringify({ ...journal, deferred: remaining }) : null
+      if (raw) localStorage.setItem(scope.value, raw)
+      else localStorage.removeItem(scope.value)
+      storageSnapshot = raw
+      deferred.value = remaining
+    }, undefined, true)
   }
   const resumeActive = async (selection: Pick<ActiveSale, 'checkout_id'> & Partial<Pick<PosCheckout, 'intent_id' | 'employee' | 'order_id'>>) => {
     if (busy.value || loading.value || saved.value || otherSelection.value || !access.value) return
@@ -504,18 +591,26 @@ export const usePosSale = () => {
       if (current(v)) { loading.value = false; schedule() }
     }
   }
-  const loadMoreActive = async () => {
-    if (!access.value || !moreActive.value || activeLoading.value) return
-    const v = generation, page = active.value.page + 1
+  const moreActive = computed(() => active.value.page * active.value.page_size < active.value.total)
+  const loadMoreActive = () => {
+    if (moreActive.value && !activeLoading.value) return refreshActive(active.value.page + 1)
+  }
+  const refreshActive = async (page = 1) => {
+    if (!access.value) return
+    const v = generation, request = ++activeRequest
+    const valid = () => current(v) && request === activeRequest
     activeLoading.value = true
+    activeError.value = ''
     try {
-      const result = await read<PosPage<PosCheckout>>('/checkouts/active', { page, page_size: 20 })
-      if (!current(v)) return
-      if (result.page !== page || !Array.isArray(result.items)) throw new Error('invalid active page')
-      const byId = new Map([...active.value.items, ...result.items].map(c => [c.checkout_id, c]))
-      active.value = { ...result, items: [...byId.values()] }
-    } catch (cause) { if (current(v)) error.value = message(cause) }
-    finally { if (current(v)) activeLoading.value = false }
+      const result = await readActive(page)
+      if (!valid()) return
+      const items = new Map<string, PosCheckout>()
+      if (page > 1) for (const row of active.value.items) items.set(row.checkout_id, row)
+      for (const row of result.items) items.set(row.checkout_id, row)
+      active.value = { ...result, items: [...items.values()] }
+    } catch {
+      if (valid()) activeError.value = 'Не вдалося оновити відкриті продажі. Спробуйте ще раз.'
+    } finally { if (valid()) activeLoading.value = false }
   }
   const validateRecord = (value: SavedSale) => {
     if (!uuid(value.body?.intent_id) || value.body.currency !== 'UAH' || (value.checkout_id && !uuid(value.checkout_id)) || (value.command && (!uuid(value.command.key) || !['resume','refresh','handover','verify-invoice'].includes(value.command.operation) || !positive(value.command.revision)))) throw new Error('invalid saved sale')
@@ -597,8 +692,9 @@ export const usePosSale = () => {
     exitLockIssue.value = ''
     generation++; searchGeneration++; stopTimer(); initFlight = null; readFlight = null
     capabilities.value = null; checkout.value = null; saved.value = null; priceOffer.value = null; busy.value = false; loading.value = false; searchBusy.value = false; error.value = ''; searchError.value = ''; storageFault.value = false
+    searchActiveSales.value = null
     offers.value = {items:[],total:0,page:1,page_size:20}; active.value = {items:[],total:0,page:1,page_size:20}
-    deferred.value = []; otherSelection.value = null; activeLoading.value = false
+    deferred.value = []; otherSelection.value = null; activeLoading.value = false; activeError.value = ''
     storageSnapshot = null; selectionToken = null
     if (!scope.value) return
     try { storageSnapshot = localStorage.getItem(scope.value); if (storageSnapshot) restore(storageSnapshot) } catch { storageFault.value = true; error.value = 'Не вдалося прочитати збережений продаж. Зверніться до адміністратора; нову оплату не створюйте.' }
@@ -608,5 +704,5 @@ export const usePosSale = () => {
   const storageChanged = (event: StorageEvent) => { if (event.key === scope.value) reset() }
   if (import.meta.client) window.addEventListener('storage', storageChanged)
   onScopeDispose(() => { generation++; stopTimer(); if (import.meta.client) window.removeEventListener('storage', storageChanged) })
-  return { capabilities, checkout, offers, active, activeSales, activeLoading, moreActive, loadMoreActive, otherSelection, openOtherSelection: () => withSaleLock(openOtherSelection, () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), canDefer, deferCurrent, priceOffer, priceQuote, cartLimits, saved, busy, loading, searchBusy, error, searchError, storageFault, access, allowed, canQuoteCart, paymentUrl, canHandover, canStartNew, startNewIssue, init, search, getCartQuote, startCart, confirmPrice: () => withSaleLock(confirmPrice), resumeActive: (c: Parameters<typeof resumeActive>[0]) => withSaleLock(() => resumeActive(c), () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), recover: () => withSaleLock(() => recover()), readSelection: () => withSaleLock(() => recover(false)), readSaved, poll, resume: () => withSaleLock(() => command('resume')), canVerifyInvoice, verifyInvoice: () => withSaleLock(() => command('verify-invoice')), handover: () => withSaleLock(() => command('handover')), refresh: () => withSaleLock(() => command('refresh')), startNew }
+  return { capabilities, checkout, offers, active, activeSales, activePage, searchActiveSales, activeLoading, activeError, moreActive, loadMoreActive, refreshActive, reconcileClosedActive, otherSelection, openOtherSelection: () => withSaleLock(openOtherSelection, () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), canDefer, canStartSeparate, deferCurrent, priceOffer, priceQuote, cartLimits, saved, busy, loading, searchBusy, error, searchError, storageFault, access, allowed, canQuoteCart, paymentUrl, canHandover, canStartNew, startNewIssue, init, search, getCartQuote, startCart, confirmPrice: () => withSaleLock(confirmPrice), resumeActive: (c: Parameters<typeof resumeActive>[0]) => withSaleLock(() => resumeActive(c), () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), recover: () => withSaleLock(() => recover()), readSelection: () => withSaleLock(() => recover(false)), readSaved, poll, resume: () => withSaleLock(() => command('resume')), canVerifyInvoice, verifyInvoice: () => withSaleLock(() => command('verify-invoice')), handover: () => withSaleLock(() => command('handover')), refresh: () => withSaleLock(() => command('refresh')), startNew }
 }

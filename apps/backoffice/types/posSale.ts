@@ -7,6 +7,7 @@ export interface PosCapabilities {
 export interface PosOffer {
   barbershop_price?: string | number | null; effective_shop_price?: string | number | null
   id: number; name: string; brand_name: string | null; sku: string | null; barcode: string | null
+  display_image_urls?: string[]
   image_url: string | null; variant_label: string | null; amount_minor: number; currency: 'UAH'
   available_quantity: number; can_sell: boolean; blocking_reasons: string[]
 }
@@ -56,7 +57,7 @@ export interface PosCheckout {
   payment: { provider: 'monobank'; status: 'not_started' | 'pending' | 'processing' | 'paid' | 'failed' | 'expired' | 'reversed' | 'unknown'; invoice_id: string | null; confirmed_at: string | null; qr_payload: string | null; payment_url_source?: MonoPaymentUrlSource | null; payment_url_expires_at?: string | null }
   receipt: { issuer: 'checkbox'; status: 'not_requested' | 'pending' | 'accepted' | 'failed' | 'requires_review'; recorded_at: string | null; pdf_url: string | null }
   handover: { status: 'not_ready' | 'ready' | 'handed_over'; actor_user_id: number | null; handed_over_at: string | null }
-  actions: { can_resume: boolean; can_refresh: boolean; can_handover: boolean; can_recover_invoice: boolean; can_start_new: boolean; can_verify_invoice?: boolean }
+  actions: { can_resume: boolean; can_refresh: boolean; can_handover: boolean; can_recover_invoice: boolean; can_start_new: boolean; can_verify_invoice?: boolean; can_close?: boolean }
   poll_after_ms: number; blocking_reasons: string[]
   invoice_recovery?: PosInvoiceRecovery | null
 }
