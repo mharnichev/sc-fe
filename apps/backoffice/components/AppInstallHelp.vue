@@ -1,5 +1,11 @@
 <script setup lang="ts">
 const open = ref(false)
+function openHelp(event: MouseEvent) {
+  // WebKit does not focus tapped buttons. BaseModal restores the active element on close.
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+  open.value = true
+}
+
 const locale = ref<'uk' | 'en'>('uk')
 const eligible = ref(false)
 let displayMode: MediaQueryList | undefined
@@ -35,7 +41,7 @@ const copy = computed(() => locale.value === 'uk' ? {
 
 <template>
   <template v-if="eligible">
-    <BaseButton variant="unstyled" type="button" class="mt-2 min-h-11 w-full rounded-xl px-3 text-sm text-[var(--bo-text-secondary)] hover:text-[var(--bo-text-primary)] focus-visible:outline focus-visible:outline-2" @click="open = true">{{ copy.cta }}</BaseButton>
+    <BaseButton variant="unstyled" type="button" class="mt-2 min-h-11 w-full rounded-xl px-3 text-sm text-[var(--bo-text-secondary)] hover:text-[var(--bo-text-primary)] focus-visible:outline focus-visible:outline-2" @click="openHelp">{{ copy.cta }}</BaseButton>
     <BaseModal v-model="open" :aria-label="copy.title" max-width-class="max-w-lg" layer-class="z-[310]">
       <template #head>
         <div class="flex items-center justify-between gap-3">
