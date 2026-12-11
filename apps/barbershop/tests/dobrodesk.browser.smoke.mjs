@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 const require = createRequire(new URL('../../backoffice/package.json', import.meta.url))
 const { chromium, expect } = require('@playwright/test')
 const origin = process.env.DOBRODESK_ORIGIN || 'http://127.0.0.1:4184'
-const browser = await chromium.launch({ headless: true })
+const browser = await chromium.launch({ headless: true, channel: process.env.BARBERSHOP_CHROME_CHANNEL || undefined })
 try {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }, { width: 667, height: 375 }]) {
     const context = await browser.newContext({ viewport })
@@ -49,7 +49,10 @@ try {
     await page.waitForTimeout(500)
     const consent = page.getByRole('button', { name: /Лише необхідні|Only necessary/i })
     if (await consent.isVisible()) await consent.click()
-    const launcher = page.getByRole('button', { name: /Відкрити чат підтримки|Open support chat/ })
+    const phone = viewport.width < 576
+    const launcher = phone
+      ? page.locator('.phone-action-bar').getByRole('button', { name: /^(Підтримка|Support)$/ })
+      : page.getByRole('button', { name: /Відкрити чат підтримки|Open support chat/ })
     await expect(launcher).toBeVisible()
     await page.mouse.click(20, 20)
     assert.equal(requests.length, 0, 'General input must not load support')
@@ -78,11 +81,16 @@ try {
     await page.waitForLoadState('networkidle')
     assert.equal(await page.evaluate(() => window.__documentMarker), true)
     await expect(page.locator('#dobrodesk-support-sandbox')).toBeHidden()
-    await isolated.evaluate(() => parent.postMessage({source:'soulcuts-support',type:'presentation',open:true}, '*'))
-    await page.waitForTimeout(100)
-    await expect(page.locator('#dobrodesk-support-sandbox')).toBeHidden()
-    assert.equal(await isolated.evaluate(() => document.baseURI), 'https://www.soulcuts.com.ua/support-widget', 'Private query must not leak into frame URL')
-    await expect(page.getByRole('button', { name: /Відкрити чат підтримки|Open support chat/ })).toHaveCount(0)
+    if (phone) {
+      await expect(page.locator('#dobrodesk-support-sandbox')).toHaveCount(0)
+      assert.ok(isolated.isDetached(), 'Private navigation must remove the mobile support frame')
+    } else {
+      await isolated.evaluate(() => parent.postMessage({source:'soulcuts-support',type:'presentation',open:true}, '*'))
+      await page.waitForTimeout(100)
+      await expect(page.locator('#dobrodesk-support-sandbox')).toBeHidden()
+      assert.equal(await isolated.evaluate(() => document.baseURI), 'https://www.soulcuts.com.ua/support-widget', 'Private query must not leak into frame URL')
+    }
+    await expect(launcher).toHaveCount(0)
     await page.goBack()
     await expect(launcher).toBeVisible()
     await expect(page.locator('#dobrodesk-support-sandbox')).toBeHidden()
