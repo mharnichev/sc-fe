@@ -29,7 +29,7 @@ const entry = `
 import * as Vue from 'vue'; import Navbar from 'Navbar'; import Badges from 'Badges';
 Object.assign(globalThis, Vue);
 const { h, reactive, ref, createApp } = Vue;
-window.state = reactive({ route: { path: '/sale', fullPath: '/sale', name: 'sale' }, authenticated: true, name: 'Ada Lovelace' });
+window.state = reactive({ route: { path: '/sale', fullPath: '/sale', name: 'sale', meta: {} }, authenticated: true, name: 'Ada Lovelace' });
 window.calls = [];
 window.useRoute = () => state.route;
 window.useCartStore = () => ({ count: 2 });
