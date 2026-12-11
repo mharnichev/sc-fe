@@ -7,6 +7,8 @@ export {
   publicSiteRedirectSourcePath,
 } from './publicSiteRedirect'
 
+export { matchesIfNoneMatch, sitemapEtag } from './sitemapEtag'
+
 export {
   COOKIE_SESSION_TRANSITION_LOCK,
   runSessionRevalidation,

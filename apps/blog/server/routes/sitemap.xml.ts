@@ -1,5 +1,6 @@
 import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../data/postMetadata'
 import { getBlogSitemapPageMetadata } from '../../data/pageMetadata'
+import { matchesIfNoneMatch, sitemapEtag } from '@shared-utils'
 
 const xmlEscape = (value: string) => value
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
@@ -42,10 +43,17 @@ export const blogSitemapXml = (siteUrl: string, now?: number) => {
   ].join('\n')
 }
 
-export default defineEventHandler((event) => {
+export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
   setHeader(event, 'content-type', 'application/xml; charset=utf-8')
   setHeader(event, 'cache-control', 'public, max-age=900')
-  return blogSitemapXml(String(config.public.siteUrl || ''))
+  const xml = blogSitemapXml(String(config.public.siteUrl || ''))
+  const etag = await sitemapEtag(xml)
+  setHeader(event, 'ETag', etag)
+  if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), etag)) {
+    setResponseStatus(event, 304)
+    return null
+  }
+  return xml
 })
 

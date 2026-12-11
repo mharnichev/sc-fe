@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import { shopSeoUrl, validShopLastmod } from '../../utils/shopSeo'
-import { sitemapEtag } from './sitemapEtag'
+import { matchesIfNoneMatch, sitemapEtag } from '@shared-utils'
 
 export type ShopSitemapEntry = {
   url_path: string
@@ -122,8 +122,7 @@ export const sendSitemapXml = async (event: H3Event, xml: string, maxAge = 60) =
   setHeader(event, 'Content-Type', 'application/xml; charset=utf-8')
   setHeader(event, 'Cache-Control', `public, max-age=${maxAge}, stale-while-revalidate=300`)
   setHeader(event, 'ETag', etag)
-  const requestTag = getRequestHeader(event, 'if-none-match')
-  if (requestTag?.split(',').some(value => value.trim() === '*' || value.trim() === etag || value.trim() === `W/${etag}`)) {
+  if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), etag)) {
     setResponseStatus(event, 304)
     return null
   }
