@@ -45,6 +45,29 @@ test('search/init have no write; only explicit payment starts the anonymous cart
  await f.sale.search('00123');assert.equal(f.calls.filter(c=>c.method==='POST').length,0)
  await start(f.sale);const post=f.calls.find(c=>c.method==='POST');assert.deepEqual(Object.keys(post.body).sort(),['currency','intent_id','items','promo_code','quote_revision']);assert.deepEqual(post.body.items,cart().items);assert.equal(post.body.quote_revision,'1'.repeat(64));assert.ok(post.headers['Idempotency-Key']);f.stop()
 })
+for (const selection of [{ promo_code: 'SYNTHETIC' }, { promotion_id: 12 }]) {
+  test(`a saved ${Object.keys(selection)[0]} survives an explicit retry after reload`, async () => {
+    const send = (path, options) => {
+      if (path.includes('/by-intent/')) throw error(404, 'missing')
+      if (options.method === 'POST') throw new Error('timeout')
+      return base(path)
+    }
+    const original = await setup(send)
+    const request = { ...cart(), ...selection }
+    const priced = { ...quote(), applied_promo_code: request.promo_code, promotion_id: request.promotion_id ?? null }
+    await original.sale.startCart(request, priced, { [offer.id]: offer.name })
+    const first = original.calls.find(call => call.method === 'POST')
+    original.stop()
+    const restored = await setup(send, original.storage)
+    assert.equal(restored.calls.some(call => call.method === 'POST'), false)
+    await restored.sale.recover()
+    const retry = restored.calls.find(call => call.method === 'POST')
+    assert.deepEqual(retry.body, first.body)
+    assert.equal(retry.headers['Idempotency-Key'], first.headers['Idempotency-Key'])
+    restored.stop()
+  })
+}
+
 test('price change requires explicit confirmation; same persisted identity and key survive reload',async()=>{
  let reject=true
  const send=(path,options)=>{const b=base(path);if(b)return b;if(path.includes('/by-intent/'))throw error(404,'missing');if(reject)throw error(409,'price_changed',{current_quote:quote(8,40000,'2')});return state({intent_id:options.body.intent_id,amount_minor:40000})}
@@ -126,7 +149,7 @@ async function searchComponent(send) {
   watch:(...args)=>{const stop=vue.watch(...args);cleanup.push(stop);return stop},onScopeDispose:fn=>cleanup.push(fn),
   setTimeout:(fn,ms)=>{assert.equal(ms,275);timers.set(++nextTimer,fn);return nextTimer},clearTimeout:id=>timers.delete(id)})
  const raw=(await readFile(new URL('../components/pos/PosSaleSearch.vue',import.meta.url),'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*\n/gm,'')
- const js=compile(raw+'\nexport { query, submit, scanned, lookupBarcode, openCamera };')
+ const js=compile(raw+'\nexport { query, submit, scanned, lookupBarcode, clearDebounce };')
  const module=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}#search${sequence++}`)
  return {module,props,events,timers,fire:async()=>{const pending=[...timers.values()];timers.clear();pending.forEach(fn=>fn());await vue.nextTick()},stop:()=>cleanup.forEach(fn=>fn())}
 }
@@ -173,7 +196,7 @@ test('BarcodeCamera defaults to inventory for old consumers and honors the injec
 test('opening camera clears a queued typed search before decoding',async()=>{
  const f=await searchComponent(async()=>({items:[],total:0,page:1,page_size:50}))
  f.module.query.value='queued';assert.equal(f.timers.size,1)
- f.module.openCamera();await f.fire();assert.equal(f.events.length,0);f.stop()
+ f.module.clearDebounce();await f.fire();assert.equal(f.events.length,0);f.stop()
 })
 test('paused new invoices retain retail search, active resume, QR and server-permitted refresh',async()=>{
  let committed=state(),writes=[]
@@ -200,6 +223,22 @@ test('paused and missing saved intent never creates a replacement, revoked selle
  await start(f.sale);await f.sale.recover();await f.sale.refresh();await f.sale.handover()
  assert.equal(f.sale.access.value,false);assert.equal(f.calls.filter(c=>c.method==='POST').length,0);f.stop()
 })
+test('a failed retail search clears the previous matches and allows retry', async () => {
+  const fixture = await setup((path, options) => {
+    if (path.endsWith('/products') && options.query.q === 'missing') throw new Error('disconnected')
+    return base(path) || { items: [offer], total: 1, page: 1, page_size: 20 }
+  })
+  await fixture.sale.search('Reuzel')
+  assert.equal(fixture.sale.offers.value.items.length, 1)
+  await fixture.sale.search('missing')
+  assert.deepEqual(fixture.sale.offers.value.items, [])
+  assert.ok(fixture.sale.searchError.value)
+  await fixture.sale.search('Reuzel')
+  assert.equal(fixture.sale.offers.value.items.length, 1)
+  assert.equal(fixture.sale.searchError.value, '')
+  fixture.stop()
+})
+
 test('latest retail GET wins over an older response and late search cannot cross actor sessions',async()=>{
  let resolveOld,resolveNew
  const f=await setup(path=>base(path)||new Promise(resolve=>{if(!resolveOld)resolveOld=resolve;else resolveNew=resolve}))
@@ -508,7 +547,7 @@ test('failed read-only reopening does not consume a deferred record or block che
   if(path.endsWith('/checkouts') && options.method==='POST') {
    return old=state({intent_id:options.body.intent_id,status:'requires_review',payment:{...state().payment,status:'unknown',invoice_id:null,qr_payload:null},actions:{...state().actions,can_refresh:false},blocking_reasons:['creation_unknown']})
   }
-  if(path.includes('/by-intent/')&&failed) throw error(503,'offline')
+  if(path.endsWith('/' + old.checkout_id) && failed) throw error(503,'offline')
   return old
  })
  await start(f.sale)

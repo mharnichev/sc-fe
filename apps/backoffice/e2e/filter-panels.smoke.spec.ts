@@ -927,10 +927,12 @@ for (const session of ['switched account', 'logged out'] as const) {
     const panel = page.getByTestId('base-filter-panel')
     await panel.locator('.base-select__trigger').filter({ hasText: 'Усі майстри' }).click()
     await page.getByRole('option').filter({ hasText: 'Тест Майстер' }).click()
+    expect(filteredRequests).toEqual([])
+    await panel.getByRole('button', { name: 'Застосувати', exact: true }).click()
     await expect.poll(() => Boolean(sessionCheck)).toBe(true)
     expect(filteredRequests).toEqual([])
 
-    if (!sessionCheck) throw new Error('Expected a session check after selecting a master')
+    if (!sessionCheck) throw new Error('Expected a session check after applying the master filter')
     await sessionCheck.fulfill(session === 'logged out'
       ? { status: 401, json: { detail: 'Session expired' } }
       : { json: { ...adminUser, id: adminUser.id + 1 } })

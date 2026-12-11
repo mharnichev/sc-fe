@@ -29,11 +29,27 @@ async function mockApi(page: Page, entries: ReturnType<typeof entry>[], user = a
   await page.addInitScript(actor => {
     localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'fixture-only', user: actor }))
   }, user)
-  await page.route('**/*', route => {
+  await page.route('**/*', async route => {
     const request = route.request()
     const url = new URL(request.url())
     if (url.hostname !== '127.0.0.1') return route.abort()
     if (!url.pathname.includes('/api/v1/')) return route.continue()
+    if (request.method() === 'POST' && url.pathname === '/api/v1/backoffice/auth/session/renew') {
+      const headers = await request.allHeaders()
+      expect(headers.origin).toBe(url.origin)
+      expect(headers['x-expected-principal']).toBe(`admin:${user.id}`)
+      expect(request.postDataJSON()).toEqual({ recent_user_activity: expect.any(Boolean) })
+      return route.fulfill({
+        headers: { 'cache-control': 'no-store, private' },
+        json: {
+          session_generation: 'a'.repeat(32),
+          server_time: '2026-12-06T12:00:00Z',
+          access_expires_at: '2026-12-06T12:04:00Z',
+          idle_expires_at: '2026-12-07T12:00:00Z',
+          absolute_expires_at: '2026-12-13T12:00:00Z',
+        },
+      })
+    }
     if (request.method() !== 'GET') {
       writes.push(request.method() + ' ' + url.pathname)
       return route.abort()

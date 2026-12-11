@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeftIcon } from '@heroicons/vue/24/outline'
+import { CalendarDaysIcon, ClipboardDocumentListIcon, MagnifyingGlassIcon, UserIcon, ArrowPathIcon, ChevronLeftIcon, ChevronRightIcon, EyeIcon, ArrowLeftIcon } from '@heroicons/vue/24/outline'
 import type { PosPage, PosSaleDetail, PosSaleSummary } from '~/types/posSale'
 import { posBlockingReasons, posMoney } from '~/composables/usePosSale'
 definePageMeta({ middleware: () => { const auth = useAuthStore(); if (!auth.user?.is_active || !auth.user.is_superuser) return navigateTo('/orders/pos') } })
@@ -107,10 +107,19 @@ onScopeDispose(()=>{generation++;detailGeneration++})
  <div class="mx-auto max-w-7xl space-y-4">
   <header v-if="!embedded" class="flex flex-wrap items-center justify-between gap-2"><h1 class="text-2xl font-semibold">Продажі товарів</h1><NuxtLink to="/orders/pos" class="inline-flex min-h-11 items-center gap-2 text-sm underline"><ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />Продати товар</NuxtLink></header>
   <BaseFilterPanel compact-mobile-actions clear-keeps-open :loading="loading" :apply-disabled="Boolean(filterError)" :active-count="Object.keys(applied).length" aria-label="Фільтри продажів" mobile-title="Фільтри продажів" fields-class="filter-columns-fluid" @open="resetDraft" @apply="apply" @clear="query='';status='';employee='';from='';to=''">
-    <BaseInput v-model="query" type="search" label="Пошук продажу" placeholder="№, товар, SKU або працівник" maxlength="120" />
-    <BaseSelect v-model="status" label="Статус замовлення" :options="[{value:'',label:'Усі'},...Object.entries(orderLabels).map(([value,label])=>({value,label}))]" inline-menu />
-    <BaseInput v-model="employee" label="ID працівника" inputmode="numeric" />
-    <BaseDateRange v-model:date-from="from" v-model:date-to="to" from-label="Продажі з" to-label="Продажі до" />
+    <BaseInput v-model="query" type="search" label="Пошук продажу" placeholder="№, товар, SKU або працівник" maxlength="120">
+      <template #icon><MagnifyingGlassIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+    </BaseInput>
+    <BaseSelect v-model="status" label="Статус замовлення" :options="[{value:'',label:'Усі'},...Object.entries(orderLabels).map(([value,label])=>({value,label}))]" inline-menu>
+      <template #icon><ClipboardDocumentListIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+    </BaseSelect>
+    <BaseInput v-model="employee" label="ID працівника" inputmode="numeric">
+      <template #icon><UserIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+    </BaseInput>
+    <BaseDateRange v-model:date-from="from" v-model:date-to="to" from-label="Продажі з" to-label="Продажі до">
+      <template #from-icon><CalendarDaysIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      <template #to-icon><CalendarDaysIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+    </BaseDateRange>
     <template #summary><p v-if="filterError" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ filterError }}</p><p class="text-xs text-ui-secondary">Дати створення продажу за Києвом. Оплата, чек і видача мають окремі статуси.</p></template>
   </BaseFilterPanel>
   <p v-if="error" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ error }}</p>
@@ -125,15 +134,15 @@ onScopeDispose(()=>{generation++;detailGeneration++})
       <td><BaseBadge :tone="sale.payment_status === 'paid' ? 'success' : 'neutral'">{{ paymentLabels[sale.payment_status] || sale.payment_status }}</BaseBadge></td>
       <td>{{ receiptLabels[sale.receipt_status] || sale.receipt_status }}</td>
       <td>{{ handoverLabels[sale.handover_status] || sale.handover_status }}</td>
-      <td><BaseButton variant="neutral" size="lg" :disabled="detailBusy" :aria-label="`Деталі продажу #${sale.order_id}`" @click="open(sale.order_id)">Деталі</BaseButton></td>
+      <td><BaseButton variant="neutral" size="lg" :disabled="detailBusy" :aria-label="`Деталі продажу #${sale.order_id}`" @click="open(sale.order_id)"><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Деталі</BaseButton></td>
     </tr>
   </BaseTable>
-  <div class="flex items-center justify-between gap-2"><BaseButton variant="neutral" size="lg" :disabled="loading||page<=1" @click="changePage(page - 1)">Назад</BaseButton><span class="text-sm text-ui-secondary">{{ page }} / {{ Math.max(1,Math.ceil(rows.total/20)) }}</span><BaseButton variant="neutral" size="lg" :disabled="loading||page*20>=rows.total" @click="changePage(page + 1)">Далі</BaseButton></div>
+  <div class="flex items-center justify-between gap-2"><BaseButton variant="neutral" size="lg" :disabled="loading||page<=1" @click="changePage(page - 1)"><ChevronLeftIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Назад</BaseButton><span class="text-sm text-ui-secondary">{{ page }} / {{ Math.max(1,Math.ceil(rows.total/20)) }}</span><BaseButton variant="neutral" size="lg" :disabled="loading||page*20>=rows.total" @click="changePage(page + 1)"><ChevronRightIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Далі</BaseButton></div>
   <BaseLoader v-if="detailBusy" label="Завантажуємо деталі продажу" />
   <BaseModal :model-value="!!detail" aria-label="Деталі продажу" @close="detailGeneration++;detailBusy=false;detail=null;syncUrl()"><template #head="{close}"><div class="flex items-center justify-between gap-3"><h2 class="text-lg font-semibold">Продаж #{{ detail?.order_id }}</h2><ModalCloseButton @click="close" /></div></template><template #body><div v-if="detail" class="space-y-4"><p class="text-sm text-ui-secondary">{{ detail.source === 'quick_pos' ? 'Швидкий POS-продаж' : 'Існуючий реальний mono-продаж' }} · {{ detail.can_check_expired_close ? 'Доступна перевірка прострочення' : detail.invoice_recovery?.can_attach ? 'Доступна звірка рахунку' : 'Лише перегляд' }}</p><p>{{ detail.employee.display_name }} · {{ date(detail.created_at) }}</p><ul class="space-y-2"><li v-for="(item, index) in detail.items" :key="index" class="flex justify-between gap-3 border-b border-ui py-2"><span class="min-w-0 break-words">{{ item.name }} · {{ item.quantity }} шт.</span><strong class="shrink-0">{{ posMoney(item.total_minor) }}</strong></li></ul><p class="text-xl font-semibold">{{ posMoney(detail.amount_minor) }}</p><dl class="grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ui-secondary">Стан продажу</dt><dd>{{ workflowLabels[detail.status] || detail.status }}</dd></div><div><dt class="text-ui-secondary">Статус замовлення</dt><dd>{{ orderLabels[detail.order_status] || detail.order_status }}</dd></div><div><dt class="text-ui-secondary">Оплата</dt><dd>{{ paymentLabels[detail.payment.status] }} · {{ date(detail.payment.confirmed_at) }}</dd></div><div><dt class="text-ui-secondary">Чек</dt><dd>{{ receiptLabels[detail.receipt.status] }} · {{ date(detail.receipt.recorded_at) }}</dd></div><div><dt class="text-ui-secondary">Видача</dt><dd>{{ handoverLabels[detail.handover.status] }} · {{ date(detail.handover.handed_over_at) }}</dd></div><div><dt class="text-ui-secondary">Хто видав</dt><dd>{{ detail.handover.actor_user_id ?? '—' }}</dd></div></dl>
   <div v-if="detail.status === 'requires_review'" class="space-y-1">
     <p v-for="reason in reviewReasons" :key="reason" class="text-sm text-ui-secondary">{{ reason }}</p>
-    <BaseButton variant="ghost" size="lg" :loading="detailBusy" @click="open(detail.order_id, true)">Перечитати стан</BaseButton>
+    <BaseButton variant="ghost" size="lg" :loading="detailBusy" @click="open(detail.order_id, true)"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Перечитати стан</BaseButton>
   </div>
   <p v-if="detailError" role="alert" class="ui-status-danger rounded-xl p-3 text-sm">{{ detailError }}</p>
   <PosExpiredSaleClose :key="`close-${detail.order_id}`" :sale="detail" :reading="detailBusy" :read-detail="readDetail" />

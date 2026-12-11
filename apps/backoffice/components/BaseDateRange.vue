@@ -38,7 +38,9 @@ const emit = defineEmits<{
       :field-class="fieldClass"
       :input-class="inputClass || 'w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm'"
       @update:model-value="emit('update:dateFrom', $event)"
-    />
+    >
+      <template v-if="$slots['from-icon']" #icon><slot name="from-icon" /></template>
+    </BaseCalendar>
     <BaseCalendar
       :model-value="props.dateTo"
       :label="toLabel"
@@ -49,6 +51,8 @@ const emit = defineEmits<{
       :field-class="fieldClass"
       :input-class="inputClass || 'w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm'"
       @update:model-value="emit('update:dateTo', $event)"
-    />
+    >
+      <template v-if="$slots['to-icon']" #icon><slot name="to-icon" /></template>
+    </BaseCalendar>
   </div>
 </template>

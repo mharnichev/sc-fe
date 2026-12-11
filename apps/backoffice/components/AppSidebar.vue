@@ -46,6 +46,12 @@ const route = useRoute()
 const api = useBackofficeApi()
 const { isLightTheme, themeLabel, themeToggleLabel, toggleTheme } = useBackofficeTheme()
 const menuOpen = ref(false)
+function openMenu(event: MouseEvent) {
+  // WebKit does not focus tapped buttons. BaseModal restores the active element on close.
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+  menuOpen.value = true
+}
+
 const bottomNavHidden = ref(false)
 const lastScrollY = ref(0)
 let desktopMedia: MediaQueryList | undefined
@@ -257,7 +263,7 @@ const logout = async () => {
             class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-white/10"
             :aria-expanded="menuOpen"
             aria-haspopup="dialog"
-            @click="menuOpen = true"
+            @click="openMenu"
           >
             <Bars3Icon class="h-6 w-6" aria-hidden="true" />
             <span class="sr-only">Відкрити меню</span>

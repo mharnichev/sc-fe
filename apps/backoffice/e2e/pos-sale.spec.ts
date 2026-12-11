@@ -1,7 +1,7 @@
 import { BinaryBitmap, HybridBinarizer, QRCodeReader, RGBLuminanceSource } from '@zxing/library'
 import { test, expect, type Page } from '@playwright/test'
 import type { PosCheckout } from '../types/posSale'
-const offer = {barbershop_price:'310.00',effective_shop_price:'720.00',id:101,name:'Reuzel Blue',brand_name:'Reuzel',sku:'R-001',barcode:'00000101',image_url:'/media/pos-test.svg',variant_label:'113 г',amount_minor:31000,currency:'UAH',available_quantity:2,can_sell:true,blocking_reasons:[]}
+const offer = {barbershop_price:'310.00',effective_shop_price:'720.00',id:101,name:'Reuzel Blue',brand_name:'Reuzel',sku:'R-001',barcode:'00000101',image_url:'/media/pos-test.svg',display_image_urls:['/media/pos-test.svg?front','/media/pos-test.svg?side'],variant_label:'113 г',amount_minor:31000,currency:'UAH',available_quantity:2,can_sell:true,blocking_reasons:[]}
 const uuid='22222222-2222-4222-8222-222222222222'
 async function setup(page:Page, options:{role?:'master'|'admin';rolePrices?:boolean;unlinkedMaster?:boolean;lostCreate?:boolean;priceChange?:boolean;lostHandover?:boolean;manualRefresh?:boolean; secondOffer?:boolean; lostBeforeCommit?:boolean; promotions?:boolean; projectCheckout?: (checkout: PosCheckout) => PosCheckout; verifyCheckout?: (checkout: PosCheckout) => PosCheckout | null}={}) {
  const role=options.role || 'master', user={id:role==='admin'?18:17,is_active:true,is_superuser:role==='admin',role:role==='admin'?'admin':options.unlinkedMaster?'master':'barber',master_id:role==='admin'||options.unlinkedMaster?null:42,can_record_sales:true,can_accept_qr_payments:true,email:'synthetic@example.test'}
@@ -178,7 +178,7 @@ for (const [name, qrPayload, orderStatus, paymentStatus, invoiceId, source] of [
     await expect(sale.getByRole('img', { name: 'QR для оплати mono' })).toHaveCount(0)
     if (orderStatus === 'pending') {
       await expect(sale.getByText(/QR для оплати поки недоступний/)).toBeVisible()
-      await sale.getByRole('button', { name: 'Перечитати стан', exact: true }).click()
+      await sale.getByRole('button', { name: invoiceId === null ? 'Оновити' : 'Дані продажу', exact: true }).click()
       await expect.poll(() => fixture.requests.filter(request => request.method === 'GET' && request.path === `/checkouts/${uuid}`).length).toBe(1)
     }
     expect(fixture.requests.filter(request => request.method === 'POST' && request.path.startsWith('/checkouts'))
@@ -225,7 +225,7 @@ test('the saved invoice can be verified after reload without creating another ch
   })
   await page.goto('/orders/pos')
   await select(page)
-  const verify = page.getByRole('button', { name: 'Перевірити рахунок mono', exact: true })
+  const verify = page.getByRole('button', { name: 'Перевірити оплату', exact: true })
   const qr = page.getByRole('img', { name: 'QR для оплати mono' })
   await expect(qr).toHaveCount(0)
   await verify.click()
@@ -254,9 +254,9 @@ for(const role of ['master','admin'] as const)test(`${role}: same cart sale, QR,
  await select(page);await expect(page.getByRole('img',{name:'QR для оплати mono'})).toBeVisible();expect(f.requests.find(r=>r.path==='/products')?.query.get('q')).toBe('00000101')
  const create=f.requests.find(r=>r.path==='/checkouts')!;expect(Object.keys(create.body).sort()).toEqual(['currency','intent_id','items','promo_code','promotion_id','quote_revision']);expect(create.body.items).toEqual([{product_id:101,quantity:1}]);expect(f.current.employee.user_id).toBe(role==='admin'?18:17)
  f.truth('pending');await page.clock.runFor(30000);await expect(page.getByRole('img',{name:'QR для оплати mono'})).toHaveCount(0);await expect(page.getByText(/Повторно платити не потрібно/)).toBeVisible();await expect(page.getByRole('button',{name:'Товар видано',exact:true})).toHaveCount(0)
- f.truth('receipt_error');await page.clock.runFor(30000);await expect(page.getByText('Очікуємо чек',{exact:true})).toBeVisible();expect(f.requests.filter(r=>r.path==='/checkouts')).toHaveLength(1)
+ f.truth('receipt_error');await page.clock.runFor(30000);await expect(page.getByText('Чек затримується',{exact:true})).toBeVisible();expect(f.requests.filter(r=>r.path==='/checkouts')).toHaveLength(1)
  f.truth('ready');await page.clock.runFor(30000);const handover=page.getByRole('button',{name:'Товар видано',exact:true});await expect(handover).toBeEnabled();expect((await handover.boundingBox())!.height).toBeGreaterThanOrEqual(44);await handover.focus();await expect(handover).toBeFocused();await page.keyboard.press('Tab');await expect(page.getByRole('button',{name:'Товар видано',exact:true})).not.toBeFocused();await handover.evaluate((button:HTMLButtonElement)=>{button.click();button.click()})
- await expect(page.getByRole('button',{name:'Перечитати стан',exact:true})).toBeVisible();await page.reload();await openCurrent(page);await expect(page.getByText('Продаж завершено. Товар видано.',{exact:true})).toBeVisible();expect(f.handovers).toBe(1)
+ await expect(page.getByRole('button',{name:'Оновити',exact:true})).toBeVisible();await page.reload();await openCurrent(page);await expect(page.getByText('Продаж завершено. Товар видано.',{exact:true})).toBeVisible();expect(f.handovers).toBe(1)
  await expect(page.getByRole('button',{name:'Новий продаж',exact:true})).toBeVisible();expect(f.external).toEqual([]);expect(f.consoleErrors).toEqual([])
 })
 test('changed price is confirmed explicitly and the same intent/key survives reload', async ({ page }) => {
@@ -282,7 +282,7 @@ test('changed price is confirmed explicitly and the same intent/key survives rel
   expect(confirmed.body.quote_revision).toBe('2'.repeat(64))
 })
 test('lost create resumes by intent; unknown state cannot expose QR or offer a new invoice',async({page})=>{
- await page.setViewportSize({width:390,height:844});const f=await setup(page,{lostCreate:true,manualRefresh:true});await page.goto('/orders/pos');await select(page);await expect(page.getByRole('button',{name:'Відновити цей продаж',exact:true})).toBeVisible();await page.reload();await openCurrent(page);await expect(page.getByRole('img',{name:'QR для оплати mono'})).toBeVisible();expect(f.requests.filter(r=>r.path==='/checkouts')).toHaveLength(1);f.truth('unknown');await page.getByRole('button',{name:'Оновити стан',exact:true}).click();await expect(page.getByText(/Стан оплати потребує уточнення/)).toBeVisible();await page.screenshot({path:test.info().outputPath('unknown-master-dark-390.png'),animations:'disabled'});await expect(page.getByRole('img',{name:'QR для оплати mono'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Новий продаж',exact:true})).toHaveCount(0)
+ await page.setViewportSize({width:390,height:844});const f=await setup(page,{lostCreate:true,manualRefresh:true});await page.goto('/orders/pos');await select(page);await expect(page.getByRole('button',{name:'Відновити цей продаж',exact:true})).toBeVisible();await page.reload();await openCurrent(page);await expect(page.getByRole('img',{name:'QR для оплати mono'})).toBeVisible();expect(f.requests.filter(r=>r.path==='/checkouts')).toHaveLength(1);f.truth('unknown');await page.getByRole('button',{name:'Оновити стан',exact:true}).click();await expect(page.getByText(/Оплату не підтверджено/)).toBeVisible();await page.screenshot({path:test.info().outputPath('unknown-master-dark-390.png'),animations:'disabled'});await expect(page.getByRole('img',{name:'QR для оплати mono'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Новий продаж',exact:true})).toHaveCount(0)
 })
 test('revoked access suppresses QR and all handover actions',async({page})=>{
  const f=await setup(page,{manualRefresh:true});await page.goto('/orders/pos');await select(page);await expect(page.getByRole('img',{name:'QR для оплати mono'})).toBeVisible();f.revoke();await page.getByRole('button',{name:'Оновити стан',exact:true}).click();await expect(page.getByText(/Доступ до продажу втрачено/)).toBeVisible();await expect(page.getByRole('img',{name:'QR для оплати mono'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Товар видано',exact:true})).toHaveCount(0)
@@ -392,7 +392,7 @@ test('pause creation after payment still restores and hands over the existing sa
  f.truth('ready');f.pause();await page.reload();await openCurrent(page)
  const hand=page.getByRole('button',{name:'Товар видано',exact:true});await expect(hand).toBeEnabled()
  await page.screenshot({path:test.info().outputPath('paused-ready-mobile.png'),fullPage:true})
- await hand.evaluate((button:HTMLButtonElement)=>{button.click();button.click()});await expect(page.getByRole('button',{name:'Перечитати стан',exact:true})).toBeVisible()
+ await hand.evaluate((button:HTMLButtonElement)=>{button.click();button.click()});await expect(page.getByRole('button',{name:'Оновити',exact:true})).toBeVisible()
  const sent=f.requests.find(r=>r.path.endsWith('/handover'))!;expect(sent.key).toMatch(/^[0-9a-f-]{36}$/)
  await page.reload();await openCurrent(page);await expect(page.getByText('Продаж завершено. Товар видано.',{exact:true})).toBeVisible();expect(f.handovers).toBe(1);expect(f.requests.filter(r=>r.path==='/checkouts')).toHaveLength(1)
  await expect(page.getByRole('button',{name:'Новий продаж',exact:true})).toHaveCount(0)
@@ -451,6 +451,43 @@ for(const theme of ['light','dark'])for(const role of ['master','admin'] as cons
  await testInfo.attach('search-measurements',{body:JSON.stringify(measurements),contentType:'application/json'});expect(f.requests.filter(r=>r.path==='/checkouts'&&r.method==='POST')).toHaveLength(0);expect(f.external).toEqual([]);expect(f.consoleErrors).toEqual([])
 })
 
+test('master sees the quantity and a single progress indicator while preparing the QR', async ({ page }, info) => {
+  const fixture = await setup(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  let release!: () => void
+  const pending = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/pos/checkouts', async route => {
+    await pending
+    await route.fallback()
+  })
+  await page.goto('/orders/pos')
+  await page.getByLabel('Знайти товар', { exact: true }).fill('Reuzel')
+  const add = page.getByRole('button', { name: 'Додати: Reuzel Blue' })
+  await add.click()
+  const result = page.getByRole('article').filter({ hasText: 'Reuzel Blue' })
+  await expect(result).toContainText('У кошику · 1')
+  await add.click()
+  await expect(result).toContainText('У кошику · 2')
+  await result.getByRole('button', { name: 'Зменшити: Reuzel Blue' }).click()
+  await expect(result).toContainText('У кошику · 1')
+  await add.click()
+  const bar = page.getByRole('region', { name: 'Панель кошика' })
+  await expect(bar).toContainText('620,00')
+  await page.screenshot({ path: info.outputPath('selected-390.png'), animations: 'disabled' })
+  await bar.getByRole('button', { name: 'Перейти до оплати' }).click()
+  try {
+    await expect(page.getByText('Готуємо QR цього продажу')).toBeVisible()
+    await expect(page.locator('.base-loader:visible')).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Відновити цей продаж' })).toHaveCount(0)
+    await page.screenshot({ path: info.outputPath('preparing-390.png'), animations: 'disabled' })
+  } finally {
+    release()
+  }
+  await expect(page.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
+  expect(fixture.requests.filter(request => request.path === '/checkouts')).toHaveLength(1)
+  expect(fixture.consoleErrors).toEqual([])
+})
+
 test('cart collects items and supports quantity edits before any checkout', async ({ page }) => {
   const fixture = await setup(page, { secondOffer: true })
   await page.setViewportSize({ width: 320, height: 740 })
@@ -469,12 +506,14 @@ test('cart collects items and supports quantity edits before any checkout', asyn
   const dialog = page.getByRole('dialog', { name: 'Кошик' })
   await expect(dialog.getByText('Reuzel Blue', { exact: true })).toBeVisible()
   const incrementButton = dialog.getByRole('button', { name: 'Збільшити кількість: Reuzel Blue' })
-  const removeButton = dialog.getByRole('button', { name: 'Прибрати: Reuzel Blue' })
+  const removeButton = dialog.getByRole('button', { name: 'Видалити: Reuzel Blue' })
   await expect.poll(async () => (await incrementButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
   const increment = (await incrementButton.boundingBox())!
   const remove = (await removeButton.boundingBox())!
-  expect(Math.abs(remove.y - increment.y)).toBeLessThanOrEqual(1)
-  expect(remove.x).toBeGreaterThanOrEqual(increment.x + increment.width)
+  const line = (await dialog.getByRole('listitem').filter({ hasText: 'Reuzel Blue' }).boundingBox())!
+  expect(remove.y).toBeGreaterThanOrEqual(increment.y + increment.height)
+  expect(Math.abs(remove.width - line.width)).toBeLessThanOrEqual(1)
+  await expect(removeButton.locator('svg')).toBeVisible()
   expect(increment.height).toBeGreaterThanOrEqual(44)
   expect(remove.height).toBeGreaterThanOrEqual(44)
   await dialog.getByRole('button', { name: 'Зменшити кількість: Reuzel Blue' }).click()
@@ -483,14 +522,14 @@ test('cart collects items and supports quantity edits before any checkout', asyn
   await expect(dialog).toBeHidden()
   await expect(basket).toContainText('2 шт.')
   await basket.click()
-  await dialog.getByRole('button', { name: 'Прибрати: Reuzel Blue' }).click()
-  await dialog.getByRole('button', { name: 'Прибрати: Reuzel Green' }).click()
+  await dialog.getByRole('button', { name: 'Видалити: Reuzel Blue' }).click()
+  await dialog.getByRole('button', { name: 'Видалити: Reuzel Green' }).click()
   await expect(dialog).toBeHidden()
   await expect(basket).toHaveCount(0)
   expect(fixture.requests.filter(r => r.path === '/checkouts' && r.method === 'POST')).toHaveLength(0)
 })
 
-test('promotion is applied and removed using quotes; multi-item checkout starts once', async ({ page }) => {
+test('multi-item checkout starts once without a manual discount', async ({ page }) => {
   const fixture = await setup(page, { role: 'admin', secondOffer: true })
   await page.goto('/orders/pos')
   await page.getByLabel('Знайти товар', { exact: true }).fill('Reuzel')
@@ -501,17 +540,10 @@ test('promotion is applied and removed using quotes; multi-item checkout starts 
   const cart = page.getByRole('dialog', { name: 'Кошик' })
   const pay = cart.getByRole('button', { name: 'Перейти до оплати' })
   await expect(cart).toContainText('930,00')
-  await cart.getByText('Промокод', { exact: true }).first().click()
-  await cart.getByLabel('Промокод').fill('INVALID')
-  await cart.getByRole('button', { name: 'Застосувати', exact: true }).click()
-  await expect(cart.getByRole('alert')).toContainText('не діє')
-  await expect(pay).toBeDisabled()
-  await cart.getByLabel('Промокод').fill('synthetic')
-  await cart.getByRole('button', { name: 'Застосувати', exact: true }).click()
-  await expect(cart).toContainText('Промокод: Синтетична акція')
-  await expect(cart).toContainText('840,00')
-  await cart.getByRole('button', { name: 'Прибрати промокод' }).click()
-  await expect(cart).not.toContainText('Синтетична акція')
+  await expect(cart).not.toContainText('Промокод')
+  await expect(cart).not.toContainText('Знижка')
+  await expect(cart).not.toContainText('Сума товарів')
+  await expect(cart.getByText('До оплати', { exact: true })).toBeVisible()
   await expect(pay).toBeEnabled()
   expect(fixture.requests.filter(r => r.path === '/checkouts')).toHaveLength(0)
   await pay.evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
@@ -607,7 +639,7 @@ for (const role of ['master', 'admin'] as const) for (const theme of ['light', '
   })
 }
 
-for (const role of ['master', 'admin'] as const) test(`available automatic promotion selection uses the server total and persists on checkout replay: ${role}`, async ({ page }) => {
+for (const role of ['master', 'admin'] as const) test(`automatic discount uses the server total and persists on checkout replay: ${role}`, async ({ page }) => {
   const fixture = await setup(page, { role, secondOffer: true, promotions: true, lostBeforeCommit: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/orders/pos')
@@ -617,28 +649,14 @@ for (const role of ['master', 'admin'] as const) test(`available automatic promo
   await page.getByRole('button', { name: /Відкрити кошик/ }).click()
   const cart = page.getByRole('dialog', { name: 'Кошик' })
   await expect(cart).toContainText('600,00')
-  await expect(cart).toContainText('Автоматична акція: Автоакція Blue')
-  await cart.getByRole('button', { name: /^Акція / }).click()
-  await cart.getByRole('option', { name: 'Акція для Green', exact: true }).click()
-  await expect(cart).toContainText('Обрана акція: Акція для Green')
-  await expect(cart).toContainText('Автоматична акція: Автоакція Blue')
-  await expect(cart).toContainText('560,00')
-  await page.screenshot({ path: test.info().outputPath('selected-promotion.png') })
-  const promotion = cart.getByRole('button', { name: /^Акція / })
-  await expect(promotion).toHaveAccessibleName('Акція Акція для Green')
-  await promotion.focus()
-  await page.keyboard.press('ArrowDown')
-  await expect(cart.getByRole('option', { name: 'Акція для Green', exact: true })).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(cart).toBeVisible()
-  await expect(promotion).toBeFocused()
-  await promotion.click()
-  await cart.getByRole('option', { name: 'Автоматичний розрахунок', exact: true }).click()
-  await expect(cart).not.toContainText('Обрана акція:')
-  await expect(cart).toContainText('600,00')
-  await cart.getByRole('button', { name: /^Акція / }).click()
-  await cart.getByRole('option', { name: 'Акція для Green', exact: true }).click()
-  await expect(cart).toContainText('560,00')
+  await expect(cart.getByText('Сума товарів')).toBeVisible()
+  await expect(cart).toContainText('620,00')
+  await expect(cart.getByText('Знижка')).toBeVisible()
+  await expect(cart.getByText('Знижка').locator('..')).toContainText('20,00')
+  await expect(cart.getByText('До оплати', { exact: true }).locator('..')).toContainText('600,00')
+  await expect(cart.getByRole('button', { name: /^Акція/ })).toHaveCount(0)
+  await expect(cart).not.toContainText('Автоакція Blue')
+  await expect(cart).not.toContainText('Промокод')
   await cart.getByRole('button', { name: 'Перейти до оплати' }).click()
   await expect(page.getByRole('button', { name: 'Відновити цей продаж' })).toBeVisible()
   await page.reload();await openCurrent(page)
@@ -649,7 +667,8 @@ for (const role of ['master', 'admin'] as const) test(`available automatic promo
   expect(posts).toHaveLength(2)
   const [initial, retry] = posts
   if (!initial || !retry) throw new Error('Expected the initial checkout and its retry')
-  expect(initial.body.promotion_id).toBe(12)
+  expect(initial.body.promotion_id).toBeNull()
+  expect(fixture.current.amount_minor).toBe(60000)
   expect(initial.body.promo_code).toBeNull()
   expect(retry.body).toEqual(initial.body)
   expect(retry.key).toBe(initial.key)
@@ -688,7 +707,7 @@ for (const [role, theme, width] of [['master','dark',320],['master','light',390]
     await page.getByRole('button', { name: 'Додати: Reuzel Blue', exact: true }).click()
     await expect(dialog).toBeHidden()
     await expect(page.getByRole('region', { name: 'Панель кошика' })).toBeVisible()
-    expect(fixture.requests.filter(r => r.path.endsWith('/images'))).toHaveLength(1)
+    expect(fixture.requests.filter(r => r.path.endsWith('/images'))).toHaveLength(0)
     expect(fixture.requests.some(r => r.path.startsWith('/inventory') || r.path === '/backoffice/products/101')).toBe(false)
     expect(fixture.requests.some(r => r.path === '/checkouts' && r.method === 'POST')).toBe(false)
     expect(fixture.external).toEqual([])
@@ -771,9 +790,9 @@ for (const role of ['master', 'admin'] as const) {
       await expect(sale.getByText('synthetic-bank-reference')).toHaveCount(0)
     } else await expect(sale.getByText(/інтеграція mono недоступна/i)).toBeVisible()
     await expect(sale.getByRole('button',{name:'Прив’язати наявний рахунок',exact:true})).toHaveCount(0)
-    await expect(sale.getByRole('button',{name:'Новий продаж',exact:true})).toHaveCount(0)
+    await expect(page.getByRole('button',{name:'Новий продаж',exact:true})).toHaveCount(0)
     await expect(page.getByRole('img',{name:'QR для оплати mono'})).toHaveCount(0)
-    const read = sale.getByRole('button', {name:'Перечитати стан',exact:true})
+    const read = sale.getByRole('button', { name: 'Дані продажу', exact: true })
     await read.focus()
     await expect(read).toBeFocused()
     await page.keyboard.press('Enter')
@@ -914,7 +933,7 @@ test('0150 closed sale exits to fresh stock after reread and reload without repl
   await page.goto('/orders/pos')
   await openCurrent(page)
   const sale = page.getByRole('region', { name: 'Поточний продаж' })
-  const exit = sale.getByRole('button', { name: 'Новий продаж', exact: true })
+  const exit = page.getByRole('button', { name: 'Новий продаж', exact: true })
   await expect(sale.getByText('Продаж #5', { exact: true })).toBeVisible()
   await expect(exit).toHaveCount(0)
   const other = await context.newPage()
@@ -923,7 +942,7 @@ test('0150 closed sale exits to fresh stock after reread and reload without repl
   await expect(other.getByRole('button', { name: 'Поточний продаж · Відкрити', exact: true })).toBeVisible()
 
   closed = true
-  await sale.getByRole('button', { name: 'Перечитати стан', exact: true }).click()
+  await sale.getByRole('button', { name: 'Дані продажу', exact: true }).click()
   await expect(sale.getByText('Строк дії рахунку минув, оплату не отримано.')).toBeVisible()
   await expect(sale.getByRole('heading', { name: 'Продаж скасовано', exact: true })).toBeVisible()
   await expect(sale.getByRole('img', { name: 'QR для оплати mono' })).toHaveCount(0)
@@ -1107,10 +1126,10 @@ test('admin expired close hides the action for unknown order 3 and stops on a st
   const fixture = await expiredCloseFixture(page, 'stale')
   await page.goto('/admin/product-sales')
   const unknown = await fixture.open(page, 3)
-  await expect(unknown.getByRole('region', { name: 'Закриття простроченого продажу' })).toHaveCount(0)
+  await expect(unknown.getByRole('region', { name: 'Закрити продаж' })).toHaveCount(0)
   await unknown.press('Escape')
   const ordinaryCancellation = await fixture.open(page, 4)
-  await expect(ordinaryCancellation.getByRole('region', { name: 'Закриття простроченого продажу' })).toHaveCount(0)
+  await expect(ordinaryCancellation.getByRole('region', { name: 'Закрити продаж' })).toHaveCount(0)
   await ordinaryCancellation.press('Escape')
   const candidate = await fixture.open(page)
   fixture.changeRevision()
@@ -1188,7 +1207,7 @@ test('own-admin expired close archives an exact lost bind only on fresh terminal
   await dialog.getByRole('button', { name: closeButton }).click()
   await expect(dialog.getByText('Продаж закрито. Резерв товару знято.')).toBeVisible()
   await page.reload();await openCurrent(page)
-  const exit = sale.getByRole('button', { name: 'Новий продаж', exact: true })
+  const exit = page.getByRole('button', { name: 'Новий продаж', exact: true })
   await expect(exit).toBeVisible()
   expect(await page.evaluate(key => localStorage.getItem(key), pendingKey)).toBe(pending)
   const offset = fixture.requests.length
@@ -1436,25 +1455,22 @@ for (const role of ['master', 'admin'] as const) {
     await expect(cart).toContainText(`Ціна продажу: ${current}`)
     await expect(cart).not.toContainText('Ціна барбершопу')
     await expect(cart).not.toContainText('Ціна сайту')
-    await cart.getByText('Промокод', { exact: true }).first().click()
-    await cart.getByLabel('Промокод', { exact: true }).fill('SYNTHETIC')
-    await cart.getByRole('button', { name: 'Застосувати', exact: true }).click()
-    const discounted = role === 'master' ? '399,00' : '600,00'
-    await expect(cart).toContainText(`Ціна продажу: ${discounted}`)
+    await expect(cart).not.toContainText('Промокод')
+    await expect(cart.getByText('До оплати', { exact: true }).locator('..')).toContainText(current)
     const quoted = fixture.requests.filter(r => r.path === '/cart/quote').at(-1)!
-    expect(quoted.body.promo_code).toBe('SYNTHETIC')
+    expect(quoted.body.promo_code).toBeNull()
     expect(quoted.body.promotion_id).toBeNull()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
     await page.screenshot({ path: testInfo.outputPath(`role-prices-${role}-390.png`) })
     await cart.getByRole('button', { name: 'Перейти до оплати', exact: true }).click()
-    await expect(page.getByRole('region', { name: 'Поточний продаж' })).toContainText(discounted)
+    await expect(page.getByRole('region', { name: 'Поточний продаж' })).toContainText(current)
     const create = fixture.requests.find(r => r.path === '/checkouts')!
     expect(create.body.quote_revision).toBe('1'.repeat(64))
     expect(create.body.items).toEqual([{ product_id: 101, quantity: 1 }])
     expect(Object.keys(create.body).sort()).toEqual(['currency', 'intent_id', 'items', 'promo_code', 'promotion_id', 'quote_revision'])
-    expect(create.body.promo_code).toBe('SYNTHETIC')
+    expect(create.body.promo_code).toBeNull()
     expect(create.body.promotion_id).toBeNull()
-    expect(fixture.current.amount_minor).toBe(role === 'master' ? 39900 : 60000)
+    expect(fixture.current.amount_minor).toBe(role === 'master' ? 44900 : 65000)
     expect(fixture.external).toEqual([])
     expect(fixture.consoleErrors).toEqual([])
   })
@@ -1472,13 +1488,13 @@ test('master cannot add an old API offer without barbershop price', async ({ pag
   expect(fixture.requests.filter(r => r.method === 'POST')).toHaveLength(0)
 })
 
-test('linked barber retains promo input and rejects legacy prices', async ({ page }) => {
+test('linked barber has no promo input and rejects legacy prices', async ({ page }) => {
   const fixture = await setup(page)
   await page.goto('/orders/pos')
   await page.getByLabel('Знайти товар', { exact: true }).fill('Reuzel')
   await page.getByRole('button', { name: 'Додати: Reuzel Blue' }).click()
   await page.getByRole('button', { name: /Відкрити кошик/ }).click()
-  await expect(page.getByRole('dialog', { name: 'Кошик', exact: true }).locator('summary').filter({ hasText: /^Промокод$/ })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Кошик', exact: true }).getByText('Промокод')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.route('**/pos/products?**', route => route.fulfill({ json: { items: [{ ...offer, id: 105, name: 'Legacy', barbershop_price: undefined, amount_minor: 72000 }], total: 1, page: 1, page_size: 20 } }))
   await page.getByLabel('Знайти товар', { exact: true }).fill('legacy')
@@ -1505,13 +1521,26 @@ for (const role of ['master', 'admin'] as const) for (const width of [320, 375, 
     await page.getByRole('button', { name: 'До пошуку товарів', exact: true }).click()
     await expect(page.getByLabel('Знайти товар', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Поточний продаж · Відкрити', exact: true })).toBeVisible()
+    await expect(page.getByLabel('Знайти товар', { exact: true })).toHaveValue('')
+    await expect(page.getByRole('button', { name: 'Додати: Reuzel Blue' })).toHaveCount(0)
     const searched = page.waitForResponse(response => {
       const url = new URL(response.url())
       return url.pathname.endsWith('/pos/products') && url.searchParams.get('q') === 'Reuzel' && response.ok()
     })
     await page.getByLabel('Знайти товар', { exact: true }).fill('Reuzel')
     await (await searched).finished()
-    await expect(page.getByRole('button', { name: 'Додати: Reuzel Blue', exact: true })).toBeDisabled()
+    const addNext = page.getByRole('button', { name: 'Додати: Reuzel Blue', exact: true })
+    await expect(addNext).toBeEnabled()
+    await addNext.click()
+    const draft = page.getByRole('region', { name: 'Панель кошика' })
+    await expect(draft).toContainText('310,00')
+    await expect(draft.getByRole('button', { name: 'Перейти до оплати' })).toBeDisabled()
+    expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(saved)
+    await openCurrent(page)
+    await expect(page.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
+    await page.getByRole('button', { name: 'До пошуку товарів', exact: true }).click()
+    await expect(draft).toContainText('1 шт.')
+    await expect(draft).toContainText('310,00')
     expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(saved)
     await page.reload()
     await expect(page.getByLabel('Знайти товар', { exact: true })).toBeVisible()
@@ -1524,6 +1553,75 @@ for (const role of ['master', 'admin'] as const) for (const width of [320, 375, 
     expect(fixture.consoleErrors).toEqual([])
   })
 }
+
+test('next cart survives recovery of a submitted intent without an invoice', async ({ page }) => {
+  const fixture = await setup(page, { role: 'master', lostBeforeCommit: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/orders/pos')
+  await select(page)
+  const recover = page.getByRole('button', { name: 'Відновити цей продаж', exact: true })
+  const back = page.getByRole('button', { name: 'До пошуку товарів', exact: true })
+  await expect(recover).toBeVisible()
+  await back.click()
+  const draft = page.getByRole('region', { name: 'Панель кошика' })
+  await expect(draft).toHaveCount(0)
+  const search = page.getByLabel('Знайти товар', { exact: true })
+  await search.fill('Reuzel')
+  await search.press('Enter')
+  const add = page.getByRole('button', { name: 'Додати: Reuzel Blue', exact: true })
+  await expect(add).toBeEnabled()
+  await add.click()
+  await expect(draft).toContainText('310,00')
+  await expect(draft.getByRole('button', { name: 'Перейти до оплати' })).toBeDisabled()
+  const checkoutRequests = () => fixture.requests.filter(request => request.method === 'POST' && request.path === '/checkouts')
+  expect(checkoutRequests()).toHaveLength(1)
+  await openCurrent(page)
+  await recover.click()
+  await expect(page.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
+  await back.click()
+  await expect(draft).toContainText('1 шт.')
+  const [initial, replay] = checkoutRequests()
+  expect(checkoutRequests()).toHaveLength(2)
+  expect(replay?.key).toBe(initial?.key)
+  expect(replay?.body).toEqual(initial?.body)
+})
+
+test('opening a sale selected in another tab preserves the next cart draft', async ({ page, context }) => {
+  const original = await setup(page, { role: 'master', manualRefresh: true })
+  await page.goto('/orders/pos')
+  await select(page)
+  await expect(page.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
+  const next = await context.newPage()
+  await next.setViewportSize({ width: 390, height: 844 })
+  const second = await setup(next, { role: 'master', manualRefresh: true })
+  await next.route('**/pos/checkouts/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/active')) {
+      return route.fulfill({ json: { items: [original.current], total: 1, page: 1, page_size: 20 } })
+    }
+    expect(route.request().method()).toBe('GET')
+    expect(url.pathname).toMatch(new RegExp('/' + original.current.checkout_id + '$'))
+    return route.fulfill({ json: original.current })
+  })
+  await next.goto('/orders/pos')
+  const search = next.getByLabel('Знайти товар', { exact: true })
+  await search.fill('Reuzel')
+  await search.press('Enter')
+  const add = next.getByRole('button', { name: 'Додати: Reuzel Blue', exact: true })
+  await expect(add).toBeEnabled()
+  await add.click()
+  const draft = next.getByRole('region', { name: 'Панель кошика' })
+  await expect(draft).toContainText('310,00')
+  await expect(draft.getByRole('button', { name: 'Перейти до оплати' })).toBeDisabled()
+  await openCurrent(next)
+  await next.getByRole('button', { name: 'Відкрити збережений продаж', exact: true }).click()
+  await expect(next.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
+  await next.getByRole('button', { name: 'До пошуку товарів', exact: true }).click()
+  await expect(draft).toContainText('1 шт.')
+  await expect(draft.getByRole('button', { name: 'Перейти до оплати' })).toBeDisabled()
+  expect(second.requests.filter(request => request.method === 'POST' && request.path === '/checkouts')).toEqual([])
+  expect(original.requests.filter(request => request.method === 'POST' && request.path === '/checkouts')).toHaveLength(1)
+})
 
 test('simple POS paid receipt wait, issue and new sale use authoritative same checkout', async ({ page }, testInfo) => {
   const fixture = await setup(page, { manualRefresh: true })
@@ -1551,10 +1649,22 @@ test('simple POS paid receipt wait, issue and new sale use authoritative same ch
   await page.getByRole('button', { name: 'Оновити стан', exact: true }).click()
   await expect(page.getByText('Можна видати товар', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Товар видано', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Новий продаж', exact: true })).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath('simple-completed-390.png'), fullPage: true })
-  await page.getByRole('button', { name: 'Новий продаж', exact: true }).click()
+  const newSale = page.getByRole('button', { name: 'Новий продаж', exact: true })
+  const previousSale = page.getByRole('region', { name: 'Поточний продаж', exact: true })
+  await expect(newSale).toBeVisible()
+  await expect(previousSale.getByRole('button', { name: 'Новий продаж', exact: true })).toHaveCount(0)
+  const action = (await newSale.boundingBox())!
+  expect(action.y + action.height).toBeLessThan((await previousSale.boundingBox())!.y)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.screenshot({ path: testInfo.outputPath('simple-completed-390.png'), animations: 'disabled' })
+  await newSale.click()
   await expect(page.getByLabel('Знайти товар', { exact: true })).toBeVisible()
+  await expect(page.getByText('Нещодавно продані')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Нещодавно продані')).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('recent-390.png'), animations: 'disabled' })
+  await page.getByRole('button', { name: 'Знайти знову: Reuzel Blue' }).click()
+  await expect(page.getByRole('button', { name: 'Додати: Reuzel Blue' })).toBeEnabled()
   expect(fixture.handovers).toBe(1)
   expect(fixture.requests.filter(r => r.path === '/checkouts' && r.method === 'POST')).toHaveLength(1)
 })
@@ -1565,7 +1675,7 @@ test('simple admin POS history tab reads the authorized all-sales API', async ({
  await page.setViewportSize({width:390,height:844})
  await page.goto('/orders/pos')
  await expect(page.getByLabel('Знайти товар',{exact:true})).toBeVisible()
- await page.getByRole('tab',{name:'Історія продажів',exact:true}).click()
+ await page.getByRole('tab',{name:'Історія',exact:true}).click()
  await expect(page.getByText('Продаж #7001',{exact:true})).toBeVisible()
  expect(fixture.requests.some(r=>r.path==='/sales')).toBe(true)
  expect(fixture.requests.some(r=>r.path==='/my-sales')).toBe(false)
@@ -1574,18 +1684,176 @@ test('simple admin POS history tab reads the authorized all-sales API', async ({
  await page.screenshot({path:testInfo.outputPath('simple-admin-filters-390.png'),fullPage:true})
 })
 
+for (const role of ['master', 'admin'] as const) test(`open POS sales preserve separate intents and verify close: ${role}`, async ({ page }, info) => {
+  const checkouts: PosCheckout[] = []
+  const attempts: { key: string | undefined; revision: number }[] = []
+  const priorityPages: number[] = []
+  const productQueries: string[][] = []
+  let closed = false
+  const fixture = await setup(page, {
+    role, manualRefresh: true,
+    projectCheckout: checkout => {
+      const index = checkouts.length
+      const copy = { ...checkout, order_id: 9001 + index,
+        checkout_id: index === 0 ? uuid : '33333333-3333-4333-8333-333333333333',
+        payment: { ...checkout.payment, invoice_id: 'FIXTURE_' + index, qr_payload: 'https://pay.mbnk.biz/FIXTURE_' + index },
+        actions: { ...checkout.actions, can_close: index === 0 },
+      }
+      checkouts.push(copy)
+      return copy
+    },
+  })
+  await page.route('**/pos/checkouts/**', route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (url.pathname.endsWith('/active')) {
+      const first = checkouts[0]
+      const extra = first ? Array.from({ length: 20 }, (_, i): PosCheckout => ({
+        ...first,
+        status: i === 0 ? 'paid_receipt_pending' : i === 1 ? 'requires_review' : i === 19 ? 'ready_to_handover' : first.status,
+        payment: { ...first.payment, status: i === 0 || i === 19 ? 'paid' : i === 1 ? 'unknown' : 'pending' },
+        receipt: { ...first.receipt, status: i === 19 ? 'accepted' : i === 0 ? 'pending' : 'not_requested' },
+        handover: { ...first.handover, status: i === 19 ? 'ready' : 'not_ready' },
+        order_id: 9100 + i, checkout_id: '44444444-4444-4444-8444-' + String(i).padStart(12, '0'),
+        actions: { ...first.actions, can_close: false },
+      })) : []
+      const own = [...checkouts.filter((_, index) => index || !closed), ...extra]
+      const index = Number(url.searchParams.get('page'))
+      if (url.searchParams.has('product_id')) {
+        productQueries.push(url.searchParams.getAll('product_id'))
+        return route.fulfill({ json: { items: own, total: own.length, page: 1, page_size: 50 } })
+      }
+      if (url.searchParams.get('sort') === 'priority') {
+        priorityPages.push(index)
+        const rank = (row: PosCheckout) => ['ready_to_handover', 'requires_review', 'awaiting_payment', 'paid_receipt_pending'].indexOf(row.status)
+        own.sort((a, b) => rank(a) - rank(b))
+      }
+      return route.fulfill({ json: { items: own.slice((index - 1) * 20, index * 20), total: own.length, page: index, page_size: 20 } })
+    }
+    const checkout = checkouts.find(row => url.pathname.endsWith('/' + row.checkout_id)
+      || url.pathname.endsWith('/' + row.intent_id) || url.pathname.endsWith('/' + row.checkout_id + '/close'))
+    if (!checkout) return route.fulfill({ status: 404, json: { detail: { code: 'checkout_not_found' } } })
+    if (url.pathname.endsWith('/close')) {
+      expect(request.method()).toBe('POST')
+      attempts.push({ key: request.headers()['idempotency-key'], revision: request.postDataJSON().expected_revision })
+      if (attempts.length === 1) return route.fulfill({ status: 409, json: { detail: { code: 'master_mono_close_unpaid_unproven' } } })
+      if (attempts.length === 2) return route.fulfill({ status: 503, json: { detail: { code: 'master_mono_close_verification_unavailable' } } })
+      closed = true
+      return route.fulfill({ json: { order_id: checkout.order_id, revision: checkout.revision + 1, order_status: 'cancelled' } })
+    }
+    expect(request.method()).toBe('GET')
+    return route.fulfill({ json: closed && checkout.order_id === 9001 ? {
+      ...checkout, revision: checkout.revision + 1, order_status: 'cancelled', status: 'requires_review',
+      payment: { ...checkout.payment, status: 'expired', qr_payload: null },
+      actions: { ...checkout.actions, can_close: false, can_start_new: true, can_refresh: false },
+      blocking_reasons: ['master_mono_sale_closed'],
+    } : checkout })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/orders/pos')
+  const opened = page.getByRole('tab', { name: /^Відкриті/ })
+  await expect(opened).toHaveText('Відкриті')
+  await expect(page.getByRole('tab', { name: role === 'master' ? 'Мої продажі' : 'Історія', exact: true })).toBeVisible()
+  await select(page)
+  await expect(page.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
+  await expect(opened).toContainText('21')
+  await page.getByRole('button', { name: 'Відкласти продаж', exact: true }).click()
+  await page.getByRole('button', { name: 'Відкласти й відкрити пошук', exact: true }).click()
+  await select(page)
+  await expect(page.getByText('Продаж #9002', { exact: true })).toBeVisible()
+  const posts = fixture.requests.filter(item => item.path === '/checkouts' && item.method === 'POST')
+  expect(posts).toHaveLength(2)
+  expect(posts[0]?.key).toBeTruthy()
+  expect(posts[1]?.key).not.toBe(posts[0]?.key)
+  expect(posts[1]?.body.intent_id).not.toBe(posts[0]?.body.intent_id)
+  await page.getByRole('button', { name: 'Відкласти продаж', exact: true }).click()
+  await page.getByRole('button', { name: 'Відкласти й відкрити пошук', exact: true }).click()
+  await opened.click()
+  const list = page.getByRole('region', { name: 'Відкриті продажі', exact: true })
+  await expect(opened).toContainText('22')
+  const cards = list.getByRole('article')
+  await expect(cards.first()).toContainText('Можна видати товар')
+  await expect(cards.nth(1)).toContainText('Потрібна перевірка')
+  await expect(cards).toHaveCount(20)
+  await expect(cards.first()).toContainText('#9119')
+  const badge = opened.getByText('22', { exact: true })
+  const status = list.getByText('Очікує оплати', { exact: true }).first()
+  await expect(badge).toHaveCSS('color', await status.evaluate(element => getComputedStyle(element).color))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(badge).toHaveCSS('animation-name', 'none')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(badge).toHaveCSS('animation-name', 'pulse')
+  await page.screenshot({ path: info.outputPath('open-sales-390.png'), animations: 'disabled' })
+  expect(productQueries).toContainEqual(['101', '102'])
+  expect(priorityPages).toContain(1)
+  expect(priorityPages).not.toContain(2)
+  await expect(list.getByText('Продаж #9100', { exact: true })).toHaveCount(0)
+  await list.getByRole('button', { name: 'Показати ще' }).click()
+  await expect(cards).toHaveCount(22)
+  expect(priorityPages.filter(page => page === 2)).toHaveLength(1)
+  await expect(cards.last()).toContainText('Оплачено · очікуємо чек')
+  await expect(cards.first()).toContainText('#9119')
+  await list.getByRole('button', { name: 'Деталі продажу #9001', exact: true }).click()
+  const details = page.getByRole('dialog', { name: 'Деталі продажу', exact: true })
+  await expect(details.getByText('Продаж #9001', { exact: true })).toBeVisible()
+  await expect(details.getByText('Reuzel Blue', { exact: true })).toBeVisible()
+  await expect(details.getByText(/Чек: Ще не запитано/)).toBeVisible()
+  await expect(details.getByRole('img', { name: 'QR для оплати mono' })).toHaveCount(0)
+  await details.getByRole('button', { name: 'Продовжити продаж', exact: true }).click()
+  await expect(details.getByRole('img', { name: 'QR для оплати mono' })).toBeVisible()
+  await expect(details.getByRole('button', { name: 'Оновити стан', exact: true })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('sale-details-390.png'), animations: 'disabled' })
+  expect(fixture.requests.filter(item => item.path === '/checkouts' && item.method === 'POST')).toHaveLength(2)
+  await page.keyboard.press('Escape')
+  await expect(details).toHaveCount(0)
+  if (role === 'master') {
+    await page.getByRole('tab', { name: 'Продати', exact: true }).click()
+    await openCurrent(page)
+    await page.getByRole('button', { name: 'Відкласти продаж', exact: true }).click()
+    await page.getByRole('button', { name: 'Відкласти й відкрити пошук', exact: true }).click()
+    await opened.click()
+  }
+  await expect(list.getByRole('button', { name: 'Перевірити закриття продажу #9002' })).toHaveCount(0)
+  await list.getByRole('button', { name: 'Перевірити закриття продажу #9001', exact: true }).click()
+  const modal = page.getByRole('dialog', { name: 'Перевірка закриття продажу', exact: true })
+  await expect(modal.getByText('Reuzel Blue', { exact: true })).toBeVisible()
+  await expect(modal.getByText(/Чек: Ще не запитано/)).toBeVisible()
+  await expect(modal.getByRole('button', { name: 'Перевірити й закрити', exact: true })).toBeVisible()
+  await expect.poll(() => modal.evaluate(node => getComputedStyle(node.parentElement!).opacity)).toBe('1')
+  await page.screenshot({ path: info.outputPath('sale-quick-close-390.png'), animations: 'disabled' })
+  await modal.getByRole('button', { name: 'Перевірити й закрити', exact: true }).click()
+  await expect(modal.getByRole('alert')).toContainText('Продаж залишається відкритим.')
+  await modal.getByRole('button', { name: 'Перевірити стан і повторити запит', exact: true }).click()
+  await expect(modal.getByRole('alert')).toContainText('тимчасово недоступна')
+  await modal.getByRole('button', { name: 'Перевірити стан і повторити запит', exact: true }).click()
+  await expect(modal.getByText('Продаж закрито. Резерв товару знято.')).toBeVisible()
+  expect(attempts).toHaveLength(3)
+  expect(attempts[0]?.key).toBeTruthy()
+  expect(attempts.every(item => item.key === attempts[0]?.key && item.revision === 3)).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(modal).toHaveCount(0)
+  await expect(opened).toContainText('21')
+  await expect(list.getByRole('button', { name: 'Деталі продажу #9001', exact: true })).toHaveCount(0)
+  if (role === 'master') {
+    await page.reload()
+    await opened.click()
+    await expect(opened).toContainText('21')
+    await expect(list.getByRole('button', { name: 'Деталі продажу #9001', exact: true })).toHaveCount(0)
+  }
+})
+
 test('simple deferred checkout keeps catalog first and reopens the same intent', async ({ page }, testInfo) => {
  const fixture=await setup(page,{manualRefresh:true,projectCheckout:checkout=>({...checkout,status:'requires_review',blocking_reasons:['creation_unknown'],payment:{...checkout.payment,status:'unknown',invoice_id:null,qr_payload:null},actions:{...checkout.actions,can_refresh:false,can_verify_invoice:true}})})
  await page.setViewportSize({width:390,height:844})
  await page.goto('/orders/pos');await select(page)
- await page.getByRole('button',{name:'Відкласти продаж',exact:true}).click()
+ await page.getByRole('button',{name:'Відкласти',exact:true}).click()
  await page.getByRole('button',{name:'Відкласти й відкрити пошук',exact:true}).click()
  await expect(page.getByLabel('Знайти товар',{exact:true})).toBeVisible()
  await page.reload()
  await expect(page.getByLabel('Знайти товар',{exact:true})).toBeVisible()
  await expect(page.getByRole('img',{name:'QR для оплати mono'})).toHaveCount(0)
  await page.getByRole('button',{name:'Поточний продаж · Відкрити',exact:true}).click()
- await expect(page.getByRole('button',{name:'Перевірити рахунок mono',exact:true})).toBeVisible()
+ await expect(page.getByRole('button',{name:'Перевірити оплату',exact:true})).toBeVisible()
  await page.screenshot({path:testInfo.outputPath('simple-unknown-390.png'),fullPage:true})
  expect(fixture.requests.filter(r=>r.path==='/checkouts'&&r.method==='POST')).toHaveLength(1)
 })
@@ -1600,7 +1868,7 @@ for(const role of ['master','admin'] as const) test(`simple cart survives histor
  const bar=page.getByRole('region',{name:'Панель кошика'})
  await expect(bar).toContainText('1 шт.')
  await expect(bar).toContainText('310,00')
- await page.getByRole('tab',{name:role==='admin'?'Історія продажів':'Мої продажі',exact:true}).click()
+ await page.getByRole('tab',{name:role==='admin'?'Історія':'Мої продажі',exact:true}).click()
  await openHistoryFilters(page)
  const dialog=page.locator('[data-testid=base-filter-panel]').filter({visible:true})
  await dialog.getByLabel(role==='admin'?'Пошук продажу':'Пошук продажів',{exact:true}).fill('Reuzel')
@@ -1641,4 +1909,24 @@ for(const role of ['master','admin'] as const) for(const theme of ['dark','light
  }
  expect(fixture.requests.filter(r=>r.path==='/checkouts'&&r.method==='POST')).toHaveLength(0)
  expect(fixture.consoleErrors).toEqual([])
+})
+
+test('paid sale under review never asks for payment or allows handover', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const fixture = await setup(page, {
+    projectCheckout: checkout => ({
+      ...checkout, status: 'requires_review',
+      payment: { ...checkout.payment, status: 'paid', qr_payload: null, confirmed_at: checkout.created_at },
+      receipt: { ...checkout.receipt, status: 'accepted', recorded_at: checkout.created_at },
+    }),
+  })
+  await page.goto('/orders/pos')
+  await select(page)
+  await expect(page.getByText('Оплачено', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Продаж потребує перевірки/)).toBeVisible()
+  await expect(page.getByText(/Оплату не підтверджено/)).toHaveCount(0)
+  await expect(page.getByRole('img', { name: 'QR для оплати mono' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Товар видано' })).toHaveCount(0)
+  expect(fixture.requests.filter(request => request.path === '/checkouts')).toHaveLength(1)
+  await page.screenshot({ path: info.outputPath('paid-review-390.png'), animations: 'disabled' })
 })

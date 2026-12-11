@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import {
+import { BarsArrowDownIcon, CalendarDaysIcon, ClipboardDocumentListIcon,
+  ArrowPathIcon, ArrowRightIcon,
   ArrowUturnLeftIcon, BanknotesIcon, CheckCircleIcon, ChevronDownIcon,
   ClockIcon, ExclamationTriangleIcon, ListBulletIcon, MagnifyingGlassIcon, MinusCircleIcon, ReceiptPercentIcon,
   ShoppingBagIcon, XCircleIcon,
@@ -235,12 +236,21 @@ onScopeDispose(() => { generation++; detailGeneration++ })
       <BaseInput v-model="draft.q" type="search" label="Пошук продажів" placeholder="Товар, артикул, №" maxlength="120" autocomplete="off">
         <template #icon><MagnifyingGlassIcon class="h-4 w-4" aria-hidden="true" /></template>
       </BaseInput>
-      <BaseSelect v-model="draft.scope" label="Статус продажу" :options="[...scopes]" inline-menu />
-      <BaseSelect v-model="draft.orderStatus" label="Статус замовлення" :options="orderStatuses" inline-menu />
-      <BaseDateRange v-model:date-from="draft.dateFrom" v-model:date-to="draft.dateTo" from-label="Продажі з" to-label="Продажі до" />
-      <BaseSelect v-model="draft.sort" label="Сортування" :options="sorts" inline-menu />
+      <BaseSelect v-model="draft.scope" label="Статус продажу" :options="[...scopes]" inline-menu>
+      <template #icon><BanknotesIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+    </BaseSelect>
+      <BaseSelect v-model="draft.orderStatus" label="Статус замовлення" :options="orderStatuses" inline-menu>
+      <template #icon><ClipboardDocumentListIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+    </BaseSelect>
+      <BaseDateRange v-model:date-from="draft.dateFrom" v-model:date-to="draft.dateTo" from-label="Продажі з" to-label="Продажі до">
+      <template #from-icon><CalendarDaysIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      <template #to-icon><CalendarDaysIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+    </BaseDateRange>
+      <BaseSelect v-model="draft.sort" label="Сортування" :options="sorts" inline-menu>
+      <template #icon><BarsArrowDownIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+    </BaseSelect>
       <template #summary>
-        <p v-if="invalidPeriod" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">Дата початку має бути раніше або збігатися з датою завершення.</p>
+        <BaseNotice v-if="invalidPeriod" role="alert" tone="warning">Дата початку має бути раніше або збігатися з датою завершення.</BaseNotice>
         <p class="text-xs text-ui-secondary">Дати створення продажу за Києвом, включно з обома днями.</p>
         <p v-if="rows.length" aria-live="polite" class="text-xs text-ui-secondary">Показано {{ rows.length }} з {{ total }}</p>
       </template>
@@ -248,8 +258,8 @@ onScopeDispose(() => { generation++; detailGeneration++ })
 
     <p v-if="notice" ref="noticeField" role="status" tabindex="-1" class="rounded-lg border border-ui p-2 text-sm text-ui-secondary">{{ notice }}</p>
     <BaseLoader v-if="loading && !rows.length" label="Завантажуємо мої продажі" />
-    <p v-if="error" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ error }}</p>
-    <BaseButton v-if="error" type="button" variant="neutral" size="lg" @click="load(page + 1)">Спробувати ще раз</BaseButton>
+    <BaseNotice v-if="error" role="alert" tone="warning">{{ error }}</BaseNotice>
+    <BaseButton v-if="error" type="button" variant="neutral" size="lg" @click="load(page + 1)"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Спробувати ще раз</BaseButton>
     <BaseEmptyState v-if="!error && !loading && !rows.length" :title="filters.scope !== defaultFilters.scope || filters.q || filters.dateFrom || filters.dateTo || filters.orderStatus ? 'За цими умовами продажів немає' : 'Продажів поки немає'" compact />
 
     <BaseCard v-for="{ entry, mark, stages } in cards" :key="entry.order_id" as="article" padding="sm" class="space-y-3" data-pos-history-card>
@@ -287,14 +297,14 @@ onScopeDispose(() => { generation++; detailGeneration++ })
       </div>
       <div v-if="selected === entry.order_id" class="space-y-2 border-t border-ui pt-2">
         <BaseLoader v-if="detailLoading" label="Перечитуємо продаж" />
-        <p v-if="detailError" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ detailError }}</p>
+        <BaseNotice v-if="detailError" role="alert" tone="warning">{{ detailError }}</BaseNotice>
         <p v-if="detail && posExpiredClosure(detail)" class="text-sm text-ui-secondary">Рахунок прострочено, оплату не отримано.</p>
-        <p v-else-if="detail?.blocking_reasons.includes('master_mono_closed_conflict')" class="ui-status-warning rounded-xl p-3 text-sm">Нові дані про оплату потребують звірки.</p>
-        <p v-if="resumeError" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ resumeError }}</p>
-        <BaseButton v-if="detail && !terminal(entry)" type="button" variant="neutral" size="lg" block :disabled="!canResume && entry.checkout_id !== currentCheckoutId" @click="emit('resume', entry)">Продовжити цей продаж</BaseButton>
+        <BaseNotice v-else-if="detail?.blocking_reasons.includes('master_mono_closed_conflict')" tone="warning">Нові дані про оплату потребують звірки.</BaseNotice>
+        <BaseNotice v-if="resumeError" role="alert" tone="warning">{{ resumeError }}</BaseNotice>
+        <BaseButton v-if="detail && !terminal(entry)" type="button" variant="neutral" size="lg" block :disabled="!canResume && entry.checkout_id !== currentCheckoutId" @click="emit('resume', entry)"><ArrowRightIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Продовжити цей продаж</BaseButton>
         <p v-if="detail && !terminal(entry) && !canResume && entry.checkout_id !== currentCheckoutId" class="text-xs text-ui-secondary">Спочатку завершіть дію з поточним продажем або звільніть кошик.</p>
       </div>
     </BaseCard>
-    <BaseButton v-if="!error && page > 0 && page * pageSize < total" type="button" variant="neutral" size="lg" block :loading="loading" @click="load(page + 1)">Показати ще</BaseButton>
+    <BaseButton v-if="!error && page > 0 && page * pageSize < total" type="button" variant="neutral" size="lg" block :loading="loading" @click="load(page + 1)"><ChevronDownIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Показати ще</BaseButton>
   </BaseCard>
 </template>

@@ -19,7 +19,7 @@ function sessionMetadata() {
   }
 }
 
-async function fixture(page: Page) {
+async function fixture(page: Page, fullName: string | null = actor.full_name) {
   const mutations: string[] = []
   const webkit = page.context().browser()?.browserType().name() === 'webkit'
   await page.route('**/*', route => {
@@ -58,7 +58,7 @@ async function fixture(page: Page) {
       return route.fulfill({ status: 503, json: { detail: 'Fixture connection failure' } })
     }
     if (!hasSession) return unauthorized()
-    if (path === '/api/v1/backoffice/auth/me') return route.fulfill({ headers: { 'x-session-generation': sessionGeneration }, json: actor })
+    if (path === '/api/v1/backoffice/auth/me') return route.fulfill({ headers: { 'x-session-generation': sessionGeneration }, json: { ...actor, full_name: fullName } })
     if (path.endsWith('/masters')) return route.fulfill({ json: [{ id: 7, admin_user_id: 51, name: 'Fixture Master', first_name: 'Fixture', last_name: 'Master', is_active: true, services: [] }] })
     if (/\/services|\/time-blocks|\/availability|\/bookings/.test(path)) return route.fulfill({ json: [] })
     return route.fulfill({ json: { items: [], total: 0 } })
@@ -183,17 +183,14 @@ for (const avatar of ['working', 'broken', 'missing', 'unlisted']) {
   test(`release profile smoke: ${avatar} avatar and nested focus`, async ({ page }, info) => {
     test.skip(info.project.name === 'desktop', 'Mobile navigation is tested on Chromium and WebKit.')
     await page.setViewportSize({ width: 390, height: 844 })
-    await fixture(page)
-    if (avatar === 'unlisted') await page.route('**/api/v1/**/auth/me', route => route.fulfill({
-      json: { ...actor, full_name: null },
-    }))
+    await fixture(page, avatar === 'unlisted' ? null : actor.full_name)
     await page.route('**/api/v1/public/masters', route => route.fulfill({ json: avatar === 'unlisted' ? [] : [{
       id: 7, admin_user_id: 51, first_name_uk: 'Андрій', last_name_uk: 'Тест', position_uk: avatar === 'missing' ? null : 'Старший майстер',
       is_active: false, is_online_booking_enabled: false, avatar_url: avatar === 'missing' ? null : '/fixture-profile.svg',
     }] }))
     await page.route('**/fixture-profile.svg', route => avatar === 'broken' ? route.fulfill({ status: 404 })
       : route.fulfill({contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>'}))
-    await page.goto('/bookings')
+    await signInToCalendar(page)
     const trigger = page.getByRole('button', { name: 'Відкрити меню', exact: true })
     await trigger.click()
     const menu = page.getByRole('dialog', { name: 'Навігація' })

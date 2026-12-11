@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LinkIcon } from '@heroicons/vue/24/outline'
+import { ArrowPathIcon, LinkIcon } from '@heroicons/vue/24/outline'
 import type { PosInvoiceRecovery } from '~/types/posSale'
 import { closedPosAttachmentKey, salesErrorDetail } from '~/utils/orderSales'
 
@@ -133,11 +133,12 @@ const attach = async () => {
       <form class="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" @submit.prevent="attach">
         <BaseInput :model-value="pending?.invoice_id ?? draft" label="ID рахунку mono" :maxlength="100" :disabled="!!pending || command.busy.value || requiresRead || reading" autocomplete="off" @update:model-value="draft = String($event ?? '')" />
         <BaseButton variant="neutral" size="lg" type="submit" :disabled="!canAttach" :loading="command.busy.value">
+          <LinkIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
           {{ pending ? 'Повторити прив’язку' : 'Прив’язати наявний рахунок' }}
         </BaseButton>
       </form>
       <p v-if="failure || command.error.value" role="alert" class="text-sm text-ui-danger">{{ failure || 'Результат прив’язки не підтверджено. Перечитайте стан або повторіть той самий запит.' }}</p>
-      <BaseButton v-if="requiresRead || pending" variant="ghost" size="lg" :disabled="command.busy.value || reading" @click="read">Перечитати збережений стан</BaseButton>
+      <BaseButton v-if="requiresRead || pending" variant="ghost" size="lg" :disabled="command.busy.value || reading" @click="read"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Перечитати збережений стан</BaseButton>
     </template>
   </BaseCard>
 </template>
