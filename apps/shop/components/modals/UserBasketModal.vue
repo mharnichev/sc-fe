@@ -61,6 +61,12 @@ const handleRecentlyViewedProductClick = (event: MouseEvent) => {
   hideBasketModal()
 }
 
+const revealBasketTab = (event: FocusEvent) => {
+  if (event.currentTarget instanceof HTMLElement) {
+    event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+}
+
 const productImage = (product: ProductDto) =>
   product.images[0]?.image || product.images[0]?.image_url || 'https://placehold.co/160x160'
 
@@ -72,36 +78,40 @@ const unavailableMessage = computed(() => terms.value.checkout.unavailableProduc
 <template>
   <BaseModal v-model="isShow" full-height type="bottom" @close="hideBasketModal">
     <template #header-title>
-      <div
-        class="basket-sidebar__tabs"
-        :style="{ '--basket-tab-index': activeTab === 'basket' ? 0 : 1 }"
-        role="tablist"
-        :aria-label="terms.common.basket"
-      >
-        <button
-          id="basket-sidebar-tab-basket"
-          class="basket-sidebar__tab"
-          :class="{ 'basket-sidebar__tab--active': activeTab === 'basket' }"
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'basket'"
-          aria-controls="basket-sidebar-panel-basket"
-          @click="activeTab = 'basket'"
+      <div class="basket-sidebar__tab-scroll">
+        <div
+          class="basket-sidebar__tabs"
+          :style="{ '--basket-tab-index': activeTab === 'basket' ? 0 : 1 }"
+          role="tablist"
+          :aria-label="terms.common.basket"
         >
-          {{ terms.common.basket }}
-        </button>
-        <button
-          id="basket-sidebar-tab-recently-viewed"
-          class="basket-sidebar__tab"
-          :class="{ 'basket-sidebar__tab--active': activeTab === 'recently-viewed' }"
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === 'recently-viewed'"
-          aria-controls="basket-sidebar-panel-recently-viewed"
-          @click="activeTab = 'recently-viewed'"
-        >
-          {{ terms.common.recentlyViewed }}
-        </button>
+          <button
+            id="basket-sidebar-tab-basket"
+            class="basket-sidebar__tab"
+            :class="{ 'basket-sidebar__tab--active': activeTab === 'basket' }"
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === 'basket'"
+            aria-controls="basket-sidebar-panel-basket"
+            @click="activeTab = 'basket'"
+            @focus="revealBasketTab"
+          >
+            <span class="sc-control-label">{{ terms.common.basket }}</span>
+          </button>
+          <button
+            id="basket-sidebar-tab-recently-viewed"
+            class="basket-sidebar__tab"
+            :class="{ 'basket-sidebar__tab--active': activeTab === 'recently-viewed' }"
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === 'recently-viewed'"
+            aria-controls="basket-sidebar-panel-recently-viewed"
+            @click="activeTab = 'recently-viewed'"
+            @focus="revealBasketTab"
+          >
+            <span class="sc-control-label">{{ terms.common.recentlyViewed }}</span>
+          </button>
+        </div>
       </div>
     </template>
 
@@ -237,9 +247,13 @@ const unavailableMessage = computed(() => terms.value.checkout.unavailableProduc
         <p v-if="cart.hasUnavailableItems" class="basket-sidebar__unavailable-summary" role="alert">
           {{ unavailableMessage }}
         </p>
-        <BaseButton :to="cart.hasUnavailableItems ? undefined : '/checkout/purchase'" block :disabled="cart.syncing || cart.hasUnavailableItems" @click="hideBasketModal">
-          {{ terms.basket.proceedToCheckout }}
-        </BaseButton>
+        <BaseButton
+          :label="terms.basket.proceedToCheckout"
+          :to="cart.hasUnavailableItems ? undefined : '/checkout/purchase'"
+          block
+          :disabled="cart.syncing || cart.hasUnavailableItems"
+          @click="hideBasketModal"
+        />
       </div>
     </template>
   </BaseModal>
@@ -294,10 +308,19 @@ const unavailableMessage = computed(() => terms.value.checkout.unavailableProduc
   }
 }
 
+.basket-sidebar__tab-scroll {
+  width: min(21rem, 100%);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
 .basket-sidebar__tabs {
   position: relative;
   display: grid;
-  width: min(21rem, 100%);
+  width: max-content;
+  min-width: 100%;
   min-height: 2.25rem;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
@@ -319,17 +342,18 @@ const unavailableMessage = computed(() => terms.value.checkout.unavailableProduc
 .basket-sidebar__tab {
   position: relative;
   z-index: 1;
+  display: inline-flex;
   min-width: 0;
   min-height: 2.125rem;
-  overflow: hidden;
+  align-items: center;
+  justify-content: center;
   padding: 0.375rem 0.45rem;
   border: 0;
   background: transparent;
   color: #5d626c;
   font-size: 0.725rem;
   font-weight: 700;
-  line-height: 1.05;
-  text-overflow: ellipsis;
+  line-height: 1.25;
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
@@ -345,8 +369,8 @@ const unavailableMessage = computed(() => terms.value.checkout.unavailableProduc
 }
 
 .basket-sidebar__tab:focus-visible {
-  outline: 2px solid #0a0a0a;
-  outline-offset: 0.125rem;
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 
 .basket-sidebar {

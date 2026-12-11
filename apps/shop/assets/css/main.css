@@ -97,7 +97,7 @@ a {
   color: var(--sc-button-text);
   font-size: 0.875rem;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.25;
   letter-spacing: 0;
   text-align: center;
   text-transform: uppercase;
@@ -263,6 +263,10 @@ a {
   justify-content: center;
   gap: 0.5rem;
   pointer-events: none;
+}
+
+.sc-control-label {
+  text-box: trim-both cap alphabetic;
 }
 
 .sc-button__text svg {
@@ -579,6 +583,7 @@ a {
 
   .base-badge {
     @apply inline-flex items-center justify-center border px-2.5 py-1 text-[0.68rem] font-semibold uppercase leading-none tracking-[0.16em];
+    min-block-size: 1.3125rem;
   }
 
   .base-badge--neutral {

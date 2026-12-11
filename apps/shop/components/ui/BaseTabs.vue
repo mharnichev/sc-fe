@@ -16,7 +16,11 @@ const navigate = (event: KeyboardEvent, index: number) => {
   else return
   event.preventDefault()
   model.value = props.tabs[next]!.value
-  void nextTick(() => tabList.value?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus())
+  void nextTick(() => {
+    const tab = tabList.value?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]
+    tab?.focus({ preventScroll: true })
+    tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  })
 }
 </script>
 
@@ -26,6 +30,7 @@ const navigate = (event: KeyboardEvent, index: number) => {
       v-for="(tab, index) in tabs"
       :id="`${id}-tab-${tab.value}`"
       :key="tab.value"
+      :label="tab.label"
       type="button"
       variant="text"
       role="tab"
@@ -34,12 +39,13 @@ const navigate = (event: KeyboardEvent, index: number) => {
       :tabindex="model === tab.value ? 0 : -1"
       @click="model = tab.value"
       @keydown="navigate($event, index)"
-    >{{ tab.label }}</BaseButton>
+    />
   </div>
 </template>
 
 <style scoped>
 .base-tabs {
+  --base-tabs-gutter: 1rem;
   display: flex;
   min-width: 0;
   gap: 0.25rem;
@@ -50,11 +56,46 @@ const navigate = (event: KeyboardEvent, index: number) => {
   text-decoration: none;
   flex: 1;
   padding-inline: 0.4rem;
-  padding-bottom: 8px;
+  padding-block: 0.25rem;
   border-radius: 0;
   border-bottom: 2px solid transparent;
 }
 .base-tabs .sc-button[aria-selected="true"] {
   border-bottom-color: currentColor;
+}
+
+.base-tabs .sc-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (max-width: 519px) {
+  .base-tabs {
+    --base-tabs-gutter: 0.5rem;
+  }
+}
+
+@media (max-width: 575px) {
+  .base-tabs {
+    width: calc(100% + var(--base-tabs-gutter) + var(--base-tabs-gutter));
+    margin-inline: calc(0rem - var(--base-tabs-gutter));
+    padding: 0.375rem var(--base-tabs-gutter);
+    overflow-x: auto;
+    scroll-padding-inline: var(--base-tabs-gutter);
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .base-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .base-tabs .sc-button {
+    flex: 1 0 0;
+    min-width: max-content;
+    min-height: 2.75rem;
+    white-space: nowrap;
+  }
 }
 </style>

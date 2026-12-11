@@ -14,14 +14,18 @@ const { terms } = useShopLocale()
   <BaseButton
     class="catalog-filter-trigger"
     type="button"
+    :label="terms.catalog.filters"
     variant="dark"
     size="sm"
     :disabled="disabled"
     :aria-label="terms.catalog.filters"
   >
-    <BaseIcon name="filter" size="xxs" />
-    <span>{{ terms.catalog.filters }}</span>
-    <span v-if="count" class="catalog-filter-trigger__count">{{ count }}</span>
+    <template #leading>
+      <BaseIcon name="filter" size="xxs" />
+    </template>
+    <template v-if="count" #trailing>
+      <span class="catalog-filter-trigger__count sc-control-label">{{ count }}</span>
+    </template>
   </BaseButton>
 </template>
 

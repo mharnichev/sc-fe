@@ -332,16 +332,16 @@ const toggleCart = async () => {
             <div class="catalog-product-tile__bottom">
               <BaseButton
                 v-if="volumeLabel"
+                :label="volumeLabel"
                 :to="`/products/${product.slug}`"
                 class="catalog-product-tile__cart catalog-product-tile__cart--buy catalog-product-tile__cart--volume"
                 size="xs"
-              >
-                {{ volumeLabel }}
-              </BaseButton>
+              />
               <BaseButton
                 v-else
                 class="catalog-product-tile__cart"
                 :class="{ 'catalog-product-tile__cart--unavailable': isUnavailable, 'catalog-product-tile__cart--active': isInCart, 'catalog-product-tile__cart--buy': !isInCart && !isUnavailable }"
+                :label="isInCart ? inCartLabel : (isUnavailable ? unavailableLabel : buyLabel)"
                 type="button"
                 size="xs"
                 :aria-busy="cartPending"
@@ -349,10 +349,11 @@ const toggleCart = async () => {
                 :aria-label="isInCart ? terms.product.removeFromCart : (isUnavailable ? unavailableLabel : terms.product.addToCart)"
                 @click="toggleCart"
               >
-                <span class="catalog-product-tile__cart-label">{{ isInCart ? inCartLabel : (isUnavailable ? unavailableLabel : buyLabel) }}</span>
-                <BaseIcon v-if="cartPending" name="clock" size="xxs" />
-                <BaseIcon v-else-if="isInCart" name="check" size="xxs" />
-                <BaseIcon v-else-if="!isUnavailable" name="product-buy-arrow" size="xxs" class="catalog-product-tile__cart-arrow" />
+                <template #trailing>
+                  <BaseIcon v-if="cartPending" name="clock" size="xxs" />
+                  <BaseIcon v-else-if="isInCart" name="check" size="xxs" />
+                  <BaseIcon v-else-if="!isUnavailable" name="product-buy-arrow" size="xxs" class="catalog-product-tile__cart-arrow" />
+                </template>
               </BaseButton>
             </div>
           </div>
@@ -389,16 +390,16 @@ const toggleCart = async () => {
           </div>
           <BaseButton
             v-if="volumeLabel"
+            :label="volumeLabel"
             :to="`/products/${product.slug}`"
             class="catalog-product-tile__cart catalog-product-tile__cart--buy catalog-product-tile__cart--volume"
             size="xs"
-          >
-            {{ volumeLabel }}
-          </BaseButton>
+          />
           <BaseButton
             v-else
             class="catalog-product-tile__cart"
             :class="{ 'catalog-product-tile__cart--unavailable': isUnavailable, 'catalog-product-tile__cart--active': isInCart, 'catalog-product-tile__cart--buy': !isInCart && !isUnavailable }"
+            :label="isInCart ? inCartLabel : (isUnavailable ? unavailableLabel : buyLabel)"
             type="button"
             size="xs"
             :aria-busy="cartPending"
@@ -406,10 +407,11 @@ const toggleCart = async () => {
             :aria-label="isInCart ? terms.product.removeFromCart : (isUnavailable ? unavailableLabel : terms.product.addToCart)"
             @click="toggleCart"
           >
-            <span class="catalog-product-tile__cart-label">{{ isInCart ? inCartLabel : (isUnavailable ? unavailableLabel : buyLabel) }}</span>
-            <BaseIcon v-if="cartPending" name="clock" size="xxs" />
-            <BaseIcon v-else-if="isInCart" name="check" size="xxs" />
-            <BaseIcon v-else-if="!isUnavailable" name="product-buy-arrow" size="xxs" class="catalog-product-tile__cart-arrow" />
+            <template #trailing>
+              <BaseIcon v-if="cartPending" name="clock" size="xxs" />
+              <BaseIcon v-else-if="isInCart" name="check" size="xxs" />
+              <BaseIcon v-else-if="!isUnavailable" name="product-buy-arrow" size="xxs" class="catalog-product-tile__cart-arrow" />
+            </template>
           </BaseButton>
         </div>
       </div>
@@ -1059,11 +1061,7 @@ const toggleCart = async () => {
   gap: 4px;
 }
 
-.catalog-product-tile__cart-label {
-  padding-left: 4px;
-}
-
-.catalog-product-tile__cart--buy .catalog-product-tile__cart-label {
+.catalog-product-tile__cart--buy :deep(.sc-button__label) {
   flex-shrink: 0;
   white-space: nowrap;
   overflow-wrap: normal;
@@ -1227,10 +1225,6 @@ const toggleCart = async () => {
     min-width: 12px;
   }
 
-  .catalog-product-tile__cart--buy .catalog-product-tile__cart-label {
-    padding-left: 0;
-  }
-
   .catalog-product-tile__cart--buy :deep(.sc-button__text) {
     gap: 3px;
   }
@@ -1300,10 +1294,6 @@ const toggleCart = async () => {
   .catalog-product-tile__body {
     margin-inline: 0;
     padding-inline: 12px;
-  }
-
-  .catalog-product-tile__cart-label {
-    padding-left: 0;
   }
 
   .catalog-product-tile__mobile-layout .catalog-product-tile__price span {

@@ -224,7 +224,9 @@ onBeforeUnmount(() => {
     <button class="base-bottom-bar__btn" type="button" :class="{ 'base-bottom-bar__btn--active': isFavoritesRoute }" :aria-current="isFavoritesRoute ? 'page' : undefined" :aria-label="terms.common.favorites" @click="openFavorites">
       <span class="base-bottom-bar__icon-wrap">
         <BaseIcon name="heart" size="xxs" effect="button" />
-        <span v-if="favorites.count" class="base-bottom-bar__count">{{ favorites.count }}</span>
+        <span v-if="favorites.count" class="base-bottom-bar__count">
+          <span class="sc-control-label">{{ favorites.count }}</span>
+        </span>
       </span>
     </button>
 
@@ -391,6 +393,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   min-width: 1rem;
   height: 1rem;
+  padding-inline: 0.125rem;
   align-items: center;
   justify-content: center;
   border: 1px solid #ffffff;

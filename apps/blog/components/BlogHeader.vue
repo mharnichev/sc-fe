@@ -227,25 +227,25 @@ onBeforeUnmount(() => {
         :key="option.code"
         type="button"
         :data-locale-code="option.code"
-        class="rounded-full px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] transition-all duration-200 sm:px-3 sm:text-xs sm:tracking-[0.14em]"
+        class="inline-flex min-h-7 items-center justify-center rounded-full px-2.5 py-1.5 text-[10px] leading-none font-semibold uppercase tracking-[0.1em] transition-all duration-200 sm:px-3 sm:text-xs sm:tracking-[0.14em]"
         :class="locale === option.code ? 'bg-white text-neutral-950' : 'text-white/50 hover:text-white'"
         :aria-pressed="locale === option.code"
         @click="handleLocaleClick(option.code)"
       >
-        <span class="sm:hidden">{{ option.shortLabel }}</span>
-        <span class="hidden sm:inline">{{ option.label }}</span>
+        <span class="blog-header__control-label inline-block sm:hidden">{{ option.shortLabel }}</span>
+        <span class="blog-header__control-label hidden sm:inline-block">{{ option.label }}</span>
       </button>
 
       <div class="mx-0.5 h-4 w-px bg-white/10 lg:hidden" />
 
       <button
         type="button"
-        class="px-3 py-1.5 text-sm font-semibold uppercase tracking-[0.18em] text-white transition-colors hover:text-white/60 lg:hidden"
+        class="inline-flex min-h-8 items-center justify-center px-3 py-1.5 text-sm leading-none font-semibold uppercase tracking-[0.18em] text-white transition-colors hover:text-white/60 lg:hidden"
         :aria-expanded="isOpen"
         aria-controls="blog-mobile-menu"
         @click="toggleMobileMenu"
       >
-        {{ terms.menu }}
+        <span class="blog-header__control-label inline-block">{{ terms.menu }}</span>
       </button>
     </div>
 
@@ -395,3 +395,9 @@ onBeforeUnmount(() => {
     </Transition>
   </header>
 </template>
+
+<style scoped>
+.blog-header__control-label {
+  text-box: trim-both cap alphabetic;
+}
+</style>

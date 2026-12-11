@@ -9,7 +9,10 @@
     </span>
     <span v-if="loading" class="sc-button__spinner" aria-hidden="true" />
     <span class="sc-button__text">
-      <slot />
+      <slot name="leading" />
+      <span v-if="label !== undefined" class="sc-button__label sc-control-label">{{ label }}</span>
+      <slot v-else />
+      <slot name="trailing" />
     </span>
   </component>
 </template>
@@ -22,6 +25,7 @@ const attrs = useAttrs()
 const nuxtLink = resolveComponent('NuxtLink')
 
 const props = withDefaults(defineProps<{
+  label?: string
   to?: RouteLocationRaw
   href?: string
   target?: string
@@ -123,6 +127,10 @@ const buttonClass = computed(() => [
 </script>
 
 <style scoped>
+.sc-button__label {
+  min-inline-size: 0;
+}
+
 .sc-button--loading .sc-button__text {
   opacity: 0;
 }

@@ -35,7 +35,7 @@ const skeletonWidths = ['4.5rem', '7rem', '5.5rem']
       </li>
     </ol>
 
-    <ol v-else class="catalog-breadcrumbs__list">
+    <ol v-else class="catalog-breadcrumbs__list" tabindex="0">
       <li class="catalog-breadcrumbs__home">
         <NuxtLink class="catalog-breadcrumbs__home-link" to="/" :aria-label="terms.common.main">
           <BaseIcon name="home" size="xxs" />
@@ -61,11 +61,14 @@ const skeletonWidths = ['4.5rem', '7rem', '5.5rem']
 
 <style scoped>
 .catalog-breadcrumbs {
+  --catalog-breadcrumb-gutter: 1rem;
+  min-width: 0;
   padding: 0.5rem 0;
 }
 
 .catalog-breadcrumbs__list {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 0.125rem;
   overflow-x: auto;
@@ -95,11 +98,8 @@ const skeletonWidths = ['4.5rem', '7rem', '5.5rem']
 
 .catalog-breadcrumbs__link,
 .catalog-breadcrumbs__current {
-  max-width: min(52vw, 18rem);
-  overflow: hidden;
   font-size: 12px;
   line-height: 1.4;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -109,5 +109,36 @@ const skeletonWidths = ['4.5rem', '7rem', '5.5rem']
 
 .catalog-breadcrumbs__separator {
   color: #a3a3a3;
+}
+
+.catalog-breadcrumbs__list:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.catalog-breadcrumbs__home-link:focus-visible,
+.catalog-breadcrumbs__link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (max-width: 519px) {
+  .catalog-breadcrumbs {
+    --catalog-breadcrumb-gutter: 0.5rem;
+  }
+}
+
+@media (max-width: 575px) {
+  .catalog-breadcrumbs {
+    width: calc(100% + var(--catalog-breadcrumb-gutter) + var(--catalog-breadcrumb-gutter));
+    margin-inline: calc(0rem - var(--catalog-breadcrumb-gutter));
+  }
+
+  .catalog-breadcrumbs__list {
+    padding-inline: var(--catalog-breadcrumb-gutter);
+    padding-block: 0.25rem;
+    scroll-padding-inline: var(--catalog-breadcrumb-gutter);
+  }
 }
 </style>

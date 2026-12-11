@@ -8,6 +8,6 @@ withDefaults(defineProps<{
 
 <template>
   <span class="base-badge" :class="`base-badge--${tone}`">
-    <slot />
+    <span class="sc-control-label"><slot /></span>
   </span>
 </template>

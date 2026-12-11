@@ -366,6 +366,7 @@ useSeo(
           <p :id="introId" :class="{ 'catalog-route__intro-collapsed': !introExpanded }">{{ categoryDescription }}</p>
           <BaseButton
             v-if="introOverflows"
+            :label="introExpanded ? terms.catalog.collapse : terms.home.showMore"
             type="button"
             variant="text"
             size="sm"
@@ -435,6 +436,7 @@ useSeo(
         <BaseButton
           v-for="type in quickTypes"
           :key="type.slug"
+          :label="type.name"
           class="catalog-route__type-chip"
           type="button"
           variant="outline-dark"
@@ -449,6 +451,7 @@ useSeo(
         <div class="catalog-route__head-actions">
           <BaseButton
             type="button"
+            :label="terms.catalog.sort"
             variant="outline-dark"
             size="sm"
             :disabled="productsPending"
@@ -545,16 +548,13 @@ useSeo(
       </div>
       <template #bottom-buttons>
         <div class="catalog-route__filter-actions">
-          <BaseButton type="button" variant="outline-dark" @click="clearFilters">
-            {{ terms.catalog.clearAllFilters }}
-          </BaseButton>
+          <BaseButton type="button" variant="outline-dark" :label="terms.catalog.clearAllFilters" @click="clearFilters" />
           <BaseButton
             type="button"
+            :label="`${terms.catalog.viewAllResults}: ${isFilterPreviewPending || productsError ? '…' : total}`"
             :disabled="isFilterPreviewPending || Boolean(productsError)"
             @click="confirmFilters"
-          >
-            {{ terms.catalog.viewAllResults }}: {{ isFilterPreviewPending || productsError ? '…' : total }}
-          </BaseButton>
+          />
         </div>
       </template>
     </BaseModal>

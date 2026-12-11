@@ -10,7 +10,7 @@ withDefaults(defineProps<{
 
 <template>
   <button class="base-chip" :type="type" :disabled="disabled">
-    <span class="base-chip__content"><slot /></span>
+    <span class="base-chip__content sc-control-label"><slot /></span>
     <span v-if="$slots.trailing" class="base-chip__trailing">
       <slot name="trailing" />
     </span>
@@ -23,6 +23,7 @@ withDefaults(defineProps<{
   max-width: 100%;
   align-items: center;
   gap: 0.25rem;
+  line-height: 1.25;
   white-space: normal;
 }
 
