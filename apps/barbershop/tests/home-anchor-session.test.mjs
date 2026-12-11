@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 // Execute the actual page script; the scheduler can deliver even cancelled callbacks
 // to model callbacks already queued by the browser before input/navigation.
 const source = await readFile(new URL('../pages/index.vue', import.meta.url), 'utf8')
 const script = source.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
-const compiled = ts.transpileModule(script, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+const compiled = stripTypeScriptTypes(script)
 function harness(hash = '#booking') {
   let now = 0, id = 0, mounted, unmount, mountWatcher, releaseTick
   const frames = new Map(), timers = new Map(), listeners = new Map(), scrolls = []

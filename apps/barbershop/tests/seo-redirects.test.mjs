@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 const source = await readFile(new URL('../server/middleware/seo-redirects.ts', import.meta.url), 'utf8')
-const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText
+const compiled = stripTypeScriptTypes(source)
 const setup = `const defineEventHandler = value => value; const getRequestURL = event => new URL(event.url); const sendRedirect = (event, to, code) => ({to, code});\n`
 const { default: redirect } = await import(`data:text/javascript;base64,${Buffer.from(setup + compiled).toString('base64')}`)
 
