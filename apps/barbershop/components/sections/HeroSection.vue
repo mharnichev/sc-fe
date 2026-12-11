@@ -18,11 +18,16 @@ const handleBookingClick = () => {
 }
 
 const posterUrl = '/videos/hero/soulcuts-poster.webp'
+const heroVideos = {
+  mobile: { src: '/videos/hero/soulcuts-mobile-light.webm', width: 768, height: 432 },
+  desktop: { src: '/videos/hero/soulcuts-desktop-light.webm', width: 1280, height: 720 },
+}
 const poster = ref<HTMLImageElement | null>(null)
-const videoSource = ref('')
+const videoSource = shallowRef<(typeof heroVideos)[keyof typeof heroVideos]>()
 const isVideoPlaying = ref(false)
 let frame: number | undefined
 let motionPreference: MediaQueryList | undefined
+let viewportPreference: MediaQueryList | undefined
 let isMounted = false
 
 useHead({
@@ -31,13 +36,15 @@ useHead({
 
 const updateVideo = () => {
   if (motionPreference?.matches) {
-    videoSource.value = ''
+    videoSource.value = undefined
     isVideoPlaying.value = false
     return
   }
 
-  const size = window.matchMedia('(max-width: 767px)').matches ? 'mobile' : 'desktop'
-  videoSource.value = `/videos/hero/soulcuts-${size}-light.webm`
+  const size = viewportPreference?.matches ? 'mobile' : 'desktop'
+  const nextSource = heroVideos[size]
+  if (videoSource.value?.src !== nextSource.src) isVideoPlaying.value = false
+  videoSource.value = nextSource
 }
 
 onMounted(async () => {
@@ -49,7 +56,9 @@ onMounted(async () => {
   frame = window.requestAnimationFrame(() => {
     frame = window.requestAnimationFrame(() => {
       motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+      viewportPreference = window.matchMedia('(max-width: 767px)')
       motionPreference.addEventListener('change', updateVideo)
+      viewportPreference.addEventListener('change', updateVideo)
       updateVideo()
     })
   })
@@ -59,6 +68,7 @@ onBeforeUnmount(() => {
   isMounted = false
   if (frame !== undefined) window.cancelAnimationFrame(frame)
   motionPreference?.removeEventListener('change', updateVideo)
+  viewportPreference?.removeEventListener('change', updateVideo)
 })
 </script>
 
@@ -69,24 +79,29 @@ onBeforeUnmount(() => {
         <img
           ref="poster"
           :src="posterUrl"
+          width="1280"
+          height="720"
           alt=""
-          class="h-full w-full object-cover"
+          class="absolute inset-0 block h-full w-full object-cover object-center"
           fetchpriority="high"
           decoding="async"
         >
         <video
           v-if="videoSource"
+          :key="videoSource.src"
+          :width="videoSource.width"
+          :height="videoSource.height"
           autoplay
           muted
           loop
           playsinline
           preload="none"
-          class="absolute inset-0 h-full w-full object-cover"
+          class="absolute inset-0 block h-full w-full object-cover object-center"
           :class="{ 'opacity-0': !isVideoPlaying }"
           @playing="isVideoPlaying = true"
           @error="isVideoPlaying = false"
         >
-          <source :src="videoSource" type="video/webm; codecs=vp9">
+          <source :src="videoSource.src" type="video/webm; codecs=vp9">
           <source src="/videos/hero/soulcuts-fallback.mp4" type="video/mp4">
         </video>
       </div>

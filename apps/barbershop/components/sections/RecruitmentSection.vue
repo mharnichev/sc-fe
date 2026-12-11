@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
 defineProps<{ standalone?: boolean }>()
 
@@ -8,20 +8,33 @@ const copy = computed(() => terms.value.home.recruitment)
 const contact = computed(() => terms.value.home.contact)
 const applicationOpen = ref(false)
 
+const videos = {
+  mobile: { src: '/videos/soulcuts-recruitment-mobile.webm', width: 960, height: 540 },
+  desktop: { src: '/videos/soulcuts-recruitment-desktop-light.webm', width: 1600, height: 900 },
+}
 const section = ref<HTMLElement | null>(null)
-const source = ref<string>()
+const videoElement = ref<HTMLVideoElement | null>(null)
+const video = shallowRef<(typeof videos)[keyof typeof videos]>()
 const autoplay = ref(false)
 let observer: IntersectionObserver | undefined
 let mobile: MediaQueryList | undefined
+let motionPreference: MediaQueryList | undefined
 
 const selectSource = () => {
-  const size = mobile?.matches ? 'mobile' : 'desktop-light'
-  source.value = `/videos/soulcuts-recruitment-${size}.webm`
+  video.value = mobile?.matches ? videos.mobile : videos.desktop
+}
+
+const updateMotionPreference = () => {
+  autoplay.value = !motionPreference?.matches
+  if (motionPreference?.matches) videoElement.value?.pause()
+  else if (video.value) videoElement.value?.play().catch(() => {})
 }
 
 const prepareVideo = () => {
   observer?.disconnect()
-  autoplay.value = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+  motionPreference.addEventListener('change', updateMotionPreference)
+  updateMotionPreference()
   mobile = window.matchMedia('(max-width: 767px)')
   selectSource()
   mobile.addEventListener('change', selectSource)
@@ -42,6 +55,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   observer?.disconnect()
   mobile?.removeEventListener('change', selectSource)
+  motionPreference?.removeEventListener('change', updateMotionPreference)
 })
 </script>
 
@@ -55,7 +69,11 @@ onBeforeUnmount(() => {
     class="relative isolate flex min-h-[26rem] scroll-mt-24 items-end overflow-hidden bg-neutral-950 text-white md:min-h-[clamp(32rem,48vw,46rem)]"
   >
     <video
-      :src="source"
+      :key="video?.src"
+      ref="videoElement"
+      :src="video?.src"
+      :width="video?.width ?? 1280"
+      :height="video?.height ?? 720"
       poster="/videos/soulcuts-recruitment-poster.webp"
       :autoplay="autoplay"
       muted
@@ -63,7 +81,7 @@ onBeforeUnmount(() => {
       playsinline
       preload="none"
       aria-hidden="true"
-      class="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+      class="pointer-events-none absolute inset-0 block h-full w-full object-cover object-center"
     />
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-neutral-950/25" />
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/35 to-transparent" />
