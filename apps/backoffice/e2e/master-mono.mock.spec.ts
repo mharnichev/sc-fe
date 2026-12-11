@@ -62,7 +62,7 @@ const setup = async (page: Page, master = true, options: { unknown?: boolean, un
   const { baseURL } = test.info().project.use
   if (!baseURL) throw new Error('Expected a local Backoffice base URL')
   await page.context().addCookies([{
-    name: sessionCookie, value: sessionToken, url: baseURL,
+    name: sessionCookie, value: sessionToken, domain: new URL(baseURL).hostname, path: '/',
     secure: true, httpOnly: true, sameSite: 'Lax',
   }])
   // Keep every browser request local; API calls below are fully intercepted fixtures.
