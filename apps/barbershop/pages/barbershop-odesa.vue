@@ -1,16 +1,45 @@
 <script setup lang="ts">
+import {
+  locationAddress,
+  locationCity,
+  locationOpeningHoursText,
+  locationPhoneHref,
+  locationSeoDescription,
+  locationSeoTitle,
+  locationSocialDescription,
+  locationSocialImage,
+  locationSocialTitle,
+} from '~/utils/localEditorial'
+import type { LocalBusinessStructuredDataValue } from '~/composables/useStructuredData'
+
 const { locale, terms } = useTerms()
-const contactAddress = computed(() =>
-  terms.value.home.contact.address.replace(/^\s*📍\s*/, '').trim(),
+const domain = useBarbershopDomain()
+const { data: locationData, error: locationError } = await useAsyncData(
+  'local-editorial-location-odesa',
+  () => domain.getLocalLocation('odesa'),
 )
+if (locationError.value) {
+  if (locationError.value.statusCode === 404) {
+    throw createError({ statusCode: 404, statusMessage: 'Location page not found' })
+  }
+  throw createError({ statusCode: 503, statusMessage: 'Location page temporarily unavailable' })
+}
+if (!locationData.value) throw createError({ statusCode: 404, statusMessage: 'Location page not found' })
+const location = computed(() => locationData.value!)
+if (import.meta.server) {
+  const event = useRequestEvent()
+  if (event) {
+    const updatedAt = new Date(location.value.content_updated_at)
+    useResponseHeader('Last-Modified').value = updatedAt.toUTCString()
+    useResponseHeader('X-Content-Updated-At').value = location.value.content_updated_at
+  }
+}
+const contactAddress = computed(() => locationAddress(location.value, locale.value))
+const locationHours = computed(() => locationOpeningHoursText(location.value, locale.value))
 const hoursSummary = computed(() =>
-  terms.value.home.contact.hours
-    .map(([day, time]) => `${day}: ${time}`)
-    .join('; '),
+  locationHours.value.map(({ day, time }) => `${day}: ${time}`).join('; '),
 )
-const phoneHref = computed(() =>
-  `tel:${terms.value.home.contact.phone.replace(/[^\d+]/g, '')}`,
-)
+const phoneHref = computed(() => locationPhoneHref(location.value))
 
 const page = computed(() => locale.value === 'en'
   ? {
@@ -190,11 +219,44 @@ function onAccordionSummaryClick(event: MouseEvent) {
   animateAccordion(details, summary, content, !details.open)
 }
 
-useSeo(
-  () => page.value.title,
-  () => page.value.description,
-  { path: '/barbershop-odesa' },
-)
+const seoTitle = computed(() => {
+  const override = locale.value === 'en' ? location.value.seo_title_en : location.value.seo_title_uk
+  return override?.trim() || page.value.title || locationSeoTitle(location.value, locale.value)
+})
+const seoDescription = computed(() => {
+  const override = locale.value === 'en' ? location.value.seo_description_en : location.value.seo_description_uk
+  return override?.trim() || page.value.description || locationSeoDescription(location.value, locale.value)
+})
+const socialTitle = computed(() => locationSocialTitle(location.value, locale.value))
+const socialDescription = computed(() => locationSocialDescription(location.value, locale.value))
+const socialImage = computed(() => locationSocialImage(location.value))
+
+useSeo(seoTitle, seoDescription, {
+  dateModified: () => location.value.content_updated_at,
+  path: location.value.public_path,
+  image: socialImage,
+  imageAlt: computed(() => locale.value === 'en' ? location.value.photo_alt_en || seoTitle.value : location.value.photo_alt_uk || seoTitle.value),
+  indexable: computed(() => location.value.is_indexable),
+  socialTitle,
+  socialDescription,
+})
+
+const localBusinessData = computed<LocalBusinessStructuredDataValue>(() => ({
+  publicPath: location.value.public_path,
+  name: locale.value === 'en' ? location.value.name_en : location.value.name_uk,
+  description: seoDescription.value,
+  phone: location.value.phone,
+  streetAddress: contactAddress.value,
+  city: locationCity(location.value, locale.value),
+  mapUrl: location.value.map_url,
+  imageUrl: socialImage.value,
+  openingHours: location.value.opening_hours.map(item => ({
+    dayOfWeek: item.day_of_week,
+    opens: item.opens,
+    closes: item.closes,
+  })),
+}))
+useLocalBusinessStructuredData(localBusinessData)
 
 useFaqStructuredData(() =>
   page.value.faq.map(item => ({
@@ -242,12 +304,12 @@ useFaqStructuredData(() =>
               <dt class="type-eyebrow text-xs text-neutral-500">{{ terms.pages.contacts.addressLabel }}</dt>
               <dd class="mt-1">
                 <a
-                  :href="terms.home.contact.mapUrl"
+                  :href="location.map_url"
                   target="_blank"
                   rel="noopener noreferrer"
                   class="font-semibold text-neutral-950"
                 >
-                  <BaseHoverUnderlineText>{{ terms.home.contact.address }}</BaseHoverUnderlineText>
+                  <BaseHoverUnderlineText>📍{{ contactAddress }}</BaseHoverUnderlineText>
                 </a>
               </dd>
             </div>
@@ -255,7 +317,7 @@ useFaqStructuredData(() =>
               <dt class="type-eyebrow text-xs text-neutral-500">{{ terms.pages.contacts.phoneLabel }}</dt>
               <dd class="mt-1">
                 <a :href="phoneHref" class="font-semibold text-neutral-950">
-                  <BaseHoverUnderlineText>{{ terms.home.contact.phone }}</BaseHoverUnderlineText>
+                  <BaseHoverUnderlineText>{{ location.phone }}</BaseHoverUnderlineText>
                 </a>
               </dd>
             </div>
@@ -263,7 +325,7 @@ useFaqStructuredData(() =>
               <dt class="type-eyebrow text-xs text-neutral-500">{{ terms.pages.contacts.hoursLabel }}</dt>
               <dd class="mt-2">
                 <div
-                  v-for="[day, time] in terms.home.contact.hours"
+                  v-for="{ day, time } in locationHours"
                   :key="day"
                   class="flex max-w-sm justify-between gap-6 border-b border-neutral-200 py-2 first:pt-0"
                 >

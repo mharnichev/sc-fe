@@ -4,6 +4,7 @@ import type {
   PublicServiceCatalogItemDto,
   PublicServiceDto,
 } from '../../../utils/seoRoutes'
+import type { EditorialSeoSitemapEntryDto, LocalLocationSitemapEntryDto } from '../../../utils/localEditorial'
 import {
   indexablePublicMasters,
   indexableServiceCatalog,
@@ -32,7 +33,6 @@ type SitemapRoute = {
 const staticRoutes: SitemapRoute[] = [
   { loc: '/', priority: '1.0', changefreq: 'weekly', lastmod: barbershopPageEditorialLastmod['/'] },
   { loc: '/znyzhka-dlia-zsu', priority: '0.8', changefreq: 'monthly', lastmod: barbershopPageEditorialLastmod['/znyzhka-dlia-zsu'] },
-  { loc: '/barbershop-odesa', priority: '0.9', changefreq: 'monthly', lastmod: barbershopPageEditorialLastmod['/barbershop-odesa'] },
   { loc: '/services', priority: '0.8', changefreq: 'weekly', lastmod: barbershopPageEditorialLastmod['/services'] },
   { loc: '/masters', priority: '0.8', changefreq: 'weekly', lastmod: barbershopPageEditorialLastmod['/masters'] },
   { loc: '/contacts', priority: '0.8', changefreq: 'monthly', lastmod: barbershopPageEditorialLastmod['/contacts'] },
@@ -77,18 +77,28 @@ const buildSitemap = async (siteUrl: string, upstreamBase: string) => {
   let catalog: PublicServiceCatalogItemDto[]
   let masters: PublicMasterDto[]
   let services: PublicServiceDto[]
+  let locations: LocalLocationSitemapEntryDto[]
+  let seoTargets: EditorialSeoSitemapEntryDto[]
 
-  [catalog, masters, services] = await Promise.all([
+  [catalog, masters, services, locations, seoTargets] = await Promise.all([
     $fetch<PublicServiceCatalogItemDto[]>(apiUrl(upstreamBase, '/public/service-catalog'), { retry: 0, timeout: SITEMAP_UPSTREAM_TIMEOUT_MS }),
     $fetch<PublicMasterDto[]>(apiUrl(upstreamBase, '/public/masters'), { retry: 0, timeout: SITEMAP_UPSTREAM_TIMEOUT_MS }),
     $fetch<PublicServiceDto[]>(apiUrl(upstreamBase, '/public/services'), { retry: 0, timeout: SITEMAP_UPSTREAM_TIMEOUT_MS }),
+    $fetch<LocalLocationSitemapEntryDto[]>(apiUrl(upstreamBase, '/public/local-editorial/locations/sitemap'), { retry: 0, timeout: SITEMAP_UPSTREAM_TIMEOUT_MS }),
+    $fetch<EditorialSeoSitemapEntryDto[]>(apiUrl(upstreamBase, '/public/local-editorial/seo/sitemap'), { retry: 0, timeout: SITEMAP_UPSTREAM_TIMEOUT_MS }),
   ])
-  if (!Array.isArray(catalog) || !Array.isArray(masters) || !Array.isArray(services)) {
-    throw new Error('Invalid public catalogue response')
+  if (!Array.isArray(catalog) || !Array.isArray(masters) || !Array.isArray(services) || !Array.isArray(locations) || !Array.isArray(seoTargets)) {
+    throw new Error('Invalid public sitemap response')
   }
+  const seoTargetByKey = new Map(seoTargets.map(target => [`${target.target_type}:${target.target_id}`, target]))
 
   const activeServiceRows = services.filter(isPublicServiceActive)
-  const serviceRoutes: SitemapRoute[] = indexableServiceCatalog(catalog).map((service) => {
+  const serviceRoutes: SitemapRoute[] = indexableServiceCatalog(catalog)
+    .filter(service => {
+      const baseServiceId = serviceStableId(service)
+      return baseServiceId !== null && seoTargetByKey.has(`base_service:${baseServiceId}`)
+    })
+    .map((service) => {
     const baseServiceId = serviceStableId(service)
     const serviceMasterIds = new Set(service.barber_services
       .filter(isPublicServiceActive)
@@ -101,6 +111,7 @@ const buildSitemap = async (siteUrl: string, upstreamBase: string) => {
       ...activeServiceRows
         .filter(row => row.base_service_id === baseServiceId)
         .map(row => row.updated_at),
+      seoTargetByKey.get(`base_service:${baseServiceId}`)?.lastmod,
       ...indexablePublicMasters(masters)
         .filter(master => serviceMasterIds.has(master.id))
         .map(master => master.public_content_updated_at),
@@ -113,7 +124,9 @@ const buildSitemap = async (siteUrl: string, upstreamBase: string) => {
       lastmod,
     }
   })
-  const masterRoutes: SitemapRoute[] = indexablePublicMasters(masters).map((master) => ({
+  const masterRoutes: SitemapRoute[] = indexablePublicMasters(masters)
+    .filter(master => seoTargetByKey.has(`master:${master.id}`))
+    .map((master) => ({
     loc: masterSeoPath(master),
     priority: '0.7',
     changefreq: 'weekly',
@@ -122,17 +135,26 @@ const buildSitemap = async (siteUrl: string, upstreamBase: string) => {
       ...(master.services || [])
         .filter(isPublicServiceActive)
         .map(service => service.updated_at),
+      seoTargetByKey.get(`master:${master.id}`)?.lastmod,
     ]),
   }))
-  const routes = [...staticRoutes, ...serviceRoutes, ...masterRoutes]
-    .filter((route, index, allRoutes) =>
-      (staticRoutes.includes(route) || /^\/(?:services|masters)\/[a-z0-9-]+$/.test(route.loc))
-      && allRoutes.findIndex(candidate => candidate.loc === route.loc) === index,
-    )
+  const validLocationRoutes: SitemapRoute[] = locations
+    .filter(location => /^\/(?:barbershop-odesa|locations\/[a-z0-9]+(?:-[a-z0-9]+)*)$/.test(location.url_path))
+    .map(location => ({
+      loc: location.url_path,
+      priority: location.url_path === '/barbershop-odesa' ? '0.9' : '0.8',
+      changefreq: 'monthly',
+      lastmod: location.lastmod,
+    }))
+  const detailRoutes = [...serviceRoutes, ...masterRoutes]
+    .filter(route => /^\/(?:services|masters)\/[a-z0-9-]+$/.test(route.loc))
+  const routes = new Map(
+    [...staticRoutes, ...detailRoutes, ...validLocationRoutes].map(route => [route.loc, route]),
+  )
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    routes.flatMap(route => [route, { ...route, loc: localizedPublicPath(route.loc, 'en') }])
+    [...routes.values()].flatMap(route => [route, { ...route, loc: localizedPublicPath(route.loc, 'en') }])
       .map(route => routeXml(siteUrl, route)).join('\n'),
     '</urlset>',
     '',
@@ -144,7 +166,7 @@ export default defineEventHandler(async (event) => {
   let result
   try {
     const siteUrl = normalizedSiteUrl(String(config.public.siteUrl || ''))
-    const upstreamBase = String(config.apiUpstreamBase || '').replace(/\/+$/, '')
+    const upstreamBase = config.apiBase.replace(/\/+$/, '')
     if (!upstreamBase) throw new Error('Missing sitemap upstream')
     result = await sitemapCache(JSON.stringify([siteUrl, upstreamBase]), () => buildSitemap(siteUrl, upstreamBase))
   }
@@ -160,7 +182,7 @@ export default defineEventHandler(async (event) => {
   const ageMs = Math.max(0, Date.now() - result.fetchedAt)
   setHeader(event, 'content-type', 'application/xml; charset=utf-8')
   setHeader(event, 'cache-control', result.freshness === 'fresh'
-    ? `public, max-age=${Math.max(0, Math.floor((SITEMAP_FRESH_MS - ageMs) / 1000))}, stale-while-revalidate=3600`
+    ? `public, max-age=${Math.max(0, Math.floor((SITEMAP_FRESH_MS - ageMs) / 1000))}, must-revalidate`
     : 'no-store')
   setHeader(event, 'x-sitemap-freshness', result.freshness)
   setHeader(event, 'x-sitemap-age-seconds', String(Math.floor(ageMs / 1000)))

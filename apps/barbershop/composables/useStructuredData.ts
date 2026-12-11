@@ -58,6 +58,22 @@ type BarberStructuredDataValue = {
   }[]
 }
 
+export interface LocalBusinessStructuredDataValue {
+  publicPath: string
+  name: string
+  description: string
+  phone: string
+  streetAddress: string
+  city: string
+  mapUrl: string
+  imageUrl?: string | null
+  openingHours: readonly {
+    dayOfWeek: readonly number[]
+    opens: string
+    closes: string
+  }[]
+}
+
 const escapeJsonLd = (value: JsonLdValue) =>
   JSON.stringify(value).replace(/</g, '\\u003c')
 
@@ -82,9 +98,58 @@ const useSchemaSiteUrl = () => {
   }
 }
 
-export const useLocalBusinessStructuredData = () => {
+export const useLocalBusinessStructuredData = (location?: MaybeRefOrGetter<LocalBusinessStructuredDataValue>) => {
   const { terms } = useTerms()
   const { absoluteUrl, siteUrl } = useSchemaSiteUrl()
+
+  if (location) {
+    useJsonLd('local-business-schema', () => {
+      const current = toValue(location)
+      const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+      const url = absoluteUrl(current.publicPath)
+      const image = absoluteUrl(current.imageUrl || defaultBusinessImage)
+      return {
+        '@context': 'https://schema.org',
+        '@type': 'HairSalon',
+        '@id': `${url}#local-business`,
+        name: current.name,
+        url,
+        image,
+        logo: absoluteUrl(defaultBusinessImage),
+        description: current.description,
+        telephone: current.phone,
+        currenciesAccepted: 'UAH',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: current.streetAddress,
+          addressLocality: current.city,
+          addressCountry: 'UA',
+        },
+        areaServed: [{ '@type': 'City', name: current.city }],
+        openingHoursSpecification: current.openingHours.map(hours => ({
+          '@type': 'OpeningHoursSpecification',
+          dayOfWeek: hours.dayOfWeek.map(day => weekdays[day - 1]).filter(Boolean),
+          opens: hours.opens,
+          closes: hours.closes,
+        })),
+        hasMap: current.mapUrl,
+        sameAs: ['https://t.me/SoulcutsBot', 'https://www.youtube.com/@idemnabukvy/featured', current.mapUrl],
+        contactPoint: {
+          '@type': 'ContactPoint',
+          telephone: current.phone,
+          contactType: 'booking',
+          areaServed: 'UA',
+          availableLanguage: ['uk', 'en'],
+        },
+        potentialAction: {
+          '@type': 'ReserveAction',
+          target: absoluteUrl('/#booking'),
+          name: terms.value.common.bookAppointment,
+        },
+      }
+    })
+    return
+  }
 
   useJsonLd('local-business-schema', () => ({
     '@context': 'https://schema.org',
@@ -384,6 +449,7 @@ export const useWebPageStructuredData = (
   title: MaybeRefOrGetter<string>,
   description: MaybeRefOrGetter<string>,
   path?: MaybeRefOrGetter<string>,
+  dateModified?: MaybeRefOrGetter<string | undefined>,
 ) => {
   const route = useRoute()
   const { absoluteUrl, siteUrl } = useSchemaSiteUrl()
@@ -400,6 +466,7 @@ export const useWebPageStructuredData = (
       url,
       name: toValue(title),
       description: toValue(description),
+      dateModified: toValue(dateModified),
       inLanguage: locale.value === 'uk' ? 'uk-UA' : 'en-US',
       isPartOf: {
         '@id': `${siteUrl}/#website`,

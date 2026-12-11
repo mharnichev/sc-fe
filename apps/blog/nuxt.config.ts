@@ -2,7 +2,7 @@ declare const process: {
   env: Record<string, string | undefined>
 }
 
-const siteUrl = process.env.NUXT_PUBLIC_BLOG_SITE_URL || process.env.NUXT_PUBLIC_SITE_URL || 'https://soulcuts.com.ua'
+const siteUrl = process.env.NUXT_PUBLIC_BLOG_SITE_URL || process.env.NUXT_PUBLIC_SITE_URL || 'https://soulcuts.com.ua/blog'
 const isProduction = process.env.NODE_ENV === 'production'
 const developmentApiBase = 'http://localhost:8000/api/v1'
 const productionApiBase = 'https://api.soulcuts.com.ua/api/v1'
@@ -123,6 +123,11 @@ const immutableAssetHeaders = {
   'Cache-Control': 'public, max-age=31536000, immutable',
 }
 
+const editorialPageHeaders = {
+  ...securityHeaders,
+  'Cache-Control': 'private, no-store',
+}
+
 export default defineNuxtConfig({
   devtools: { enabled: false },
   compatibilityDate: '2026-05-08',
@@ -164,6 +169,8 @@ export default defineNuxtConfig({
     },
   },
   routeRules: {
+    '/posts': { headers: editorialPageHeaders },
+    '/posts/**': { headers: editorialPageHeaders },
     '/newsletter/unsubscribe': {
       headers: {
         ...securityHeaders,

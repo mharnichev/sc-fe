@@ -7,7 +7,7 @@ const compiled = stripTypeScriptTypes(source)
 const { localizedPublicPath, unlocalizedPath, publicRouteLocale, isPublicLocalizedPage } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`)
 
 test('language URLs are stable and preserve booking queries and fragments', () => {
-  for (const path of ['/', '/services', '/masters/hlib-anotskyi-1', '/services/haircut-7', '/contacts', '/terms']) {
+  for (const path of ['/', '/services', '/masters/hlib-anotskyi-1', '/services/haircut-7', '/locations/odesa-north', '/contacts', '/terms']) {
     const english = localizedPublicPath(path, 'en')
     assert.equal(localizedPublicPath(english, 'en'), english)
     assert.equal(localizedPublicPath(english, 'uk'), path)

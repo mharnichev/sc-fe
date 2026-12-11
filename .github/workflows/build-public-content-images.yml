@@ -38,14 +38,33 @@ jobs:
       - name: Verify the exact image
         run: |
           set -euo pipefail
-          container="$(docker run -d --network none "$IMAGE_TAG")"
+          container="$(docker run -d --network none -e NUXT_API_BASE=http://127.0.0.1:43199/api/v1 "$IMAGE_TAG")"
           trap 'docker rm -f "$container" >/dev/null' EXIT
           docker exec -i -e APPLICATION "$container" node --input-type=module - <<'JS'
           import assert from 'node:assert/strict'
+          import { readFile } from 'node:fs/promises'
+          import { createServer } from 'node:http'
           import { setTimeout } from 'node:timers/promises'
 
           const base = 'http://127.0.0.1:3000'
           const blog = process.env.APPLICATION === 'blog'
+          const editorialFixture = {
+            slug: 'fixture-catalog-guide',
+            modified_at: '2026-11-29T10:00:00Z',
+          }
+          const api = blog ? createServer((request, response) => {
+            const pathname = new URL(request.url, base).pathname
+            const prefix = '/api/v1/public/blog-editorial'
+            response.setHeader('content-type', 'application/json')
+            if (pathname === `${prefix}/sitemap-lastmod`) {
+              response.end(JSON.stringify({ modified_at: editorialFixture.modified_at }))
+            } else if (pathname === `${prefix}/posts`) {
+              response.end(JSON.stringify({ items: [editorialFixture], total: 1 }))
+            } else {
+              response.writeHead(404).end('{}')
+            }
+          }) : null
+          if (api) await new Promise(resolve => api.listen(43199, '127.0.0.1', resolve))
           const smokePath = blog ? '/blog/sitemap-manifest.json' : '/robots.txt'
           let response
           for (let attempt = 0; attempt < 30; attempt++) {
@@ -62,10 +81,24 @@ jobs:
             assert.ok(items.some(({ path }) => path === '/blog/sitemap.xml'))
             const sitemap = await fetch(`${base}/blog/sitemap.xml`, { signal: AbortSignal.timeout(1000) })
             assert.equal(sitemap.status, 200)
-            assert.match(await sitemap.text(), /<loc>https:\/\/soulcuts\.com\.ua\/blog\//)
+            const xml = await sitemap.text()
+            assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/blog\/<\/loc>/)
+            assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/blog\/posts\/fixture-catalog-guide<\/loc>/)
           } else {
             assert.match(await response.text(), /^Sitemap: https:\/\/soulcuts\.com\.ua\/sitemap\.xml$/m)
+            for (const [prefix, lang] of [['', 'uk'], ['/en', 'en']]) {
+              for (const page of ['about', 'blog-faq', 'terms']) {
+                const path = `${prefix}/${page}`
+                const artifact = await readFile(`.output/public${path}/index.html`, 'utf8')
+                const served = await fetch(base + path, { signal: AbortSignal.timeout(1000) })
+                assert.equal(served.status, 200)
+                assert.equal(await served.text(), artifact)
+                assert.match(artifact, new RegExp(`<html\\s+lang="${lang}"`))
+                assert.ok(artifact.includes(`rel="canonical" href="https://soulcuts.com.ua${path}"`))
+              }
+            }
           }
+          api?.close()
           JS
 
       - name: Publish image digest

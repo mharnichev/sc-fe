@@ -92,6 +92,10 @@ if (!master) {
 }
 
 const canonicalPath = masterSeoPath(master)
+const { data: seoOverride, error: seoOverrideError } = await useAsyncData(
+  `master-seo-override-${master.id}`,
+  () => domain.getLocalEditorialSeoOverride('master', master.id),
+)
 const publicCatalog = indexableServiceCatalog(
   (source.value?.catalog || []) as PublicServiceCatalogItemDto[],
 )
@@ -481,19 +485,36 @@ const pageLabels = computed(() => locale.value === 'en'
       viewTeam: 'Переглянути команду',
     })
 
-const pageTitle = computed(() =>
+const defaultPageTitle = computed(() =>
   locale.value === 'en'
     ? `${fullName.value} — Soul Cuts barber in Odesa`
     : `${fullName.value} — барбер Soul Cuts в Одесі`,
 )
 
-const pageDescription = computed(() => {
+const defaultPageDescription = computed(() => {
   const serviceNames = services.value.slice(0, 4).map(service => service.name).join(', ')
 
   return locale.value === 'en'
     ? `${fullName.value}, ${pageLabels.value.metaLead}. Available services: ${serviceNames}. See current prices, duration and online booking.`
     : `${fullName.value} — ${pageLabels.value.metaLead}. Доступні послуги: ${serviceNames}. Актуальні ціни, тривалість та онлайн-запис.`
 })
+const pageTitle = computed(() => {
+  const override = locale.value === 'en' ? seoOverride.value?.seo_title_en : seoOverride.value?.seo_title_uk
+  return override?.trim() || defaultPageTitle.value
+})
+const pageDescription = computed(() => {
+  const override = locale.value === 'en' ? seoOverride.value?.seo_description_en : seoOverride.value?.seo_description_uk
+  return override?.trim() || defaultPageDescription.value
+})
+const socialTitle = computed(() => {
+  const override = locale.value === 'en' ? seoOverride.value?.social_title_en : seoOverride.value?.social_title_uk
+  return override?.trim() || pageTitle.value
+})
+const socialDescription = computed(() => {
+  const override = locale.value === 'en' ? seoOverride.value?.social_description_en : seoOverride.value?.social_description_uk
+  return override?.trim() || pageDescription.value
+})
+const socialImage = computed(() => seoOverride.value?.social_image_url || photoUrl)
 
 const breadcrumbs = computed(() => [
   {
@@ -518,7 +539,11 @@ const formatReviewDate = (value: string) => {
 
 useSeo(pageTitle, pageDescription, {
   breadcrumbs,
-  image: photoUrl,
+  image: socialImage,
+  imageAlt: computed(() => socialTitle.value),
+  indexable: computed(() => !seoOverrideError.value && seoOverride.value?.is_indexable !== false),
+  socialTitle,
+  socialDescription,
   path: canonicalPath,
   type: 'profile',
 })

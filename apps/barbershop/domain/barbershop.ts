@@ -2,6 +2,7 @@ import { withBookingTimeout } from '~/utils/bookingTimeout'
 import type { AvailableSlotDto, BookingDto, BrandDto, GoogleBusinessReviewsResponseDto, PageDto, PaginatedResponse } from '@shared-types'
 import type { PublicMasterDto, PublicServiceCatalogItemDto, PublicServiceDto, PublicServicePromotionDto } from '~/utils/seoRoutes'
 import type { BookingFunnelEventPayload } from '~/utils/bookingFunnel'
+import type { EditorialSeoTargetType, PublicEditorialSeoOverrideDto, PublicLocalLocationDto } from '~/utils/localEditorial'
 
 interface PublicBrandDto {
   id: number
@@ -312,6 +313,10 @@ export const useBarbershopDomain = () => {
 
   const getServices = () => api<PublicServiceDto[]>('/public/services')
   const getServiceCatalog = () => api<PublicServiceCatalogItemDto[]>('/public/service-catalog')
+  const getLocalLocation = (slug: string) =>
+    api<PublicLocalLocationDto>(`/public/local-editorial/locations/${encodeURIComponent(slug)}`)
+  const getLocalEditorialSeoOverride = (targetType: EditorialSeoTargetType, targetId: number | string) =>
+    api<PublicEditorialSeoOverrideDto>(`/public/local-editorial/seo/${targetType}/${targetId}`)
   const getMasters = async () =>
     (await api<PublicMasterDto[]>('/public/masters')).map(publicMaster)
   const resolveCampaignOffer = (token: string) =>
@@ -485,6 +490,8 @@ export const useBarbershopDomain = () => {
   return {
     getServices,
     getServiceCatalog,
+    getLocalLocation,
+    getLocalEditorialSeoOverride,
     getMasters,
     resolveCampaignOffer,
     confirmCampaignOfferOpen,

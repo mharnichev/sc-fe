@@ -2,7 +2,6 @@
 export const barbershopPageEditorialLastmod = {
   '/': '2026-11-28T08:00:30.000Z', // e13805a5, homepage team copy
   '/znyzhka-dlia-zsu': '2026-10-21T06:02:12.000Z', // be55d684, discount page copy
-  '/barbershop-odesa': '2026-11-28T08:00:30.000Z', // e13805a5, reused team copy
   '/services': '2026-07-30T06:26:49.000Z', // cc4dd8c0, service page introduction
   '/masters': '2026-11-28T08:00:30.000Z', // e13805a5, team copy
   '/contacts': '2026-10-19T12:11:09.000Z', // cf498f73, contact hours

@@ -16,10 +16,19 @@ const data = await importTypeScript((await read('../data/posts.ts'))
 
 // Execute each page's setup to verify the actual head it registers, including SSR
 // reactivity. Asset imports stay mocked; delayed gallery loaders never run here.
-const pageHead = async (page, { slug, locale = 'uk', siteUrl = 'https://soulcuts.com.ua' } = {}) => {
+const pageHead = async (page, {
+  slug,
+  locale = 'uk',
+  siteUrl = 'https://soulcuts.com.ua',
+  editorialPost = null,
+  editorialFailure = null,
+  redirectLocation = null,
+} = {}) => {
   const heads = []
   const seoMetas = []
   const responseHeaders = new Map()
+  const editorialCalls = []
+  const navigateCalls = []
   const language = { value: locale }
   const useResponseHeader = name => Object.defineProperty({}, 'value', {
     get: () => responseHeaders.get(name),
@@ -43,6 +52,30 @@ const pageHead = async (page, { slug, locale = 'uk', siteUrl = 'https://soulcuts
     getLocalizedPosts: data.getLocalizedPosts,
     formatPostDate: data.formatPostDate,
     formatReadMinutes: data.formatReadMinutes,
+    postMetadata: metadata.postMetadata,
+    useBlogEditorialContent: () => ({
+      listPublished: async () => [],
+      getPublished: async postSlug => {
+        editorialCalls.push(['get', postSlug])
+        if (editorialFailure) throw editorialFailure
+        if (editorialPost) return editorialPost
+        throw Object.assign(new Error('Not found'), { statusCode: 404 })
+      },
+      resolveRedirect: async path => {
+        editorialCalls.push(['redirect', path])
+        if (redirectLocation) return redirectLocation
+        throw Object.assign(new Error('Not found'), { statusCode: 404 })
+      },
+    }),
+    useAsyncData: async (_key, handler) => {
+      try {
+        return { data: { value: await handler() }, error: { value: null } }
+      }
+      catch (error) {
+        return { data: { value: null }, error: { value: error } }
+      }
+    },
+    navigateTo: async (...args) => { navigateCalls.push(args); return undefined },
     useRuntimeConfig: () => ({ public: { siteUrl } }),
     useBlogLocale: () => ({ locale: language, terms: { value: { contacts: {} } } }),
     useBlogAnalytics: () => ({ trackBlogEvent: () => {} }),
@@ -63,12 +96,14 @@ const pageHead = async (page, { slug, locale = 'uk', siteUrl = 'https://soulcuts
   source = source.replace(/^import .*$/gm, '')
   const names = Object.keys(mocks)
   const compiled = stripTypeScriptTypes(`const { ${names.join(', ')} } = mocks\n${source}`)
-  new Function('mocks', compiled)(mocks)
+  await new Function('mocks', `return (async () => { ${compiled} })()`)(mocks)
   return {
     language,
     heads: () => heads.map(head => typeof head === 'function' ? head() : head),
     meta: () => Object.fromEntries(Object.entries(seoMetas.at(-1)).map(([key, value]) => [key, typeof value === 'function' ? value() : value])),
     lastModified: () => responseHeaders.get('Last-Modified'),
+    editorialCalls,
+    navigateCalls,
   }
 }
 
@@ -140,6 +175,68 @@ for (const rawPost of data.posts) {
     }
   })
 }
+
+test('legacy article URLs keep their static content and never resolve through the CMS', async () => {
+  for (const rawPost of data.posts) {
+    const actual = await pageHead('posts/[slug].vue', { slug: rawPost.slug })
+    assert.deepEqual(actual.editorialCalls, [])
+    const canonical = actual.heads().flatMap(head => head.link || []).find(link => link.rel === 'canonical')
+    assert.equal(canonical.href, `https://soulcuts.com.ua/blog/posts/${rawPost.slug}`)
+  }
+})
+
+test('CMS articles render localized SEO metadata and BlogPosting dates from modified_at', async () => {
+  const editorialPost = {
+    id: 21,
+    slug: 'new-editorial-story',
+    title: 'Editorial title',
+    summary: 'Article summary',
+    body: 'First paragraph.\\n\\nSecond paragraph.',
+    seo_title: 'Search title',
+    seo_description: 'Search description',
+    cover_url: 'https://cdn.example/editorial.jpg',
+    cover_alt: 'An editorial cover',
+    published_at: '2026-12-10T12:00:00Z',
+    modified_at: '2026-12-11T08:15:00Z',
+    is_noindex: false,
+  }
+  const actual = await pageHead('posts/[slug].vue', { slug: editorialPost.slug, editorialPost })
+  const canonical = actual.heads().flatMap(head => head.link || []).find(link => link.rel === 'canonical')
+  const articleScript = actual.heads().flatMap(head => head.script || []).find(script => script.key === 'blog-article')
+  const article = JSON.parse(articleScript.innerHTML)
+
+  assert.equal(canonical.href, `https://soulcuts.com.ua/blog/posts/${editorialPost.slug}`)
+  assert.equal(actual.meta().title, 'Search title')
+  assert.equal(actual.meta().description, 'Search description')
+  assert.equal(actual.meta().robots, 'index, follow')
+  assert.equal(actual.meta().articleModifiedTime, editorialPost.modified_at)
+  assert.equal(actual.lastModified(), new Date(editorialPost.modified_at).toUTCString())
+  assert.equal(article['@type'], 'BlogPosting')
+  assert.equal(article.dateModified, editorialPost.modified_at)
+})
+
+test('CMS slug changes resolve through the registry to a permanent page redirect', async () => {
+  const actual = await pageHead('posts/[slug].vue', {
+    slug: 'previous-editorial-url',
+    redirectLocation: '/blog/posts/current-editorial-url',
+  })
+
+  assert.deepEqual(actual.navigateCalls, [['/posts/current-editorial-url', { redirectCode: 301 }]])
+  assert.deepEqual(actual.editorialCalls, [
+    ['get', 'previous-editorial-url'],
+    ['redirect', '/blog/posts/previous-editorial-url'],
+  ])
+})
+
+test('CMS upstream failures produce a 503 instead of a false 404', async () => {
+  await assert.rejects(
+    pageHead('posts/[slug].vue', {
+      slug: 'new-editorial-story',
+      editorialFailure: Object.assign(new Error('API unavailable'), { statusCode: 502 }),
+    }),
+    error => error.statusCode === 503,
+  )
+})
 
 test('JSON-LD serialization round-trips hostile text without closing its script', () => {
   const payload = { headline: '</script><script>alert("x")</script> & >\u2028\u2029' }
