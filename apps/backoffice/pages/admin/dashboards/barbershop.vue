@@ -76,55 +76,53 @@ const initialRange = resolveDashboardRange({
 const selectedPreset = ref<AdminDashboardPreset>(initialRange.preset)
 const customDateFrom = ref(initialRange.dateFrom)
 const customDateTo = ref(initialRange.dateTo)
-const compareToPrevious = ref(route.query.compare_to_previous !== 'false')
 const queryMasterId = Number(route.query.master_id)
-const selectedMasterId = ref<number | null>(
-  Number.isInteger(queryMasterId) && queryMasterId > 0 ? queryMasterId : null,
-)
-const appliedPreset = ref(initialRange.preset)
-const draftMasterId = ref(selectedMasterId.value)
-const draftComparison = ref(compareToPrevious.value)
-const openFilters = () => {
-  selectedPreset.value = appliedPreset.value
-  customDateFrom.value = appliedDateFrom.value
-  customDateTo.value = appliedDateTo.value
-  draftMasterId.value = selectedMasterId.value
-  draftComparison.value = compareToPrevious.value
-}
-const activeFilterCount = computed(() => [
-  appliedPreset.value !== '30d',
-  !compareToPrevious.value,
-  selectedMasterId.value,
-].filter(Boolean).length)
-const rangeError = computed(() => dashboardDateRangeError(customDateFrom.value, customDateTo.value))
-
 const appliedFilters = ref({
+  preset: initialRange.preset,
   dateFrom: initialRange.dateFrom,
   dateTo: initialRange.dateTo,
-  compareToPrevious: compareToPrevious.value,
-  masterId: selectedMasterId.value,
+  compareToPrevious: route.query.compare_to_previous !== 'false',
+  masterId: Number.isInteger(queryMasterId) && queryMasterId > 0 ? queryMasterId : null,
 })
+const draftMasterId = ref(appliedFilters.value.masterId)
+const draftComparison = ref(appliedFilters.value.compareToPrevious)
+const openFilters = () => {
+  const applied = appliedFilters.value
+  selectedPreset.value = applied.preset
+  customDateFrom.value = applied.dateFrom
+  customDateTo.value = applied.dateTo
+  draftMasterId.value = applied.masterId
+  draftComparison.value = applied.compareToPrevious
+}
+const activeFilterCount = computed(() => [
+  appliedFilters.value.preset !== '30d',
+  !appliedFilters.value.compareToPrevious,
+  appliedFilters.value.masterId,
+].filter(Boolean).length)
+const rangeError = computed(() => dashboardDateRangeError(customDateFrom.value, customDateTo.value))
 const appliedDateFrom = computed(() => appliedFilters.value.dateFrom)
 const appliedDateTo = computed(() => appliedFilters.value.dateTo)
 const filtersNavigating = ref(false)
 let requestVersion = 0
-let requestedDates = { dateFrom: initialRange.dateFrom, dateTo: initialRange.dateTo }
 onScopeDispose(() => { requestVersion++ })
 
-const persistRange = async () => {
+const applyRange = async () => {
+  if (rangeError.value || filtersNavigating.value) return
   const principal = auth.user?.id
   if (principal === undefined || auth.pendingPrincipalChange) return
   const sessionRevision = auth.sessionRevision
   const version = ++requestVersion
   const nextFilters = {
-    ...requestedDates,
-    compareToPrevious: compareToPrevious.value,
-    masterId: selectedMasterId.value,
+    preset: selectedPreset.value,
+    dateFrom: customDateFrom.value,
+    dateTo: customDateTo.value,
+    compareToPrevious: draftComparison.value,
+    masterId: draftMasterId.value,
   }
   const target = router.resolve({
     query: {
       ...route.query,
-      preset: selectedPreset.value,
+      preset: nextFilters.preset,
       date_from: nextFilters.dateFrom,
       date_to: nextFilters.dateTo,
       compare_to_previous: String(nextFilters.compareToPrevious),
@@ -144,16 +142,6 @@ const persistRange = async () => {
   } finally {
     if (version === requestVersion) filtersNavigating.value = false
   }
-}
-
-const applyRange = async () => {
-  const validationError = dashboardDateRangeError(customDateFrom.value, customDateTo.value)
-  if (validationError) {
-    return
-  }
-
-  requestedDates = { dateFrom: customDateFrom.value, dateTo: customDateTo.value }
-  await persistRange()
 }
 
 const selectPreset = (preset: Exclude<AdminDashboardPreset, 'custom'>) => {
@@ -248,7 +236,6 @@ const refreshAll = () => {
   if (filtersNavigating.value) return
   return Promise.all([refresh(), refreshReviewMetrics(), refreshBookingRecovery(), discountsSection.value?.refresh()])
 }
-const applyDashboardFilters = () => selectedPreset.value === 'custom' ? applyRange() : refreshAll()
 const errorStatus = computed(() => {
   if (typeof error.value !== 'object' || !error.value) return undefined
   if ('statusCode' in error.value) return Number((error.value as { statusCode?: number }).statusCode)
