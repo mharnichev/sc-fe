@@ -107,6 +107,9 @@ const checkChat = async (page, bar, supportRequests) => {
     data: { source: 'soulcuts-support', type: 'closed' },
   })))
   await expect(dialog).toBeVisible()
+  // The iframe's position changes while its parent modal is entering.
+  const modal = page.locator('.base-modal').filter({ has: dialog })
+  await expect(modal).not.toHaveClass(/base-modal-enter-active/)
   await frame.getByRole('button', { name: 'Close fixture chat' }).click()
   await expect(dialog).toBeHidden()
   await expect(sandbox).toHaveCount(0)
