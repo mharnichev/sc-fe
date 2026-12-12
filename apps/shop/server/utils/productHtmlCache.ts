@@ -10,7 +10,8 @@ export interface CachedProductHtml {
 
 const MAX_ENTRIES = 64
 const MAX_BODY_BYTES = 192 * 1024
-const TTL_MS = 5 * 60 * 1000
+export const PRODUCT_HTML_CACHE_TTL_MS = 5 * 60 * 1000
+export const PRODUCT_HTML_CACHE_CONTROL = 'private, no-store, no-transform'
 const cache = new Map<string, CachedProductHtml>()
 let sequence = 0
 
@@ -27,7 +28,7 @@ export const readProductHtml = (key: string, revision: string): CachedProductHtm
 export const saveProductHtml = (key: string, entry: Omit<CachedProductHtml, 'expiresAt'>) => {
   if (new TextEncoder().encode(entry.body).byteLength > MAX_BODY_BYTES || (cache.get(key)?.sequence ?? 0) > entry.sequence) return
   cache.delete(key)
-  cache.set(key, { ...entry, expiresAt: Date.now() + TTL_MS })
+  cache.set(key, { ...entry, expiresAt: Date.now() + PRODUCT_HTML_CACHE_TTL_MS })
   if (cache.size > MAX_ENTRIES) {
     const oldest = cache.keys().next().value
     if (oldest) cache.delete(oldest)

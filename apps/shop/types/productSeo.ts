@@ -1,5 +1,10 @@
 import type { PublicProductDetailDto } from '../domain/catalog'
 
+export interface RecentProductPage {
+  url_path: string
+  lastmod: string
+}
+
 export interface PublicProductSeoRequest {
   slug: string
   product: PublicProductDetailDto
