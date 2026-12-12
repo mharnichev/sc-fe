@@ -124,12 +124,8 @@ test('master registration validates the form, confirms email and reaches submitt
   await page.locator('[name="password"]').fill('LocalFixturePassword1!')
   await page.locator('[name="password_confirmation"]').fill('LocalFixturePassword1!')
   await page.locator('[name="description"]').fill('Майстриня з досвідом роботи.')
-  const portrait = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rK8AAAAASUVORK5CYII=', 'base64')
-  await page.locator('input[type="file"]').first().setInputFiles({
-    name: 'portrait.png',
-    mimeType: 'image/png',
-    buffer: portrait,
-  })
+  const portrait = new URL('../public/icons/icon-192.png', import.meta.url).pathname
+  await page.locator('input[type="file"]').first().setInputFiles(portrait)
   await page.getByRole('button', { name: 'Надіслати заявку', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Підтвердьте email', exact: true })).toBeVisible()
   await expect(page.getByText('olena@example.test', { exact: true })).toBeVisible()
