@@ -1,4 +1,4 @@
-import type { CategoryTreeNodeDto } from '@shared-types'
+import type { CategoryPathItemDto, CategoryTreeNodeDto } from '@shared-types'
 
 export interface CategoryRouteCrumb {
   id: number
@@ -48,6 +48,25 @@ export const categoryLandingPath = (path: CategoryTreeNodeDto[] | string[]) => {
 export const categoryGoodsPath = (path: CategoryTreeNodeDto[] | string[]) => {
   const landing = categoryLandingPath(path)
   return landing === '/catalog' ? '/catalog' : `${landing}/goods/`
+}
+
+export const productCategoryPaths = async (
+  categories: CategoryPathItemDto[],
+  getTree: () => Promise<CategoryTreeNodeDto[]>,
+) => {
+  const last = categories.at(-1)
+  if (!last) return []
+  if (categories.every(item => item.canonical_path)) return categories.map(item => item.canonical_path)
+
+  // A product can belong directly to a parent category. Only leaves use /goods/.
+  const path = categoryPathBySlug(await getTree(), last.slug)
+  if (path.some(node => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(node.slug))) return []
+  return categories.map(item => {
+    const index = path.findIndex(node => node.id === item.id)
+    if (index < 0) return undefined
+    const segments = path.slice(0, index + 1)
+    return path[index]!.children.length ? categoryLandingPath(segments) : categoryGoodsPath(segments)
+  })
 }
 
 export const categoryPathForNode = (

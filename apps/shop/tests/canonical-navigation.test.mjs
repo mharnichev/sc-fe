@@ -14,3 +14,13 @@ test('brand page links are created only for active, valid brands', () => {
   assert.equal(shopBrandPagePath({ id: 42, status: 'inactive', slug: 'sample-brand' }), undefined)
   assert.equal(shopBrandPagePath({ id: 42, status: 'active', slug: 'not/a/slug' }), undefined)
 })
+
+const { productCategoryPaths } = await sourceModule(await read('utils/category-routing.ts'))
+test('product breadcrumbs follow category routes for both parent and leaf assignments', async () => {
+  const parent = { id: 1, slug: 'care' }
+  const leaf = { id: 2, slug: 'shampoo' }
+  const getTree = async () => [{ ...parent, children: [{ ...leaf, children: [] }] }]
+  assert.deepEqual(await productCategoryPaths([parent, leaf], getTree), ['/care', '/care/shampoo/goods/'])
+  assert.deepEqual(await productCategoryPaths([parent], getTree), ['/care'])
+  assert.deepEqual(await productCategoryPaths([{ ...parent, canonical_path: '/care' }], assert.fail), ['/care'])
+})

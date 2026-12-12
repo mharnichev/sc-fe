@@ -4,7 +4,7 @@ import { isSamePublicSiteRedirectPath } from '@shared-utils'
 import type { ProductDto, ProductReviewListDto } from '@shared-types'
 import { NuxtLink } from '#components'
 import { localBrandLogoUrl, resolveApiAssetUrl } from '@shared-utils'
-import type { CategoryRouteCrumb } from '~/utils/category-routing'
+import { productCategoryPaths, type CategoryRouteCrumb } from '~/utils/category-routing'
 import { getProductDiscount } from '~/utils/product-status'
 import { productPageCopy } from '~/utils/product-page-localization'
 import { isProductEffectivelyVisible, isProductUnavailable } from '~/utils/product-visibility'
@@ -279,16 +279,20 @@ const breadcrumbs = computed(() => {
   if (!product.value) return []
   return product.value.category_tree.length ? product.value.category_tree : [product.value.category]
 })
+const { data: categoryPaths } = await useAsyncData(
+  () => `product-category-paths-${product.value?.id ?? 'none'}`,
+  () => productCategoryPaths(breadcrumbs.value, domain.getCategoryTree),
+)
 const productBreadcrumbItems = computed<CategoryRouteCrumb[]>(() => {
   if (!product.value) return []
 
   return [
     { id: 0, name: terms.value.common.catalog, slug: 'catalog', to: '/catalog' },
-    ...breadcrumbs.value.map(category => ({
+    ...breadcrumbs.value.map((category, index) => ({
       id: category.id,
       name: categoryDisplayName(category),
       slug: category.slug,
-      to: 'canonical_path' in category ? category.canonical_path ?? undefined : undefined,
+      to: categoryPaths.value?.[index],
     })),
     { id: product.value.id, name: productDisplayName(product.value), slug: product.value.slug },
   ]
@@ -635,12 +639,14 @@ useHead(() => {
     new URL(router.resolve(path).href, config.public.siteUrl).href
   const url = absoluteUrl('/products/' + encodeURIComponent(item.slug))
   const rating = Number(averageRating.value)
-  const breadcrumbList = productBreadcrumbItems.value.map((crumb, index) => ({
-    '@type': 'ListItem',
-    position: index + 1,
-    name: crumb.name,
-    item: crumb.to ? absoluteUrl(crumb.to) : url,
-  }))
+  const breadcrumbList = productBreadcrumbItems.value
+    .filter((crumb, index, list) => crumb.to || index === list.length - 1)
+    .map((crumb, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: crumb.name,
+      item: crumb.to ? absoluteUrl(crumb.to) : url,
+    }))
   const variants = item.volume_variants.filter(variant => item.volume_variant_cards.some(card => card.id === variant.id && card.is_indexable !== false))
     .sort((a, b) => a.volume_ml - b.volume_ml || a.id - b.id)
   const groupId = item.variant_group_key && variants.length > 1
