@@ -377,6 +377,7 @@ if (props.categorySlug) {
   useCategorySeo(categoryPath, () => route.path, () => Boolean(
     categoryNode.value
     && !productsError.value
+    && total.value > 0
     && (!route.path.replace(/\/+$/, '').endsWith('/goods') || !categoryNode.value.children.length)
     && (!offset.value || offset.value < total.value),
   ))

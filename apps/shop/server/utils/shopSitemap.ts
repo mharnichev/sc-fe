@@ -5,6 +5,8 @@ import { sendSitemapXml, sitemapUrlSetXml } from './sitemapXml'
 
 export const SHOP_SITEMAP_UPSTREAM_TIMEOUT_MS = 5000
 export const SHOP_SITEMAP_MAX_BUCKET = 2_147_483_647
+const SHOP_SITEMAP_BUCKET_SIZE = 10_000
+const CATEGORY_ROUTES_MAX_AGE = 60
 
 export type ShopSitemapBucketKind = 'products' | 'categories'
 
@@ -40,9 +42,39 @@ type ShopApiSitemapManifest = {
   items: ShopSitemapManifestBucket[]
 }
 
+interface PublicCategorySitemapNode {
+  id: number
+  slug: string
+  is_indexable?: boolean
+  children: PublicCategorySitemapNode[]
+}
+
+// The public tree excludes empty branches. The snapshot still owns canonical
+// URLs and dates, including the route shape determined by the complete tree.
+const loadBrowsableSitemapCategories = defineCachedFunction(async (upstreamBase: string) => {
+  const tree = await $fetch<PublicCategorySitemapNode[]>(`${upstreamBase}/public/categories/tree`, {
+    retry: 0,
+    timeout: SHOP_SITEMAP_UPSTREAM_TIMEOUT_MS,
+  })
+  const buckets: Record<string, number> = {}
+
+  const visit = (nodes: PublicCategorySitemapNode[], parent: string) => {
+    for (const node of nodes) {
+      const path = `${parent}/${node.slug}`
+      if (node.is_indexable !== false) {
+        buckets[path] = Math.ceil(node.id / SHOP_SITEMAP_BUCKET_SIZE)
+      }
+      visit(node.children, path)
+    }
+  }
+  visit(tree, '')
+  return buckets
+}, { name: 'shop-category-sitemap-routes', maxAge: CATEGORY_ROUTES_MAX_AGE, swr: false })
+
 export const buildShopSitemapManifest = (
   manifest: ShopApiSitemapManifest,
   appBaseUrl: string,
+  categoryBuckets: ReadonlySet<number>,
 ): ShopSitemapManifest => {
   if (!manifest || typeof manifest.version !== 'string' || !Array.isArray(manifest.items)) {
     throw new Error('Invalid shop sitemap manifest')
@@ -55,10 +87,10 @@ export const buildShopSitemapManifest = (
   for (const entry of manifest.items) {
     if (!entry || !['product', 'category'].includes(entry.entity_type)
       || !Number.isSafeInteger(entry.bucket) || entry.bucket < 1 || entry.bucket > SHOP_SITEMAP_MAX_BUCKET
-      || !Number.isSafeInteger(entry.count) || entry.count < 0 || entry.count > 10_000) {
+      || !Number.isSafeInteger(entry.count) || entry.count < 0 || entry.count > SHOP_SITEMAP_BUCKET_SIZE) {
       throw new Error('Invalid shop sitemap bucket')
     }
-    if (entry.count === 0) continue
+    if (entry.count === 0 || (entry.entity_type === 'category' && !categoryBuckets.has(entry.bucket))) continue
 
     const key = `${entry.entity_type}:${entry.bucket}`
     if (seen.has(key)) throw new Error('Duplicate shop sitemap bucket')
@@ -81,11 +113,14 @@ export const loadShopSitemapManifest = async (event: H3Event): Promise<ShopSitem
   const upstreamBase = String(apiBase || '').replace(/\/+$/, '')
   if (!upstreamBase) throw new Error('Missing shop sitemap upstream')
 
-  const manifest = await $fetch<ShopApiSitemapManifest>(`${upstreamBase}/public/seo/sitemap/shop/manifest`, {
-    retry: 0,
-    timeout: SHOP_SITEMAP_UPSTREAM_TIMEOUT_MS,
-  })
-  return buildShopSitemapManifest(manifest, app.baseURL)
+  const [manifest, browsableCategories] = await Promise.all([
+    $fetch<ShopApiSitemapManifest>(`${upstreamBase}/public/seo/sitemap/shop/manifest`, {
+      retry: 0,
+      timeout: SHOP_SITEMAP_UPSTREAM_TIMEOUT_MS,
+    }),
+    loadBrowsableSitemapCategories(upstreamBase),
+  ])
+  return buildShopSitemapManifest(manifest, app.baseURL, new Set(Object.values(browsableCategories)))
 }
 
 export const shopSitemapBucketRoute = (pathname: string, appBaseUrl: string): ShopSitemapBucketRoute | null => {
@@ -110,11 +145,14 @@ export const serveShopSitemapBucket = async (event: H3Event, route: ShopSitemapB
 
   try {
     const collection = route.kind === 'products' ? 'product' : 'category'
-    const url = `${apiBase.replace(/\/+$/, '')}/public/seo/sitemap/shop/${collection}/${route.bucket}`
-    const snapshot = await $fetch<ShopSitemapSnapshot>(url, {
-      retry: 0,
-      timeout: SHOP_SITEMAP_UPSTREAM_TIMEOUT_MS,
-    })
+    const upstreamBase = apiBase.replace(/\/+$/, '')
+    const [snapshot, browsableCategories] = await Promise.all([
+      $fetch<ShopSitemapSnapshot>(`${upstreamBase}/public/seo/sitemap/shop/${collection}/${route.bucket}`, {
+        retry: 0,
+        timeout: SHOP_SITEMAP_UPSTREAM_TIMEOUT_MS,
+      }),
+      collection === 'category' ? loadBrowsableSitemapCategories(upstreamBase) : undefined,
+    ])
     if (!snapshot || typeof snapshot.version !== 'string' || !Array.isArray(snapshot.items)) {
       throw new Error(`Invalid ${collection} sitemap snapshot`)
     }
@@ -122,7 +160,10 @@ export const serveShopSitemapBucket = async (event: H3Event, route: ShopSitemapB
     const lastModified = shopHttpLastModified(snapshot.lastmod)
     if (lastModified) setHeader(event, 'Last-Modified', lastModified)
 
-    const xml = sitemapUrlSetXml(snapshot.items, siteUrl, app.baseURL, route.kind === 'products')
+    const items = browsableCategories
+      ? snapshot.items.filter(entry => Object.hasOwn(browsableCategories, entry.url_path.replace(/\/goods\/$/, '')))
+      : snapshot.items
+    const xml = sitemapUrlSetXml(items, siteUrl, app.baseURL, route.kind === 'products')
     return sendSitemapXml(event, xml)
   }
   catch (error) {

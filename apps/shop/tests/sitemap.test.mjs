@@ -17,6 +17,7 @@ const sitemapXmlUrl = moduleUrl(sitemapXmlSource)
 const shopSitemapSource = (await readSource('../server/utils/shopSitemap.ts'))
   .replaceAll("'../../utils/shopSeo'", `'${shopSeoUrl}'`)
   .replaceAll("'./sitemapXml'", `'${sitemapXmlUrl}'`)
+globalThis.defineCachedFunction = handler => handler
 const shopSitemap = await import(moduleUrl(shopSitemapSource))
 const shopSeo = await import(shopSeoUrl)
 
@@ -34,13 +35,22 @@ const productSnapshot = {
 const categorySnapshot = {
   version: 'category-shard-1-v4',
   lastmod: '2026-12-04T11:10:00Z',
-  items: [{ url_path: '/catalog/hair-care' }],
+  items: [
+    { url_path: '/hair-care', lastmod: '2026-12-04T10:00:00Z' },
+    { url_path: '/hair-care/empty-type/goods/' },
+    { url_path: '/private-branch/goods/' },
+  ],
 }
+const browsableCategories = [
+  { id: 10002, slug: 'hair-care', is_indexable: true, children: [] },
+  { id: 20003, slug: 'private-branch', is_indexable: false, children: [] },
+]
 const backendManifest = {
   version: 'shop-sitemap-v8',
   items: [
     { entity_type: 'product', bucket: 1, count: 4, lastmod: '2026-12-05T11:10:00Z' },
     { entity_type: 'category', bucket: 2, count: 1, lastmod: 'unknown' },
+    { entity_type: 'category', bucket: 3, count: 1 },
     { entity_type: 'product', bucket: 3, count: 0, lastmod: '2026-12-05T11:10:00Z' },
   ],
 }
@@ -113,23 +123,26 @@ test('product sitemap uses the versioned backend snapshot, item lastmod, and sha
   assert.equal(event.responseHeaders.get('content-type'), 'application/xml; charset=utf-8')
 })
 
-test('category sitemap keeps snapshot URLs and lastmod without product image markup', async () => {
-  const requests = installRuntime(() => categorySnapshot)
-  const route = shopSitemap.shopSitemapBucketRoute('/shop/sitemap-categories-1.xml', appBaseURL)
-  const event = createEvent('/shop/sitemap-categories-1.xml')
+test('category sitemap uses only browsable indexable category paths and preserves their stored lastmod', async () => {
+  const requests = installRuntime(url => url.endsWith('/tree') ? browsableCategories : categorySnapshot)
+  const route = shopSitemap.shopSitemapBucketRoute('/shop/sitemap-categories-2.xml', appBaseURL)
+  const event = createEvent('/shop/sitemap-categories-2.xml')
   const body = await shopSitemap.serveShopSitemapBucket(event, route)
 
-  assert.equal(requests[0].url, 'https://api.soulcuts.com.ua/api/v1/public/seo/sitemap/shop/category/1')
-  assert.match(body, /<loc>https:\/\/soulcuts\.com\.ua\/shop\/catalog\/hair-care<\/loc>/)
+  assert.equal(requests[0].url, 'https://api.soulcuts.com.ua/api/v1/public/seo/sitemap/shop/category/2')
+  assert.equal(requests[1].url, 'https://api.soulcuts.com.ua/api/v1/public/categories/tree')
+  assert.match(body, /<loc>https:\/\/soulcuts\.com\.ua\/shop\/hair-care<\/loc>/)
+  assert.match(body, /<lastmod>2026-12-04T10:00:00\.000Z<\/lastmod>/)
+  assert.doesNotMatch(body, /empty-type|private-branch/)
   assert.doesNotMatch(body, /xmlns:image=/)
   assert.equal(event.responseHeaders.get('last-modified'), 'Fri, 04 Dec 2026 11:10:00 GMT')
 })
 
 test('shop section manifest advertises fixed pages and populated API shards only', async () => {
-  const requests = installRuntime(() => backendManifest)
+  const requests = installRuntime(url => url.endsWith('/tree') ? browsableCategories : backendManifest)
   const manifest = await shopSitemap.loadShopSitemapManifest(createEvent('/shop/sitemap-manifest.json'))
 
-  assert.equal(requests.length, 1)
+  assert.equal(requests.length, 2)
   assert.equal(requests[0].url, 'https://api.soulcuts.com.ua/api/v1/public/seo/sitemap/shop/manifest')
   assert.equal(requests[0].options.retry, 0)
   assert.equal(requests[0].options.timeout, 5000)
@@ -154,7 +167,7 @@ test('prelaunch returns an empty manifest and shard without reading the catalog'
 })
 
 test('shop section manifest rejects duplicate populated buckets', async () => {
-  const requests = installRuntime(() => ({
+  const requests = installRuntime(url => url.endsWith('/tree') ? [] : ({
     version: 'duplicate',
     items: [
       { entity_type: 'product', bucket: 1, count: 1 },
@@ -165,7 +178,7 @@ test('shop section manifest rejects duplicate populated buckets', async () => {
     shopSitemap.loadShopSitemapManifest(createEvent('/shop/sitemap-manifest.json')),
     /Duplicate shop sitemap bucket/,
   )
-  assert.equal(requests.length, 1)
+  assert.equal(requests.length, 2)
 })
 
 test('keeps canonical-host and integer bucket guards before contacting the backend', async () => {
