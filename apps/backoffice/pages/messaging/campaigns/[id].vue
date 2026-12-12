@@ -26,7 +26,7 @@ const isNewMaster = computed(() => !!campaign.value?.offer_master_id || !!campai
 const editing = ref(false)
 const editorSaving = ref(false)
 const editorVersion = ref(0)
-const confirmCancelEditing = ref(false)
+const confirmDiscard = useConfirm()
 const canEdit = computed(() => canCreateMessagingDrafts.value && (isNewMaster.value ? campaign.value?.status === 'draft' : !isNotification.value && campaign.value?.status !== 'archived'))
 watch(campaignId, () => { editing.value = false; editorVersion.value++ })
 const newMasterDirty = ref(false)
@@ -38,12 +38,15 @@ const cancelEditing = () => {
   editorVersion.value++
   newMasterDirty.value = false
   audienceDirty.value = false
-  confirmCancelEditing.value = false
 }
-const requestCancelEditing = () => {
+const requestCancelEditing = async () => {
   if (editorSaving.value) return
-  if (newMasterDirty.value || audienceDirty.value) confirmCancelEditing.value = true
-  else cancelEditing()
+  if ((newMasterDirty.value || audienceDirty.value) && !await confirmDiscard({
+    title: 'Скасувати редагування?',
+    message: 'Незбережені зміни буде втрачено. Збережені умови кампанії залишаться без змін.',
+    confirmLabel: 'Скасувати зміни',
+  })) return
+  cancelEditing()
 }
 const audienceSaved = async () => { cancelEditing(); await refresh() }
 const statusExplanation = computed(() => {
@@ -65,7 +68,6 @@ const audienceDescriptions = computed(() => (campaign.value?.audience_rules || [
 const actionPending = ref(false)
 const actionError = ref('')
 const { apiErrorMessage } = useBookingFormatting()
-const confirmRetry = ref(false)
 
 const refreshRecipientViews = () => Promise.all([refreshRecipients(), refreshCalculatedRecipients()])
 
@@ -94,17 +96,31 @@ const duplicate = async () => {
 }
 
 const retryFailed = async () => {
+  if (actionPending.value || !canSendMessagingCampaigns.value) return false
   actionPending.value = true
+  actionError.value = ''
   try {
     await api.retryMessagingCampaignFailed(campaignId.value)
-    confirmRetry.value = false
-    await Promise.all([refreshLogs(), refreshRecipients()])
   }
-  catch (cause) { actionError.value = apiErrorMessage(cause, 'Не вдалося виконати дію.') }
+  catch (cause) {
+    actionError.value = apiErrorMessage(cause, 'Не вдалося виконати дію.')
+    return actionError.value
+  }
   finally {
     actionPending.value = false
   }
 }
+const ask = useConfirm()
+const confirmRetry = async () => {
+  const confirmed = await ask({
+    title: 'Повторити невдалі відправки?',
+    message: 'Система повторно поставить у чергу тільки повідомлення зі статусом failed.',
+    confirmLabel: 'Повторити',
+    onConfirm: retryFailed,
+  })
+  if (confirmed) await Promise.all([refreshLogs(), refreshRecipients()])
+}
+
 </script>
 
 <template>
@@ -134,7 +150,7 @@ const retryFailed = async () => {
               <BaseButton v-if="canSendMessagingCampaigns && !isNewMaster && (isNotification || ['active', 'paused'].includes(campaign.status))" class="inline-flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm" :disabled="actionPending || editing" @click="setStatus(campaign.status === 'paused' ? 'active' : 'paused')">
                 <PlayIcon v-if="campaign.status === 'paused'" class="h-4 w-4" /><PauseIcon v-else class="h-4 w-4" /> {{ campaign.status === 'paused' ? 'Поновити' : 'Пауза' }}
               </BaseButton>
-              <BaseButton v-if="canSendMessagingCampaigns && !isNewMaster && !campaign.segment_ids?.length" class="inline-flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm" :disabled="actionPending || editing" @click="confirmRetry = true">
+              <BaseButton v-if="canSendMessagingCampaigns && !isNewMaster && !campaign.segment_ids?.length" class="inline-flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm" :disabled="actionPending || editing" @click="confirmRetry()">
                 <ArrowPathIcon class="h-4 w-4" /> Повторити невдалі
               </BaseButton>
               <details v-if="canCreateMessagingDrafts || canSendMessagingCampaigns" class="group relative">
@@ -257,14 +273,5 @@ const retryFailed = async () => {
       </section>
     </template>
 
-    <ConfirmActionModal v-model="confirmCancelEditing" title="Скасувати редагування?" message="Незбережені зміни буде втрачено. Збережені умови кампанії залишаться без змін." confirm-label="Скасувати зміни" @confirm="cancelEditing" />
-    <ConfirmActionModal
-      v-model="confirmRetry"
-      title="Повторити невдалі відправки?"
-      message="Система повторно поставить у чергу тільки повідомлення зі статусом failed."
-      confirm-label="Повторити"
-      :pending="actionPending"
-      @confirm="retryFailed"
-    />
   </div>
 </template>

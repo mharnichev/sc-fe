@@ -1,3 +1,4 @@
+import { sys } from 'typescript-test-api'
 import svgLoader from 'vite-svg-loader'
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {}
@@ -59,6 +60,8 @@ export default defineNuxtConfig({
     '@shared-utils': sharedUtilsPath,
   },
   vite: {
+    // Vue needs filesystem access to resolve imported SFC types with TypeScript 7.
+    vue: { script: { fs: { fileExists: sys.fileExists, readFile: sys.readFile, realpath: sys.realpath } } },
     plugins: [svgLoader()],
   },
 })

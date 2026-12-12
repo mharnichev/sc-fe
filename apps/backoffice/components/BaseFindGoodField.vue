@@ -35,7 +35,9 @@ const emit = defineEmits<{
 }>()
 const id = useId()
 const input = ref<{ focus: () => void } | null>(null)
-const cameraOpen = ref(false)
+const modal = useModalStore()
+let camera: AbortController | undefined
+onBeforeUnmount(() => camera?.abort())
 const route = useRoute()
 const actions = computed(() => Number(props.showScan) + Number(props.showSubmit) + Number(props.showClear))
 const focus = () => input.value?.focus()
@@ -46,22 +48,20 @@ const clear = async () => {
   await nextTick()
   focus()
 }
-const openCamera = () => {
-  if (props.disabled || props.loading) return
+const openCamera = async () => {
+  if (camera || props.disabled || props.loading) return
   emit('cameraOpen')
-  cameraOpen.value = true
-}
-const closeCamera = async () => {
-  cameraOpen.value = false
+  camera = new AbortController()
+  const { signal } = camera
+  const code = await modal.open('inventory.camera', { lookupBarcode: props.lookupBarcode }, { signal })
+  camera = undefined
+  if (signal.aborted) return
+  if (code && !props.disabled && !props.loading) emit('scan', code)
   await nextTick()
   focus()
 }
-const scanned = (code: string) => {
-  if (!props.disabled && !props.loading) emit('scan', code)
-  void closeCamera()
-}
-watch(() => props.disabled || props.loading, blocked => { if (blocked) cameraOpen.value = false })
-watch(() => route.fullPath, () => { cameraOpen.value = false })
+watch(() => props.disabled || props.loading, blocked => { if (blocked) camera?.abort() })
+watch(() => route.fullPath, () => camera?.abort())
 defineExpose({ focus })
 </script>
 
@@ -100,5 +100,4 @@ defineExpose({ focus })
       </div>
     </div>
   </BaseField>
-  <InventoryBarcodeCamera v-if="cameraOpen" :lookup-barcode="lookupBarcode" @close="closeCamera" @recognized="scanned" />
 </template>

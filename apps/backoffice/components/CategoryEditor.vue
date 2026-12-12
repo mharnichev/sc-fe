@@ -50,7 +50,7 @@ const initialSlug = ref('')
 const initialParentId = ref<number | null>(null)
 const autoSlug = ref(isNew.value)
 const saving = ref(false)
-const confirmPathChange = ref(false)
+const ask = useConfirm()
 const dirty = computed(() => savedForm.value !== JSON.stringify(form))
 
 const syncCategory = (value: Category | null | undefined) => {
@@ -188,14 +188,18 @@ const save = async () => {
   }
   finally {
     saving.value = false
-    confirmPathChange.value = false
   }
 }
 
 const requestSave = () => {
   if (!dirty.value || saving.value || slugError.value || !form.name.trim()) return
   if (pathChanged.value) {
-    confirmPathChange.value = true
+    void ask({
+      title: 'Змінити адресу або місце категорії?',
+      message: redirectWarning.value,
+      confirmLabel: 'Зберегти зміни',
+      onConfirm: save,
+    })
     return
   }
   void save()
@@ -203,7 +207,12 @@ const requestSave = () => {
 
 onBeforeRouteLeave(() => {
   if (!dirty.value || saving.value) return
-  return window.confirm('Є незбережені зміни. Залишити сторінку без збереження?')
+  return ask({
+    title: 'Залишити сторінку?',
+    message: 'Є незбережені зміни. Залишити сторінку без збереження?',
+    confirmLabel: 'Залишити без збереження',
+    destructive: true,
+  })
 })
 </script>
 
@@ -301,13 +310,4 @@ onBeforeRouteLeave(() => {
       </div>
     </form>
   </div>
-
-  <ConfirmActionModal
-    v-model="confirmPathChange"
-    title="Змінити адресу або місце категорії?"
-    :message="redirectWarning"
-    confirm-label="Зберегти зміни"
-    :pending="saving"
-    @confirm="save"
-  />
 </template>

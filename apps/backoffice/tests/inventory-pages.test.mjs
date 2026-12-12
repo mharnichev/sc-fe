@@ -41,7 +41,7 @@ test('inventory pages stay private, URL-driven, and use inventory API contracts'
   assert.match(movements, /dateTo/)
   assert.match(movements, /hint="Фільтри діють на поточній сторінці історії/)
   assert.match(operations, /createInventoryOperation/)
-  assert.match(operations, /ConfirmActionModal/)
+  assert.match(operations, /useConfirm\(\)[\s\S]*?onConfirm: performOperation,/)
   assert.match(operations, /createInventoryIdempotencyKey/)
   assert.match(operations, /opening-balance/)
   assert.match(operations, /customer-return/)

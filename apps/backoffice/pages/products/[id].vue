@@ -42,8 +42,7 @@ const catalogSource = computed(() => {
   const sources: Record<string, { url: string, verified: boolean }> = catalogSources
   return sku && Object.hasOwn(sources, sku) ? sources[sku] : undefined
 })
-const shopPromotionModalOpen = ref(false)
-const selectedShopPromotion = ref<ShopPromotion | null>(null)
+const modal = useModal()
 
 const { data: shopPromotionResult, pending: shopPromotionsPending, error: shopPromotionsError, refresh: refreshShopPromotions } = await useAsyncData(
   () => `product-shop-promotions-${productId.value}`,
@@ -67,19 +66,11 @@ const shopPromotionDiscount = (promotion: ShopPromotion) => promotion.discount_t
   ? `${promotion.discount_value}%`
   : `${promotion.discount_type}: ${promotion.discount_value}`
 const groupTone = (tone: string): 'success' | 'info' | 'neutral' => tone as 'success' | 'info' | 'neutral'
-const openShopPromotionForm = () => {
-  if (!catalogEditable.value) return
-  selectedShopPromotion.value = null
-  shopPromotionModalOpen.value = true
-}
-const editShopPromotion = (promotion: ShopPromotion) => {
-  if (!catalogEditable.value) return
-  selectedShopPromotion.value = promotion
-  shopPromotionModalOpen.value = true
-}
-const handleShopPromotionSaved = async (message: string) => {
+const editShopPromotion = async (promotion?: ShopPromotion) => {
+  if (!catalogEditable.value || !product.value) return
+  const message = await modal.open('promotion.shop', { promotion, initialProductIds: [product.value.id] })
+  if (!message) return
   toast.success(message)
-  selectedShopPromotion.value = null
   await refreshShopPromotions()
 }
 const assetUrl = useAssetUrl()
@@ -314,7 +305,7 @@ const productMetadata = computed(() => product.value ? [
       <BaseCard as="section" padding="sm" class="min-w-0 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="flex items-center gap-2 text-base font-semibold text-ui-primary"><TagIcon class="h-4 w-4 text-ui-muted" aria-hidden="true" />Акції товару<BaseFieldHelp label="Акції товару" text="Знижки та промокоди, які поширюються на цей товар. Підсумкова ціна враховує період дії та пріоритет акцій." /></h2>
-          <BaseButton v-if="catalogEditable" variant="secondary" size="sm" title="Створити акцію для цього товару" @click="openShopPromotionForm"><PlusIcon class="h-4 w-4" aria-hidden="true" />Створити акцію</BaseButton>
+          <BaseButton v-if="catalogEditable" variant="secondary" size="sm" title="Створити акцію для цього товару" @click="editShopPromotion()"><PlusIcon class="h-4 w-4" aria-hidden="true" />Створити акцію</BaseButton>
         </div>
         <p v-if="shopPromotionsError" class="text-sm text-ui-danger" role="alert">{{ apiErrorMessage(shopPromotionsError, 'Не вдалося завантажити акції товара.') }}</p>
         <BaseLoader v-else-if="shopPromotionsPending" label="Завантаження акцій…" />
@@ -340,7 +331,6 @@ const productMetadata = computed(() => product.value ? [
           </div>
         </div>
       </BaseCard>
-      <ShopPromotionFormModal v-if="catalogEditable" v-model="shopPromotionModalOpen" :promotion="selectedShopPromotion" :initial-product-ids="[product.id]" @saved="handleShopPromotionSaved" />
     </template>
     <BaseEmptyState v-else title="Товар не знайдено" description="Поверніться до каталогу та виберіть інший товар.">
       <template #actions><NuxtLink to="/products" class="base-button base-button--neutral min-h-9 px-3 py-2 text-sm">До каталогу</NuxtLink></template>

@@ -35,11 +35,8 @@ const activeStatusOptions = [
   { value: 'true', label: 'Активні' },
   { value: 'false', label: 'Неактивні' },
 ]
-const editing = ref<BaseService | null>(null)
+const modal = useModal()
 const deletingId = ref<number | string | null>(null)
-const serviceModalOpen = ref(false)
-const togglingService = ref<BaseService | null>(null)
-const togglePending = ref(false)
 
 const { data, pending, error, refresh } = await useAsyncData(
   'admin-base-services',
@@ -53,79 +50,63 @@ const { data, pending, error, refresh } = await useAsyncData(
 const services = computed(() => normalizeItems(data.value))
 const total = computed(() => normalizeTotal(data.value))
 
-const openCreateService = () => {
-  editing.value = null
-  serviceModalOpen.value = true
-}
-
-const editService = (service: BaseService) => {
-  editing.value = service
-  serviceModalOpen.value = true
-}
-
-const handleServiceSaved = async (message: string) => {
+const editService = async (service?: BaseService) => {
+  const message = await modal.open('service.form', { service })
+  if (!message) return
   toast.success(message)
-  editing.value = null
   await refresh()
 }
 
-const handleServiceModalUpdate = (value: boolean) => {
-  serviceModalOpen.value = value
-  if (!value) editing.value = null
-}
+const ask = useConfirm()
 
-const toggleContextItems = computed(() => {
-  if (!togglingService.value) return []
-  return [
-    { label: 'Послуга', value: serviceName(togglingService.value) },
-    { label: 'Поточний статус', value: togglingService.value.is_active ? 'активна' : 'неактивна' },
-    { label: 'Новий статус', value: togglingService.value.is_active ? 'неактивна' : 'активна' },
+const openToggleServiceConfirm = async (service: BaseService) => {
+  const contextItems = [
+    { label: 'Послуга', value: serviceName(service) },
+    { label: 'Поточний статус', value: service.is_active ? 'активна' : 'неактивна' },
+    { label: 'Новий статус', value: service.is_active ? 'неактивна' : 'активна' },
   ]
-})
-
-const openToggleServiceConfirm = (service: BaseService) => {
-  togglingService.value = service
-}
-
-const handleToggleConfirmUpdate = (value: boolean) => {
-  if (!value && !togglePending.value) togglingService.value = null
-}
-
-const confirmToggleService = async () => {
-  const service = togglingService.value
-  if (!service) return
-
-  togglePending.value = true
-  try {
-    await api.adminUpdateBaseService(service.id, { is_active: !service.is_active })
-    toast.success('Статус базової послуги оновлено.')
-    togglingService.value = null
-    await refresh()
-  }
-  catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося оновити статус базової послуги.'))
-  }
-  finally {
-    togglePending.value = false
-  }
+  const confirmed = await ask({
+    title: service.is_active ? 'Деактивувати базову послугу?' : 'Активувати базову послугу?',
+    message: service.is_active ? 'Ця базова послуга стане неактивною для нових налаштувань. Наявні персональні послуги майстрів не будуть перезаписані. Ви точно хочете виконати цю дію?' : 'Ця базова послуга знову стане доступною для використання. Ви точно хочете виконати цю дію?',
+    confirmLabel: service.is_active ? 'Так, деактивувати' : 'Так, активувати',
+    contextItems,
+    destructive: Boolean(service.is_active),
+    onConfirm: async () => {
+      try {
+        await api.adminUpdateBaseService(service.id, { is_active: !service.is_active })
+        toast.success('Статус базової послуги оновлено.')
+      }
+      catch (cause) {
+        toast.error(apiErrorMessage(cause, 'Не вдалося оновити статус базової послуги.'))
+        return false
+      }
+    },
+  })
+  if (confirmed) await refresh()
 }
 
 const deleteService = async (service: BaseService) => {
-  if (!confirm(`Деактивувати base service "${serviceName(service)}"? Existing barber services keep their custom values.`)) return
-
-  deletingId.value = service.id
-  try {
-    await api.adminDeleteBaseService(service.id)
-    toast.success('Базову послугу деактивовано.')
-    if (editing.value?.id === service.id) editing.value = null
-    await refresh()
-  }
-  catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося видалити базову послугу.'))
-  }
-  finally {
-    deletingId.value = null
-  }
+  const confirmed = await ask({
+    title: `Деактивувати послугу «${serviceName(service)}»?`,
+    message: 'Персональні налаштування послуги у майстрів збережуться.',
+    confirmLabel: 'Деактивувати',
+    destructive: true,
+    onConfirm: async () => {
+      deletingId.value = service.id
+      try {
+        await api.adminDeleteBaseService(service.id)
+        toast.success('Базову послугу деактивовано.')
+      }
+      catch (cause) {
+        toast.error(apiErrorMessage(cause, 'Не вдалося видалити базову послугу.'))
+        return false
+      }
+      finally {
+        deletingId.value = null
+      }
+    },
+  })
+  if (confirmed) await refresh()
 }
 
 const applyFilters = async () => {
@@ -149,7 +130,7 @@ const clearFilters = () => {
           <p class="ui-eyebrow text-xs uppercase tracking-[0.22em] xl:text-sm xl:tracking-[0.3em]">Послуги</p>
           <h1 class="mt-1 text-2xl font-semibold text-ui-primary xl:mt-2 xl:text-3xl">Базові послуги</h1>
         </div>
-        <BaseButton type="button" variant="create" size="sm" class="w-full max-md:h-11 max-md:gap-1 max-md:px-2 max-md:text-center md:w-auto" @click="openCreateService">
+        <BaseButton type="button" variant="create" size="sm" class="w-full max-md:h-11 max-md:gap-1 max-md:px-2 max-md:text-center md:w-auto" @click="editService()">
           <PlusIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Створити базову послугу</span>
         </BaseButton>
@@ -265,22 +246,5 @@ const clearFilters = () => {
       </BaseTable>
     </BaseCard>
 
-    <BaseServiceFormModal
-      :model-value="serviceModalOpen"
-      :service="editing"
-      @saved="handleServiceSaved"
-      @update:model-value="handleServiceModalUpdate"
-    />
-    <ConfirmActionModal
-      :model-value="Boolean(togglingService)"
-      :title="togglingService?.is_active ? 'Деактивувати базову послугу?' : 'Активувати базову послугу?'"
-      :message="togglingService?.is_active ? 'Ця базова послуга стане неактивною для нових налаштувань. Наявні персональні послуги майстрів не будуть перезаписані. Ви точно хочете виконати цю дію?' : 'Ця базова послуга знову стане доступною для використання. Ви точно хочете виконати цю дію?'"
-      :confirm-label="togglingService?.is_active ? 'Так, деактивувати' : 'Так, активувати'"
-      :context-items="toggleContextItems"
-      :pending="togglePending"
-      :destructive="Boolean(togglingService?.is_active)"
-      @confirm="confirmToggleService"
-      @update:model-value="handleToggleConfirmUpdate"
-    />
   </div>
 </template>

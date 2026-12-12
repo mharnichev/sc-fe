@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
 import type { OrderResponse } from '~/composables/useBackofficeApi'
 import { salesErrorDetail } from '~/utils/orderSales'
 
@@ -31,7 +32,8 @@ const action = computed(() => {
 })
 const bankOnly = computed(() => action.value === 'deactivate-archived-invoice')
 const label = computed(() => bankOnly.value ? 'Закрити інвойс Mono в архіві' : 'Скасувати неоплачене замовлення через Mono')
-const open = ref(false)
+const MonoDialog = useCommerceDialog('order.monoCancel')
+const MonoContent = MonoDialog.Content
 const busy = ref(false)
 const outcome = ref<'confirmed' | 'review' | null>(null)
 const error = ref('')
@@ -39,7 +41,7 @@ const confirmation = ref('')
 let generation = 0
 watch([() => props.order.id, () => auth.user?.id, () => auth.sessionRevision], () => {
   generation++
-  open.value = false
+  MonoDialog.dismiss()
   busy.value = false
   outcome.value = null
   confirmation.value = ''
@@ -49,7 +51,7 @@ onScopeDispose(() => { generation++ })
 
 const submit = async () => {
   const operation = action.value
-  if (!open.value || busy.value || outcome.value || !operation) return
+  if (!MonoDialog.active.value || busy.value || outcome.value || !operation) return
 
   const context = generation
   const id = props.order.id
@@ -112,7 +114,7 @@ const submit = async () => {
   finally {
     if (context === generation) {
       busy.value = false
-      open.value = false
+      MonoDialog.dismiss()
     }
   }
 }
@@ -120,25 +122,24 @@ const submit = async () => {
 
 <template>
   <section v-if="action || outcome || error" class="space-y-2" aria-label="Закриття інвойсу Mono">
-    <BaseButton v-if="action && !outcome" variant="danger-outline" aria-haspopup="dialog" @click="open = true">
+    <BaseButton v-if="action && !outcome" variant="danger-outline" aria-haspopup="dialog" @click="MonoDialog.show(order.id)">
       {{ label }}
     </BaseButton>
     <p v-if="outcome === 'confirmed'" role="status">{{ confirmation }}</p>
     <p v-if="outcome === 'review'" role="alert">Результат закриття не підтверджено. Потрібна звірка з Mono перед будь-яким повтором.</p>
     <p v-if="error" role="alert">{{ error }}</p>
-    <BaseModal v-model="open" compact max-width-class="max-w-md" :aria-label="label"
-      :close-on-backdrop="!busy" :close-on-escape="!busy">
+    <MonoContent compact max-width-class="max-w-md" :dialog-label="label" :busy="busy">
       <template #head><h2 class="text-lg font-semibold">{{ label }} · #{{ order.id }}</h2></template>
       <template #body>
         <form class="space-y-4" @submit.prevent="submit">
           <p v-if="bankOnly">Буде закрито лише інвойс Mono. Архівне замовлення та його резерв не зміняться.</p>
           <p v-else>Після підтвердження Mono замовлення буде скасовано, а активний резерв знято.</p>
           <div class="flex flex-wrap justify-end gap-2">
-            <BaseButton type="button" variant="neutral" :disabled="busy" @click="open = false">Закрити</BaseButton>
+            <BaseButton type="button" variant="neutral" :disabled="busy" @click="MonoDialog.dismiss()">Закрити</BaseButton>
             <BaseButton type="submit" variant="danger" :loading="busy" :disabled="busy || !action || !!outcome">Підтвердити</BaseButton>
           </div>
         </form>
       </template>
-    </BaseModal>
+    </MonoContent>
   </section>
 </template>

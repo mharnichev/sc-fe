@@ -4,7 +4,7 @@ import test from 'node:test'
 
 const autocompleteSource = await readFile(new URL('../components/BaseCustomerPhoneInput.vue', import.meta.url), 'utf8')
 const phoneInputSource = await readFile(new URL('../components/BasePhoneInput.vue', import.meta.url), 'utf8')
-const bookingModalSource = await readFile(new URL('../components/BookingCalendarActionModal.vue', import.meta.url), 'utf8')
+const bookingModalSource = await readFile(new URL('../components/modals/bookings/BookingCalendarActionModal.vue', import.meta.url), 'utf8')
 
 test('customer phone autocomplete keeps the Ukrainian mask and debounces database search', () => {
   assert.match(autocompleteSource, /<BasePhoneInput/)
@@ -39,6 +39,6 @@ test('manual booking fills the selected customer phone and name', () => {
 test('ordinary barber keeps manual booking entry without customer autocomplete', async () => {
   const bookingSource = await readFile(new URL('../pages/bookings.vue', import.meta.url), 'utf8')
   assert.match(bookingSource, /isAdmin\.value \|\| isBarber\.value/)
-  assert.match(bookingSource, /api\.createMyManualBooking\(body\)/)
+  assert.match(bookingModalSource, /api\.createMyManualBooking\(body\)/)
   assert.match(autocompleteSource, /Boolean\(auth\.user\?\.is_superuser\)/)
 })

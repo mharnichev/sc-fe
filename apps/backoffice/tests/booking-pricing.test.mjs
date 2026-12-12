@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-const modalSource = await readFile(new URL('../components/BookingDetailsModal.vue', import.meta.url), 'utf8')
+const hostSource = await readFile(new URL('../components/modals/bookings/BookingDetailsHost.vue', import.meta.url), 'utf8')
+const modalSource = await readFile(new URL('../components/modals/bookings/BookingDetailsModal.vue', import.meta.url), 'utf8')
 const bookingsPageSource = await readFile(new URL('../pages/bookings.vue', import.meta.url), 'utf8')
 const apiSource = await readFile(new URL('../composables/useBackofficeApi.ts', import.meta.url), 'utf8')
 
@@ -27,10 +28,10 @@ test('booking details submit per-booking prices and the selected promotion code'
 })
 
 test('bookings page loads active promotions and saves pricing through the backoffice API', () => {
-  assert.match(bookingsPageSource, /:promotions="activePromotions"/)
-  assert.match(bookingsPageSource, /:can-edit-pricing="Boolean\(selected && canManageCalendarBooking\(selected\)\)"/)
-  assert.match(bookingsPageSource, /@update-pricing="updatePricing"/)
-  assert.match(bookingsPageSource, /api\.adminUpdateBookingPricing\(booking\.id, payload\)/)
+  assert.match(bookingsPageSource, /modal\.open\('booking\.calendarAction',[\s\S]*promotions: activePromotions/)
+  assert.match(hostSource, /:can-edit-pricing="Boolean\(selected && canManageCalendarBooking\(selected\) && \(!personal \|\| selected.status !== 'completed'\)\)"/)
+  assert.match(hostSource, /@update-pricing="updatePricing"/)
+  assert.match(hostSource, /api\.adminUpdateBookingPricing\(booking\.id, payload\)/)
   assert.match(apiSource, /interface BookingPricingPayload/)
   assert.match(apiSource, /service_prices: BookingServicePricePayload\[\]/)
   assert.match(apiSource, /promotion_code\?: string \| null/)

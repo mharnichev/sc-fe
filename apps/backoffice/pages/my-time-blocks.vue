@@ -26,14 +26,11 @@ definePageMeta({
 
 const today = todayInput()
 const anchorDate = ref(`${today.slice(0, 7)}-01`)
-const timeBlockModalOpen = ref(false)
-const availabilityModalOpen = ref(false)
+const modal = useModal()
 const telegramConnectLoading = ref(false)
 const telegramConnectLink = ref<string | null>(null)
 const deletingAvailabilityId = ref<number | null>(null)
 const deletingBlockIds = ref<number[]>([])
-const availabilityToDelete = ref<MasterAvailabilityWindow | null>(null)
-const blockSummaryToDelete = ref<BlockDaySummary | null>(null)
 const selectedScheduleItem = ref<SelectedScheduleItem | null>(null)
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -186,54 +183,75 @@ const copyTelegramConnectLink = async () => {
   try { await navigator.clipboard.writeText(telegramConnectLink.value); toast.success('Посилання скопійовано.') }
   catch { toast.error('Не вдалося скопіювати посилання.') }
 }
+const openCreateBlock = async () => {
+  const message = await modal.open('schedule.myBlock', {})
+  if (message) await handleSaved(message)
+}
+const openCreateAvailability = () => modal.open('schedule.availability', {}, { onProgress: handleSaved })
 const handleSaved = async (message: string) => { toast.success(message); await refresh() }
-const openDeleteAvailabilityConfirm = (window: MasterAvailabilityWindow) => { if (deletingAvailabilityId.value == null) availabilityToDelete.value = window }
-const handleAvailabilityDeleteConfirmUpdate = (value: boolean) => { if (!value && deletingAvailabilityId.value == null) availabilityToDelete.value = null }
-const confirmDeleteAvailability = async () => {
-  const window = availabilityToDelete.value
-  if (!window || deletingAvailabilityId.value != null) return
+const ask = useConfirm()
+
+const openDeleteAvailabilityConfirm = (window: MasterAvailabilityWindow) => {
+  if (deletingAvailabilityId.value != null) return
+  void ask({
+    title: 'Закрити відкритий час?',
+    message: 'Цей робочий інтервал буде видалено з вашого графіка одразу після підтвердження.',
+    confirmLabel: 'Так, закрити',
+    contextItems: availabilityDeleteContextItems(window),
+    destructive: true,
+    onConfirm: () => confirmDeleteAvailability(window),
+  })
+}
+const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
+  if (deletingAvailabilityId.value != null) return
   deletingAvailabilityId.value = window.id
   try {
     await api.deleteMyAvailabilityWindow(window.id)
     toast.success('Відкритий інтервал закрито.')
-    availabilityToDelete.value = null
     await refresh()
   }
-  catch (cause) { toast.error(apiErrorMessage(cause, 'Не вдалося закрити доступність.')) }
+  catch (cause) { toast.error(apiErrorMessage(cause, 'Не вдалося закрити доступність.')); return false }
   finally { deletingAvailabilityId.value = null }
 }
-const openDeleteBlockConfirm = (summary: BlockDaySummary) => { if (!deletingBlockIds.value.length) blockSummaryToDelete.value = summary }
-const handleBlockDeleteConfirmUpdate = (value: boolean) => { if (!value && !deletingBlockIds.value.length) blockSummaryToDelete.value = null }
-const confirmDeleteBlockSummary = async () => {
-  const summary = blockSummaryToDelete.value
-  if (!summary || deletingBlockIds.value.length) return
+const openDeleteBlockConfirm = (summary: BlockDaySummary) => {
+  if (deletingBlockIds.value.length) return
+  void ask({
+    title: 'Видалити блокування?',
+    message: blockDeleteMessage(summary),
+    confirmLabel: 'Так, видалити',
+    contextItems: blockDeleteContextItems(summary),
+    destructive: true,
+    onConfirm: () => confirmDeleteBlockSummary(summary),
+  })
+}
+const confirmDeleteBlockSummary = async (summary: BlockDaySummary) => {
+  if (deletingBlockIds.value.length) return
   deletingBlockIds.value = summary.items.map(block => block.id)
   const results = await Promise.allSettled(summary.items.map(block => api.deleteMyTimeBlock(block.id)))
   const deletedCount = results.filter(result => result.status === 'fulfilled').length
   const failedResult = results.find(result => result.status === 'rejected')
   try {
     await refresh()
-    blockSummaryToDelete.value = null
     selectedScheduleItem.value = null
     if (failedResult) toast.error(apiErrorMessage(failedResult.reason, deletedCount ? `Видалено ${deletedCount} з ${summary.items.length} блокувань. Оновіть і повторіть спробу.` : 'Не вдалося видалити блокування часу.'))
     else toast.success(summary.items.length > 1 ? 'Блокування дня видалено.' : 'Блокування часу видалено.')
   }
   finally { deletingBlockIds.value = [] }
 }
-const availabilityDeleteContextItems = computed(() => availabilityToDelete.value ? [
-  { label: 'Дата', value: selectedDayFormatter.format(new Date(availabilityToDelete.value.start_at)) },
-  { label: 'Робочий час', value: intervalLabel(availabilityToDelete.value.start_at, availabilityToDelete.value.end_at) },
-] : [])
-const blockDeleteContextItems = computed(() => blockSummaryToDelete.value ? [
-  { label: 'Заблоковано', value: `${formatHours(blockSummaryToDelete.value.totalMinutes)} · ${blockSummaryToDelete.value.intervalsLabel}` },
-  { label: 'Причина', value: blockSummaryToDelete.value.reasonsLabel },
-] : [])
-const blockDeleteMessage = computed(() => {
-  const count = blockSummaryToDelete.value?.items.length ?? 0
+const availabilityDeleteContextItems = (window: MasterAvailabilityWindow) => [
+  { label: 'Дата', value: selectedDayFormatter.format(new Date(window.start_at)) },
+  { label: 'Робочий час', value: intervalLabel(window.start_at, window.end_at) },
+]
+const blockDeleteContextItems = (summary: BlockDaySummary) => [
+  { label: 'Заблоковано', value: `${formatHours(summary.totalMinutes)} · ${summary.intervalsLabel}` },
+  { label: 'Причина', value: summary.reasonsLabel },
+]
+const blockDeleteMessage = (summary: BlockDaySummary) => {
+  const count = summary.items.length
   return count > 1
     ? `Буде видалено всі блокування, об’єднані в цьому денному слоті (${count}).`
     : 'Цей інтервал блокування буде видалено з вашого графіка.'
-})
+}
 </script>
 
 <template>
@@ -246,8 +264,8 @@ const blockDeleteMessage = computed(() => {
       </div>
       <div class="grid w-full grid-cols-3 gap-1.5 min-[576px]:flex min-[576px]:w-auto min-[576px]:gap-2">
         <BaseButton type="button" variant="neutral" size="lg" class="min-w-0 !gap-1 !px-1.5 !text-[0.7rem] min-[576px]:flex-none min-[576px]:!gap-2 min-[576px]:!px-5 min-[576px]:!text-sm" :disabled="telegramConnectLoading" @click="openTelegramConnect"><ChatBubbleLeftRightIcon class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="truncate">{{ telegramConnectLoading ? 'Створення...' : 'Підключити TG' }}</span></BaseButton>
-        <BaseButton type="button" variant="success" size="lg" class="min-w-0 !gap-1 !px-1.5 !text-[0.7rem] min-[576px]:flex-none min-[576px]:!gap-2 min-[576px]:!px-5 min-[576px]:!text-sm" @click="availabilityModalOpen = true"><LockOpenIcon class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="truncate">Відкрити час</span></BaseButton>
-        <BaseButton type="button" variant="create" size="lg" class="min-w-0 !gap-1 !px-1.5 !text-[0.7rem] min-[576px]:flex-none min-[576px]:!gap-2 min-[576px]:!px-5 min-[576px]:!text-sm" @click="timeBlockModalOpen = true"><PlusIcon class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="truncate">Блокування</span></BaseButton>
+        <BaseButton type="button" variant="success" size="lg" class="min-w-0 !gap-1 !px-1.5 !text-[0.7rem] min-[576px]:flex-none min-[576px]:!gap-2 min-[576px]:!px-5 min-[576px]:!text-sm" @click="openCreateAvailability"><LockOpenIcon class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="truncate">Відкрити час</span></BaseButton>
+        <BaseButton type="button" variant="create" size="lg" class="min-w-0 !gap-1 !px-1.5 !text-[0.7rem] min-[576px]:flex-none min-[576px]:!gap-2 min-[576px]:!px-5 min-[576px]:!text-sm" @click="openCreateBlock"><PlusIcon class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="truncate">Блокування</span></BaseButton>
       </div>
     </div>
 
@@ -343,10 +361,6 @@ const blockDeleteMessage = computed(() => {
 
     <BaseCard as="section" padding="none"><div class="border-b border-ui px-4 py-3 md:px-5 md:py-4"><h2 class="text-lg font-semibold text-ui-primary md:text-xl">Моя завантаженість за місяць</h2><p class="mt-1 text-xs text-ui-muted md:text-sm">Завантаження = заброньований час / доступний час після блокувань. Скасовані записи не враховуються.</p></div><div class="grid gap-3 px-4 py-4 sm:grid-cols-2 lg:grid-cols-5 md:px-5"><div><p class="text-[0.65rem] uppercase tracking-[0.1em] text-ui-muted">Робочі дні</p><p class="mt-1 font-semibold text-ui-primary">{{ workDays }}</p></div><div><p class="text-[0.65rem] uppercase tracking-[0.1em] text-ui-muted">У графіку</p><p class="mt-1 font-semibold text-ui-primary">{{ formatHours(scheduledMinutes) }}</p></div><div><p class="text-[0.65rem] uppercase tracking-[0.1em] text-ui-muted">Заблоковано</p><p class="mt-1 font-semibold text-ui-primary">{{ formatHours(blockedMinutes) }}</p></div><div><p class="text-[0.65rem] uppercase tracking-[0.1em] text-ui-muted">Заброньовано</p><p class="mt-1 font-semibold text-ui-primary">{{ formatHours(bookedMinutes) }}</p></div><div><p class="text-[0.65rem] uppercase tracking-[0.1em] text-ui-muted">Вільно</p><p class="mt-1 font-semibold text-ui-primary">{{ formatHours(freeMinutes) }} з {{ formatHours(capacityMinutes) }}</p></div></div></BaseCard>
 
-    <AvailabilityWindowFormModal :model-value="availabilityModalOpen" @saved="handleSaved" @update:model-value="availabilityModalOpen = $event" />
-    <MyTimeBlockFormModal :model-value="timeBlockModalOpen" @saved="handleSaved" @update:model-value="timeBlockModalOpen = $event" />
-    <ConfirmActionModal :model-value="Boolean(availabilityToDelete)" title="Закрити відкритий час?" message="Цей робочий інтервал буде видалено з вашого графіка одразу після підтвердження." confirm-label="Так, закрити" :context-items="availabilityDeleteContextItems" :pending="deletingAvailabilityId != null" destructive @confirm="confirmDeleteAvailability" @update:model-value="handleAvailabilityDeleteConfirmUpdate" />
-    <ConfirmActionModal :model-value="Boolean(blockSummaryToDelete)" title="Видалити блокування?" :message="blockDeleteMessage" confirm-label="Так, видалити" :context-items="blockDeleteContextItems" :pending="deletingBlockIds.length > 0" destructive @confirm="confirmDeleteBlockSummary" @update:model-value="handleBlockDeleteConfirmUpdate" />
   </div>
 </template>
 

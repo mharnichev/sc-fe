@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, ChevronDownIcon, ArchiveBoxArrowDownIcon, ArrowPathIcon, ClockIcon, EyeIcon, QueueListIcon, ShoppingBagIcon } from '@heroicons/vue/24/outline'
 import PosSaleSearch from '~/components/pos/PosSaleSearch.vue'
 import PosSaleHistory from '~/components/pos/PosSaleHistory.vue'
@@ -354,6 +355,8 @@ async function pay() {
   }
   finally { paying.value = false }
 }
+const ReviewDialog = useCommerceDialog('pos.review')
+const ReviewContent = ReviewDialog.Content
 </script>
 <template>
   <div class="pos-sale mx-auto max-w-xl space-y-4 sm:space-y-6">
@@ -497,7 +500,7 @@ async function pay() {
             <BaseLoader v-if="sale.loading.value || (sale.activeLoading.value && !sale.moreActive.value)" label="Завантажуємо відкриті продажі" />
             <BaseButton v-if="sale.moreActive.value" variant="neutral" size="lg" block :loading="sale.activeLoading.value" @click="sale.loadMoreActive"><ChevronDownIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Показати ще</BaseButton>
           </section>
-          <BaseModal :model-value="!!reviewOrder" :aria-label="reviewCloseMode ? 'Перевірка закриття продажу' : 'Деталі продажу'" @close="closeReview">
+          <ReviewContent :identity="sale.access.value ? reviewOrder?.checkout_id : undefined" :dialog-label="reviewCloseMode ? 'Перевірка закриття продажу' : 'Деталі продажу'" @dismiss="closeReview">
             <template #head="{ close }">
               <div class="flex items-center justify-between gap-2"><h2 ref="reviewHeading" tabindex="-1" class="font-semibold">Продаж #{{ reviewOrder?.order_id }}</h2><ModalCloseButton @click="close" /></div>
             </template>
@@ -534,7 +537,7 @@ async function pay() {
                 <BaseButton v-if="reviewError && reviewOrder" variant="neutral" size="lg" :loading="reviewBusy" @click="readCloseDetail(reviewOrder.order_id)"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Оновити</BaseButton>
               </div>
             </template>
-          </BaseModal>
+          </ReviewContent>
           <template v-if="tab === 'history'">
             <BaseCard v-if="(sale.saved.value || sale.otherSelection.value) && !sale.checkout.value" padding="sm" class="mb-2.5 space-y-1">
               <p class="text-sm">У браузері є збережений продаж, стан якого ще потрібно перевірити.</p>

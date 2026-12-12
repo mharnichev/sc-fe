@@ -63,21 +63,6 @@ export interface CalendarSelection {
   slotIds: string[]
 }
 
-export interface CalendarActionPayload {
-  action: CalendarActionType
-  service_id: number | null
-  service_ids: number[]
-  duration_minutes?: number
-  customer_name: string
-  customer_phone: string
-  customer_email: string
-  promotion_code?: string | null
-  note: string
-  start_at: string
-  end_at: string
-  availability_windows?: Array<{ start_at: string, end_at: string }>
-}
-
 export const calendarViewLabels: Record<CalendarViewMode, string> = {
   today: 'Сьогодні',
   week: '7 днів',

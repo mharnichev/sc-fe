@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { CheckCircleIcon, DocumentDuplicateIcon, PencilIcon } from '@heroicons/vue/24/outline'
-import type { MessageTemplate, MessageTemplatePayload } from '~/types/messaging'
+import { DocumentDuplicateIcon, PencilIcon } from '@heroicons/vue/24/outline'
+import type { MessageTemplate } from '~/types/messaging'
 
 const api = useBackofficeApi()
 const { campaignTypes, channels, campaignTypeLabel } = useMessagingUi()
@@ -15,10 +15,7 @@ const activeFilterCount = computed(() => [
   filters.channel,
   filters.language,
 ].filter(Boolean).length + Number(filters.is_active !== null))
-const editorOpen = ref(false)
-const editingId = ref<number | string | null>(null)
-const saving = ref(false)
-const deleting = ref<MessageTemplate | null>(null)
+const modal = useModal()
 const campaignTypeOptions = computed(() => [
   { value: '', label: 'Усі типи' },
   ...campaignTypes.map(type => ({ value: type.value, label: type.label })),
@@ -32,19 +29,6 @@ const languageOptions = [
   { value: 'uk', label: 'Українська' },
   { value: 'en', label: 'English' },
 ]
-
-const emptyTemplate = (): MessageTemplatePayload => ({
-  name: '',
-  campaign_type: 'manual',
-  channel: 'telegram',
-  language: 'uk',
-  message_body: '',
-  variables: [],
-  is_active: true,
-  is_default: false,
-})
-
-const templateForm = ref<MessageTemplatePayload>(emptyTemplate())
 
 const { data, pending, error, refresh } = await useAsyncData('messaging-templates', () => api.getMessageTemplates(page.value, pageSize, filters), { watch: [page] })
 
@@ -64,38 +48,9 @@ const clearFilters = async () => {
   await refreshFirstPage()
 }
 
-const openCreate = () => {
-  editingId.value = null
-  templateForm.value = emptyTemplate()
-  editorOpen.value = true
-}
-
-const openEdit = (template: MessageTemplate) => {
-  editingId.value = template.id
-  templateForm.value = {
-    name: template.name,
-    campaign_type: template.campaign_type,
-    channel: template.channel,
-    language: template.language,
-    message_body: template.message_body,
-    variables: template.variables || [],
-    is_active: template.is_active,
-    is_default: template.is_default,
-  }
-  editorOpen.value = true
-}
-
-const saveTemplate = async () => {
-  saving.value = true
-  try {
-    if (editingId.value) await api.updateMessageTemplate(editingId.value, templateForm.value)
-    else await api.createMessageTemplate(templateForm.value)
-    editorOpen.value = false
-    await refresh()
-  }
-  finally {
-    saving.value = false
-  }
+const openEditor = async (template?: MessageTemplate) => {
+  if (!canCreateMessagingDrafts.value) return
+  if (await modal.open('messaging.template', { template })) await refresh()
 }
 
 const duplicate = async (template: MessageTemplate) => {
@@ -103,15 +58,19 @@ const duplicate = async (template: MessageTemplate) => {
   await refresh()
 }
 
-const deleteTemplate = async () => {
-  if (!deleting.value) return
-  await api.deleteMessageTemplate(deleting.value.id)
-  deleting.value = null
-  await refresh()
-}
-
-const closeDeleteConfirm = (value: boolean) => {
-  if (!value) deleting.value = null
+const ask = useConfirm()
+const deleteTemplate = async (template: MessageTemplate) => {
+  const confirmed = await ask({
+    title: 'Видалити шаблон?',
+    message: 'Шаблон буде видалено. Існуючі кампанії не зміняться, але нові кампанії більше не зможуть його обрати.',
+    confirmLabel: 'Видалити',
+    destructive: true,
+    onConfirm: async () => {
+      if (!canSendMessagingCampaigns.value) return false
+      await api.deleteMessageTemplate(template.id)
+    },
+  })
+  if (confirmed) await refresh()
 }
 </script>
 
@@ -122,7 +81,7 @@ const closeDeleteConfirm = (value: boolean) => {
         <p class="text-sm uppercase tracking-[0.3em] text-cyan-700">Messaging</p>
         <h1 class="mt-2 text-3xl font-semibold text-slate-900">Шаблони повідомлень</h1>
       </div>
-      <BaseButton v-if="canCreateMessagingDrafts" class="rounded-full bg-slate-950 px-5 py-3 text-sm font-medium text-white" @click="openCreate">Новий шаблон</BaseButton>
+      <BaseButton v-if="canCreateMessagingDrafts" class="rounded-full bg-slate-950 px-5 py-3 text-sm font-medium text-white" @click="openEditor()">Новий шаблон</BaseButton>
     </div>
 
     <BaseFilterPanel
@@ -172,43 +131,12 @@ const closeDeleteConfirm = (value: boolean) => {
             </td>
             <td>
               <div class="flex gap-2">
-                <BaseButton v-if="canCreateMessagingDrafts" variant="icon" aria-label="Редагувати шаблон" title="Редагувати" @click="openEdit(template)"><PencilIcon class="h-4 w-4" /></BaseButton>
+                <BaseButton v-if="canCreateMessagingDrafts" variant="icon" aria-label="Редагувати шаблон" title="Редагувати" @click="openEditor(template)"><PencilIcon class="h-4 w-4" /></BaseButton>
                 <BaseButton v-if="canCreateMessagingDrafts" variant="icon" aria-label="Дублювати шаблон" title="Дублювати" @click="duplicate(template)"><DocumentDuplicateIcon class="h-4 w-4" /></BaseButton>
-                <BaseButton v-if="canSendMessagingCampaigns" variant="danger-icon" class="h-10 w-10 p-0" aria-label="Видалити шаблон" title="Видалити" @click="deleting = template"><TrashIcon class="h-4 w-4" /></BaseButton>
+                <BaseButton v-if="canSendMessagingCampaigns" variant="danger-icon" class="h-10 w-10 p-0" aria-label="Видалити шаблон" title="Видалити" @click="deleteTemplate(template)"><TrashIcon class="h-4 w-4" /></BaseButton>
               </div>
             </td>
           </tr>
     </BaseTable>
-
-    <BaseModal v-model="editorOpen" max-width-class="max-w-6xl">
-      <template #head="{ close }">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p class="text-sm uppercase tracking-[0.25em] text-cyan-700">Шаблон</p>
-            <h2 class="mt-2 text-2xl font-semibold text-slate-900">{{ editingId ? 'Редагувати шаблон' : 'Новий шаблон' }}</h2>
-          </div>
-          <ModalCloseButton @click="close" />
-        </div>
-      </template>
-      <template #body>
-        <MessagingMessageTemplateEditor v-model="templateForm" />
-        <div class="backoffice-modal-actions mt-6 border-t border-slate-200 pt-5">
-          <BaseButton class="backoffice-modal-action-button backoffice-modal-action-primary" :disabled="saving || !templateForm.name || !templateForm.message_body" @click="saveTemplate">
-            <CheckCircleIcon v-if="!saving" class="h-4 w-4" aria-hidden="true" />
-            {{ saving ? 'Збереження...' : 'Зберегти' }}
-          </BaseButton>
-        </div>
-      </template>
-    </BaseModal>
-
-    <ConfirmActionModal
-      :model-value="Boolean(deleting)"
-      title="Видалити шаблон?"
-      message="Шаблон буде видалено. Існуючі кампанії не зміняться, але нові кампанії більше не зможуть його обрати."
-      confirm-label="Видалити"
-      destructive
-      @update:model-value="closeDeleteConfirm"
-      @confirm="deleteTemplate"
-    />
   </div>
 </template>

@@ -274,6 +274,7 @@ const setupHandoverPage = async ({ lostReply = false } = {}) => {
   const sales = await importSource(await readFile(new URL('../utils/orderSales.ts', import.meta.url), 'utf8'))
   const fiscal = await importSource(await readFile(new URL('../utils/shopFiscal.ts', import.meta.url), 'utf8'))
   Object.assign(globalThis, vue, sales, fiscal, {
+    useCommerceDialog: () => ({ show() {}, dismiss() {} }),
     useAuthStore: () => auth, useAssetUrl: () => String, useRoute: () => route,
     useBackofficeAccess: () => ({ isBarber: vue.computed(() => auth.user?.role === 'barber'), isAdmin: vue.computed(() => auth.user?.role === 'admin') }),
     useBackofficeApi: () => ({ getOrder: async () => order, getOrderFulfillment: async () => ({ items: [] }), handoverOrder: async (_id, body, key) => {

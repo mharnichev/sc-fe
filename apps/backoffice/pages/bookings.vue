@@ -9,10 +9,7 @@ import type {
   Booking,
   CalendarCapacityBooking,
   CalendarHold,
-  BookingPricingPayload,
-  BookingSchedulePayload,
   BookingStatus,
-  ManualBookingPayload,
   Master,
   MasterAvailabilityWindow,
   Promotion,
@@ -20,8 +17,6 @@ import type {
   TimeBlock,
 } from '~/composables/useBackofficeApi'
 import type {
-  CalendarActionPayload,
-  CalendarActionType,
   CalendarDay,
   CalendarDisplayEntry,
   CalendarSelection,
@@ -44,7 +39,6 @@ const {
   bookingPhone,
   customerName,
   masterName,
-  redirectedFromMasterId,
   bookingRedirectSourceLabel,
   isRedirectedBooking,
   serviceName,
@@ -81,18 +75,6 @@ const filters = reactive({
   status: initialStatus,
 })
 
-const selected = ref<Booking | null>(null)
-const selectedBlock = ref<TimeBlock | null>(null)
-const selectedSelection = ref<CalendarSelection | null>(null)
-const selectedDefaultAction = ref<CalendarActionType>('availability')
-const actionModalOpen = ref(false)
-const actionError = ref('')
-const pendingStatus = ref<BookingStatus | ''>('')
-const pendingSchedule = ref(false)
-const pendingPricing = ref(false)
-const pendingDelete = ref(false)
-const actionPending = ref(false)
-const deletingBlock = ref(false)
 
 const [{ data: masters }, { data: services }] = await Promise.all([
   useAsyncData('booking-calendar-master-options', () =>
@@ -103,7 +85,7 @@ const [{ data: masters }, { data: services }] = await Promise.all([
 
 const masterOptions = computed<Master[]>(() => normalizeItems(masters.value))
 const serviceOptions = computed<Service[]>(() => normalizeItems(services.value))
-const { isAdmin, isBarber, linkedMaster, roleLabel, canManageBooking } = useBackofficeAccess(masterOptions)
+const { isAdmin, isBarber, linkedMaster, roleLabel } = useBackofficeAccess(masterOptions)
 
 const { data: promotionData } = await useAsyncData(
   'booking-calendar-active-promotions',
@@ -132,13 +114,6 @@ const selectedMasterId = computed(() => {
   return null
 })
 
-const selectedMaster = computed(() =>
-  masterOptions.value.find(master => master.id === selectedMasterId.value) || linkedMaster.value || null,
-)
-
-const selectedMasterLabel = computed(() =>
-  selectedMaster.value ? masterName(selectedMaster.value) : selectedMasterId.value ? `Майстер #${selectedMasterId.value}` : 'Майстра не вибрано',
-)
 const activeFilterCount = computed(() => {
   const defaultMasterId = !isAdmin.value && linkedMaster.value ? String(linkedMaster.value.id) : ''
   return [
@@ -240,23 +215,11 @@ const removeBooking = (id: number) => {
     bookings: normalizeItems(data.value.bookings).filter(item => item.id !== id),
   }
 }
-const reconciliation = useBookingReconciliation(selected, {
-  load: id => isAdmin.value ? api.adminGetBooking(id) : api.getMyBooking(id),
-  onUpdated: replaceBooking,
-  onDeleted: removeBooking,
-  refreshList: refresh,
-})
-const { busy: bookingBusy, checking: bookingChecking, needsRefresh: bookingNeedsRefresh, notice: bookingNotice, error: bookingError } = reconciliation
-
+const openBooking = useBookingListModal({ replaceBooking, removeBooking, refresh })
 const bookings = computed<Booking[]>(() => normalizeItems(data.value?.bookings))
-const routeBookingOpened = ref(false)
-watch(bookings, (items) => {
-  if (routeBookingOpened.value || !Number.isInteger(routeBookingId) || routeBookingId <= 0) return
-  const booking = items.find(item => item.id === routeBookingId)
-  if (!booking) return
-  selected.value = booking
-  routeBookingOpened.value = true
-}, { immediate: true })
+onMounted(() => {
+  if (Number.isInteger(routeBookingId) && routeBookingId > 0) void openBooking(routeBookingId)
+})
 const timeBlocks = computed<TimeBlock[]>(() => normalizeItems(data.value?.timeBlocks))
 const calendarCapacityBookings = computed<CalendarCapacityBooking[]>(() => normalizeItems(data.value?.capacity))
 const calendarHoldRecords = computed<CalendarHold[]>(() => normalizeItems(data.value?.holds))
@@ -342,30 +305,6 @@ const bookingListMeta = (booking: Booking) =>
   [bookingServicesLabel(booking, serviceOptions.value), masterName(resolveMaster(booking)), bookingRedirectSourceLabel(booking), bookingComment(booking) || 'Без коментаря']
     .filter(Boolean)
     .join(' · ')
-const canManageCalendarBooking = (booking?: Booking | null) =>
-  Boolean(booking && canManageBooking(booking.master_id, redirectedFromMasterId(booking)))
-
-const allowedStatusActions = (booking: Booking | null) =>
-  !booking || booking.status === 'completed' || !canManageCalendarBooking(booking)
-    ? []
-    : statuses.filter(status => status !== booking.status)
-
-const addCalendarMonthsInput = (dateInput: string, months: number) => {
-  const [year = NaN, month = NaN, day = NaN] = dateInput.split('-').map(Number)
-  const monthIndex = month - 1 + months
-  const nextYear = year + Math.floor(monthIndex / 12)
-  const nextMonthIndex = ((monthIndex % 12) + 12) % 12
-  const lastDay = new Date(Date.UTC(nextYear, nextMonthIndex + 1, 0, 12)).getUTCDate()
-  return `${nextYear}-${String(nextMonthIndex + 1).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`
-}
-
-const availabilityHorizonEnd = computed(() => addCalendarMonthsInput(todayInput(), 2))
-
-const availabilityOverlapsExisting = (startAt: string, endAt: string) =>
-  calendar.rangeOverlapsAvailability(startAt, endAt, availabilityRanges.value)
-
-const selectionDefaultAction = (selection: CalendarSelection): CalendarActionType =>
-  calendar.rangeWithinAvailability(selection.startAt, selection.endAt, availabilityRanges.value) ? 'booking' : 'availability'
 
 const setViewMode = (mode: CalendarViewMode) => {
   viewMode.value = mode
@@ -391,7 +330,6 @@ const persistStatusQuery = () => {
 }
 
 const applyFilters = async () => {
-  actionError.value = ''
   await persistStatusQuery()
   await refresh()
 }
@@ -411,146 +349,69 @@ const clearFilters = async () => {
   else await refresh()
 }
 
-const openActionModal = (selection: CalendarSelection) => {
-  actionError.value = ''
-  if (!canSelectSlots.value) {
-    actionError.value = 'Виберіть майстра, щоб керувати бронюваннями, блокуваннями або доступністю.'
-    toastNotification.warning(actionError.value)
+const modal = useModal()
+let plannerContext = new AbortController()
+watch(() => [auth.sessionRevision, auth.user?.id, selectedMasterId.value], () => {
+  plannerContext.abort()
+  plannerContext = new AbortController()
+}, { flush: 'sync' })
+onScopeDispose(() => plannerContext.abort())
+
+const actionOpen = computed(() => modal.stack.some(entry => entry.key === 'booking.calendarAction'))
+const openActionModal = async (selection: CalendarSelection) => {
+  const masterId = selectedMasterId.value
+  if (!masterId || !canSelectSlots.value) {
+    toastNotification.warning('Виберіть майстра, щоб керувати бронюваннями, блокуваннями або доступністю.')
     return
   }
-  selectedSelection.value = selection
-  selectedDefaultAction.value = selectionDefaultAction(selection)
-  actionModalOpen.value = true
+  const result = await modal.open('booking.calendarAction', reactive({
+    masterId,
+    selection,
+    masters: masterOptions,
+    services: serviceOptions,
+    promotions: activePromotions,
+    busyRanges,
+    availabilityRanges,
+  }), { signal: plannerContext.signal, onProgress: handleCalendarSaved })
+  if (!result) return
+  if (result.action === 'booking') focusCreatedBooking(result.booking, masterId)
+  await refresh()
 }
 
-const availabilityModalOpen = ref(false)
-const availabilityInitialDate = ref('')
-const availabilityInitialStart = ref('')
-const availabilityInitialEnd = ref('')
-watch(() => [auth.sessionRevision, auth.user?.id, selectedMasterId.value], () => {
-  availabilityModalOpen.value = false
-  actionModalOpen.value = false
-}, { flush: 'sync' })
+const showAvailability = (selection?: { date: string, startTime: string, endTime: string }) => {
+  void modal.open('schedule.availability', {
+    admin: isAdmin.value,
+    masters: masterOptions.value,
+    initialMasterId: selectedMasterId.value,
+    initialDate: selection?.date,
+    initialStartTime: selection?.startTime,
+    initialEndTime: selection?.endTime,
+  }, { signal: plannerContext.signal, onProgress: handleCalendarSaved })
+}
 const openAvailabilitySelection = (selection: { date: string, startTime: string, endTime: string }) => {
-  if (!canSelectSlots.value || actionPending.value) return
-  actionModalOpen.value = false
-  availabilityInitialDate.value = selection.date
-  availabilityInitialStart.value = selection.startTime
-  availabilityInitialEnd.value = selection.endTime
-  availabilityModalOpen.value = true
+  if (canSelectSlots.value && !actionOpen.value) showAvailability(selection)
 }
 const openAvailabilityPlanner = () => {
-  if (actionPending.value || (!isAdmin.value && !canSelectSlots.value)) return
-  actionModalOpen.value = false
-  availabilityInitialDate.value = ''
-  availabilityInitialStart.value = ''
-  availabilityInitialEnd.value = ''
-  availabilityModalOpen.value = true
+  if (!actionOpen.value && (isAdmin.value || canSelectSlots.value)) showAvailability()
 }
 const openDayAvailability = (day: CalendarDay) => {
   if (!canSelectSlots.value) return
   openAvailabilitySelection({ date: day.date, startTime: calendar.workdayStart, endTime: calendar.workdayEnd })
 }
-const handleAvailabilitySaved = async (message: string) => {
+const handleCalendarSaved = async (message: string) => {
   toastNotification.success(message)
   await refresh()
 }
 
-const handleEntryClick = (entry: CalendarDisplayEntry) => {
+const handleEntryClick = async (entry: CalendarDisplayEntry) => {
   if (entry.kind === 'waitlist_hold') return
   if (entry.booking) {
-    selected.value = entry.booking
+    void openBooking(entry.booking.id)
     return
   }
   if (entry.block) {
-    selectedBlock.value = entry.block
-  }
-}
-
-const isMissingCreateEndpoint = (cause: unknown) => {
-  if (typeof cause !== 'object' || !cause || !('response' in cause)) return false
-  const status = (cause as { response?: { status?: number } }).response?.status
-  return status === 404 || status === 405
-}
-
-const validateCalendarPayload = (payload: CalendarActionPayload): string => {
-  if (!selectedMasterId.value) return 'Виберіть майстра.'
-  if (payload.action === 'availability' && payload.availability_windows?.length) {
-    for (const window of payload.availability_windows) {
-      const error: string = validateCalendarPayload({
-        ...payload,
-        start_at: window.start_at,
-        end_at: window.end_at,
-        availability_windows: undefined,
-      })
-      if (error) return error
-    }
-    return ''
-  }
-  const date = calendar.dateInputFromDateTime(payload.start_at)
-  const startTime = formatTime(payload.start_at)
-  const endTime = formatTime(payload.end_at)
-  if (!date || startTime === '-' || endTime === '-') return 'Некоректний час інтервалу.'
-  if (startTime < calendar.workdayStart || endTime > calendar.workdayEnd || startTime >= endTime) {
-    return `Інтервал має бути в межах ${calendar.workdayStart}-${calendar.workdayEnd}.`
-  }
-  if (payload.action === 'availability') {
-    if (date < todayInput()) return 'Минулі дні не можна відкривати для запису.'
-    if (date > availabilityHorizonEnd.value) return 'Доступність можна відкривати лише на найближчі 2 місяці.'
-    if (new Date(payload.end_at).getTime() <= Date.now()) return 'Минулий час не можна відкривати для запису.'
-    if (availabilityOverlapsExisting(payload.start_at, payload.end_at)) return 'Цей інтервал уже перетинається з відкритою доступністю.'
-    return ''
-  }
-  if (!isAdmin.value && new Date(payload.end_at).getTime() <= Date.now()) return 'Минулі часові слоти недоступні.'
-  if (calendar.rangeOverlapsBusy(payload.start_at, payload.end_at, busyRanges.value)) {
-    return payload.action === 'booking'
-      ? 'Бронювання не може перетинатися з іншим бронюванням або блокуванням.'
-      : 'Блокування не може перетинатися з бронюванням або іншим блокуванням.'
-  }
-  if (payload.action === 'booking' && !payload.service_ids.length) return 'Виберіть хоча б одну послугу.'
-  if (payload.action === 'booking' && !isAdmin.value && !calendar.rangeWithinAvailability(payload.start_at, payload.end_at, availabilityRanges.value)) {
-    return 'Спочатку відкрийте цей інтервал для запису.'
-  }
-  return ''
-}
-
-const createManualBooking = async (payload: CalendarActionPayload) => {
-  const body: ManualBookingPayload = {
-    master_id: selectedMasterId.value as number,
-    service_id: payload.service_id as number,
-    service_ids: payload.service_ids,
-    customer_name: payload.customer_name,
-    customer_phone: payload.customer_phone,
-    customer_email: payload.customer_email || null,
-    customer_comment: payload.note || null,
-    note: payload.note || null,
-    promotion_code: isAdmin.value ? payload.promotion_code || null : null,
-    start_at: payload.start_at,
-    end_at: payload.end_at,
-    status: 'confirmed',
-  }
-
-  try {
-    if (isAdmin.value) {
-      return await api.adminCreateBooking(body)
-    }
-    else {
-      return await api.createMyManualBooking(body)
-    }
-  }
-  catch (cause) {
-    if (!isMissingCreateEndpoint(cause)) throw cause
-    return await api.createPublicBooking({
-      master_id: body.master_id,
-      service_id: body.service_id,
-      service_ids: body.service_ids,
-      customer_name: body.customer_name,
-      customer_phone: body.customer_phone,
-      customer_email: body.customer_email,
-      customer_comment: body.customer_comment,
-      duration_minutes: payload.duration_minutes,
-      start_at: body.start_at,
-    })
+    const message = await modal.open('booking.blockDetails', { block: entry.block })
+    if (message) await handleCalendarSaved(message)
   }
 }
 
@@ -569,162 +430,6 @@ const focusCreatedBooking = (booking: Booking | undefined, requestedMasterId: nu
   }
 }
 
-const createTimeBlock = async (payload: CalendarActionPayload) => {
-  if (isAdmin.value) {
-    await api.adminCreateTimeBlock({
-      master_id: selectedMasterId.value as number,
-      start_at: payload.start_at,
-      end_at: payload.end_at,
-      reason: payload.note || null,
-    })
-    return
-  }
-
-  await api.createMyTimeBlock({
-    start_at: payload.start_at,
-    end_at: payload.end_at,
-    reason: payload.note || null,
-  })
-}
-
-const createAvailabilityWindow = async (payload: CalendarActionPayload) => {
-  if (payload.availability_windows?.length) {
-    for (const window of payload.availability_windows) {
-      await createAvailabilityWindow({
-        ...payload,
-        start_at: window.start_at,
-        end_at: window.end_at,
-        availability_windows: undefined,
-      })
-    }
-    return
-  }
-
-  if (isAdmin.value) {
-    await api.adminCreateAvailabilityWindow({
-      master_id: selectedMasterId.value as number,
-      start_at: payload.start_at,
-      end_at: payload.end_at,
-    })
-    return
-  }
-
-  await api.createMyAvailabilityWindow({
-    start_at: payload.start_at,
-    end_at: payload.end_at,
-  })
-}
-
-const submitCalendarAction = async (payload: CalendarActionPayload) => {
-  actionError.value = validateCalendarPayload(payload)
-  if (actionError.value) {
-    toastNotification.warning(actionError.value)
-    return
-  }
-
-  actionPending.value = true
-  try {
-    if (payload.action === 'booking') {
-      const requestedMasterId = selectedMasterId.value
-      const createdBooking = await createManualBooking(payload)
-      focusCreatedBooking(createdBooking, requestedMasterId)
-      toastNotification.bookingCreated()
-    }
-    else if (payload.action === 'block') {
-      await createTimeBlock(payload)
-      toastNotification.success('Блокування часу створено.')
-    }
-    else {
-      await createAvailabilityWindow(payload)
-      toastNotification.success('Доступність відкрито для запису.')
-    }
-    actionModalOpen.value = false
-    selectedSelection.value = null
-    await refresh()
-  }
-  catch (cause) {
-    actionError.value = apiErrorMessage(
-      cause,
-      payload.action === 'booking'
-        ? 'Не вдалося створити бронювання.'
-        : payload.action === 'block'
-          ? 'Не вдалося створити блокування часу.'
-          : 'Не вдалося відкрити доступність.',
-    )
-    toastNotification.error(actionError.value)
-  }
-  finally {
-    actionPending.value = false
-  }
-}
-
-const updateStatus = async (status: BookingStatus) => {
-  if (!selected.value || selected.value.status === 'completed' || bookingBusy.value) return
-  pendingStatus.value = status
-  try {
-    if (await reconciliation.mutate(booking => isAdmin.value ? api.adminUpdateBookingStatus(booking.id, status) : api.updateMyBookingStatus(booking.id, status), 'Не вдалося оновити статус запису. Спробуйте ще раз.')) {
-      toastNotification.success('Статус бронювання оновлено.')
-      await refresh()
-    }
-  } finally { pendingStatus.value = '' }
-}
-
-const updateSchedule = async (payload: BookingSchedulePayload) => {
-  if (!selected.value || !canManageCalendarBooking(selected.value) || bookingBusy.value || selected.value.status === 'completed') return
-  pendingSchedule.value = true
-  try {
-    if (await reconciliation.mutate(booking => isAdmin.value ? api.adminUpdateBookingSchedule(booking.id, payload) : api.updateMyBookingSchedule(booking.id, payload), 'Не вдалося зберегти зміни. Перевірте дані та спробуйте ще раз.')) {
-      toastNotification.success('Час та послуги бронювання оновлено.')
-      await refresh()
-    }
-  } finally { pendingSchedule.value = false }
-}
-
-const updatePricing = async (payload: BookingPricingPayload) => {
-  if (!selected.value || !canManageCalendarBooking(selected.value) || bookingBusy.value || (!isAdmin.value && selected.value.status === 'completed')) return
-  pendingPricing.value = true
-  try {
-    if (await reconciliation.mutate(booking => isAdmin.value ? api.adminUpdateBookingPricing(booking.id, payload) : api.updateMyBookingPricing(booking.id, payload), 'Не вдалося зберегти зміни. Перевірте дані та спробуйте ще раз.')) {
-      toastNotification.success('Ціни та акцію бронювання оновлено.')
-      await refresh()
-    }
-  } finally { pendingPricing.value = false }
-}
-
-const deleteSelectedBooking = async () => {
-  if (!selected.value || bookingBusy.value || !canManageCalendarBooking(selected.value)) return
-  pendingDelete.value = true
-  try {
-    if (await reconciliation.mutate(async booking => { if (isAdmin.value) await api.adminDeleteBooking(booking.id); else await api.deleteMyBooking(booking.id) }, 'Не вдалося видалити запис. Спробуйте ще раз.', true)) {
-      toastNotification.success('Бронювання видалено.')
-      await refresh()
-    }
-  } finally { pendingDelete.value = false }
-}
-
-const deleteSelectedBlock = async () => {
-  if (!selectedBlock.value) return
-  deletingBlock.value = true
-  actionError.value = ''
-  try {
-    if (isAdmin.value) {
-      await api.adminDeleteTimeBlock(selectedBlock.value.id)
-    }
-    else {
-      await api.deleteMyTimeBlock(selectedBlock.value.id)
-    }
-    selectedBlock.value = null
-    toastNotification.success('Блокування часу видалено.')
-    await refresh()
-  }
-  catch (cause) {
-    actionError.value = apiErrorMessage(cause, 'Не вдалося видалити блокування часу.')
-    toastNotification.error(actionError.value)
-  }
-  finally {
-    deletingBlock.value = false
-  }
-}
 </script>
 
 <template>
@@ -736,7 +441,7 @@ const deleteSelectedBlock = async () => {
           <h1 class="type-page-title mt-1 text-2xl text-ui-primary md:mt-2 md:text-3xl">Бронювання</h1>
         </div>
         <div class="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto md:gap-3" :class="{ 'max-md:!w-full': isAdmin }">
-          <BaseButton type="button" variant="success" size="sm" :class="{ 'max-md:h-11 max-md:w-full max-md:px-2': isAdmin }" :disabled="actionPending || (!isAdmin && !canSelectSlots)" @click="openAvailabilityPlanner"><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" />{{ isAdmin ? 'Графік майстра' : 'Мій графік' }}</BaseButton>
+          <BaseButton type="button" variant="success" size="sm" :class="{ 'max-md:h-11 max-md:w-full max-md:px-2': isAdmin }" :disabled="actionOpen || (!isAdmin && !canSelectSlots)" @click="openAvailabilityPlanner"><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" />{{ isAdmin ? 'Графік майстра' : 'Мій графік' }}</BaseButton>
           <NuxtLink v-if="!isAdmin" to="/my-bookings" class="base-button base-button--neutral min-h-9 flex-1 px-3 py-2 text-xs sm:flex-none md:min-h-11 md:px-5 md:py-3 md:text-sm">
             Мої бронювання
           </NuxtLink>
@@ -833,7 +538,7 @@ const deleteSelectedBlock = async () => {
       :availability-ranges="availabilityRanges"
       :selectable="canSelectSlots"
       :allow-past-selection="canSelectPastSlots"
-      :loading="pending || actionPending"
+      :loading="pending || actionOpen"
       @select="openActionModal"
       @open-day="openDayAvailability"
       @entry-click="handleEntryClick"
@@ -873,7 +578,7 @@ const deleteSelectedBlock = async () => {
               class="h-7 w-7 shrink-0 md:h-8 md:w-8"
               aria-label="Переглянути бронювання"
               title="Переглянути"
-              @click="selected = booking"
+              @click="openBooking(booking.id)"
             >
               <EyeIcon class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
               <span class="sr-only">Переглянути</span>
@@ -883,91 +588,6 @@ const deleteSelectedBlock = async () => {
       </div>
     </BaseCard>
 
-    <BookingDetailsModal
-      :busy="bookingBusy"
-      :checking="bookingChecking"
-      :needs-refresh="bookingNeedsRefresh"
-      :notice="bookingNotice"
-      :action-error="bookingError"
-      @refresh="reconciliation.refreshSelected"
-      :booking="selected"
-      :allowed-statuses="allowedStatusActions(selected)"
-      :pending-status="pendingStatus"
-      :pending-schedule="pendingSchedule"
-      :pending-pricing="pendingPricing"
-      :pending-delete="pendingDelete"
-      :can-edit="Boolean(selected && selected.status !== 'completed' && canManageCalendarBooking(selected))"
-      :can-edit-pricing="Boolean(selected && canManageCalendarBooking(selected))"
-      :can-delete="Boolean(selected && canManageCalendarBooking(selected))"
-      :masters="masterOptions"
-      :services="serviceOptions"
-      :promotions="activePromotions"
-      @close="selected = null"
-      @update-status="updateStatus"
-      @update-schedule="updateSchedule"
-      @update-pricing="updatePricing"
-      @delete="deleteSelectedBooking"
-    />
-
-    <AvailabilityWindowFormModal
-      v-model="availabilityModalOpen"
-      :admin="isAdmin"
-      :masters="masterOptions"
-      :initial-date="availabilityInitialDate"
-      :initial-start-time="availabilityInitialStart"
-      :initial-end-time="availabilityInitialEnd"
-      :initial-master-id="selectedMasterId"
-      :disabled="actionPending || (!isAdmin && !canSelectSlots)"
-      @saved="handleAvailabilitySaved"
-    />
-
-    <BookingCalendarActionModal
-      v-model="actionModalOpen"
-      :selection="selectedSelection"
-      :services="bookingServiceOptions"
-      :promotions="activePromotions"
-      :can-use-promotions="isAdmin"
-      :master-name="selectedMasterLabel"
-      :default-action="selectedDefaultAction"
-      :pending="actionPending"
-      :admin="isAdmin"
-      :masters="masterOptions"
-      :master-id="selectedMasterId"
-      @saved="handleAvailabilitySaved"
-      @submit="submitCalendarAction"
-    />
-
-    <BaseModal :model-value="Boolean(selectedBlock)" max-width-class="max-w-xl" @update:model-value="selectedBlock = null">
-      <template #head="{ close }">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p class="ui-eyebrow text-sm uppercase tracking-[0.25em]">Блокування</p>
-            <h2 class="mt-2 text-2xl font-semibold text-ui-primary">Недоступний час</h2>
-          </div>
-          <ModalCloseButton @click="close" />
-        </div>
-      </template>
-      <template #body>
-        <div v-if="selectedBlock" class="space-y-4">
-          <BaseCard variant="subtle" padding="sm" class="rounded-2xl">
-            <p class="font-medium text-ui-primary">{{ formatDateTime(selectedBlock.start_at) }} - {{ formatDateTime(selectedBlock.end_at) }}</p>
-            <p class="mt-1 text-sm text-ui-muted">{{ selectedBlock.reason || 'Без причини' }}</p>
-          </BaseCard>
-          <div class="backoffice-modal-actions">
-            <BaseButton
-              type="button"
-              variant="danger"
-              :loading="deletingBlock"
-              :disabled="deletingBlock"
-              @click="deleteSelectedBlock"
-            >
-              <TrashIcon class="h-4 w-4" aria-hidden="true" />
-              {{ deletingBlock ? 'Видалення...' : 'Видалити блокування' }}
-            </BaseButton>
-          </div>
-        </div>
-      </template>
-    </BaseModal>
   </div>
 </template>
 

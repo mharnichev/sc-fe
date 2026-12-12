@@ -72,11 +72,7 @@ watch(() => [route.query.search, route.query.is_active, route.query.view], ([sea
 })
 
 const pendingCategoryIds = ref<Set<number>>(new Set())
-const categoryToHide = ref<Category | null>(null)
-const isHideConfirmOpen = computed({
-  get: () => Boolean(categoryToHide.value),
-  set: value => { if (!value) categoryToHide.value = null },
-})
+const ask = useConfirm()
 
 const categoryVisibilityLabel = (category: Category) => {
   if (category.is_effectively_visible) return 'Показана'
@@ -117,7 +113,13 @@ const updateCategoryVisibility = async (category: Category) => {
 
 const requestCategoryVisibility = (category: Category) => {
   if (category.is_active) {
-    categoryToHide.value = category
+    void ask({
+      title: 'Приховати категорію?',
+      message: 'Категорія і вся її гілка будуть приховані з shop. Індивідуальні налаштування товарів і підкатегорій збережуться',
+      confirmLabel: 'Приховати категорію',
+      destructive: true,
+      onConfirm: () => updateCategoryVisibility(category),
+    })
     return
   }
   void updateCategoryVisibility(category)
@@ -127,12 +129,6 @@ const handleCategoryVisibilityChange = (category: Category, event: Event) => {
   // Keep the server-confirmed state visible while the confirmation or request is pending.
   (event.target as HTMLInputElement).checked = category.is_active
   requestCategoryVisibility(category)
-}
-
-const confirmHideCategory = async () => {
-  if (!categoryToHide.value) return
-  const category = categoryToHide.value
-  if (await updateCategoryVisibility(category)) categoryToHide.value = null
 }
 
 const applyFilters = async () => {
@@ -280,13 +276,4 @@ const clearFilters = () => {
       </template>
     </BaseTabs>
   </div>
-  <ConfirmActionModal
-    v-model="isHideConfirmOpen"
-    title="Приховати категорію?"
-    message="Категорія і вся її гілка будуть приховані з shop. Індивідуальні налаштування товарів і підкатегорій збережуться"
-    confirm-label="Приховати категорію"
-    :pending="categoryToHide ? isCategoryPending(categoryToHide.id) : false"
-    destructive
-    @confirm="confirmHideCategory"
-  />
 </template>

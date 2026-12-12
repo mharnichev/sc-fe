@@ -8,6 +8,6 @@ test('booking notification links focus the requested booking and date', () => {
   assert.match(source, /route\.query\.booking_id/)
   assert.match(source, /route\.query\.date/)
   assert.match(source, /const anchorDate = ref\(routeDate \|\| today\)/)
-  assert.match(source, /items\.find\(item => item\.id === routeBookingId\)/)
-  assert.match(source, /selected\.value = booking/)
+  assert.match(source, /Number\.isInteger\(routeBookingId\) && routeBookingId > 0/)
+  assert.match(source, /openBooking\(routeBookingId\)/)
 })

@@ -7,22 +7,23 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8')
 const compile = source => ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText
-const modal = await read('../components/inventory/InventoryQuickSearchModal.vue')
+const modal = await read('../components/modals/inventory/InventoryQuickSearchModal.vue')
 const script = compile(modal.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1].replace(/^import .*\n/gm, ''))
 const ref = value => ({ value })
 
 function mountFixture(compactMobile, api) {
   const events = []
+  let closeModal
   const globals = {
     defineProps: () => ({ modelValue: true, compactMobile }),
     defineEmits: () => (...args) => events.push(args),
     useBackofficeAccess: () => ({ isAdmin: ref(false) }), useBookingFormatting: () => ({ formatMoney: String }),
     useBackofficeApi: () => api, useRoute: () => ({ fullPath: '/orders/pos' }),
     useAssetUrl: () => value => value, useId: () => 'fixture-scanner',
-    ref, watch: () => {}, onBeforeUnmount: () => {}, inventoryApiErrorMessage: () => 'fixture error',
+    ref, watch: (_, callback) => { closeModal ??= callback }, onBeforeUnmount: () => {}, inventoryApiErrorMessage: () => 'fixture error',
   }
   const state = new Function(...Object.keys(globals), script + '; return { find, lookup, choose, reset, search, results, busy, unknown, scannerOpen, failedImages, page, total }')(...Object.values(globals))
-  return { state, events }
+  return { state, events, closeModal }
 }
 
 for (const compact of [false, true]) {
@@ -33,7 +34,7 @@ for (const compact of [false, true]) {
       lookupInventoryProductByBarcode: async code => { calls.push(['lookup', code]); throw { status: 404 } },
       getInventoryStock: async (...args) => { calls.push(['stock', ...args]); return { items: [product], total: 21 } },
     }, { get(target, key) { if (key in target) return target[key]; throw new Error(`Unexpected API: ${String(key)}`) } })
-    const { state, events } = mountFixture(compact, api)
+    const { state, events, closeModal } = mountFixture(compact, api)
     await state.lookup('unknown')
     assert.equal(state.unknown.value, true)
     state.search.value = '  Fixture  '
@@ -48,7 +49,8 @@ for (const compact of [false, true]) {
     state.scannerOpen.value = true
     state.failedImages.value = [8]
     state.choose(product)
-    assert.deepEqual(events, [['select', product], ['update:modelValue', false]])
+    assert.deepEqual(events, [['resolve', product]])
+    closeModal(false)
     assert.equal(state.scannerOpen.value, false)
     assert.deepEqual(state.failedImages.value, [])
     assert.deepEqual(state.results.value, [])

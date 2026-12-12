@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronRightIcon, PencilSquareIcon, PlusIcon } from '@heroicons/vue/24/outline'
 import type { CatalogAttribute, CatalogAttributeValue } from '~/composables/useBackofficeApi'
-import type { CatalogAttributeModalResult } from '~/types/catalogAttribute'
+import type { ModalInput } from '~/utils/modal-registry'
 import { canManageCatalog } from '~/utils/catalogAccess'
 
 const api = useBackofficeApi()
@@ -68,45 +68,20 @@ const updateFilterability = async (attribute: CatalogAttribute, event: Event) =>
   }
 }
 
-const modalOpen = ref(false)
-const modalMode = ref<'attribute' | 'value'>('attribute')
-const modalAttribute = ref<CatalogAttribute | null>(null)
-const modalValue = ref<CatalogAttributeValue | null>(null)
-const modalDefaultName = ref('')
+const modal = useModal()
+const controller = new AbortController()
+onScopeDispose(() => controller.abort())
 
-const openCreateAttribute = () => {
-  modalMode.value = 'attribute'
-  modalAttribute.value = null
-  modalValue.value = null
-  modalDefaultName.value = ''
-  modalOpen.value = true
-}
+const openCreateAttribute = (defaultName = '') => openEditor({ mode: 'attribute', defaultName })
+const openEditAttribute = (attribute: CatalogAttribute) => openEditor({ mode: 'attribute', attribute })
+const openCreateValue = (attribute: CatalogAttribute, defaultName = '') => openEditor({ mode: 'value', attribute, defaultName })
+const openEditValue = (attribute: CatalogAttribute, value: CatalogAttributeValue) => openEditor({ mode: 'value', attribute, value })
 
-const openEditAttribute = (attribute: CatalogAttribute) => {
-  modalMode.value = 'attribute'
-  modalAttribute.value = attribute
-  modalValue.value = null
-  modalDefaultName.value = attribute.name
-  modalOpen.value = true
-}
-
-const openCreateValue = (attribute: CatalogAttribute) => {
-  modalMode.value = 'value'
-  modalAttribute.value = attribute
-  modalValue.value = null
-  modalDefaultName.value = ''
-  modalOpen.value = true
-}
-
-const openEditValue = (attribute: CatalogAttribute, value: CatalogAttributeValue) => {
-  modalMode.value = 'value'
-  modalAttribute.value = attribute
-  modalValue.value = value
-  modalDefaultName.value = value.name
-  modalOpen.value = true
-}
-
-const handleModalSaved = async (result: CatalogAttributeModalResult) => {
+const openEditor = async (input: ModalInput<'catalog.attribute'>) => {
+  if (!catalogEditable.value) return
+  const { signal } = controller
+  const result = await modal.open('catalog.attribute', input, { signal })
+  if (!result || signal.aborted) return
   await refresh()
   const attribute = attributes.value.find(item => item.id === result.attributeId)
   if (attribute && !filteredAttributes.value.some(row => row.attribute.id === attribute.id)) {
@@ -135,7 +110,7 @@ const handleModalSaved = async (result: CatalogAttributeModalResult) => {
         type="button"
         variant="primary"
         class="!min-h-11 gap-2"
-        @click="openCreateAttribute"
+        @click="openCreateAttribute()"
       >
         <PlusIcon class="h-4 w-4" aria-hidden="true" />
         Додати атрибут
@@ -267,13 +242,4 @@ const handleModalSaved = async (result: CatalogAttributeModalResult) => {
       {{ search.trim() ? 'За цим пошуком нічого не знайдено.' : 'Атрибутів ще немає.' }}
     </p>
   </main>
-
-  <CatalogAttributeFormModal
-    v-model="modalOpen"
-    :mode="modalMode"
-    :attribute="modalAttribute"
-    :value="modalValue"
-    :default-name="modalDefaultName"
-    @saved="handleModalSaved"
-  />
 </template>

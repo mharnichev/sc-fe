@@ -174,13 +174,13 @@ test('typeahead debounces without disabling typing and Enter/scan/unmount clear 
  f.props.disabled=false;f.module.query.value='unmount';await vue.nextTick();f.stop();await f.fire();assert.equal(f.events.some(e=>e[1]==='unmount'),false)
 })
 test('BarcodeCamera defaults to inventory for old consumers and honors the injected POS lookup',async()=>{
- const raw=(await readFile(new URL('../components/inventory/BarcodeCamera.vue',import.meta.url),'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*\n/gm,'')
+ const raw=(await readFile(new URL('../components/modals/inventory/InventoryBarcodeCameraModal.vue',import.meta.url),'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*\n/gm,'')
  const utility=(await readFile(new URL('../utils/barcodeCamera.ts',import.meta.url),'utf8')).replace(/^import .*\n/gm,'')
  const decoder=await import(`data:text/javascript;base64,${Buffer.from(compile(utility)).toString('base64')}`)
  for(const injected of [false,true]) {
   const mounts=[],cleanup=[],calls=[],events=[]
   const retail=async barcode=>{calls.push('retail');return {barcode}}
-  Object.assign(globalThis,vue,{defineProps:()=>({lookupBarcode:injected?retail:undefined}),defineEmits:()=>(...args)=>events.push(args),useBackofficeApi:()=>({lookupInventoryProductByBarcode:async barcode=>{calls.push('inventory');return {barcode,purchase_unit_cost:'12.34'}}}),
+  Object.assign(globalThis,vue,{defineProps:()=>({modelValue:true,lookupBarcode:injected?retail:undefined}),defineEmits:()=>(...args)=>events.push(args),useBackofficeApi:()=>({lookupInventoryProductByBarcode:async barcode=>{calls.push('inventory');return {barcode,purchase_unit_cost:'12.34'}}}),
    onMounted:fn=>mounts.push(fn),onBeforeUnmount:fn=>cleanup.push(fn),createCameraDecoder:async()=>({decode:async()=> '0123456789012',dispose(){}}),resolveCameraBarcode:decoder.resolveCameraBarcode,stopCameraTracks(){},cameraErrorMessage:String,
    window:{isSecureContext:true,addEventListener(){},removeEventListener(){}},document:{addEventListener(){},removeEventListener(){}}})
   Object.defineProperty(globalThis,'navigator',{configurable:true,value:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[]})}}})
@@ -188,7 +188,7 @@ test('BarcodeCamera defaults to inventory for old consumers and honors the injec
   const camera=await import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}#camera${sequence++}`)
   camera.videoRef.value={play:async()=>{},srcObject:null}
   await mounts[0]();for(let i=0;i<8;i++)await Promise.resolve()
-  assert.deepEqual(calls,[injected?'retail':'inventory']);assert.deepEqual(events,[['recognized','0123456789012']]);cleanup.forEach(fn=>fn())
+  assert.deepEqual(calls,[injected?'retail':'inventory']);assert.deepEqual(events,[['resolve','0123456789012']]);cleanup.forEach(fn=>fn())
  }
 })
 

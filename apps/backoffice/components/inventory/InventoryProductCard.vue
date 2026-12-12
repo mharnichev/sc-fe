@@ -2,10 +2,17 @@
 import { productDisplayImage, productDisplayImages } from '~/utils/productImages'
 import type { InventoryProduct } from '~/types/inventory'
 const props = withDefaults(defineProps<{ product: InventoryProduct, framed?: boolean, showStock?: boolean }>(), { framed: true, showStock: true })
-const photosOpen = ref(false)
-const photoIndex = ref(0)
+const modal = useModalStore()
 const photos = computed(() => productDisplayImages(props.product))
-watch(() => props.product.id, () => { photosOpen.value = false; photoIndex.value = 0 })
+let gallery: AbortController | undefined
+const openPhotos = async () => {
+  if (gallery) return
+  gallery = new AbortController()
+  await modal.open('inventory.photos', { product: props.product }, { signal: gallery.signal })
+  gallery = undefined
+}
+watch(() => props.product.id, () => gallery?.abort())
+onBeforeUnmount(() => gallery?.abort())
 const assetUrl = useAssetUrl()
 const { isAdmin } = useBackofficeAccess()
 const { formatMoney } = useBookingFormatting()
@@ -14,7 +21,7 @@ const { formatMoney } = useBookingFormatting()
 <template>
   <article class="inventory-product-card min-w-0" :class="framed ? 'rounded-xl bg-ui-subtle p-3' : 'inventory-product-card--unframed'">
     <div class="flex min-w-0 gap-3">
-    <BaseButton variant="unstyled" v-if="photos.length" type="button" class="shrink-0 self-start rounded-xl p-1 text-ui-accent focus-visible:outline focus-visible:outline-2" :aria-label="`Переглянути всі фото: ${product.name}`" @click="photoIndex = 0; photosOpen = true">
+    <BaseButton variant="unstyled" v-if="photos.length" type="button" class="shrink-0 self-start rounded-xl p-1 text-ui-accent focus-visible:outline focus-visible:outline-2" :aria-label="`Переглянути всі фото: ${product.name}`" @click="openPhotos">
       <img :src="assetUrl(productDisplayImage(product))" :alt="product.name" class="h-16 w-16 rounded-lg object-contain sm:h-20 sm:w-20" loading="lazy">
       <span class="mt-1 block text-xs font-medium">Фото · {{ photos.length }}</span>
     </BaseButton>
@@ -38,14 +45,6 @@ const { formatMoney } = useBookingFormatting()
     </div>
     <div v-if="$slots.actions" class="mt-3"><slot name="actions" /></div>
   </article>
-  <BaseModal v-model="photosOpen" style="--modal-bg: var(--bo-surface)" max-width-class="max-w-4xl" :aria-label="`Фото: ${product.name}`">
-    <template #head><div class="flex items-center justify-between gap-3"><h2 class="min-w-0 break-words font-semibold">{{ product.name }}</h2><BaseButton variant="neutral" class="min-h-11 shrink-0" @click="photosOpen = false">Закрити</BaseButton></div></template>
-    <template #body>
-      <img v-if="photos[photoIndex]" :src="assetUrl(photos[photoIndex])" :alt="`${product.name} — фото ${photoIndex + 1}`" class="h-[50dvh] w-full rounded-xl object-contain">
-      <p role="status" class="my-3 text-center text-sm text-ui-secondary">{{ photoIndex + 1 }} / {{ photos.length }} · Натисніть мініатюру для перегляду</p>
-      <div class="flex flex-wrap justify-center gap-2"><BaseButton variant="unstyled" v-for="(photo, index) in photos" :key="photo" type="button" :aria-label="`Фото ${index + 1}`" :aria-pressed="photoIndex === index" class="rounded-xl p-1" :class="photoIndex === index ? 'bg-ui-accent text-white' : 'bg-ui-subtle'" @click="photoIndex = index"><img :src="assetUrl(photo)" alt="" class="h-16 w-16 rounded-lg object-contain" loading="lazy"></BaseButton></div>
-    </template>
-  </BaseModal>
 </template>
 
 <style scoped>
@@ -54,7 +53,7 @@ const { formatMoney } = useBookingFormatting()
   align-items: center;
   gap: 0.25rem;
   padding: 0.25rem 0.5rem;
-  border-radius: 0.5rem;
+  border-radius: 0.25rem;
   line-height: 1rem;
 }
 .stock-chip--on-hand {

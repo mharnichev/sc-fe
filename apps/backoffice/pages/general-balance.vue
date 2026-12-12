@@ -1,6 +1,7 @@
 <script setup lang='ts'>
+import type { BalanceEntry as Entry } from '~/utils/modal-registry'
 import TrashIcon from '~/components/TrashIcon.vue'
-import { ArrowDownRightIcon, ArrowUpRightIcon, ArrowsRightLeftIcon, ArrowsUpDownIcon, BanknotesIcon, CalendarDaysIcon, CheckIcon, DocumentTextIcon, FunnelIcon, PencilIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { ArrowDownRightIcon, ArrowUpRightIcon, ArrowsRightLeftIcon, ArrowsUpDownIcon, CalendarDaysIcon, FunnelIcon, PencilIcon, PlusIcon } from '@heroicons/vue/24/outline'
 import { canAccessShopBalance } from '~/utils/shopBalanceAccess'
 
 definePageMeta({
@@ -12,22 +13,10 @@ useHead({ title: 'Загальний баланс' })
 useSeoMeta({ robots: 'noindex, nofollow, noarchive' })
 
 type Kind = 'income' | 'expense'
-type Entry = {
-  id: string
-  kind: Kind
-  description: string
-  amount_minor: number
-  author_email: string
-  created_at: string
-  entry_date?: string | null
-  updated_at?: string | null
-  updated_by_email?: string | null
-}
 type Totals = Record<Kind, bigint>
 
 const timeZone = 'Europe/Kyiv'
 const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-const timeFormat = new Intl.DateTimeFormat('uk-UA', { timeZone, dateStyle: 'medium', timeStyle: 'short' })
 const currencyFormat = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' })
 const monthPattern = /^20\d{2}-(0[1-9]|1[0-2])$/
 const api = useApi()
@@ -35,9 +24,10 @@ const lifetime = new AbortController()
 
 const auth = useAuthStore()
 const granted = ref(false)
-const entryFormOpen = ref(false)
+const modal = useModal()
+const confirm = useConfirm()
+let journal = new AbortController()
 const editingId = ref<string | null>(null)
-const entryFormTitle = computed(() => editingId.value ? 'Редагування запису' : 'Новий запис')
 const loading = ref(false)
 const saving = ref(false)
 const loadError = ref('')
@@ -65,10 +55,7 @@ const isIncome = ref(false)
 const description = ref('')
 const entryDate = ref('')
 const amount = ref<string | number | null>('')
-const entryToDelete = shallowRef<Entry | null>(null)
 const deleting = ref(false)
-const deleteError = ref('')
-const selectedEntry = shallowRef<Entry | null>(null)
 const compactDateFormat = new Intl.DateTimeFormat('uk-UA', { timeZone, day: '2-digit', month: '2-digit' })
 const records = shallowRef<Record<string, Entry[]>>({})
 const pendingIds = new Map<string, string>()
@@ -147,17 +134,27 @@ function openEntryForm(entry?: Entry) {
     isIncome.value = entry.kind === 'income'
     description.value = entry.description
     amount.value = (entry.amount_minor / 100).toFixed(2)
-    selectedEntry.value = null
   }
-  entryFormOpen.value = true
+  const form = reactive({ editingId, isIncome, entryDate, description, amount, formError, saving, loading })
+  void modal.open('balance.form', { draft: form }, { signal: journal.signal, beforeResolve: saveEntry })
+}
+
+async function showEntry(entry: Entry) {
+  const signal = journal.signal
+  const action = await modal.open('balance.details', reactive({
+    entry,
+    busy: computed(() => loading.value || saving.value || deleting.value),
+  }), { signal })
+  if (signal.aborted) return
+  if (action === 'edit') openEntryForm(entry)
+  if (action === 'delete') confirmDeletion(entry)
 }
 
 function clearJournal() {
-  entryToDelete.value = null
+  journal.abort()
+  journal = new AbortController()
+  confirm.cancel()
   deleting.value = false
-  deleteError.value = ''
-  entryFormOpen.value = false
-  selectedEntry.value = null
   ++loadVersion
   records.value = {}
   granted.value = false
@@ -213,7 +210,7 @@ async function loadEntries() {
 }
 
 async function saveEntry() {
-  if (!canAccessShopBalance(auth.user) || !auth.isAuthenticated || saving.value || loading.value || !granted.value) return
+  if (!canAccessShopBalance(auth.user) || !auth.isAuthenticated || saving.value || loading.value || !granted.value) return false
   const adminId = auth.user?.id
   formError.value = ''
   notice.value = ''
@@ -222,16 +219,16 @@ async function saveEntry() {
   const minor = decimal ? Number(decimal[1]) * 100 + Number((decimal[2] ?? '').padEnd(2, '0')) : 0
   if (!text || [...text].length > 1000) {
     formError.value = 'Введіть опис довжиною від 1 до 1000 символів.'
-    return
+    return false
   }
   if (minor < 1 || minor > 999_999_999_999) {
     formError.value = 'Введіть суму від 0,01 до 9 999 999 999,99 грн, до двох знаків після коми.'
-    return
+    return false
   }
 
   if (!/^20\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(entryDate.value)) {
     formError.value = 'Виберіть дату операції у межах 2000–2099 років.'
-    return
+    return false
   }
 
   const payload = { kind: isIncome.value ? 'income' : 'expense', description: text, amount_minor: minor, entry_date: entryDate.value }
@@ -245,18 +242,18 @@ async function saveEntry() {
       method: editId ? 'PATCH' : 'POST',
       body: editId ? payload : { id, ...payload },
     }, editId ? `${entriesPath}/${encodeURIComponent(editId)}` : entriesPath)
-    if (auth.user?.id !== adminId || !canAccessShopBalance(auth.user) || lifetime.signal.aborted) return
+    if (auth.user?.id !== adminId || !canAccessShopBalance(auth.user) || lifetime.signal.aborted) return false
     if (key !== null) pendingIds.delete(key)
     clearDraft()
-    entryFormOpen.value = false
     notice.value = editId ? 'Запис оновлено.' : 'Запис збережено.'
     month.value = effectiveDate(entry).slice(0, 7)
     day.value = ''
     filterKind.value = ''
     Object.assign(draft, filterValues())
     await loadEntries()
+    return true
   } catch (error) {
-    if (auth.user?.id !== adminId || !canAccessShopBalance(auth.user) || lifetime.signal.aborted || handleAccessError(error)) return
+    if (auth.user?.id !== adminId || !canAccessShopBalance(auth.user) || lifetime.signal.aborted || handleAccessError(error)) return false
     if (statusCode(error) === 409) {
       if (key !== null) pendingIds.delete(key)
       formError.value = 'Конфлікт запису. Перевірте журнал і спробуйте ще раз.'
@@ -265,36 +262,38 @@ async function saveEntry() {
     } else {
       formError.value = 'Не вдалося підтвердити збереження. Спробуйте ще раз.'
     }
+    return false
   } finally {
     if (auth.user?.id === adminId) saving.value = false
   }
 }
 
 function confirmDeletion(entry: Entry) {
-  selectedEntry.value = null
-  deleteError.value = ''
-  entryToDelete.value = entry
+  void confirm({
+    title: 'Видалити запис?',
+    message: entry.description,
+    confirmLabel: 'Видалити',
+    destructive: true,
+    onConfirm: () => deleteEntry(entry, journal.signal),
+  })
 }
 
-async function deleteEntry() {
-  const entry = entryToDelete.value
-  if (!entry || deleting.value || saving.value || !granted.value || !canAccessShopBalance(auth.user)) return
+async function deleteEntry(entry: Entry, signal: AbortSignal) {
+  if (signal.aborted || deleting.value || saving.value || !granted.value || !canAccessShopBalance(auth.user)) return false
   deleting.value = true
-  deleteError.value = ''
   notice.value = ''
   try {
     await request({ method: 'DELETE' }, `${entriesPath}/${encodeURIComponent(entry.id)}`)
-    if (entryToDelete.value !== entry || lifetime.signal.aborted) return
-    entryToDelete.value = null
+    if (signal.aborted || lifetime.signal.aborted) return
     notice.value = 'Запис видалено.'
     await loadEntries()
   } catch (error) {
-    if (entryToDelete.value !== entry || lifetime.signal.aborted || handleAccessError(error)) return
-    deleteError.value = [404, 405, 501].includes(statusCode(error) ?? 0)
+    if (signal.aborted || lifetime.signal.aborted || handleAccessError(error)) return
+    return [404, 405, 501].includes(statusCode(error) ?? 0)
       ? 'Запис не знайдено або видалення ще недоступне.'
       : 'Не вдалося видалити запис. Спробуйте ще раз.'
   } finally {
-    deleting.value = false
+    if (!signal.aborted) deleting.value = false
   }
 }
 
@@ -408,7 +407,7 @@ onScopeDispose(() => {
                 <BaseButton
                   class="block w-full min-w-0 truncate text-left underline decoration-dotted underline-offset-2"
                   aria-haspopup="dialog"
-                  @click="selectedEntry = entry"
+                  @click="showEntry(entry)"
                 >
                   {{ entry.description }}
                 </BaseButton>
@@ -468,117 +467,6 @@ onScopeDispose(() => {
         </section>
       </template>
     </div>
-
-
-    <BaseModal
-      v-model="entryFormOpen"
-      :aria-label="entryFormTitle"
-      max-width-class="max-w-lg"
-      :close-on-backdrop="!saving"
-      :close-on-escape="!saving"
-    >
-      <template #head="{ close }">
-        <ModalHeading class="text-base" :disabled="saving" @close="close">{{ entryFormTitle }}</ModalHeading>
-      </template>
-      <template #body="{ close }">
-        <form class="space-y-3" @submit.prevent="saveEntry">
-          <fieldset class="flex flex-wrap gap-4" :disabled="saving">
-            <legend class="mb-2 text-sm font-medium">Тип запису</legend>
-            <BaseRadioButton :model-value="isIncome" @update:model-value="isIncome = $event === true" name="entry-kind" :value="false" >
-              <span class="balance-expense inline-flex items-center gap-1.5 font-medium">
-                <ArrowDownRightIcon class="h-4 w-4" aria-hidden="true" />
-                Витрата
-              </span>
-            </BaseRadioButton>
-            <BaseRadioButton :model-value="isIncome" @update:model-value="isIncome = $event === true" name="entry-kind" :value="true" >
-              <span class="balance-income inline-flex items-center gap-1.5 font-medium">
-                <ArrowUpRightIcon class="h-4 w-4" aria-hidden="true" />
-                Дохід
-              </span>
-            </BaseRadioButton>
-          </fieldset>
-          <div class="grid gap-3">
-            <BaseCalendar v-model="entryDate" label="Дата операції" min="2000-01-01" max="2099-12-31"
-              input-class="base-control w-full py-2 pr-2 text-sm" required :disabled="saving" />
-            <BaseTextarea v-model="description" label="Опис" :rows="3" required :disabled="saving">
-              <template #icon><DocumentTextIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
-            </BaseTextarea>
-            <BaseInput v-model="amount" label="Сума, грн" inputmode="decimal" placeholder="0,00" required :disabled="saving">
-              <template #icon><BanknotesIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
-            </BaseInput>
-          </div>
-          <p v-if="formError" role="alert">{{ formError }}</p>
-          <div class="grid gap-2 border-t border-ui pt-4">
-            <BaseButton block variant="outline" :disabled="saving" @click="close">
-              <XMarkIcon class="h-4 w-4" aria-hidden="true" /> Скасувати
-            </BaseButton>
-            <BaseButton block type="submit" variant="primary" :loading="saving" :disabled="loading">
-              <CheckIcon class="h-4 w-4" aria-hidden="true" /> Зберегти
-            </BaseButton>
-          </div>
-        </form>
-      </template>
-    </BaseModal>
-
-    <BaseModal
-      :model-value="selectedEntry !== null"
-      aria-label="Опис запису"
-      max-width-class="max-w-lg"
-      @update:model-value="selectedEntry = null"
-    >
-      <template #head="{ close }">
-        <ModalHeading class="text-base" @close="close">Опис запису</ModalHeading>
-      </template>
-      <template #body="{ close }">
-        <div v-if="selectedEntry">
-          <div class="space-y-3">
-            <p class="whitespace-pre-wrap break-words">{{ selectedEntry.description }}</p>
-            <p class="break-words text-sm text-ui-muted">
-              {{ selectedEntry.author_email }} · {{ timeFormat.format(new Date(selectedEntry.created_at)) }}
-            </p>
-            <p v-if="selectedEntry.updated_at" class="break-words text-sm text-ui-muted">
-              Відредаговано {{ timeFormat.format(new Date(selectedEntry.updated_at)) }}
-              <span v-if="selectedEntry.updated_by_email"> · {{ selectedEntry.updated_by_email }}</span>
-            </p>
-          </div>
-          <div class="mt-4 grid gap-2 border-t border-ui pt-4">
-            <BaseButton block variant="primary" :disabled="loading || saving" @click="openEntryForm(selectedEntry)">
-              <PencilIcon class="h-4 w-4" aria-hidden="true" /> Редагувати
-            </BaseButton>
-            <BaseButton block variant="danger" :disabled="deleting || saving" @click="confirmDeletion(selectedEntry)">
-              <TrashIcon class="h-4 w-4" aria-hidden="true" /> Видалити
-            </BaseButton>
-            <BaseButton block variant="secondary" @click="close">Закрити</BaseButton>
-          </div>
-        </div>
-      </template>
-    </BaseModal>
-    <BaseModal
-      :model-value="entryToDelete !== null"
-      aria-label="Видалити запис?"
-      max-width-class="max-w-lg"
-      :close-on-backdrop="!deleting"
-      :close-on-escape="!deleting"
-      @update:model-value="!deleting && (entryToDelete = null)"
-    >
-      <template #head="{ close }">
-        <ModalHeading class="text-base" :disabled="deleting" @close="close">Видалити запис?</ModalHeading>
-      </template>
-      <template #body="{ close }">
-        <div class="space-y-3">
-          <p class="break-words">{{ entryToDelete?.description }}</p>
-          <p v-if="deleteError" role="alert">{{ deleteError }}</p>
-          <div class="grid gap-2 border-t border-ui pt-4">
-            <BaseButton block variant="secondary" :disabled="deleting" @click="close">
-              <XMarkIcon class="h-4 w-4" aria-hidden="true" /> Скасувати
-            </BaseButton>
-            <BaseButton block variant="danger" :loading="deleting" @click="deleteEntry">
-              <TrashIcon class="h-4 w-4" aria-hidden="true" /> Видалити
-            </BaseButton>
-          </div>
-        </div>
-      </template>
-    </BaseModal>
   </div>
 </template>
 

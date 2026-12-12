@@ -6,21 +6,17 @@ const props = defineProps<{
   guardDocumentChanges?: boolean
 }>()
 
-const open = ref(false)
-let resolveNavigation: ((leave: boolean) => void) | null = null
-
-const finish = (leave: boolean) => {
-  open.value = false
-  const resolve = resolveNavigation
-  resolveNavigation = null
-  resolve?.(leave)
-}
+const ask = useConfirm()
 const requestLeave = () => {
   if (props.busy) return false
   if (!props.dirty) return true
-  if (resolveNavigation) return false
-  open.value = true
-  return new Promise<boolean>((resolve) => { resolveNavigation = resolve })
+  return ask({
+    title: 'Залишити сторінку?',
+    message: 'На сторінці є незбережені дані. Якщо ви підете, ці зміни буде втрачено. Збережені рядки та чернетки залишаться доступними.',
+    confirmLabel: 'Вийти без збереження',
+    cancelLabel: 'Залишитися',
+    destructive: true,
+  })
 }
 
 onBeforeRouteLeave(requestLeave)
@@ -37,22 +33,7 @@ const beforeUnload = (event: BeforeUnloadEvent) => {
   event.returnValue = ''
 }
 onMounted(() => window.addEventListener('beforeunload', beforeUnload))
-onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', beforeUnload)
-  finish(false)
-})
+onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 </script>
 
-<template>
-  <ConfirmActionModal
-    :model-value="open"
-    title="Залишити сторінку?"
-    message="На сторінці є незбережені дані. Якщо ви підете, ці зміни буде втрачено. Збережені рядки та чернетки залишаться доступними."
-    confirm-label="Вийти без збереження"
-    cancel-label="Залишитися"
-    destructive
-    @update:model-value="!$event && finish(false)"
-    @confirm="finish(true)"
-  />
-</template>
-
+<template />

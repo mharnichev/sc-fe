@@ -23,10 +23,7 @@ const activeStatusOptions = [
   { value: 'true', label: 'Доступні для запису' },
   { value: 'false', label: 'Недоступні для запису' },
 ]
-const editing = ref<Master | null>(null)
-const masterModalOpen = ref(false)
-const togglingMaster = ref<Master | null>(null)
-const togglePending = ref(false)
+const modal = useModal()
 
 const { data, pending, error, refresh } = await useAsyncData(
   'admin-masters',
@@ -81,16 +78,6 @@ const masterPositionLabel = (master: Master) =>
     master: 'Майстер',
   } as Record<string, string>)[master.position || ''] || 'Позицію не вказано'
 
-const openCreateMaster = () => {
-  editing.value = null
-  masterModalOpen.value = true
-}
-
-const editMaster = (master: Master) => {
-  editing.value = master
-  masterModalOpen.value = true
-}
-
 const openApprovedMaster = async (id: number) => {
   if (!canManageMasters.value) return
   try {
@@ -111,54 +98,46 @@ const openApprovedMaster = async (id: number) => {
   }
 }
 
-const handleMasterSaved = async (message: string) => {
+const editMaster = async (master?: Master) => {
+  if (!canManageMasters.value) return
+  const message = await modal.open('master.form', { master, masters: allKnownMasters.value })
+  if (!message) return
   toast.success(message)
-  editing.value = null
   await refresh()
   await refreshRedirectMasters()
   await refreshRatings()
 }
 
-const handleMasterModalUpdate = (value: boolean) => {
-  masterModalOpen.value = value
-  if (!value) editing.value = null
-}
+const ask = useConfirm()
 
-const toggleContextItems = computed(() => {
-  if (!togglingMaster.value) return []
-  return [
-    { label: 'Майстер', value: masterName(togglingMaster.value) },
-    { label: 'Запис зараз', value: isMasterActive(togglingMaster.value) ? 'доступний' : 'недоступний' },
-    { label: 'Запис після зміни', value: isMasterActive(togglingMaster.value) ? 'недоступний' : 'доступний' },
-  ]
-})
-
-const openToggleMasterConfirm = (master: Master) => {
+const openToggleMasterConfirm = async (master: Master) => {
   if (!canManageMasters.value) return
-  togglingMaster.value = master
-}
-
-const handleToggleConfirmUpdate = (value: boolean) => {
-  if (!value && !togglePending.value) togglingMaster.value = null
-}
-
-const confirmToggleMaster = async () => {
-  const master = togglingMaster.value
-  if (!master) return
-
-  togglePending.value = true
-  try {
-    await api.adminUpdateMaster(master.id, { is_active: !isMasterActive(master) })
-    toast.success('Доступність для запису оновлено.')
-    togglingMaster.value = null
+  const contextItems = [
+    { label: 'Майстер', value: masterName(master) },
+    { label: 'Запис зараз', value: isMasterActive(master) ? 'доступний' : 'недоступний' },
+    { label: 'Запис після зміни', value: isMasterActive(master) ? 'недоступний' : 'доступний' },
+  ]
+  const confirmed = await ask({
+    title: isMasterActive(master) ? 'Закрити запис до майстра?' : 'Відкрити запис до майстра?',
+    message: isMasterActive(master) ? 'Клієнти не зможуть створювати нові записи до майстра.' : 'Клієнти зможуть записуватися до майстра.',
+    confirmLabel: isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис',
+    contextItems,
+    destructive: Boolean(isMasterActive(master)),
+    onConfirm: async () => {
+      if (!canManageMasters.value) return false
+      try {
+        await api.adminUpdateMaster(master.id, { is_active: !isMasterActive(master) })
+        toast.success('Доступність для запису оновлено.')
+      }
+      catch (cause) {
+        toast.error(apiErrorMessage(cause, 'Не вдалося оновити доступність для запису.'))
+        return false
+      }
+    },
+  })
+  if (confirmed) {
     await refresh()
     await refreshRedirectMasters()
-  }
-  catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося оновити доступність для запису.'))
-  }
-  finally {
-    togglePending.value = false
   }
 }
 
@@ -190,7 +169,7 @@ const clearFilters = () => {
           variant="create"
           size="lg"
           class="max-md:h-11 max-md:min-h-0 w-full px-2 text-xs md:w-auto"
-          @click="openCreateMaster"
+          @click="editMaster()"
         >
           <PlusIcon class="h-4 w-4" aria-hidden="true" />
           Створити майстра
@@ -322,26 +301,5 @@ const clearFilters = () => {
       </div>
     </BaseCard>
 
-    <MasterFormModal
-      v-if="canManageMasters"
-      :model-value="masterModalOpen"
-      :master="editing"
-      :masters="allKnownMasters"
-      :disabled="!canManageMasters"
-      @saved="handleMasterSaved"
-      @update:model-value="handleMasterModalUpdate"
-    />
-    <ConfirmActionModal
-      v-if="canManageMasters"
-      :model-value="Boolean(togglingMaster)"
-      :title="togglingMaster && isMasterActive(togglingMaster) ? 'Закрити запис до майстра?' : 'Відкрити запис до майстра?'"
-      :message="togglingMaster && isMasterActive(togglingMaster) ? 'Клієнти не зможуть створювати нові записи до майстра.' : 'Клієнти зможуть записуватися до майстра.'"
-      :confirm-label="togglingMaster && isMasterActive(togglingMaster) ? 'Закрити запис' : 'Відкрити запис'"
-      :context-items="toggleContextItems"
-      :pending="togglePending"
-      :destructive="Boolean(togglingMaster && isMasterActive(togglingMaster))"
-      @confirm="confirmToggleMaster"
-      @update:model-value="handleToggleConfirmUpdate"
-    />
   </div>
 </template>

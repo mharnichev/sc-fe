@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
 import { GiftIcon, FunnelIcon, PlusIcon, ArrowPathIcon, CheckCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import RewardPeriodFilter from './RewardPeriodFilter.vue'
 import MasterSales from './MasterSales.vue'
 import RewardEntries from './RewardEntries.vue'
 import RewardSettlementHistory from './RewardSettlementHistory.vue'
-import RewardTransferModal from './RewardTransferModal.vue'
-import RewardReviewModal from './RewardReviewModal.vue'
+import RewardTransferForm from './RewardTransferForm.vue'
+import RewardReviewForm from './RewardReviewForm.vue'
 import type { RewardCandidate, RewardEntry, RewardMaster, RewardPage, RewardPolicy, RewardPreview, RewardSelection, RewardSettlement, RewardSummary } from '~/types/masterRewards'
 import type { RewardEntryView, RewardSettlementView } from '~/types/masterRewardsView'
 import { rewardDate, rewardMoney, rewardPercent, rewardRange, parseRewardRate } from '~/utils/masterRewardsView'
@@ -15,7 +16,7 @@ const auth = useAuthStore(), api = useApi(), command = useMasterRewardsCommand()
 const root = '/backoffice/master-rewards'
 const permitted = computed(() => !!auth.user?.is_active && (!props.admin || !!auth.user.is_superuser))
 const range = ref(rewardRange('month')), masterId = ref(''), page = ref(1), historyPage = ref(1)
-const paidFrom = ref(''), paidTo = ref(''), filtersOpen = ref(false)
+const paidFrom = ref(''), paidTo = ref('')
 const entries = ref<RewardEntry[]>([]), summaries = ref<RewardSummary[]>([]), settlements = ref<RewardSettlement[]>([]), masters = ref<RewardMaster[]>([])
 const total = ref(0), historyTotal = ref(0), policy = ref<RewardPolicy | null>(null)
 const loading = ref(false), error = ref(''), notice = ref('')
@@ -64,7 +65,7 @@ watch([() => auth.user?.id, permitted], () => {
   candidates.value = []; candidateId.value = ''; beneficiaryId.value = ''; entryReason.value = ''; orderInput.value = ''; candidateError.value = ''; notice.value = ''; policyReason.value = ''; rateDraft.value = ''; masterId.value = ''; paidFrom.value = ''; paidTo.value = ''; reviewEntry.value = null
   candidateGeneration++; page.value = 1; historyPage.value = 1; void load()
 }, { immediate: true, flush: 'sync' })
-const applyRange = (value: { from: string, to: string }) => { range.value = value; page.value = 1; filtersOpen.value = false; void load() }
+const applyRange = (value: { from: string, to: string }) => { range.value = value; page.value = 1; FiltersDialog.dismiss(); void load() }
 const changeMaster = () => { page.value = 1; historyPage.value = 1; void load() }
 const run = async (body: Parameters<typeof command.execute>[0]) => {
   notice.value = ''
@@ -131,6 +132,8 @@ const review = (reason: string) => {
   return run({ kind: 'review', method: 'POST', path: `/entries/${e.id}/review`, body: { expected_revision: e.revision, needs_review: !e.needs_review, reason: reason.trim() } })
 }
 const recover = async () => { if (await command.execute(undefined, true)) { notice.value = 'Результат збереженої операції підтверджено.'; reviewEntry.value = null; preview.value = null; await load() } }
+const FiltersDialog = useCommerceDialog('rewards.filters')
+const FiltersContent = FiltersDialog.Content
 </script>
 <template>
   <div class="rewards-workspace mx-auto max-w-6xl space-y-4" data-private="true" data-sentry-mask>
@@ -151,10 +154,10 @@ const recover = async () => { if (await command.execute(undefined, true)) { noti
           <RewardPeriodFilter class="!hidden md:!flex" compact :from="range.from" :to="range.to" :disabled="locked" @apply="applyRange" />
           <div class="flex flex-wrap items-center justify-between gap-2 md:hidden">
             <span class="text-sm text-ui-secondary">{{ rewardDate(range.from) }} – {{ rewardDate(range.to) }}</span>
-            <BaseButton variant="neutral" size="sm" class="min-h-11" @click="filtersOpen = true"><FunnelIcon class="h-4 w-4" aria-hidden="true" />Фільтри</BaseButton>
+            <BaseButton variant="neutral" size="sm" class="min-h-11" @click="FiltersDialog.show('period')"><FunnelIcon class="h-4 w-4" aria-hidden="true" />Фільтри</BaseButton>
           </div>
         </BaseCard>
-        <BaseModal max-width-class="max-w-md !h-auto" :model-value="filtersOpen" aria-label="Фільтри" @close="filtersOpen = false">
+        <FiltersContent max-width-class="max-w-md !h-auto" dialog-label="Фільтри">
           <template #head="{ close }">
             <div class="flex items-center justify-between gap-3">
               <h2 class="text-lg font-semibold">Фільтри</h2>
@@ -166,7 +169,7 @@ const recover = async () => { if (await command.execute(undefined, true)) { noti
           <template #body>
             <RewardPeriodFilter :from="range.from" :to="range.to" :disabled="locked" @apply="applyRange" />
           </template>
-        </BaseModal>
+        </FiltersContent>
         <MasterSales :entries="entries" :summary="summaries[0]" :loading="loading" />
       </template>
       <section v-if="admin" class="rounded-2xl border border-ui p-4">
@@ -214,8 +217,8 @@ const recover = async () => { if (await command.execute(undefined, true)) { noti
           </BaseTable>
         </div><div v-if="historyTotal > 20" class="flex justify-between gap-2"><BaseButton variant="neutral" size="lg" :disabled="locked || historyPage <= 1" @click="historyPage--; load()">Попередні передачі</BaseButton><BaseButton variant="neutral" size="lg" :disabled="locked || historyPage * 20 >= historyTotal" @click="historyPage++; load()">Наступні передачі</BaseButton></div></section>
       <template v-if="admin">
-      <RewardTransferModal v-if="preview" :model-value="!!preview" :entries="previewViews" :master-name="previewMasterName" :amount-minor="preview.total_minor" :pending="command.busy.value" :recoverable="!!command.saved.value" :error="previewError || command.error.value" @close="preview = null" @confirm="transfer" />
-      <RewardReviewModal :entry="reviewEntry" :pending="command.busy.value" :recoverable="!!command.saved.value" :error="command.error.value" @close="reviewEntry = null" @confirm="review" /></template>
+      <RewardTransferForm v-if="preview" :master-id="preview.master_id" :entries="previewViews" :master-name="previewMasterName" :amount-minor="preview.total_minor" :pending="command.busy.value" :recoverable="!!command.saved.value" :error="previewError || command.error.value" @close="preview = null" @confirm="transfer" />
+      <RewardReviewForm :entry="reviewEntry" :pending="command.busy.value" :recoverable="!!command.saved.value" :error="command.error.value" @close="reviewEntry = null" @confirm="review" /></template>
     </template>
   </div>
 </template>

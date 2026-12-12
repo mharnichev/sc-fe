@@ -29,7 +29,7 @@ const memberPage = ref(1)
 const runLoading = ref(false)
 const runError = ref('')
 let runRequest = 0
-const showLaunch = ref(false)
+const askLaunch = useConfirm()
 const launching = ref(false)
 const launchError = ref('')
 // Keep the key across an uncertain network response; only a successful launch retires it.
@@ -84,24 +84,40 @@ const inspectRun = async (id: number | string, page = 1) => {
   catch (cause) { if (current === runRequest) runError.value = apiErrorMessage(cause, 'Не вдалося завантажити запуск.') }
   finally { if (current === runRequest) runLoading.value = false }
 }
+const confirmLaunch = () => askLaunch({
+  title: 'Підтвердити запуск кампанії?',
+  message: 'Ця дія створить запуск і дозволить надсилання реальним клієнтам. Для запланованого запуску аудиторія фіксується під час виконання. Перевірте збережений текст, пропозицію, канали та розклад.',
+  confirmLabel: 'Підтвердити запуск',
+  contextItems: launchContext.value,
+  onConfirm: launch,
+})
+
 const launch = async () => {
   if (launching.value || !canSendMessagingCampaigns.value || !preview.value || previewStale.value || props.dirty || ['archived', 'paused'].includes(props.campaign.status)) return
+  let created = false
   launching.value = true
   launchError.value = ''
   launchKey.value ||= crypto.randomUUID()
   try {
     const result = await api.createCampaignRun(props.campaign.id, { idempotency_key: launchKey.value })
+    created = true
     launchKey.value = ''
-    showLaunch.value = false
     toast.success('Запуск створено.')
     await loadRuns()
     await inspectRun(result.id)
     emit('launched')
   }
-  catch (cause) { launchError.value = apiErrorMessage(cause, 'Не вдалося створити запуск. Повтор використовує той самий ключ, щоб уникнути дублювання.') }
+  catch (cause) {
+    if (created) {
+      launchError.value = 'Запуск створено. Оновіть сторінку, щоб переглянути результат.'
+      return
+    }
+    launchError.value = apiErrorMessage(cause, 'Не вдалося створити запуск. Повтор використовує той самий ключ, щоб уникнути дублювання.')
+    return launchError.value
+  }
   finally { launching.value = false }
 }
-watch(() => [props.campaign.updated_at, props.dirty], () => { previewStale.value = true; showLaunch.value = false; ++previewRequest; previewLoading.value = false })
+watch(() => [props.campaign.updated_at, props.dirty], () => { previewStale.value = true; askLaunch.cancel(); ++previewRequest; previewLoading.value = false })
 watch(runsPage, loadRuns)
 onMounted(loadRuns)
 </script>
@@ -129,7 +145,7 @@ onMounted(loadRuns)
       <div class="flex flex-wrap items-center gap-3"><BaseButton :disabled="previewLoading || previewPage === 1" @click="loadPreview(previewPage - 1)">Попередня</BaseButton><span class="text-sm">Сторінка {{ previewPage }} · {{ preview.total }} клієнтів</span><BaseButton :disabled="previewLoading || previewPage * 50 >= preview.total" @click="loadPreview(previewPage + 1)">Наступна</BaseButton></div>
       <p class="text-sm text-ui-muted">Вартість SMS та атрибуція бронювань / акцій недоступні в поточному API.</p>
       <p v-if="campaign.status === 'paused'" class="text-sm text-ui-muted">Кампанія на паузі. Поновіть її перед створенням нового запуску.</p>
-      <BaseButton v-if="canSendMessagingCampaigns" variant="primary" :disabled="dirty || previewStale || previewLoading || !preview.total || ['archived', 'paused'].includes(campaign.status)" @click="showLaunch = true">{{ campaign.scheduled_at ? 'Перевірити та запланувати запуск' : 'Перевірити та запустити' }}</BaseButton>
+      <BaseButton v-if="canSendMessagingCampaigns" variant="primary" :disabled="dirty || previewStale || previewLoading || !preview.total || ['archived', 'paused'].includes(campaign.status)" @click="confirmLaunch()">{{ campaign.scheduled_at ? 'Перевірити та запланувати запуск' : 'Перевірити та запустити' }}</BaseButton>
     </template>
   </section>
 
@@ -164,5 +180,4 @@ onMounted(loadRuns)
     </article>
   </section>
   <p v-if="launchError" role="alert" class="ui-status-danger rounded-xl p-3 text-sm">{{ launchError }}</p>
-  <ConfirmActionModal v-model="showLaunch" title="Підтвердити запуск кампанії?" message="Ця дія створить запуск і дозволить надсилання реальним клієнтам. Для запланованого запуску аудиторія фіксується під час виконання. Перевірте збережений текст, пропозицію, канали та розклад." confirm-label="Підтвердити запуск" :context-items="launchContext" :pending="launching" @confirm="launch" />
 </template>

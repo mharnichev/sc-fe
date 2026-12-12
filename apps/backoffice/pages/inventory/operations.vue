@@ -32,7 +32,6 @@ const productSearch = ref('')
 const products = ref<Product[]>([])
 const productsPending = ref(false)
 const form = reactive({ type: 'receipt' as OperationType, quantity: 1, reason: '', writeOffOtherReason: '', barcode: '', order_id: '', order_item_id: '' })
-const confirmOpen = ref(false)
 const pending = ref(false)
 const errorMessage = ref('')
 const idempotencyKey = ref('')
@@ -48,8 +47,12 @@ const resetIdempotencyKey = () => { idempotencyKey.value = createInventoryIdempo
 resetIdempotencyKey()
 
 const loadSelectedProduct = async () => {
-  if (!selectedProductId.value || selectedProduct.value?.id === selectedProductId.value) return
-  try { selectedProduct.value = await api.getProduct(selectedProductId.value) }
+  const id = selectedProductId.value
+  if (!id || selectedProduct.value?.id === id) return
+  try {
+    const product = await api.getProduct(id)
+    if (id === selectedProductId.value) selectedProduct.value = product
+  }
   catch (cause) { errorMessage.value = apiErrorMessage(cause, 'Не вдалося завантажити вибраний товар.') }
 }
 watch(selectedProductId, loadSelectedProduct, { immediate: true })
@@ -65,7 +68,27 @@ const operationLabel = computed(() => operationOptions.find(option => option.val
 const requiresOtherReason = computed(() => form.type === 'write-off' && form.reason === 'other')
 const reasonValue = computed(() => requiresOtherReason.value ? form.writeOffOtherReason.trim() : form.reason.trim())
 const isValid = computed(() => Boolean((selectedProduct.value || form.barcode.trim()) && Number.isInteger(form.quantity) && form.quantity > 0 && reasonValue.value))
-const openConfirmation = () => { if (pending.value || !isValid.value) return; errorMessage.value = ''; confirmOpen.value = true }
+const ask = useConfirm()
+watch([formSnapshot, () => selectedProduct.value?.id], () => {
+  if (!pending.value) ask.cancel()
+})
+const openConfirmation = () => {
+  if (pending.value || !isValid.value) return
+  errorMessage.value = ''
+  void ask({
+    title: 'Підтвердити операцію складу',
+    message: 'Операція змінить залишок і не може бути скасована через цей екран.',
+    confirmLabel: 'Зафіксувати операцію',
+    destructive: form.type === 'write-off',
+    contextItems: [
+      { label: 'Тип', value: operationLabel.value },
+      { label: 'Товар', value: selectedProduct.value?.name || form.barcode },
+      { label: 'Кількість', value: String(form.quantity) },
+      { label: 'Причина', value: reasonValue.value },
+    ],
+    onConfirm: performOperation,
+  })
+}
 const performOperation = async () => {
   if (pending.value || !isValid.value) return
   pending.value = true
@@ -82,12 +105,11 @@ const performOperation = async () => {
       : { barcode: form.barcode.trim(), ...details }
     await api.createInventoryOperation(form.type, payload, idempotencyKey.value)
     toast.success(`${operationLabel.value} зафіксовано.`)
-    confirmOpen.value = false
     form.quantity = 1; form.reason = ''; form.writeOffOtherReason = ''; form.barcode = ''; form.order_id = ''; form.order_item_id = ''
     savedForm.value = formSnapshot()
     resetIdempotencyKey()
   }
-  catch (cause) { errorMessage.value = inventoryApiErrorMessage(cause, 'Не вдалося виконати операцію. Повторіть із тим самим ключем лише якщо результат невідомий.'); toast.error(errorMessage.value) }
+  catch (cause) { errorMessage.value = inventoryApiErrorMessage(cause, 'Не вдалося виконати операцію. Повторіть із тим самим ключем лише якщо результат невідомий.'); return errorMessage.value }
   finally { pending.value = false }
 }
 </script>
@@ -120,6 +142,5 @@ const performOperation = async () => {
         <BaseButton type="submit" variant="primary" class="min-h-11 w-full sm:w-auto" :disabled="!isValid || pending" :loading="pending"><CheckIcon class="h-4 w-4" aria-hidden="true" />Продовжити до підтвердження</BaseButton>
       </form>
     </BaseCard>
-    <ConfirmActionModal v-model="confirmOpen" title="Підтвердити операцію складу" :message="'Операція змінить залишок і не може бути скасована через цей екран.'" confirm-label="Зафіксувати операцію" :pending="pending" :destructive="form.type === 'write-off'" :context-items="[{ label: 'Тип', value: operationLabel }, { label: 'Товар', value: selectedProduct?.name || form.barcode }, { label: 'Кількість', value: String(form.quantity) }, { label: 'Причина', value: reasonValue }]" @confirm="performOperation" />
   </div>
 </template>

@@ -1,38 +1,15 @@
 <script setup lang="ts">
-import {
-  ArchiveBoxIcon,
-  ChatBubbleLeftRightIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  DocumentDuplicateIcon,
-  DocumentTextIcon,
-  EyeIcon,
-  ExclamationTriangleIcon,
-  LinkIcon,
-  PaperAirplaneIcon,
-  PauseIcon,
-  PencilIcon,
-  PlusIcon,
-  PlayIcon,
-  TagIcon,
-  XMarkIcon,
-} from '@heroicons/vue/24/outline'
+import { ArchiveBoxIcon, ChatBubbleLeftRightIcon, DocumentDuplicateIcon, ExclamationTriangleIcon, EyeIcon, PaperAirplaneIcon, PauseIcon, PencilIcon, PlayIcon, PlusIcon } from '@heroicons/vue/24/outline'
 import { isNotificationType } from '~/utils/campaignAudience.mjs'
-import type { AudienceRule, CampaignPayload, CampaignStatus, CampaignType, MessagingCampaign, MessagingChannel } from '~/types/messaging'
+import type { AudienceRule, MessagingCampaign } from '~/types/messaging'
 
 const api = useBackofficeApi()
 const {
   campaignTypes,
   channels,
-  variables,
-  sampleClient,
-  bookingActivityVariableNames,
-  missingTemplateVariables,
-  formatTemplateVariables,
 } = useMessagingUi()
 const { canCreateMessagingDrafts, canSendMessagingCampaigns } = useBackofficeAccess()
-const { apiErrorMessage } = useBookingFormatting()
-const toast = useBaseToastNotification()
+const modal = useModal()
 
 const { data, pending, error, refresh } = await useAsyncData('messaging-dashboard', () => api.getMessagingDashboard())
 const route = useRoute()
@@ -87,18 +64,6 @@ const { data: telegramAudience, pending: telegramAudiencePending, error: telegra
   },
 )
 
-type CampaignMessageEditor = {
-  name: string
-  type: CampaignType
-  channel: MessagingChannel
-  status: Extract<CampaignStatus, 'draft' | 'active' | 'paused'>
-  message_body: string
-  review_link: string
-  lead_hours: number
-  window_minutes: number
-  location_key: string
-}
-
 const cards = computed(() => [
   { label: 'Активні кампанії', value: data.value?.active_campaigns || 0 },
   { label: 'Заплановані', value: data.value?.scheduled_campaigns || 0 },
@@ -122,117 +87,12 @@ const campaignChannelOptions = computed(() => [
   { value: '', label: 'Усі канали' },
   ...channels.map(channel => ({ value: channel.value, label: channel.label })),
 ])
-const campaignEditorTypeOptions = computed(() => campaignTypes.filter(type => isNotificationType(type.value) === isNotifications.value).map(type => ({ value: type.value, label: type.label })))
-const campaignEditorStatusOptions = [
-  { value: 'draft', label: 'Чернетка' },
-  { value: 'active', label: 'Активна' },
-  { value: 'paused', label: 'На паузі' },
-]
 
-const campaignActionPending = ref(false)
-const confirmCampaignAction = ref<{ campaign: MessagingCampaign, action: 'archived' | 'delete' | 'paused' | 'active' } | null>(null)
-const campaignEditing = ref<MessagingCampaign | null>(null)
-const campaignEditorSaving = ref(false)
-const campaignEditor = reactive<CampaignMessageEditor>({
-  name: '',
-  type: 'manual',
-  channel: 'telegram',
-  status: 'draft',
-  message_body: '',
-  review_link: '',
-  lead_hours: 24,
-  window_minutes: 60,
-  location_key: '',
-})
-const metadataNumber = (campaign: MessagingCampaign, key: 'lead_hours' | 'window_minutes', fallback: number) => {
-  const raw = campaign.metadata_json?.[key]
-  const value = typeof raw === 'number' ? raw : Number(raw)
-  return Number.isFinite(value) && value > 0 ? value : fallback
-}
-
-const metadataText = (campaign: MessagingCampaign | null | undefined, key: string) => {
-  const value = campaign?.metadata_json?.[key]
-  return typeof value === 'string' && value.trim() ? value : ''
-}
-
-const campaignMessageBody = (campaign?: MessagingCampaign | null) =>
-  campaign?.message_body
-  || metadataText(campaign, 'message_body')
-  || metadataText(campaign, 'body')
-  || ''
-
-const campaignEditorRequiredMissingVariables = computed(() =>
-  campaignEditor.type === 'booking_confirmation' && campaignEditor.channel === 'sms'
-    ? missingTemplateVariables(campaignEditor.message_body, bookingActivityVariableNames)
-    : [],
-)
-
-const openCampaignEditor = (campaign: MessagingCampaign) => {
+const openCampaignEditor = async (campaign: MessagingCampaign) => {
   if (!isNotificationType(campaign.type)) { navigateTo(`/messaging/campaigns/${campaign.id}`); return }
-  campaignEditing.value = campaign
-  campaignEditor.name = campaign.name
-  campaignEditor.type = campaign.type
-  campaignEditor.channel = campaign.channel
-  campaignEditor.status = campaign.status === 'active' || campaign.status === 'paused' ? campaign.status : 'draft'
-  campaignEditor.message_body = campaignMessageBody(campaign)
-  campaignEditor.review_link = campaign.review_link || ''
-  campaignEditor.lead_hours = metadataNumber(campaign, 'lead_hours', 24)
-  campaignEditor.window_minutes = metadataNumber(campaign, 'window_minutes', 60)
-  campaignEditor.location_key = campaign.location_key || ''
-}
-
-const closeCampaignEditor = () => {
-  campaignEditing.value = null
-}
-
-const handleCampaignEditorModelUpdate = (value: boolean) => {
-  if (!value) closeCampaignEditor()
-}
-
-const saveCampaignEditor = async () => {
-  if (!campaignEditing.value || !canCreateMessagingDrafts.value) return
-  campaignEditorSaving.value = true
-  try {
-    const campaign = campaignEditing.value
-    const metadata: Record<string, unknown> = {
-      ...(campaign.metadata_json || {}),
-      message_body: campaignEditor.message_body,
-      audience_rules: campaign.audience_rules || [{ type: 'all_clients' }],
-    }
-    if (campaignEditor.type === 'appointment_reminder') {
-      metadata.lead_hours = Math.max(1, Number(campaignEditor.lead_hours) || 24)
-      metadata.window_minutes = Math.max(1, Number(campaignEditor.window_minutes) || 60)
-    }
-    const payload: Partial<CampaignPayload> = {
-      name: campaignEditor.name,
-      type: campaignEditor.type,
-      channel: campaignEditor.channel,
-      status: campaignEditor.status,
-      recipient: campaign.recipient,
-      purpose: campaign.purpose || undefined,
-      template_id: campaign.template_id || null,
-      message_body: campaignEditor.message_body,
-      audience_rules: campaign.audience_rules || [{ type: 'all_clients' }],
-      review_link: campaignEditor.review_link || null,
-      schedule_mode: 'automated',
-      timezone: campaign.timezone || 'Europe/Kyiv',
-      max_messages_per_minute: 20,
-      quiet_hours_enabled: campaign.channel !== 'sms',
-      duplicate_protection_days: campaign.channel === 'sms' ? 0 : 30,
-      location_key: campaignEditor.location_key || null,
-      metadata_json: metadata,
-    }
-    if (campaign.channel === 'sms') await api.updateSmsCampaign(campaign.id, payload)
-    else await api.updateMessagingCampaign(campaign.id, payload)
-    toast.success('Повідомлення кампанії оновлено.')
-    closeCampaignEditor()
+  if (!canCreateMessagingDrafts.value) return
+  if (await modal.open('messaging.campaign', { campaign, isNotifications: isNotifications.value })) {
     await refreshMessagingData()
-  }
-  catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося зберегти повідомлення.'))
-  }
-  finally {
-    campaignEditorSaving.value = false
   }
 }
 
@@ -292,30 +152,22 @@ const duplicateCampaign = async (campaign: MessagingCampaign) => {
   await refreshMessagingData()
 }
 
-const runCampaignAction = async () => {
-  if (!confirmCampaignAction.value) return
-  campaignActionPending.value = true
-  try {
-    const { campaign, action } = confirmCampaignAction.value
-    if (action === 'delete') await api.deleteMessagingCampaign(campaign.id)
-    else if (campaign.offer_master_id && action === 'paused') await api.pauseCampaign(campaign.id)
-    else if (campaign.offer_master_id && action === 'active') await api.resumeCampaign(campaign.id)
-    else await api.updateMessagingCampaignStatus(campaign.id, action)
-    confirmCampaignAction.value = null
-    await refreshMessagingData()
-  }
-  finally {
-    campaignActionPending.value = false
-  }
-}
-
-const closeCampaignConfirm = (value: boolean) => {
-  if (!value) confirmCampaignAction.value = null
-}
-
-const insertCampaignVariable = (variable: string) => {
-  const separator = campaignEditor.message_body && !campaignEditor.message_body.endsWith(' ') ? ' ' : ''
-  campaignEditor.message_body = `${campaignEditor.message_body}${separator}${variable}`
+const ask = useConfirm()
+const runCampaignAction = async (campaign: MessagingCampaign, action: 'archived' | 'delete' | 'paused' | 'active') => {
+  const confirmed = await ask({
+    title: action === 'delete' ? 'Видалити кампанію?' : 'Підтвердити дію',
+    message: action === 'delete' ? 'Кампанію буде видалено. Цю дію не можна скасувати.' : 'Статус кампанії буде змінено.',
+    confirmLabel: action === 'delete' ? 'Видалити' : 'Підтвердити',
+    destructive: action === 'delete',
+    onConfirm: async () => {
+      if (!canSendMessagingCampaigns.value) return false
+      if (action === 'delete') await api.deleteMessagingCampaign(campaign.id)
+      else if (campaign.offer_master_id && action === 'paused') await api.pauseCampaign(campaign.id)
+      else if (campaign.offer_master_id && action === 'active') await api.resumeCampaign(campaign.id)
+      else await api.updateMessagingCampaignStatus(campaign.id, action)
+    },
+  })
+  if (confirmed) await refreshMessagingData()
 }
 </script>
 
@@ -423,11 +275,11 @@ const insertCampaignVariable = (variable: string) => {
                   <NuxtLink :to="`/messaging/campaigns/${campaign.id}`" class="base-button base-button--icon h-9 w-9 p-0" title="Деталі"><EyeIcon class="h-4 w-4" /></NuxtLink>
                   <BaseButton v-if="canCreateMessagingDrafts" variant="icon" class="h-9 w-9" title="Редагувати повідомлення" @click="openCampaignEditor(campaign)"><PencilIcon class="h-4 w-4" /></BaseButton>
                   <BaseButton v-if="canCreateMessagingDrafts" variant="icon" class="h-9 w-9" title="Дублювати" @click="duplicateCampaign(campaign)"><DocumentDuplicateIcon class="h-4 w-4" /></BaseButton>
-                  <BaseButton v-if="canSendMessagingCampaigns && (isNotifications || ['active', 'paused'].includes(campaign.status))" variant="icon" class="h-9 w-9" :title="campaign.status === 'paused' ? 'Поновити' : 'Пауза'" @click="confirmCampaignAction = { campaign, action: campaign.status === 'paused' ? 'active' : 'paused' }">
+                  <BaseButton v-if="canSendMessagingCampaigns && (isNotifications || ['active', 'paused'].includes(campaign.status))" variant="icon" class="h-9 w-9" :title="campaign.status === 'paused' ? 'Поновити' : 'Пауза'" @click="runCampaignAction(campaign, campaign.status === 'paused' ? 'active' : 'paused')">
                     <PlayIcon v-if="campaign.status === 'paused'" class="h-4 w-4" /><PauseIcon v-else class="h-4 w-4" />
                   </BaseButton>
-                  <BaseButton v-if="canSendMessagingCampaigns" variant="icon" class="h-9 w-9" title="Архів" @click="confirmCampaignAction = { campaign, action: 'archived' }"><ArchiveBoxIcon class="h-4 w-4" /></BaseButton>
-                  <BaseButton v-if="canSendMessagingCampaigns" variant="danger-icon" class="h-9 w-9 p-0" title="Видалити" @click="confirmCampaignAction = { campaign, action: 'delete' }"><TrashIcon class="h-4 w-4" /></BaseButton>
+                  <BaseButton v-if="canSendMessagingCampaigns" variant="icon" class="h-9 w-9" title="Архів" @click="runCampaignAction(campaign, 'archived')"><ArchiveBoxIcon class="h-4 w-4" /></BaseButton>
+                  <BaseButton v-if="canSendMessagingCampaigns" variant="danger-icon" class="h-9 w-9 p-0" title="Видалити" @click="runCampaignAction(campaign, 'delete')"><TrashIcon class="h-4 w-4" /></BaseButton>
                 </div>
               </td>
             </tr>
@@ -509,158 +361,5 @@ const insertCampaignVariable = (variable: string) => {
           </BaseButton>
         </div>
     </BaseCard>
-
-    <BaseModal :model-value="Boolean(campaignEditing)" max-width-class="max-w-5xl" @update:model-value="handleCampaignEditorModelUpdate">
-      <template #head="{ close }">
-        <div class="flex items-center justify-between gap-4">
-          <div>
-            <div class="flex flex-wrap items-center gap-3">
-              <MessagingChannelBadge v-if="campaignEditing" :channel="campaignEditing.channel" />
-            </div>
-            <h2 class="mt-1 text-2xl font-semibold text-ui-primary">Редагувати повідомлення</h2>
-          </div>
-          <ModalCloseButton @click="close" />
-        </div>
-      </template>
-      <template #body>
-        <div v-if="campaignEditing" class="grid gap-6 xl:grid-cols-[1fr_360px]">
-          <div class="space-y-5">
-            <label class="grid gap-2 text-sm">
-              <span class="inline-flex items-center gap-2 font-medium text-ui-secondary">
-                <PencilIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
-                Назва
-              </span>
-              <BaseInput v-model="campaignEditor.name" />
-            </label>
-
-            <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,180px)]">
-              <label class="grid min-w-0 gap-2 text-sm">
-                <span class="inline-flex items-center gap-2 font-medium text-ui-secondary">
-                  <TagIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
-                  Тип
-                </span>
-                <BaseSelect v-model="campaignEditor.type" :options="campaignEditorTypeOptions" menu-class="z-[260]" />
-              </label>
-              <label class="grid min-w-0 gap-2 text-sm">
-                <span class="inline-flex items-center gap-2 font-medium text-ui-secondary">
-                  <CheckCircleIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
-                  Статус
-                </span>
-                <BaseSelect v-model="campaignEditor.status" :options="campaignEditorStatusOptions" :disabled="!canSendMessagingCampaigns" menu-class="z-[260]" />
-              </label>
-            </div>
-
-            <div v-if="campaignEditor.type === 'appointment_reminder'" class="grid gap-4 md:grid-cols-2">
-              <label class="grid gap-2 text-sm">
-                <span class="inline-flex items-center gap-2 font-medium text-ui-secondary">
-                  <ClockIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
-                  За скільки годин до запису
-                </span>
-                <BaseInput v-model.number="campaignEditor.lead_hours" min="1" type="number" />
-              </label>
-              <label class="grid gap-2 text-sm">
-                <span class="inline-flex items-center gap-2 font-medium text-ui-secondary">
-                  <ClockIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
-                  Вікно пошуку, хв
-                </span>
-                <BaseInput v-model.number="campaignEditor.window_minutes" min="1" type="number" />
-              </label>
-            </div>
-
-            <label v-if="campaignEditor.channel === 'sms'" class="grid gap-2 text-sm">
-              <span class="inline-flex items-center gap-2 font-medium text-ui-secondary">
-                <TagIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
-                Location key
-              </span>
-              <BaseInput v-model="campaignEditor.location_key" />
-            </label>
-
-            <label class="grid gap-2 text-sm">
-              <span class="inline-flex items-center gap-2 font-medium text-ui-secondary">
-                <DocumentTextIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
-                Повідомлення
-              </span>
-              <BaseTextarea v-model="campaignEditor.message_body" class="min-h-44 leading-6" />
-              <span class="text-xs text-ui-muted">{{ campaignEditor.message_body.length }} символів</span>
-            </label>
-
-            <BaseCard variant="subtle" padding="sm" class="rounded-2xl">
-              <div class="flex items-center gap-2 text-sm font-medium text-ui-secondary">
-                <TagIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
-                Доступні теги
-              </div>
-              <div class="mt-3 flex flex-wrap gap-2">
-                <BaseButton
-                  v-for="variable in variables"
-                  :key="variable"
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  class="font-mono"
-                  @click="insertCampaignVariable(variable)"
-                >
-                  {{ variable }}
-                </BaseButton>
-              </div>
-            </BaseCard>
-
-            <BaseCard
-              v-if="campaignEditorRequiredMissingVariables.length"
-              variant="subtle"
-              padding="sm"
-              class="rounded-2xl text-sm text-rose-700"
-            >
-              Для підтвердження запису додайте:
-              {{ formatTemplateVariables(campaignEditorRequiredMissingVariables) }}.
-            </BaseCard>
-
-            <label v-if="campaignEditor.type === 'post_visit_review_request'" class="grid gap-2 text-sm">
-              <span class="inline-flex items-center gap-2 font-medium text-ui-secondary">
-                <LinkIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
-                Review link
-              </span>
-              <BaseInput v-model="campaignEditor.review_link" placeholder="https://..." />
-            </label>
-
-            <div class="flex flex-wrap gap-3">
-              <BaseButton
-                variant="success"
-                :loading="campaignEditorSaving"
-                :disabled="campaignEditorSaving || !campaignEditor.name.trim() || !campaignEditor.message_body.trim() || campaignEditorRequiredMissingVariables.length > 0 || !canCreateMessagingDrafts"
-                @click="saveCampaignEditor"
-              >
-                <CheckCircleIcon class="h-4 w-4" aria-hidden="true" />
-                {{ campaignEditorSaving ? 'Збереження...' : 'Зберегти повідомлення' }}
-              </BaseButton>
-              <BaseButton variant="danger-outline" :disabled="campaignEditorSaving" @click="closeCampaignEditor">
-                <XMarkIcon class="h-4 w-4" aria-hidden="true" />
-                Скасувати
-              </BaseButton>
-            </div>
-          </div>
-
-          <div class="space-y-4">
-            <BaseCard variant="subtle" padding="sm" class="flex items-center gap-2 text-sm font-medium text-ui-primary">
-              <PaperAirplaneIcon v-if="campaignEditor.channel === 'telegram'" class="h-5 w-5 text-ui-accent" aria-hidden="true" />
-              <ChatBubbleLeftRightIcon v-else class="h-5 w-5 text-ui-accent" aria-hidden="true" />
-              Preview
-            </BaseCard>
-            <MessagingMessagePreview :body="campaignEditor.message_body" :sample="sampleClient" />
-          </div>
-        </div>
-      </template>
-    </BaseModal>
-
-    <ConfirmActionModal
-      :model-value="Boolean(confirmCampaignAction)"
-      :title="confirmCampaignAction?.action === 'delete' ? 'Видалити кампанію?' : 'Підтвердити дію'"
-      :message="confirmCampaignAction?.action === 'delete' ? 'Кампанію буде видалено. Цю дію не можна скасувати.' : 'Статус кампанії буде змінено.'"
-      :confirm-label="confirmCampaignAction?.action === 'delete' ? 'Видалити' : 'Підтвердити'"
-      :pending="campaignActionPending"
-      :destructive="confirmCampaignAction?.action === 'delete'"
-      @update:model-value="closeCampaignConfirm"
-      @confirm="runCampaignAction"
-    />
-
   </div>
 </template>

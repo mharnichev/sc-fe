@@ -1,10 +1,13 @@
+import { existsSync, readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import test from 'node:test'
 import ts from 'typescript-test-api'
 
+const compilerFs = { fileExists: existsSync, readFile: filename => readFileSync(filename, 'utf8') }
 const require = createRequire(import.meta.url)
 const vueRequire = createRequire(require.resolve('nuxt/package.json'))
 const vue = vueRequire('vue')
@@ -52,10 +55,10 @@ function fixture(options = {}) {
 }
 
 test('all owned Vue files compile with existing SFC compiler', async () => {
-  for (const path of ['components/AvailabilityWindowForm.vue', 'components/AvailabilityWindowFormModal.vue', 'components/BaseInput.vue']) {
-    const { descriptor, errors } = parse(await readFile(new URL(path, root), 'utf8'))
+  for (const path of ['components/AvailabilityWindowForm.vue', 'components/modals/schedule/AvailabilityWindowFormModal.vue', 'components/BaseInput.vue']) {
+    const { descriptor, errors } = parse((await readFile(new URL(path, root), 'utf8')).replace('~/utils/modal-registry', '../../../utils/modal-registry'), { filename: fileURLToPath(new URL(path, root)) })
     assert.deepEqual(errors, [])
-    const script = compileScript(descriptor, { id: path })
+    const script = compileScript(descriptor, { id: path, fs: compilerFs })
     const template = compileTemplate({ source: descriptor.template.content, filename: path, id: path, compilerOptions: { bindingMetadata: script.bindings } })
     assert.deepEqual(template.errors, [])
   }

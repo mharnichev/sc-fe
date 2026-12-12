@@ -1,53 +1,20 @@
 <script setup lang="ts">
-import {
-  ArrowPathIcon,
-  BellAlertIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  DocumentTextIcon,
-  EyeIcon,
-  MapPinIcon,
-  PencilIcon,
-  PhoneIcon,
-  PlayCircleIcon,
-  PlusIcon,
-  StarIcon,
-  TagIcon,
-  XMarkIcon,
-} from '@heroicons/vue/24/outline'
-import type { Component } from 'vue'
-import type { AudienceRule, CampaignPayload, CampaignRecipient, CampaignStatus, CampaignType, MessagingCampaign } from '~/types/messaging'
+import { ArrowPathIcon, BellAlertIcon, CheckCircleIcon, ClockIcon, EyeIcon, PencilIcon, PlayCircleIcon, PlusIcon, StarIcon } from '@heroicons/vue/24/outline'
+import { scenarioBody, scenarioMetaNumber, type SmsScenarioDefinition } from '~/components/messaging/smsScenario'
+import type { MessagingCampaign } from '~/types/messaging'
 
 const api = useBackofficeApi()
 const {
   statusLabel,
   statusClass,
   campaignTypeLabel,
-  sampleClient,
-  bookingActivityVariableNames,
-  missingTemplateVariables,
-  formatTemplateVariables,
 } = useMessagingUi()
 const { canCreateMessagingDrafts, canSendMessagingCampaigns } = useBackofficeAccess()
 const { apiErrorMessage } = useBookingFormatting()
 const toast = useBaseToastNotification()
 const emit = defineEmits<{ changed: [] }>()
 
-type SmsScenarioKey = 'booking_confirmation' | 'two_hour_reminder' | 'review_request'
 type SmsJob = 'pending' | 'reminders'
-
-interface SmsScenarioDefinition {
-  key: SmsScenarioKey
-  name: string
-  type: CampaignType
-  locationKey: string
-  trigger: string
-  recipient: CampaignRecipient
-  defaultBody: string
-  metadata: Record<string, unknown>
-  icon: Component
-  toneClass: string
-}
 
 const scenarioDefinitions: SmsScenarioDefinition[] = [
   {
@@ -103,27 +70,8 @@ const page = ref(1)
 const pageSize = 20
 const statusFilter = ref('')
 const activeFilterCount = computed(() => statusFilter.value ? 1 : 0)
-const saving = ref(false)
 const runningJob = ref<SmsJob | null>(null)
-const editing = ref<{ definition: SmsScenarioDefinition, campaign: MessagingCampaign | null } | null>(null)
-
-const form = reactive<{
-  name: string
-  type: CampaignType
-  status: Extract<CampaignStatus, 'draft' | 'active' | 'paused'>
-  message_body: string
-  location_key: string
-  lead_hours: number
-  window_minutes: number
-}>({
-  name: '',
-  type: 'booking_confirmation',
-  status: 'active',
-  message_body: '',
-  location_key: '',
-  lead_hours: 2,
-  window_minutes: 30,
-})
+const modal = useModal()
 
 const { data, pending, error, refresh } = await useAsyncData(
   'messaging-sms-campaigns',
@@ -179,115 +127,20 @@ const statusOptions = [
   { value: 'completed', label: 'Завершена' },
   { value: 'archived', label: 'Архів' },
 ]
-const editorStatusOptions = [
-  { value: 'draft', label: 'Чернетка' },
-  { value: 'active', label: 'Активна' },
-  { value: 'paused', label: 'На паузі' },
-]
-const smsTypeOptions = [
-  { value: 'booking_confirmation', label: 'Підтвердження запису' },
-  { value: 'appointment_reminder', label: 'Нагадування про запис' },
-  { value: 'post_visit_review_request', label: 'Запит відгуку після візиту' },
-]
-
-const scenarioBody = (definition: SmsScenarioDefinition, campaign: MessagingCampaign | null) =>
-  campaign?.message_body || definition.defaultBody
-
-const requiredMissingVariables = computed(() =>
-  editing.value?.definition.key === 'booking_confirmation'
-    ? missingTemplateVariables(form.message_body, bookingActivityVariableNames)
-    : [],
-)
-
-const scenarioMetaNumber = (campaign: MessagingCampaign | null, key: 'lead_hours' | 'window_minutes', fallback: number) => {
-  const raw = campaign?.metadata_json?.[key]
-  const value = typeof raw === 'number' ? raw : Number(raw)
-  return Number.isFinite(value) && value > 0 ? value : fallback
-}
-
 const campaignScenarioDefinition = (campaign: MessagingCampaign) =>
   scenarioDefinitions.find(item => item.locationKey === campaign.location_key || item.name === campaign.name) || null
 
-const openEditor = (definition: SmsScenarioDefinition, campaign: MessagingCampaign | null) => {
-  editing.value = { definition, campaign }
-  form.name = campaign?.name || definition.name
-  form.type = campaign?.type || definition.type
-  form.status = campaign?.status === 'draft' || campaign?.status === 'paused' ? campaign.status : 'active'
-  form.message_body = scenarioBody(definition, campaign)
-  form.location_key = campaign?.location_key || definition.locationKey
-  form.lead_hours = scenarioMetaNumber(campaign, 'lead_hours', Number(definition.metadata.lead_hours || 2))
-  form.window_minutes = scenarioMetaNumber(campaign, 'window_minutes', Number(definition.metadata.window_minutes || 30))
+const openEditor = async (definition: SmsScenarioDefinition, campaign: MessagingCampaign | null) => {
+  if (!canCreateMessagingDrafts.value) return
+  if (await modal.open('messaging.sms', { definition, campaign })) {
+    await refresh()
+    emit('changed')
+  }
 }
 
 const openCampaignEditor = (campaign: MessagingCampaign) => {
   const definition = campaignScenarioDefinition(campaign)
   if (definition) openEditor(definition, campaign)
-}
-
-const closeEditor = () => {
-  editing.value = null
-}
-
-const handleEditorModelUpdate = (value: boolean) => {
-  if (!value) closeEditor()
-}
-
-const buildPayload = (): CampaignPayload => {
-  const definition = editing.value!.definition
-  const existingMetadata = editing.value!.campaign?.metadata_json || {}
-  const metadata: Record<string, unknown> = {
-    ...existingMetadata,
-    ...definition.metadata,
-    message_body: form.message_body,
-    audience_rules: editing.value!.campaign?.audience_rules || [{ type: 'all_clients' }],
-  }
-  if (definition.key === 'two_hour_reminder') {
-    metadata.lead_hours = Math.max(1, Number(form.lead_hours) || 2)
-    metadata.window_minutes = Math.max(1, Number(form.window_minutes) || 30)
-  }
-
-  return {
-    name: form.name,
-    type: form.type,
-    channel: 'sms',
-    status: form.status,
-    recipient: definition.recipient,
-    template_id: editing.value!.campaign?.template_id || null,
-    message_body: form.message_body,
-    audience_rules: editing.value!.campaign?.audience_rules || [{ type: 'all_clients' } as AudienceRule],
-    schedule_mode: 'automated',
-    timezone: editing.value!.campaign?.timezone || 'Europe/Kyiv',
-    max_messages_per_minute: 20,
-    quiet_hours_enabled: false,
-    duplicate_protection_days: 0,
-    location_key: form.location_key,
-    metadata_json: metadata,
-  }
-}
-
-const saveScenario = async () => {
-  if (!editing.value || !canCreateMessagingDrafts.value) return
-  saving.value = true
-  try {
-    const payload = buildPayload()
-    if (editing.value.campaign) {
-      await api.updateSmsCampaign(editing.value.campaign.id, payload)
-      toast.success('SMS сценарій оновлено.')
-    }
-    else {
-      await api.createSmsCampaign(payload)
-      toast.success('SMS сценарій створено.')
-    }
-    closeEditor()
-    await refresh()
-    emit('changed')
-  }
-  catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося зберегти SMS сценарій.'))
-  }
-  finally {
-    saving.value = false
-  }
 }
 
 const refreshFirstPage = async () => {
@@ -530,118 +383,5 @@ const runJob = async (job: SmsJob) => {
         <BaseButton :disabled="!data || (page * pageSize >= data.customer.total && page * pageSize >= data.master.total)" class="rounded-full border border-slate-300 px-4 py-2 text-sm disabled:opacity-50" @click="page += 1">Наступна</BaseButton>
       </div>
     </section>
-
-    <BaseModal :model-value="Boolean(editing)" max-width-class="max-w-5xl" @update:model-value="handleEditorModelUpdate">
-      <template #head="{ close }">
-        <div class="flex items-center justify-between gap-4">
-          <div>
-            <p class="text-sm uppercase tracking-[0.24em] text-cyan-700">SMS</p>
-            <h2 class="mt-1 text-2xl font-semibold text-slate-900">{{ editing?.campaign ? 'Редагувати сценарій' : 'Створити сценарій' }}</h2>
-          </div>
-          <ModalCloseButton @click="close" />
-        </div>
-      </template>
-      <template #body>
-        <div v-if="editing" class="grid gap-6 xl:grid-cols-[1fr_360px]">
-          <div class="space-y-5">
-            <label class="grid gap-2 text-sm">
-              <span class="inline-flex items-center gap-2 font-medium text-slate-700">
-                <PencilIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
-                Назва
-              </span>
-              <BaseInput v-model="form.name" class="rounded-2xl border border-slate-300 px-4 py-3" />
-            </label>
-            <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,180px)]">
-              <label class="grid gap-2 text-sm">
-                <span class="inline-flex items-center gap-2 font-medium text-slate-700">
-                  <TagIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
-                  Тип
-                </span>
-                <BaseSelect v-model="form.type" :options="smsTypeOptions" menu-class="z-[260]" />
-              </label>
-              <label class="grid gap-2 text-sm">
-                <span class="inline-flex items-center gap-2 font-medium text-slate-700">
-                  <CheckCircleIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
-                  Статус
-                </span>
-                <BaseSelect v-model="form.status" :options="editorStatusOptions" :disabled="!canSendMessagingCampaigns" menu-class="z-[260]" />
-              </label>
-              <label class="grid gap-2 text-sm lg:col-span-2">
-                <span class="inline-flex items-center gap-2 font-medium text-slate-700">
-                  <MapPinIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
-                  Location key
-                </span>
-                <BaseInput v-model="form.location_key" class="rounded-2xl border border-slate-300 px-4 py-3" />
-              </label>
-            </div>
-
-            <div v-if="editing.definition.key === 'two_hour_reminder'" class="grid gap-4 md:grid-cols-2">
-              <label class="grid gap-2 text-sm">
-                <span class="inline-flex items-center gap-2 font-medium text-slate-700">
-                  <ClockIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
-                  За скільки годин до запису
-                </span>
-                <BaseInput v-model.number="form.lead_hours" min="1" type="number" class="rounded-2xl border border-slate-300 px-4 py-3" />
-              </label>
-              <label class="grid gap-2 text-sm">
-                <span class="inline-flex items-center gap-2 font-medium text-slate-700">
-                  <ClockIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
-                  Вікно пошуку, хв
-                </span>
-                <BaseInput v-model.number="form.window_minutes" min="1" type="number" class="rounded-2xl border border-slate-300 px-4 py-3" />
-              </label>
-            </div>
-
-            <label class="grid gap-2 text-sm">
-              <span class="inline-flex items-center gap-2 font-medium text-slate-700">
-                <DocumentTextIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
-                Текст SMS
-              </span>
-              <BaseTextarea v-model="form.message_body" class="min-h-44 rounded-2xl border border-slate-300 px-4 py-3 leading-6" />
-              <span class="text-xs text-slate-500">{{ form.message_body.length }} символів</span>
-            </label>
-
-            <div class="rounded-2xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
-              Доступні SMS змінні: <span class="font-medium text-slate-900">{master_name}</span>,
-              <span class="font-medium text-slate-900">{customer_name}</span>,
-              <span class="font-medium text-slate-900">{appointment_date}</span>,
-              <span class="font-medium text-slate-900">{appointment_time}</span>,
-              <span class="font-medium text-slate-900">{appointment_end_time}</span>,
-              <span class="font-medium text-slate-900">{barbershop_name}</span>,
-              <span class="font-medium text-slate-900">{manage_url}</span>,
-              <span class="font-medium text-slate-900">{cancel_url}</span>,
-              <span class="font-medium text-slate-900" v-text="'{{review_link}}'" />.
-            </div>
-
-            <div v-if="requiredMissingVariables.length" class="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700">
-              Для підтвердження запису додайте обовʼязкові змінні:
-              {{ formatTemplateVariables(requiredMissingVariables) }}.
-            </div>
-
-            <div class="flex flex-wrap gap-3">
-              <BaseButton
-                class="backoffice-modal-action-button backoffice-modal-action-success"
-                :disabled="saving || !form.name.trim() || !form.message_body.trim() || requiredMissingVariables.length > 0 || !canCreateMessagingDrafts"
-                @click="saveScenario"
-              >
-                <CheckCircleIcon class="h-4 w-4" aria-hidden="true" />
-                {{ saving ? 'Збереження...' : 'Зберегти сценарій' }}
-              </BaseButton>
-              <BaseButton class="backoffice-modal-action-button backoffice-modal-action-danger-outline" :disabled="saving" @click="closeEditor">
-                <XMarkIcon class="h-4 w-4" aria-hidden="true" />
-                Скасувати
-              </BaseButton>
-            </div>
-          </div>
-          <div class="space-y-4">
-            <div class="flex items-center gap-2 rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4 text-sm font-medium text-slate-900">
-              <PhoneIcon class="h-5 w-5 text-cyan-700" aria-hidden="true" />
-              SMS preview
-            </div>
-            <MessagingMessagePreview :body="form.message_body" :sample="sampleClient" />
-          </div>
-        </div>
-      </template>
-    </BaseModal>
   </div>
 </template>

@@ -15,8 +15,11 @@ const toast = useBaseToastNotification()
 const assetUrl = useAssetUrl()
 const { apiErrorMessage, formatMoney } = useBookingFormatting()
 const { isAdmin } = useBackofficeAccess()
-const quickSearchOpen = ref(false)
-const openQuickSearchProduct = (product: { id: number }) => { void router.push('/products/' + product.id) }
+const modal = useModal()
+const searchProduct = async () => {
+  const product = await modal.open('inventory.search', {})
+  if (product) await router.push('/products/' + product.id)
+}
 const page = ref(1)
 const pageSize = 20
 const normalizeBrandQuery = (value: string | (string | null)[] | null | undefined) => {
@@ -154,25 +157,35 @@ const clearFilters = () => {
   draft.is_active = ''
 }
 
+const ask = useConfirm()
 const removeProduct = async (productId: number) => {
   if (!catalogEditable.value) return
-  if (!confirm(`Видалити product #${productId}?`)) return
-  pendingDeleteId.value = productId
-  try {
-    await api.deleteProduct(productId)
-    toast.success('Товар видалено.')
-    await refresh()
-  }
-  catch (error: unknown) {
-    toast.error(
-      typeof error === 'object' && error && 'data' in error && typeof error.data === 'object' && error.data && 'detail' in error.data
-        ? String(error.data.detail)
-        : 'Не вдалося видалити товар.',
-    )
-  }
-  finally {
-    pendingDeleteId.value = null
-  }
+  const confirmed = await ask({
+    title: 'Видалити товар?',
+    message: `Товар №${productId} буде видалено.`,
+    confirmLabel: 'Видалити',
+    destructive: true,
+    onConfirm: async () => {
+      if (!catalogEditable.value) return false
+      pendingDeleteId.value = productId
+      try {
+        await api.deleteProduct(productId)
+        toast.success('Товар видалено.')
+      }
+      catch (error: unknown) {
+        toast.error(
+          typeof error === 'object' && error && 'data' in error && typeof error.data === 'object' && error.data && 'detail' in error.data
+            ? String(error.data.detail)
+            : 'Не вдалося видалити товар.',
+        )
+        return false
+      }
+      finally {
+        pendingDeleteId.value = null
+      }
+    },
+  })
+  if (confirmed) await refresh()
 }
 
 const next = async () => {
@@ -193,14 +206,13 @@ const prev = async () => {
         <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Товари</h1>
       </div>
       <div class="flex w-full flex-wrap gap-2 sm:w-auto">
-      <BaseButton variant="secondary" class="min-h-11 w-full sm:w-auto" @click="quickSearchOpen = true"><QrCodeIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Сканувати штрихкод</BaseButton>
+      <BaseButton variant="secondary" class="min-h-11 w-full sm:w-auto" @click="searchProduct"><QrCodeIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Сканувати штрихкод</BaseButton>
       <NuxtLink v-if="catalogEditable" to="/products/new" class="base-button base-button--primary min-h-11 gap-2 px-5 py-3 text-sm">
         <PlusIcon class="h-4 w-4" aria-hidden="true" />
         Додати товар
       </NuxtLink>
       </div>
     </div>
-    <InventoryQuickSearchModal v-model="quickSearchOpen" @select="openQuickSearchProduct" />
 
     <BaseFilterPanel
       :loading="pending"

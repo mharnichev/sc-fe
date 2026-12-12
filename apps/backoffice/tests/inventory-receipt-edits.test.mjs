@@ -17,7 +17,16 @@ function harness(change, getReceipt) {
   const noop = () => {}
   const ref = value => ({ value })
   const auth = { user: { id: 5, is_superuser: true } }
-  const globals = { ...helper, ...inventory, ref, shallowRef: ref, computed: get => ({ get value() { return get() } }),
+  const dialogs = []
+  const modal = {
+    open(key, props, options) {
+      return new Promise(resolve => {
+        dialogs.push({ key, props, ...options, close: resolve })
+        options.signal.addEventListener('abort', () => resolve(), { once: true })
+      })
+    },
+  }
+  const globals = { useConfirm: () => ({ cancel() {} }), useModalStore: () => modal, ...helper, ...inventory, ref, shallowRef: ref, computed: get => ({ get value() { return get() } }),
     provide: noop, watch: (target, callback) => { if (!Array.isArray(target)) watchers.push(callback) }, onMounted: noop, onBeforeUnmount: noop, onBeforeRouteUpdate: noop,
     useAuthStore: () => auth, useRoute: () => route, useRouter: () => ({}), useBaseToastNotification: () => ({ success: noop }),
     sessionStorage: { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) },
@@ -25,14 +34,20 @@ function harness(change, getReceipt) {
   }
   const state = new Function(...Object.keys(globals), `${page}; return { receipt, openEdit, saveEdit, sendEdit, editOpen, editItem, editError, pendingEdit, restoreEdit, addItem, postReceipt, hasUnsavedChanges, effectiveQuantity, effectiveCost, effectiveValue };`)(...Object.values(globals))
   state.receipt.value = structuredClone(receipt)
-  return { ...state, saved, auth, route, loadRoute: id => watchers[0](id) }
+  return { ...state, dialogs, saved, auth, route, loadRoute: id => watchers[0](id) }
 }
 test('draft edit carries captured revision, complete allocations, reason and exact cost', async () => {
   const calls = []
   const state = harness(async (...args) => { calls.push(args); return { ...receipt, revision: 4 } })
-  state.openEdit(item)
+  const editor = state.openEdit(item)
+  const dialog = state.dialogs[0]
+  assert.equal(dialog.key, 'inventory.receiptEdit')
+  assert.deepEqual(dialog.props.item, item)
   state.receipt.value = { ...receipt, revision: 3 }
-  await state.saveEdit({ quantity: 2, purchase_unit_cost: '12.50', reason: '' })
+  dialog.onProgress({ kind: 'save', values: { quantity: 2, purchase_unit_cost: '12.50', reason: '' } })
+  assert.equal(await dialog.beforeResolve(), true)
+  dialog.close(true)
+  await editor
   assert.equal(calls[0][2], 'update')
   assert.deepEqual(calls[0][3], { expected_revision: 2, reason: 'Виправлення даних приймання', quantity: 2, purchase_unit_cost: '12.50', allocations: item.allocations })
   assert.equal(state.pendingEdit.value, null)
@@ -147,7 +162,12 @@ test('a linked master cannot edit even with an inventory posting flag', () => {
 test('a stock constraint conflict leaves the form editable when the document revision did not change', async () => {
   const state = harness(async () => { throw { status: 409, data: { detail: 'receipt_insufficient_free_stock' } } }, async () => receipt)
   state.openEdit(item)
-  await state.saveEdit({ quantity: 1, purchase_unit_cost: '12.50', reason: 'Fix' })
+  const dialog = state.dialogs[0]
+  dialog.onProgress({ kind: 'save', values: { quantity: 1, purchase_unit_cost: '12.50', reason: 'Fix' } })
+  assert.equal(await dialog.beforeResolve(), false)
+  assert.equal(dialog.props.pending, false)
+  assert.equal(dialog.props.locked, false)
+  assert.equal(dialog.props.error, state.editError.value)
   assert.equal(state.pendingEdit.value, null)
   assert.equal(state.editOpen.value, true)
   assert.match(state.editError.value, /Недостатньо вільного залишку/)

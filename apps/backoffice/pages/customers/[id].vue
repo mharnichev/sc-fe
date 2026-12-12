@@ -76,10 +76,10 @@ const topServices = computed(() => stats.value?.most_used_services || [])
 const customerBookings = computed<Booking[]>(() => bookings.value?.items || [])
 const masterById = computed(() => new Map(normalizeItems(masters.value).map(master => [master.id, master])))
 const { isAdmin } = useBackofficeAccess()
-const editModalOpen = ref(false)
-
-const handleCustomerSaved = async () => {
-  await refreshCustomer()
+const modal = useModal()
+const editCustomer = async () => {
+  if (!isAdmin.value || !customer.value) return
+  if (await modal.open('customer.edit', { customer: customer.value })) await refreshCustomer()
 }
 
 const bookingSubtotal = (booking: Booking) =>
@@ -160,7 +160,7 @@ const bookingServiceLines = (booking: Booking) => {
         <NuxtLink to="/customers" class="rounded-full border border-slate-300 px-5 py-3 text-center text-sm">
           Назад до списку
         </NuxtLink>
-        <BaseButton v-if="isAdmin" variant="primary" size="lg" @click="editModalOpen = true">
+        <BaseButton v-if="isAdmin" variant="primary" size="lg" @click="editCustomer">
           <PencilSquareIcon class="h-4 w-4" aria-hidden="true" />
           Редагувати
         </BaseButton>
@@ -168,7 +168,7 @@ const bookingServiceLines = (booking: Booking) => {
     </div>
 
     <div class="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-      <section class="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
+      <section class="rounded-[0.875rem] border border-slate-200 bg-white p-6 shadow-sm">
         <h2 class="text-xl font-semibold text-slate-900">Інформація про клієнта</h2>
         <dl class="customer-info-grid mt-5 grid gap-3 md:grid-cols-2">
           <div class="customer-info-item">
@@ -264,7 +264,7 @@ const bookingServiceLines = (booking: Booking) => {
         </dl>
       </section>
 
-      <section class="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
+      <section class="rounded-[0.875rem] border border-slate-200 bg-white p-6 shadow-sm">
         <h2 class="text-xl font-semibold text-slate-900">Статистика бронювань</h2>
 
         <div class="mt-5 grid gap-3 sm:grid-cols-3">
@@ -305,7 +305,7 @@ const bookingServiceLines = (booking: Booking) => {
       </section>
     </div>
 
-    <section class="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
+    <section class="rounded-[0.875rem] border border-slate-200 bg-white p-6 shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 class="text-xl font-semibold text-slate-900">Історія послуг</h2>
@@ -418,15 +418,9 @@ const bookingServiceLines = (booking: Booking) => {
 
     <MessagingClientCommunicationPanel v-if="isAdmin" :customer-id="customer.id" />
 
-    <CustomerEditModal
-      v-if="isAdmin"
-      v-model="editModalOpen"
-      :customer="customer"
-      @saved="handleCustomerSaved"
-    />
 
     <div class="grid gap-6 xl:grid-cols-2">
-      <section class="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
+      <section class="rounded-[0.875rem] border border-slate-200 bg-white p-6 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <h2 class="text-xl font-semibold text-slate-900">Замовлення</h2>
           <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
@@ -456,7 +450,7 @@ const bookingServiceLines = (booking: Booking) => {
         </p>
       </section>
 
-      <section class="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
+      <section class="rounded-[0.875rem] border border-slate-200 bg-white p-6 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <h2 class="text-xl font-semibold text-slate-900">Бронювання</h2>
           <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">

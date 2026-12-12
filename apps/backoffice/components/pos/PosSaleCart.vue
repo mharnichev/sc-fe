@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
 import type { ComponentPublicInstance } from 'vue'
 import { ArrowPathIcon, ArrowRightIcon, MinusIcon, PhotoIcon, PlusIcon, ShoppingBagIcon } from '@heroicons/vue/24/outline'
+import TrashIcon from '~/components/TrashIcon.vue'
 import type { PosCartQuote, PosOffer } from '~/types/posSale'
 import { posMoney } from '~/composables/usePosSale'
 
@@ -20,7 +22,8 @@ const emit = defineEmits<{
   pay: []
 }>()
 
-const open = ref(false)
+const CartDialog = useCommerceDialog('pos.cart')
+const CartContent = CartDialog.Content
 const bar = ref<ComponentPublicInstance | null>(null)
 const height = ref(0)
 const assetUrl = useAssetUrl()
@@ -37,7 +40,7 @@ watch(bar, (card, _, onCleanup) => {
   observer.observe(element)
   onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
-watch(count, value => { if (!value) open.value = false })
+watch(count, value => { if (!value) CartDialog.dismiss() })
 
 function changeQuantity(event: MouseEvent, offer: PosOffer, quantity: number) {
   if (quantity <= 1 || quantity >= Math.min(offer.available_quantity, props.maxQuantity)) {
@@ -64,7 +67,7 @@ function changeQuantity(event: MouseEvent, offer: PosOffer, quantity: number) {
       class="pos-cart-bar fixed inset-x-0 bottom-0 z-30 mx-auto max-w-xl space-y-1.5 !rounded-b-none p-3 xl:inset-x-auto xl:w-full"
     >
       <div class="flex items-center justify-between gap-2">
-        <BaseButton variant="ghost" size="lg" :aria-label="'Відкрити кошик, ' + count + ' шт.'" @click="open = true">
+        <BaseButton variant="ghost" size="lg" :aria-label="'Відкрити кошик, ' + count + ' шт.'" @click="CartDialog.show('current')">
           <ShoppingBagIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
           <Transition enter-active-class="motion-safe:transition motion-safe:duration-200" enter-from-class="motion-safe:scale-90 motion-safe:opacity-50">
             <span :key="count">Кошик · {{ count }} шт.</span>
@@ -73,19 +76,19 @@ function changeQuantity(event: MouseEvent, offer: PosOffer, quantity: number) {
         <Transition enter-active-class="motion-safe:transition motion-safe:duration-200" enter-from-class="motion-safe:translate-y-1 motion-safe:opacity-50">
           <span v-if="quote" :key="quote.amount_minor" aria-live="polite" class="shrink-0 text-base font-semibold tabular-nums">{{ posMoney(quote.amount_minor) }}</span>
         </Transition>
-        <BaseLoader v-if="!quote && busy && !open" inline size="sm" label="Рахуємо суму" />
+        <BaseLoader v-if="!quote && busy && !CartDialog.active.value" inline size="sm" label="Рахуємо суму" />
       </div>
-      <BaseNotice v-if="error && !open" role="alert" tone="danger">{{ error }}</BaseNotice>
+      <BaseNotice v-if="error && !CartDialog.active.value" role="alert" tone="danger">{{ error }}</BaseNotice>
       <BaseButton variant="primary" size="lg" block :loading="paying" :disabled="!canPay" @click="emit('pay')">
         Перейти до оплати <ArrowRightIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
       </BaseButton>
     </BaseCard>
   </Transition>
-  <BaseModal v-model="open" aria-label="Кошик" max-width-class="max-w-lg" compact>
+  <CartContent dialog-label="Кошик" max-width-class="max-w-lg" compact>
     <template #head>
       <div class="flex items-center justify-between gap-2">
         <h2 class="flex items-center gap-2 text-lg font-semibold"><ShoppingBagIcon class="h-5 w-5" aria-hidden="true" />Кошик</h2>
-        <ModalCloseButton @click="open = false" />
+        <ModalCloseButton @click="CartDialog.dismiss()" />
       </div>
     </template>
     <template #body>
@@ -131,7 +134,7 @@ function changeQuantity(event: MouseEvent, offer: PosOffer, quantity: number) {
         </BaseButton>
       </div>
     </template>
-  </BaseModal>
+  </CartContent>
 </template>
 
 <style scoped>
