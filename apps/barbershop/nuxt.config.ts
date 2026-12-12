@@ -1,3 +1,4 @@
+import { utimes } from 'node:fs/promises'
 import { barbershopPageEditorialLastmod } from './data/pageEditorialLastmod'
 
 declare const process: {
@@ -196,6 +197,19 @@ export default defineNuxtConfig({
       failOnError: true,
       routes: localizedRoutes(codeOwnedPages),
     },
+    hooks: {
+      async 'prerender:route'(route) {
+        const routePath = route.route.replace(/\/$/, '') || '/'
+        const sourcePath = routePath.startsWith('/en/') ? routePath.slice(3) : routePath
+        const editorialPage = codeOwnedPages.find(path => path === sourcePath)
+
+        if (!editorialPage || !route.fileName) return
+
+        const editorialDate = new Date(barbershopPageEditorialLastmod[editorialPage])
+        const outputPath = new URL(`.output/public/${route.fileName.replace(/^\/+/, '')}`, import.meta.url)
+        await utimes(outputPath, editorialDate, editorialDate)
+      },
+    },
     publicAssets: [
       {
         dir: sharedBrandLogosPath,
@@ -209,6 +223,7 @@ export default defineNuxtConfig({
       headers: {
         ...securityHeaders,
         'Cache-Control': 'public, no-cache',
+        'Last-Modified': new Date(barbershopPageEditorialLastmod[path]).toUTCString(),
         'X-Content-Updated-At': barbershopPageEditorialLastmod[path],
       },
     }]))),
