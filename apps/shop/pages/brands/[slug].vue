@@ -57,7 +57,7 @@ const brandHistory = computed(() => locale.value === 'uk'
   : brand.value?.history_en?.trim() || brand.value?.history_uk?.trim() || '')
 const seoTitle = computed(() => {
   const saved = locale.value === 'uk' ? brand.value?.seo_title_uk : brand.value?.seo_title_en
-  return saved?.trim() || (brand.value ? `${brand.value.name} | Soul Cuts` : 'Soul Cuts')
+  return saved?.trim() || brand.value?.name || ''
 })
 const seoDescription = computed(() => {
   const saved = locale.value === 'uk' ? brand.value?.seo_description_uk : brand.value?.seo_description_en
