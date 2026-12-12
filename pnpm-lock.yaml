@@ -29,6 +29,9 @@ importers:
       '@heroicons/vue':
         specifier: ^2.1.5
         version: 2.2.0(vue@3.5.47(typescript@7.0.2))
+      '@hwyuanzi/liquid-glass-ui':
+        specifier: github:hwyuanzi/LiquidGlass-UI
+        version: https://codeload.github.com/hwyuanzi/LiquidGlass-UI/tar.gz/293328c3a983b55460b488bffb2caa6f25729c2f
       '@litopis/dom':
         specifier: 0.5.2
         version: 0.5.2
@@ -577,6 +580,10 @@ packages:
   '@litopis/core@0.5.2':
     resolution: {integrity: sha512-tC8Vk0KKfrSadWOLfkVzBGxJB1gxVLGrUek9NHHqWWmU8dON7XAv9y/fUQniXaNFmfXL/zXd7rfJjKKDxFhT0A==}
     engines: {node: '>=22.0.0'}
+
+  '@hwyuanzi/liquid-glass-ui@https://codeload.github.com/hwyuanzi/LiquidGlass-UI/tar.gz/293328c3a983b55460b488bffb2caa6f25729c2f':
+    resolution: {tarball: https://codeload.github.com/hwyuanzi/LiquidGlass-UI/tar.gz/293328c3a983b55460b488bffb2caa6f25729c2f}
+    version: 1.0.0
 
   '@litopis/dom@0.5.2':
     resolution: {integrity: sha512-4Pus+/aPiv3QYpQQqoavIigzCdgNmbGCPeZlIsYk83PQdohykWcNH9LyL/db7cMYVW0lZXcPoo5Hd2dUfnQk+w==}
@@ -4423,6 +4430,8 @@ snapshots:
       - supports-color
 
   '@litopis/core@0.5.2': {}
+
+  '@hwyuanzi/liquid-glass-ui@https://codeload.github.com/hwyuanzi/LiquidGlass-UI/tar.gz/293328c3a983b55460b488bffb2caa6f25729c2f': {}
 
   '@litopis/dom@0.5.2':
     dependencies:
