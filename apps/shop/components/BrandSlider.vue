@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { BrandDto } from '@shared-types'
 import { isMonochromeBrandLogo, localBrandLogoUrl } from '@shared-utils'
+import { shopBrandPagePath } from '~/utils/shopEditorial'
 
 const props = withDefaults(defineProps<{
   brands?: BrandDto[]
@@ -234,7 +235,7 @@ onBeforeUnmount(() => {
                 <NuxtLink
                   class="brand-slider__card"
                   :class="{ 'brand-slider__card--leaving': leavingBrandIds.has(brand.id) }"
-                  :to="{ path: '/catalog', query: { brand: brand.slug } }"
+                  :to="shopBrandPagePath(brand) ?? { path: '/catalog', query: { brand: brand.slug } }"
                   :aria-label="terms.home.viewBrand(brand.name)"
                   @mouseenter="markBrandEntering(brand.id)"
                   @mouseleave="markBrandLeaving(brand.id)"

@@ -15,6 +15,7 @@ export interface CategoryDto {
 }
 
 export interface CategoryPathItemDto {
+  canonical_path?: string
   name_en?: string | null
   id: number
   name: string

@@ -3,6 +3,7 @@ import type { PublicShopRedirectResolutionDto } from '~/types/shopRedirect'
 import type {
   BrandDto,
   CategoryDto,
+  CategoryPathItemDto,
   CategoryFiltersDto,
   CategoryTreeNodeDto,
   CustomerCartItemDto,
@@ -129,7 +130,7 @@ interface PublicProductDto {
   image_url?: string | null
   attributes_json?: Record<string, unknown> | null
   parameters?: PublicProductParameters
-  category_tree?: Array<{ id: number, name: string, name_en?: string | null, slug: string }>
+  category_tree?: CategoryPathItemDto[]
   average_rating?: string | number | null
   reviews_count?: number
   volume_variants?: PublicProductVolumeVariantDto[]
