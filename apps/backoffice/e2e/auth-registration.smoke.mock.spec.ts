@@ -124,7 +124,7 @@ test('master registration validates the form, confirms email and reaches submitt
   await page.locator('[name="password"]').fill('LocalFixturePassword1!')
   await page.locator('[name="password_confirmation"]').fill('LocalFixturePassword1!')
   await page.locator('[name="description"]').fill('Майстриня з досвідом роботи.')
-  const portrait = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rK8AAAAASUVORK5CYII='), character => character.charCodeAt(0))
+  const portrait = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/rK8AAAAASUVORK5CYII=', 'base64')
   await page.locator('input[type="file"]').first().setInputFiles({
     name: 'portrait.png',
     mimeType: 'image/png',
