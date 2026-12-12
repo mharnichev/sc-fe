@@ -105,7 +105,7 @@ onBeforeUnmount(() => {
           <source src="/videos/hero/soulcuts-fallback.mp4" type="video/mp4">
         </video>
       </div>
-      <div class="hero-video-gradient pointer-events-none absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/45 to-neutral-950/20" />
+      <div class="hero-video-gradient pointer-events-none absolute inset-x-0 -bottom-px top-0 bg-gradient-to-t from-neutral-950 from-[2px] via-neutral-950/45 to-neutral-950/20" />
 
       <div class="site-container relative flex flex-col items-center gap-3 pb-3 pt-36 text-center">
         <div>
