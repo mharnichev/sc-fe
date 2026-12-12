@@ -5,7 +5,6 @@ import type { ProductDto, ProductReviewListDto } from '@shared-types'
 import { NuxtLink } from '#components'
 import { localBrandLogoUrl, resolveApiAssetUrl } from '@shared-utils'
 import type { CategoryRouteCrumb } from '~/utils/category-routing'
-import { categoryDestination } from '~/utils/category-routing'
 import { getProductDiscount } from '~/utils/product-status'
 import { productPageCopy } from '~/utils/product-page-localization'
 import { isProductEffectivelyVisible, isProductUnavailable } from '~/utils/product-visibility'
@@ -280,19 +279,16 @@ const breadcrumbs = computed(() => {
   if (!product.value) return []
   return product.value.category_tree.length ? product.value.category_tree : [product.value.category]
 })
-const categoryBreadcrumbLink = (index: number) => {
-  return categoryDestination(breadcrumbs.value[index]!.slug)
-}
 const productBreadcrumbItems = computed<CategoryRouteCrumb[]>(() => {
   if (!product.value) return []
 
   return [
     { id: 0, name: terms.value.common.catalog, slug: 'catalog', to: '/catalog' },
-    ...breadcrumbs.value.map((category, index) => ({
+    ...breadcrumbs.value.map(category => ({
       id: category.id,
       name: categoryDisplayName(category),
       slug: category.slug,
-      to: categoryBreadcrumbLink(index),
+      to: 'canonical_path' in category ? category.canonical_path ?? undefined : undefined,
     })),
     { id: product.value.id, name: productDisplayName(product.value), slug: product.value.slug },
   ]

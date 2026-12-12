@@ -2,6 +2,7 @@
 import type { BrandDto } from '@shared-types'
 import { isMonochromeBrandLogo, localBrandLogoUrl, resolveApiAssetUrl } from '@shared-utils'
 import { categoryDestination } from '~/utils/category-routing'
+import { shopBrandPagePath } from '~/utils/shopEditorial'
 
 type CatalogNavLink = {
   slug?: string
@@ -314,7 +315,7 @@ const hideCatalogModal = () => {
                   <li v-for="brand in visibleBrands" :key="brand.id" class="catalog-sidebar__brand-item">
                     <NuxtLink
                       class="catalog-sidebar__brand-link"
-                      :to="{ path: '/catalog', query: { brand: brand.slug } }"
+                      :to="shopBrandPagePath(brand) ?? { path: '/catalog', query: { brand: brand.slug } }"
                       :aria-label="terms.home.viewBrand(brand.name)"
                       @click="hideCatalogModal"
                     >

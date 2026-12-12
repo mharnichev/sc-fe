@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { getRequestHeader, getRequestURL, setHeader, setResponseStatus } from 'h3'
 import { matchesIfNoneMatch } from '@shared-utils'
 import type { PublicProductDetailDto } from '../../domain/catalog'
-import { nextProductRenderSequence, readProductHtml } from '../utils/productHtmlCache'
+import { nextProductRenderSequence, PRODUCT_HTML_CACHE_CONTROL, readProductHtml } from '../utils/productHtmlCache'
 
 export default defineEventHandler(async (event) => {
   if (event.method !== 'GET' || getRequestHeader(event, 'authorization')) return
@@ -51,7 +51,7 @@ export default defineEventHandler(async (event) => {
   const cached = readProductHtml(htmlKey, revision)
   if (!cached) return
 
-  setHeader(event, 'Cache-Control', 'private, no-store')
+  setHeader(event, 'Cache-Control', PRODUCT_HTML_CACHE_CONTROL)
   setHeader(event, 'ETag', cached.revision)
   setHeader(event, 'Content-Type', 'text/html; charset=utf-8')
   setHeader(event, 'X-Robots-Tag', cached.robotsTag)

@@ -1,15 +1,14 @@
 export default defineEventHandler((event) => {
-  const config = useRuntimeConfig()
-  const siteUrl = String(config.public.siteUrl || '').replace(/\/+$/, '')
+  const { public: { siteUrl } } = useRuntimeConfig(event)
 
   setHeader(event, 'content-type', 'text/plain; charset=utf-8')
+  setHeader(event, 'Cache-Control', 'no-store')
 
   return [
     'User-agent: *',
     'Allow: /',
-    'Disallow: /review',
     '',
-    `Sitemap: ${siteUrl}/sitemap.xml`,
+    `Sitemap: ${new URL('/sitemap.xml', siteUrl).href}`,
     '',
   ].join('\n')
 })
