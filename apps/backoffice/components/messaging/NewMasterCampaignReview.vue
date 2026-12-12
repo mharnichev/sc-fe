@@ -31,15 +31,15 @@ const memberPage = ref(1)
 const memberTotal = ref(0)
 const runLoading = ref(false)
 const queue = ref<CampaignQueueProgress | null>(null)
-const showLaunch = ref(false)
-const showTestLaunch = ref(false)
 const testCustomerId = ref(0)
 const testCustomer = ref<Customer | null>(null)
 const testCustomerLoading = ref(false)
 let customerRequest = 0
+const askLaunch = useConfirm()
+const askTestLaunch = useConfirm()
 const testLaunchKey = ref('')
 const testLaunchFingerprint = ref('')
-watch(testCustomerId, () => { testLaunchKey.value = ''; testLaunchFingerprint.value = ''; ++customerRequest; testCustomer.value = null; showTestLaunch.value = false; testCustomerLoading.value = false })
+watch(testCustomerId, () => { testLaunchKey.value = ''; testLaunchFingerprint.value = ''; ++customerRequest; testCustomer.value = null; askTestLaunch.cancel(); testCustomerLoading.value = false })
 const loadTestCustomer = async () => {
   if (!canSendMessagingCampaigns.value || !Number.isSafeInteger(testCustomerId.value) || testCustomerId.value <= 0) return
   const request = ++customerRequest
@@ -165,8 +165,8 @@ const invalidate = () => {
   previewStale.value = true
   preview.value = null
   readiness.value = null
-  showLaunch.value = false
-  showTestLaunch.value = false
+  askLaunch.cancel()
+  askTestLaunch.cancel()
 }
 watch(() => props.dirty, value => { if (value) invalidate() }, { flush: 'sync' })
 watch(campaignFingerprint, () => { invalidate(); void loadLabels() }, { flush: 'sync' })
@@ -258,6 +258,22 @@ const testLaunchContext = computed(() => [
   { label: 'Обсяг', value: 'Один явно вибраний клієнт; сервер перевіряє його придатність і згоду.' },
   ...launchContext.value,
 ])
+const confirmLaunch = () => askLaunch({
+  title: 'Підтвердити реальний запуск?',
+  message: 'Сервер створить один запуск із наведеними умовами. Повідомлення можуть бути відправлені реальним клієнтам у дозволене вікно.',
+  confirmLabel: 'Запустити кампанію',
+  contextItems: launchContext.value,
+  onConfirm: launch,
+})
+
+const confirmTestLaunch = () => askTestLaunch({
+  title: 'Надіслати тест вибраному клієнту?',
+  message: 'Сервер створить запуск тільки для одного зазначеного отримувача. Контакт зараховується до маркетингового ліміту.',
+  confirmLabel: 'Надіслати тест',
+  contextItems: testLaunchContext.value,
+  onConfirm: () => launch(true),
+})
+
 const launch = async (test = false) => {
   const retry = test ? canRetryTestLaunch.value : canRetryLaunch.value
   if ((!canLaunch.value && !retry) || (test && (!testCustomer.value || testCustomer.value.id !== testCustomerId.value))) return
@@ -265,6 +281,7 @@ const launch = async (test = false) => {
   const key = test ? testLaunchKey : launchKey
   const fingerprint = test ? testLaunchFingerprint : launchFingerprint
   const storageKey = test ? `${launchStorageKey.value}-test-${customerId}` : launchStorageKey.value
+  let created = false
   launching.value = true
   actionError.value = ''
   try {
@@ -277,17 +294,24 @@ const launch = async (test = false) => {
     sessionStorage.setItem(storageKey, key.value)
     sessionStorage.setItem(`${storageKey}-fingerprint`, fingerprint.value)
     const result = await api.createCampaignRun(props.campaign.id, { idempotency_key: key.value, ...(customerId ? { test_customer_id: customerId } : {}) })
+    created = true
     sessionStorage.removeItem(storageKey)
     sessionStorage.removeItem(`${storageKey}-fingerprint`)
     fingerprint.value = ''
     key.value = ''
-    showLaunch.value = false
     invalidate()
     await Promise.all([loadRuns(), loadAnalytics()])
     await inspectRun(result.id)
     emit('changed')
   }
-  catch (cause) { actionError.value = apiErrorMessage(cause, 'Не вдалося запустити кампанію. Повторіть з тим самим ключем.') }
+  catch (cause) {
+    if (created) {
+      actionError.value = 'Запуск створено. Оновіть сторінку, щоб переглянути результат.'
+      return
+    }
+    actionError.value = apiErrorMessage(cause, 'Не вдалося запустити кампанію. Повторіть з тим самим ключем.')
+    return actionError.value
+  }
   finally { launching.value = false }
 }
 const lifecycle = async (action: 'pause' | 'resume' | 'cancel') => {
@@ -319,7 +343,7 @@ onMounted(() => { launchKey.value = sessionStorage.getItem(launchStorageKey.valu
       <p class="rounded-xl bg-ui-subtle p-3 text-sm text-ui-primary">{{ launchGuidance }}</p>
       <p class="text-sm text-ui-muted">{{ masterLabel || `Майстер #${campaign.offer_master_id || '—'}` }} · Пропозиція до {{ formatDate(campaign.offer_expires_at) }}</p>
       <div class="flex flex-wrap items-center gap-3">
-        <BaseButton type="button" variant="primary" data-testid="open-launch-confirm" :disabled="!canLaunch && !canRetryLaunch" @click="showLaunch = true"><PlayIcon class="h-4 w-4" aria-hidden="true" />{{ canRetryLaunch ? 'Перевірити результат попереднього запуску' : 'Перевірити та запустити' }}</BaseButton>
+        <BaseButton type="button" variant="primary" data-testid="open-launch-confirm" :disabled="!canLaunch && !canRetryLaunch" @click="confirmLaunch()"><PlayIcon class="h-4 w-4" aria-hidden="true" />{{ canRetryLaunch ? 'Перевірити результат попереднього запуску' : 'Перевірити та запустити' }}</BaseButton>
         <span class="text-xs text-ui-muted">Перед запуском сервер ще раз перевірить готовність.</span>
       </div>
       <div class="space-y-3 border-t border-ui pt-4">
@@ -351,7 +375,7 @@ onMounted(() => { launchKey.value = sessionStorage.getItem(launchStorageKey.valu
         <div class="mt-4 space-y-3"><p class="text-sm text-ui-muted">Вкажіть ID тестового клієнта й перевірте ім’я та контакт. Це реальний обмежений запуск: він активує кампанію, видає персональну пропозицію та враховується у ліміті контактів і аналітиці. Чинні згода, аудиторія та денне вікно. Після тесту створіть копію кампанії для змінених умов.</p>
           <div class="flex flex-wrap items-end gap-3"><BaseInput v-model.number="testCustomerId" data-testid="test-customer-id" type="number" min="1" label="ID тестового клієнта" /><BaseButton type="button" variant="neutral" :disabled="testCustomerLoading || !testCustomerId" data-testid="load-test-customer" @click="loadTestCustomer"><UserIcon class="h-4 w-4" aria-hidden="true" />Перевірити отримувача</BaseButton></div>
           <p v-if="testCustomer" data-testid="test-customer-summary" class="text-sm text-ui-primary">{{ testCustomer.name || 'Клієнт' }} · #{{ testCustomer.id }} · {{ testCustomer.phone || 'без телефону' }}</p>
-          <BaseButton type="button" variant="neutral" data-testid="open-test-launch-confirm" :disabled="(!canLaunch && !canRetryTestLaunch) || !testCustomer || testCustomer.id !== testCustomerId" @click="showTestLaunch = true"><PlayIcon class="h-4 w-4" aria-hidden="true" />{{ canRetryTestLaunch ? 'Перевірити результат попереднього тесту' : 'Перевірити й надіслати тест одному клієнту' }}</BaseButton>
+          <BaseButton type="button" variant="neutral" data-testid="open-test-launch-confirm" :disabled="(!canLaunch && !canRetryTestLaunch) || !testCustomer || testCustomer.id !== testCustomerId" @click="confirmTestLaunch()"><PlayIcon class="h-4 w-4" aria-hidden="true" />{{ canRetryTestLaunch ? 'Перевірити результат попереднього тесту' : 'Перевірити й надіслати тест одному клієнту' }}</BaseButton>
         </div>
       </details>
     </BaseCard>
@@ -385,7 +409,5 @@ onMounted(() => { launchKey.value = sessionStorage.getItem(launchStorageKey.valu
       </template>
     </BaseCard>
     <p v-if="actionError" role="alert" class="text-sm text-red-500">{{ actionError }}</p>
-    <ConfirmActionModal v-model="showLaunch" title="Підтвердити реальний запуск?" message="Сервер створить один запуск із наведеними умовами. Повідомлення можуть бути відправлені реальним клієнтам у дозволене вікно." confirm-label="Запустити кампанію" :context-items="launchContext" :pending="launching" @confirm="launch()" />
-    <ConfirmActionModal v-model="showTestLaunch" title="Надіслати тест вибраному клієнту?" message="Сервер створить запуск тільки для одного зазначеного отримувача. Контакт зараховується до маркетингового ліміту." confirm-label="Надіслати тест" :context-items="testLaunchContext" :pending="launching" @confirm="launch(true)" />
   </div>
 </template>

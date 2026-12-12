@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
 import type { OrderCancellationState } from '~/composables/useBackofficeApi'
 import { salesErrorDetail } from '~/utils/orderSales'
 
@@ -11,7 +12,8 @@ const resource = computed(() => String(props.orderId))
 const endpoint = computed(() => `/backoffice/orders/${resource.value}/cancellation`)
 const command = useOrderSalesCommand<{ expected_revision: number, comment?: string }>('order-cancellation', resource, ['idempotency_conflict'], 'session')
 const state = shallowRef<OrderCancellationState | null>(null)
-const open = ref(false)
+const CancellationDialog = useCommerceDialog('order.cancel')
+const CancellationContent = CancellationDialog.Content
 const readError = ref(false)
 const notice = ref('')
 const comment = ref('')
@@ -70,14 +72,14 @@ const read = async () => {
 }
 
 const closeAfterUpdate = async () => {
-  open.value = false
+  CancellationDialog.dismiss()
   await nextTick()
   emit('focusFallback')
 }
 
 watch(() => props.revision, () => {
   if (!import.meta.client || command.busy.value) return
-  if (open.value) void closeAfterUpdate()
+  if (CancellationDialog.active.value) void closeAfterUpdate()
   void read()
 }, { immediate: true })
 
@@ -86,14 +88,14 @@ const showConfirmation = () => {
   notice.value = ''
   command.error.value = ''
   comment.value = command.intent.value?.body.comment || ''
-  open.value = true
+  void CancellationDialog.show(props.orderId)
 }
 
 defineExpose({ canCancel, showConfirmation })
 
 const cancel = async () => {
   const current = state.value
-  if (!open.value || !current || !canCancel.value || command.busy.value) return
+  if (!CancellationDialog.active.value || !current || !canCancel.value || command.busy.value) return
   const request = ++sequence
   let result: OrderCancellationState | undefined
   let rejection: unknown
@@ -161,8 +163,7 @@ const cancel = async () => {
     <BaseButton v-if="readError" variant="neutral" size="sm" @click="read">Оновити дані скасування</BaseButton>
     <p v-if="notice" role="status" class="max-w-xs text-xs text-ui-secondary">{{ notice }}</p>
   </div>
-  <BaseModal v-model="open" compact max-width-class="max-w-md" aria-label="Скасувати й архівувати замовлення"
-    :close-on-backdrop="!command.busy.value" :close-on-escape="!command.busy.value">
+  <CancellationContent compact max-width-class="max-w-md" dialog-label="Скасувати й архівувати замовлення" :busy="command.busy.value">
     <template #head><h2 class="text-lg font-semibold">Скасувати й архівувати #{{ orderId }}</h2></template>
     <template #body>
       <form class="space-y-4" @submit.prevent="cancel">
@@ -179,12 +180,12 @@ const cancel = async () => {
           {{ command.intent.value ? 'Результат не підтверджено. Повторіть той самий запит.' : 'Не вдалося скасувати замовлення. Спробуйте ще раз.' }}
         </p>
         <div class="flex flex-wrap justify-end gap-2">
-          <BaseButton type="button" variant="neutral" :disabled="command.busy.value" @click="open = false">Закрити</BaseButton>
+          <BaseButton type="button" variant="neutral" :disabled="command.busy.value" @click="CancellationDialog.dismiss()">Закрити</BaseButton>
           <BaseButton type="submit" variant="danger" :disabled="!canCancel" :loading="command.busy.value">
             {{ command.intent.value ? 'Повторити запит' : 'Підтвердити скасування' }}
           </BaseButton>
         </div>
       </form>
     </template>
-  </BaseModal>
+  </CancellationContent>
 </template>

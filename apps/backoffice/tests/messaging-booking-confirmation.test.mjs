@@ -18,8 +18,12 @@ const smsPanelSource = await readFile(
   new URL('../components/messaging/SmsCampaignsPanel.vue', import.meta.url),
   'utf8',
 )
+const smsEditorSource = await readFile(
+  new URL('../components/modals/messaging/SmsScenarioModal.vue', import.meta.url),
+  'utf8',
+)
 const campaignEditorSource = await readFile(
-  new URL('../pages/messaging/index.vue', import.meta.url),
+  new URL('../components/modals/messaging/CampaignEditorModal.vue', import.meta.url),
   'utf8',
 )
 const campaignWizardSource = await readFile(
@@ -79,7 +83,7 @@ test('master schedule reminder is available in messaging with preview variables'
 
 test('all backoffice booking confirmation editors require managed links', () => {
   assert.ok(smsPanelSource.includes('✅ Ви записані до майстра {master_name} на {appointment_date} о {appointment_time}. Чекаємо у {barbershop_name}.\\n\\n◉ Переглянути: {manage_url}\\n\\n❌ Скасувати: {cancel_url}'))
-  assert.match(smsPanelSource, /requiredMissingVariables\.length > 0/)
+  assert.match(smsEditorSource, /requiredMissingVariables\.length > 0/)
   assert.match(campaignEditorSource, /campaignEditorRequiredMissingVariables\.length > 0/)
   assert.match(campaignWizardSource, /form\.type === 'booking_confirmation' && form\.channel === 'sms'/)
 })

@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
@@ -6,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { chromium, expect } from '@playwright/test'
 
+const compilerFs = { fileExists: existsSync, readFile: filename => readFileSync(filename, 'utf8') }
 const require = createRequire(import.meta.url)
 const appRoot = fileURLToPath(new URL('../', import.meta.url))
 const vueRequire = createRequire(require.resolve('nuxt/package.json'))
@@ -14,6 +16,8 @@ const { build } = createRequire(require.resolve('vite/package.json'))('esbuild')
 const cssRequire = createRequire(require.resolve('@nuxtjs/tailwindcss'))
 const components = ['AvailabilityWindowFormModal', 'AvailabilityWindowForm', 'BaseModal', 'BaseButton', 'BaseLoader', 'BaseInput', 'BaseField', 'ModalCloseButton', 'TrashIcon']
 
+const componentPath = name => name === 'AvailabilityWindowFormModal' ? `modals/schedule/${name}.vue` : `${name}.vue`
+
 // Bundle and mount production SFCs in memory: no Nuxt, dev server, or shared caches.
 test('isolated availability modal: mobile/desktop layout, per-day times, retry and cancellation', { timeout: 60000 }, async () => {
   const styles = []
@@ -21,7 +25,7 @@ test('isolated availability modal: mobile/desktop layout, per-day times, retry a
     stdin: { resolveDir: appRoot, sourcefile: 'availability-fixture.js', contents: `
       import { createApp, h, ref, reactive } from 'vue';
       import { useBookingFormatting } from './composables/useBookingFormatting.ts';
-      ${components.map(name => `import ${name} from './components/${name}.vue';`).join('\n')}
+      ${components.map(name => `import ${name} from './components/${componentPath(name)}';`).join('\n')}
       const auth = reactive({ sessionRevision: 1, user: { id: 1, role: 'admin', master_id: 7 } });
       const open = ref(true), calls = [], windows = []; let fail = true;
       const api = {
@@ -61,14 +65,14 @@ test('isolated availability modal: mobile/desktop layout, per-day times, retry a
         const imports = ['ref', 'reactive', 'computed', 'watch', 'nextTick', 'onMounted', 'onBeforeUnmount', 'useAttrs']
         if (!/import\s*\{[^}]*\buseId\b/.test(source)) imports.push('useId')
         source = source.replace(/(<script setup[^>]*>)/, `$1\nimport { ${imports.join(', ')} } from 'vue'\n`)
-        const { descriptor } = parse(source)
+        const { descriptor } = parse(source.replace('~/utils/modal-registry', '../../../utils/modal-registry'), { filename })
         const id = `fixture-${path.basename(filename)}`
         for (const style of descriptor.styles) styles.push(compileStyle({ source: style.content, filename, id }).code)
-        return { contents: compileScript(descriptor, { id, inlineTemplate: true }).content, loader: 'ts', resolveDir: path.dirname(filename) }
+        return { contents: compileScript(descriptor, { id, fs: compilerFs, inlineTemplate: true }).content, loader: 'ts', resolveDir: path.dirname(filename) }
       })
     } }],
   })
-  const css = await cssRequire('postcss')([cssRequire('tailwindcss')({ content: components.map(name => path.join(appRoot, 'components', `${name}.vue`)) })])
+  const css = await cssRequire('postcss')([cssRequire('tailwindcss')({ content: components.map(name => path.join(appRoot, 'components', componentPath(name))) })])
     .process(await readFile(path.join(appRoot, 'assets/css/main.css'), 'utf8'), { from: undefined })
   const browser = await chromium.launch({ headless: true })
   try {

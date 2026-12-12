@@ -66,6 +66,7 @@ const props = withDefaults(defineProps<{
   ariaLabel?: string
   ariaLabelledby?: string
   rootClass?: string
+  closeDisabled?: boolean
   closeOnBackdrop?: boolean
   closeOnEscape?: boolean
 }>(), {
@@ -80,6 +81,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
+  'after-leave': []
   close: []
 }>()
 
@@ -112,6 +114,7 @@ const prepareLeave = (element: Element) => {
 }
 
 const close = () => {
+  if (props.closeDisabled) return
   emit('update:modelValue', false)
   emit('close')
 }
@@ -134,6 +137,21 @@ const focusInitialElement = () => {
     || panel
   target.focus({ preventScroll: true })
 }
+
+watch(panelRef, panel => {
+  if (panel && props.modelValue) focusInitialElement()
+}, { flush: 'post' })
+
+watch(() => props.closeDisabled, async (disabled) => {
+  const panel = panelRef.value
+  if (!panel || !props.modelValue) return
+  if (disabled && panel.contains(document.activeElement)) {
+    panel.focus({ preventScroll: true })
+  } else if (!disabled && document.activeElement === panel) {
+    await nextTick()
+    if (props.modelValue && document.activeElement === panel) focusInitialElement()
+  }
+})
 
 const handleKeydown = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && props.closeOnEscape) {
@@ -166,11 +184,10 @@ const handleKeydown = (event: KeyboardEvent) => {
 watch(
   () => props.modelValue,
   async isOpen => {
+    if (!import.meta.client) return
     setScrollLock(isOpen)
     if (isOpen) {
       previousFocusedElement.value = document.activeElement instanceof HTMLElement ? document.activeElement : null
-      await nextTick()
-      focusInitialElement()
     } else {
       await nextTick()
       previousFocusedElement.value?.focus({ preventScroll: true })
@@ -188,7 +205,7 @@ onBeforeUnmount(() => {
 <template>
   <slot v-if="inline" name="body" :close="close" />
   <Teleport v-else to="body">
-    <Transition name="base-modal" appear @before-enter="prepareEnter" @before-leave="prepareLeave">
+    <Transition name="base-modal" appear @before-enter="prepareEnter" @before-leave="prepareLeave" @after-leave="emit('after-leave')">
     <div
       v-if="modelValue"
       class="base-modal__backdrop fixed inset-0 flex items-end justify-center overflow-hidden overscroll-none px-0 py-0 backdrop-blur-md"

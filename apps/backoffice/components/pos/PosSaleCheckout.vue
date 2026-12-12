@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
 import { ArrowRightIcon, XMarkIcon, CheckCircleIcon, PhotoIcon, ArrowPathIcon, DocumentTextIcon, ClipboardDocumentListIcon, ClockIcon, ShoppingBagIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import type { PosCheckout } from '~/types/posSale'
 import { posBlockingReasons, posExpiredClosure, posMoney, posRefundClosed } from '~/composables/usePosSale'
@@ -27,16 +28,17 @@ const showPaymentCard = computed(() => waitingForPayment.value
 const reasons = computed(() => posBlockingReasons(props.checkout.blocking_reasons))
 const emit = defineEmits<{ handover: []; refresh: []; resume: []; verifyInvoice: []; newSale: [] }>()
 const assetUrl = useAssetUrl(), api = useApi(), auth = useAuthStore()
-const deferOpen = ref(false)
+const DeferDialog = useCommerceDialog('pos.defer')
+const DeferContent = DeferDialog.Content
 const defer = async () => {
   await props.deferSale()
-  deferOpen.value = false
+  DeferDialog.dismiss()
 }
 const code = computed(() => props.paymentUrl ? qrMockCode(props.paymentUrl) : null)
 const failedImages = ref<number[]>([]), printBusy = ref(false), printError = ref('')
 let printGeneration = 0
 const blobs = new Set<string>(), popups = new Set<Window>()
-watch(() => [props.checkout.checkout_id, auth.user?.id, auth.sessionRevision], () => { printGeneration++; popups.forEach(p => p.close()); popups.clear(); blobs.forEach(url => URL.revokeObjectURL(url)); blobs.clear(); printBusy.value = false; printError.value = '' }, { flush: 'sync' })
+watch(() => [props.checkout.checkout_id, auth.user?.id, auth.sessionRevision], () => { DeferDialog.dismiss(); printGeneration++; popups.forEach(p => p.close()); popups.clear(); blobs.forEach(url => URL.revokeObjectURL(url)); blobs.clear(); printBusy.value = false; printError.value = '' }, { flush: 'sync' })
 onScopeDispose(() => { printGeneration++; popups.forEach(p => p.close()); blobs.forEach(url => URL.revokeObjectURL(url)) })
 const canPrint = computed(() => !props.error && !!auth.user?.is_active && auth.isAuthenticated && props.checkout.payment.status === 'paid' && props.checkout.receipt.status === 'accepted' && props.checkout.receipt.pdf_url === `/api/v1/backoffice/master-mono/orders/${props.checkout.order_id}/receipt/pdf`)
 const canRefresh = computed(() => props.canRead && !props.error && !!props.checkout.payment.invoice_id
@@ -109,7 +111,7 @@ const print = async () => {
     </BaseCard>
     <BaseButton v-if="canVerifyInvoice" variant="primary" size="lg" block :loading="busy" @click="emit('verifyInvoice')"><ArrowPathIcon class="h-4 w-4" aria-hidden="true" />Перевірити оплату</BaseButton>
     <BaseButton v-if="canRead && checkout.status === 'prepared' && !checkout.payment.invoice_id && checkout.actions.can_resume && !checkout.actions.can_verify_invoice" variant="neutral" size="lg" block :loading="busy" @click="emit('resume')"><ArrowRightIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Продовжити підготовку рахунку</BaseButton>
-    <BaseModal v-model="deferOpen" compact max-width-class="max-w-md" aria-label="Відкласти продаж" :close-on-escape="!busy" :close-on-backdrop="!busy">
+    <DeferContent compact max-width-class="max-w-md" dialog-label="Відкласти продаж" :busy="busy">
       <template #head="{ close }">
         <div class="flex items-center justify-between gap-2">
           <h3 class="text-base font-semibold">Відкласти продаж #{{ checkout.order_id }}?</h3>
@@ -126,9 +128,9 @@ const print = async () => {
           </div>
         </div>
       </template>
-    </BaseModal>
+    </DeferContent>
     <div v-if="canDefer || canReadSaved" class="grid gap-2" :class="{ 'grid-cols-2': canReadSaved && (canDefer || canRefresh) }">
-      <BaseButton v-if="canDefer" variant="neutral" size="lg" block class="ui-status-warning !px-2" :class="{ 'col-span-2': canReadSaved && canRefresh }" :disabled="busy" @click="deferOpen = true"><ClockIcon class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="whitespace-nowrap">{{ canReadSaved && !canRefresh ? 'Відкласти' : 'Відкласти продаж' }}</span></BaseButton>
+      <BaseButton v-if="canDefer" variant="neutral" size="lg" block class="ui-status-warning !px-2" :class="{ 'col-span-2': canReadSaved && canRefresh }" :disabled="busy" @click="DeferDialog.show(checkout.checkout_id)"><ClockIcon class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="whitespace-nowrap">{{ canReadSaved && !canRefresh ? 'Відкласти' : 'Відкласти продаж' }}</span></BaseButton>
       <BaseButton v-if="canReadSaved && canRefresh" variant="neutral" size="lg" block class="!px-2" :loading="busy" @click="emit('refresh')"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Звірити оплату</BaseButton>
       <BaseButton v-if="canReadSaved" :variant="expiredClosed ? 'ghost' : 'neutral'" size="lg" block class="!px-2" :loading="busy" @click="readState"><ClipboardDocumentListIcon class="h-4 w-4 shrink-0" aria-hidden="true" /><span class="whitespace-nowrap">{{ canRefresh || canDefer ? 'Дані продажу' : 'Оновити' }}</span></BaseButton>
     </div>

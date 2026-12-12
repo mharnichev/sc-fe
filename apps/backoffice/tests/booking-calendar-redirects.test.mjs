@@ -122,9 +122,11 @@ test('admin schedule matrix keeps master identity compact with an accessible det
   assert.match(adminSource, /EyeIcon/)
   assert.match(adminSource, /:aria-label="`Показати майстра \$\{stat\.displayName\}`"/)
   assert.match(adminSource, /@click="openMasterIdentity\(stat\)"/)
-  assert.match(adminSource, /<BaseModal[\s\S]*:model-value="Boolean\(selectedMasterIdentity\)"/)
-  assert.match(adminSource, /selectedMasterIdentity\.displayName/)
-  assert.match(adminSource, /selectedMasterIdentity\.position/)
+  const identity = await readFile(new URL('../components/modals/masters/MasterIdentityModal.vue', import.meta.url), 'utf8')
+  assert.match(adminSource, /modal\.open\('master\.identity', \{ masterId: master\.id, displayName, imageUrl, initials, position \}\)/)
+  assert.match(identity, /<BaseModal\s+:model-value="modelValue"/)
+  assert.match(identity, /\{\{ displayName \}\}/)
+  assert.match(identity, /\{\{ position \}\}/)
   assert.doesNotMatch(adminSource, /\{\{ stat\.displayName \}\}[\s\S]{0,100}<\/th>/)
   assert.match(matrixSource, /leadingSize\?: 'default' \| 'compact'/)
   assert.match(matrixSource, /min-w-32/)
@@ -272,7 +274,7 @@ test('time-block month calendar renders one normalized block slot per master day
   assert.match(source, /v-if="schedule\.blockSummary"/)
   assert.match(source, /selectBlockSummary\(stat\.master, day\.date, schedule\.blockSummary\)/)
   assert.match(source, /openDeleteBlockConfirm\(schedule\.blockSummary\)/)
-  assert.match(source, /<ConfirmActionModal[\s\S]*title="Видалити блокування\?"/)
+  assert.match(source, /void ask\(\{\s*title: 'Видалити блокування\?'/)
   assert.match(source, /Promise\.allSettled\(summary\.items\.map\(block => api\.adminDeleteTimeBlock\(block\.id\)\)\)/)
   assert.doesNotMatch(source, /v-for="\{ item: block, label \} in schedule\.blocks"/)
   assert.doesNotMatch(source, /\bconfirm\(`/)
@@ -305,14 +307,14 @@ test('time-block month statistics use clipped physical calendar occupancy rather
 
 test('time-block month calendar confirms working-time deletion in the app modal', async () => {
   const source = await readFile(timeBlocksPage, 'utf8')
-  const confirmationHandler = /const confirmDeleteAvailability = async \(\) => \{([\s\S]*?)\n\}/.exec(source)?.[1]
+  const confirmationHandler = /const confirmDeleteAvailability = async \(window: MasterAvailabilityWindow\) => \{([\s\S]*?)\n\}/.exec(source)?.[1]
 
   assert.ok(confirmationHandler)
-  assert.match(source, /const availabilityToDelete = ref<MasterAvailabilityWindow \| null>\(null\)/)
+  assert.match(source, /const openDeleteAvailabilityConfirm = \(window: MasterAvailabilityWindow\) => \{[\s\S]*?void ask\(\{/)
   assert.match(source, /@click="openDeleteAvailabilityConfirm\(window\)"/)
-  assert.match(source, /<ConfirmActionModal[\s\S]*title="Видалити робочий час\?"/)
-  assert.match(source, /:context-items="availabilityDeleteContextItems"/)
-  assert.match(source, /@confirm="confirmDeleteAvailability"/)
+  assert.match(source, /void ask\(\{\s*title: 'Видалити робочий час\?'/)
+  assert.match(source, /contextItems: availabilityDeleteContextItems\(window\)/)
+  assert.match(source, /onConfirm: \(\) => confirmDeleteAvailability\(window\)/)
   assert.doesNotMatch(confirmationHandler, /\bconfirm\(/)
 })
 
@@ -332,7 +334,7 @@ test('redirected booking ownership follows the source master', () => {
 })
 
 test('booking controls pass redirect source ownership to the access check', async () => {
-  const source = await readFile(bookingsPage, 'utf8')
+  const source = await readFile(new URL('../components/modals/bookings/BookingDetailsHost.vue', import.meta.url), 'utf8')
 
   assert.match(
     source,

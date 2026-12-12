@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import type { CatalogAttribute, CatalogAttributeValue } from '~/composables/useBackofficeApi'
-import type { CatalogAttributeModalResult } from '~/types/catalogAttribute'
+import type { ModalInput } from '~/utils/modal-registry'
 
 const props = defineProps<{
   modelValue: number[]
@@ -57,12 +57,7 @@ const attributeOptionCount = computed(() => attributeOptions.value.length + (can
 const showAttributeResults = computed(() => attributeResultsOpen.value && attributeOptionCount.value > 0)
 const { opensUp, maxHeight } = useCatalogPickerPopup(attributeSearchInput, showAttributeResults)
 const attributeListId = `${idPrefix}-attribute-options`
-const modalReturnFocus = ref<HTMLElement | null>(null)
 const valueSearchId = (attributeId: number) => `${idPrefix}-value-search-${attributeId}`
-
-const rememberModalReturnFocus = () => {
-  modalReturnFocus.value = document.activeElement instanceof HTMLElement ? document.activeElement : null
-}
 
 watch(activeAttributeIndex, async (index) => {
   if (index < 0 || !attributeResultsOpen.value) return
@@ -118,58 +113,23 @@ const onAttributeSearchKeydown = (event: KeyboardEvent) => {
   }
 }
 
-const modalOpen = ref(false)
-const modalMode = ref<'attribute' | 'value'>('attribute')
-const modalAttribute = ref<CatalogAttribute | null>(null)
-const modalValue = ref<CatalogAttributeValue | null>(null)
-const modalDefaultName = ref('')
+const modal = useModal()
+const controller = new AbortController()
+onScopeDispose(() => controller.abort())
 
-watch(modalOpen, async (isOpen) => {
-  if (isOpen || !modalReturnFocus.value) return
-  const target = modalReturnFocus.value
-  await nextTick()
-  if (target.isConnected) target.focus({ preventScroll: true })
-  modalReturnFocus.value = null
-})
+const openCreateAttribute = (defaultName = '') => openEditor({ mode: 'attribute', defaultName, requireFirstValue: true })
+const openEditAttribute = (attribute: CatalogAttribute) => openEditor({ mode: 'attribute', attribute })
+const openCreateValue = (attribute: CatalogAttribute, defaultName = '') => openEditor({ mode: 'value', attribute, defaultName })
+const openEditValue = (attribute: CatalogAttribute, value: CatalogAttributeValue) => openEditor({ mode: 'value', attribute, value })
 
-const openCreateAttribute = (name = '') => {
-  rememberModalReturnFocus()
-  modalMode.value = 'attribute'
-  modalAttribute.value = null
-  modalValue.value = null
-  modalDefaultName.value = name
-  modalOpen.value = true
+const openEditor = async (input: ModalInput<'catalog.attribute'>) => {
+  const target = document.activeElement instanceof HTMLElement ? document.activeElement : null
   attributeResultsOpen.value = false
-}
-
-const openEditAttribute = (attribute: CatalogAttribute) => {
-  rememberModalReturnFocus()
-  modalMode.value = 'attribute'
-  modalAttribute.value = attribute
-  modalValue.value = null
-  modalDefaultName.value = attribute.name
-  modalOpen.value = true
-}
-
-const openCreateValue = (attribute: CatalogAttribute, name = '') => {
-  rememberModalReturnFocus()
-  modalMode.value = 'value'
-  modalAttribute.value = attribute
-  modalValue.value = null
-  modalDefaultName.value = name
-  modalOpen.value = true
-}
-
-const openEditValue = (attribute: CatalogAttribute, value: CatalogAttributeValue) => {
-  rememberModalReturnFocus()
-  modalMode.value = 'value'
-  modalAttribute.value = attribute
-  modalValue.value = value
-  modalDefaultName.value = value.name
-  modalOpen.value = true
-}
-
-const handleModalSaved = async (result: CatalogAttributeModalResult) => {
+  const { signal } = controller
+  const result = await modal.open('catalog.attribute', input, { signal })
+  await nextTick()
+  if (!signal.aborted && target?.isConnected) target.focus({ preventScroll: true })
+  if (!result || signal.aborted) return
   await refresh()
   if (result.kind === 'attribute') {
     activeAttributeId.value = result.attributeId
@@ -313,14 +273,4 @@ const activeAttribute = computed(() => attributes.value.find(attribute => attrib
       Для товару ще не вибрано характеристик.
     </p>
   </section>
-
-  <CatalogAttributeFormModal
-    v-model="modalOpen"
-    :mode="modalMode"
-    :attribute="modalAttribute"
-    :value="modalValue"
-    :default-name="modalDefaultName"
-    :require-first-value="modalMode === 'attribute' && !modalAttribute"
-    @saved="handleModalSaved"
-  />
 </template>

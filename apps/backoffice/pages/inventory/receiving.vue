@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ReceiptEditAction } from '~/components/modals/inventory/receiptTypes'
 import { ArrowDownTrayIcon, PlusIcon, CheckIcon, DocumentPlusIcon, InformationCircleIcon, CubeIcon, CurrencyDollarIcon, CalendarDaysIcon, TagIcon, ChatBubbleLeftEllipsisIcon, DocumentTextIcon, ChevronRightIcon } from '@heroicons/vue/24/outline'
 import type { InventoryProduct, InventoryReceipt as Receipt, InventoryReceiptItem, InventoryReceiptChange } from '~/types/inventory'
 import { createInventoryIdempotencyKey, createReceiptItemRequest, inventoryApiErrorMessage, isDefiniteInventoryRejection, receiptItemStorageKey, restoreReceiptItemRequest } from '~/utils/inventory'
@@ -20,8 +21,10 @@ const receipt = ref<Receipt | null>(null)
 const loadingReceipt = ref(false)
 const creating = ref(false)
 const adding = ref(false)
-const editOpen = ref(false)
+const modal = useModalStore()
+let receiptDialogs = new AbortController()
 const editItem = ref<InventoryReceiptItem | null>(null)
+const editOpen = computed(() => editItem.value !== null)
 const editBaseRevision = ref<number | null>(null)
 const editing = ref(false)
 const editError = ref('')
@@ -39,8 +42,6 @@ const pendingStorageError = ref(false)
 const addLocked = computed(() => adding.value || Boolean(pendingAdd.value) || pendingStorageError.value || editOpen.value || editLocked.value)
 const posting = ref(false)
 const errorMessage = ref('')
-const postConfirmationOpen = ref(false)
-const itemReviewOpen = ref(false)
 const reason = ref('Поставка товару')
 const comment = ref('')
 const barcode = ref(typeof route.query.barcode === 'string' ? route.query.barcode : '')
@@ -225,12 +226,12 @@ const addItem = async () => {
     pendingAdd.value = null
     addOutcomeUncertain.value = false
     postKey.value = ''
-    itemReviewOpen.value = false
     toast.success('Позицію додано. Повторне додавання такого самого товару збільшить рядок.')
     quantity.value = 1
     allocationQuantities.value = {}
     savedItemForm.value = itemFormSnapshot()
     pickerSavedRevision.value++
+    return true
   }
   catch (cause) {
     // A rejected retry cannot prove that an earlier timed-out attempt did not commit.
@@ -242,10 +243,39 @@ const addItem = async () => {
       catch { addOutcomeUncertain.value = true }
     }
     else addOutcomeUncertain.value = true
-    if (request === receiptLoadRequest && receiptIdFromRoute.value === activeReceipt.id) errorMessage.value = inventoryApiErrorMessage(cause, 'Не вдалося додати позицію. Перевірте розподіли та статус замовлення.')
+    if (request === receiptLoadRequest && receiptIdFromRoute.value === activeReceipt.id) {
+      errorMessage.value = inventoryApiErrorMessage(cause, 'Не вдалося додати позицію. Перевірте розподіли та статус замовлення.')
+    }
   }
   finally { adding.value = false }
 }
+const reviewItem = () => {
+  if (!selectedProduct.value || addLocked.value || posting.value || isPosted.value) return
+  return modal.open('inventory.receiptReview', {
+    product: selectedProduct.value,
+    get quantity() { return quantity.value },
+    get unitCost() { return unitCost.value },
+    get adding() { return adding.value },
+    get addLocked() { return addLocked.value },
+    get posting() { return posting.value },
+    get errorMessage() { return errorMessage.value },
+  }, {
+    signal: receiptDialogs.signal,
+    onProgress: draft => {
+      quantity.value = draft.quantity
+      unitCost.value = draft.unitCost
+    },
+    beforeResolve: async () => Boolean(await addItem()) || addOutcomeUncertain.value,
+  })
+}
+const ask = useConfirm()
+const confirmPosting = () => ask({
+  title: 'Провести приймання?',
+  message: 'Залишки буде збільшено, а документ стане доступним лише для перегляду.',
+  confirmLabel: 'Провести',
+  onConfirm: postReceipt,
+})
+
 const postReceipt = async () => {
   const activeReceipt = receipt.value
   if (!canPostInventory.value || !activeReceipt || isPosted.value || posting.value || adding.value || pendingAdd.value || pendingStorageError.value || editOpen.value || editLocked.value) return
@@ -256,7 +286,7 @@ const postReceipt = async () => {
     postKey.value = sessionStorage.getItem(keyName) || createInventoryIdempotencyKey()
     sessionStorage.setItem(keyName, postKey.value)
   }
-  catch { posting.value = false; errorMessage.value = 'Не вдалося зберегти безпечний повтор проведення.'; return }
+  catch { posting.value = false; errorMessage.value = 'Не вдалося зберегти безпечний повтор проведення.'; return errorMessage.value }
   const request = receiptLoadRequest
   try {
     const next = await api.postInventoryReceipt(activeReceipt.id, postKey.value) as Receipt
@@ -264,11 +294,11 @@ const postReceipt = async () => {
     if (next.status !== 'posted') throw new Error('Server did not confirm posting')
     setReceipt(next)
     sessionStorage.removeItem(`backoffice:inventory:receipt-post:${activeReceipt.id}`)
-    postConfirmationOpen.value = false
     toast.success(next.revision ? 'Приймання проведено. Залишки та собівартість товарів оновлено.' : 'Приймання проведено.')
   }
   catch (cause) {
     if (request === receiptLoadRequest && receiptIdFromRoute.value === activeReceipt.id) errorMessage.value = inventoryApiErrorMessage(cause, 'Не вдалося провести приймання.')
+    return errorMessage.value || false
   }
   finally { posting.value = false }
 }
@@ -292,18 +322,42 @@ const loadHistory = async (page = 1) => {
   catch (cause) { historyError.value = inventoryApiErrorMessage(cause, 'Не вдалося завантажити історію.') }
   finally { historyBusy.value = false }
 }
+const showEditor = async (item: InventoryReceiptItem) => {
+  if (editOpen.value) return
+  editItem.value = item
+  const { signal } = receiptDialogs
+  let action: ReceiptEditAction | undefined
+  await modal.open('inventory.receiptEdit', {
+    item,
+    get product() { return postedBalances.value[item.product_id] },
+    posted: isPosted.value,
+    get pending() { return editing.value },
+    get locked() { return Boolean(pendingEdit.value) },
+    get error() { return editError.value },
+  }, {
+    signal,
+    onProgress: request => { action = request },
+    beforeResolve: async () => {
+      if (!action) return false
+      if (action.kind === 'retry') await sendEdit()
+      else if (action.kind === 'remove') await saveEdit(undefined, true)
+      else await saveEdit(action.values)
+      return !editOpen.value
+    },
+  })
+  if (!signal.aborted) editItem.value = null
+}
 const openEdit = (item: InventoryReceiptItem) => {
   if (!canEditReceipt.value || adding.value || posting.value || editLocked.value || pendingAdd.value || pendingStorageError.value) return
   editError.value = ''
-  editItem.value = JSON.parse(JSON.stringify(item))
   editBaseRevision.value = receipt.value?.revision ?? null
-  editOpen.value = true
+  return showEditor(JSON.parse(JSON.stringify(item)))
 }
 const restoreEdit = (id: number) => {
   if (typeof window === 'undefined' || !auth.user?.id) return
   try {
     pendingEdit.value = restoreReceiptEdit(sessionStorage.getItem(receiptEditStorageKey(auth.user.id, id)), auth.user.id, id)
-    if (pendingEdit.value) { editItem.value = pendingEdit.value.item; editOpen.value = true }
+    if (pendingEdit.value) void showEditor(pendingEdit.value.item)
   }
   catch { editStorageError.value = true; errorMessage.value = 'Не вдалося відновити коригування. Зміни заблоковано: перевірте збережений запит перед продовженням.' }
 }
@@ -319,7 +373,6 @@ const sendEdit = async () => {
     pendingEdit.value = null
     if (receiptIdFromRoute.value !== operation.receiptId) return
     setReceipt(next)
-    editOpen.value = false
     editItem.value = null
     toast.success(operation.kind === 'remove' ? 'Позицію видалено.' : 'Зміни збережено.')
     void loadHistory()
@@ -338,7 +391,7 @@ const sendEdit = async () => {
           const next = await api.getInventoryReceipt(operation.receiptId)
           if (receiptIdFromRoute.value === operation.receiptId) setReceipt(next)
           if (next.revision !== operation.payload.expected_revision) {
-            editOpen.value = false
+            editItem.value = null
             errorMessage.value = 'Документ змінено. Перевірте актуальні дані та повторно відкрийте редагування. ' + editError.value
           }
         }
@@ -380,7 +433,11 @@ const warnPendingAdd = (event: BeforeUnloadEvent) => {
   event.preventDefault()
   event.returnValue = ''
 }
-onBeforeUnmount(() => window.removeEventListener('beforeunload', warnPendingAdd))
+onBeforeUnmount(() => {
+  ++editRestoreGeneration
+  receiptDialogs.abort()
+  window.removeEventListener('beforeunload', warnPendingAdd)
+})
 
 watch(receiptIdFromRoute, async (id) => {
   const restoreRequest = ++editRestoreGeneration
@@ -411,9 +468,9 @@ watch(receiptIdFromRoute, async (id) => {
   }
   createKey.value = ''
   postKey.value = ''
-  postConfirmationOpen.value = false
-  itemReviewOpen.value = false
-  editOpen.value = false
+  ask.cancel()
+  receiptDialogs.abort()
+  receiptDialogs = new AbortController()
   editItem.value = null
   pendingEdit.value = null
   editStorageError.value = false
@@ -499,13 +556,13 @@ onMounted(async () => {
         <div ref="quantityFields" class="scroll-mt-24 inventory-receipt-quantity-fields grid grid-cols-2 gap-3"><BaseInput v-model.number="quantity" type="number" min="1" step="1" label="Кількість" label-class="base-field__label min-h-10 font-medium sm:min-h-5" inputmode="numeric" hint="Скільки одиниць надійшло." :disabled="isPosted" required><template #icon><CubeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template></BaseInput><BaseInput v-model.number="unitCost" type="number" min="0" step="0.01" label="Закупівля, грн/од." label-class="base-field__label min-h-10 font-medium sm:min-h-5" aria-label="Закупівля, грн/од. (Закупівельна вартість за одиницю, грн)" inputmode="decimal" hint="Собівартість із картки товару, якщо є. Можна змінити для цієї поставки." :disabled="isPosted" required><template #icon><CurrencyDollarIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template></BaseInput></div><details class="group rounded-xl border border-ui p-3"><summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden"><ChevronRightIcon class="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" /><CalendarDaysIcon class="h-4 w-4 shrink-0 text-ui-muted" aria-hidden="true" />Партія та термін придатності (необов’язково)</summary><div class="mt-3 grid gap-4 md:grid-cols-2"><BaseInput v-model="batchNumber" label="Партія" hint="Номер з упаковки або накладної." :disabled="isPosted"><template #icon><TagIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template></BaseInput><BaseInput v-model="expirationDate" type="date" label="Термін придатності" hint="Заповніть, якщо вказано на упаковці." :disabled="isPosted"><template #icon><CalendarDaysIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template></BaseInput></div></details>
         <fieldset v-if="requirements.length" :disabled="isPosted" class="space-y-2 rounded-xl border border-ui p-4"><legend class="px-1 text-sm font-medium text-ui-primary">Розподіл на замовлені позиції (необов'язково)</legend><div v-for="requirement in requirements" :key="requirement.orderItemId" class="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-2 sm:grid-cols-[1fr_10rem]"><span class="text-sm text-ui-secondary">Позиція замовлення #{{ requirement.orderItemId }} · залишок {{ requirement.quantity }}</span><BaseInput v-model.number="allocationQuantities[requirement.orderItemId]" type="number" min="0" :max="requirement.quantity" step="1" aria-label="Кількість розподілу"><template #icon><CubeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template></BaseInput></div><p class="text-xs text-ui-muted">Розподілено: {{ allocationTotal }} з {{ quantity || 0 }}</p></fieldset>
         </fieldset>
-        <BaseButton variant="primary" class="min-h-11 w-full sm:w-auto" :loading="adding" :disabled="isPosted || posting || addLocked || !selectedProduct" @click="itemReviewOpen = true"><PlusIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Перевірити та додати</BaseButton>
+        <BaseButton variant="primary" class="min-h-11 w-full sm:w-auto" :loading="adding" :disabled="isPosted || posting || addLocked || !selectedProduct" @click="reviewItem"><PlusIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Перевірити та додати</BaseButton>
       </BaseCard>
       <BaseCard v-if="isPosted" variant="subtle" padding="sm"><p class="font-medium text-ui-primary">Підсумок проведення</p><p class="mt-1 text-sm text-ui-secondary">Оприбутковано {{ receipt.items.reduce((sum, item) => sum + effectiveQuantity(item), 0) }} од. Виконано розподілів на замовлення: {{ receipt.items.reduce((sum, item) => sum + item.allocations.length, 0) }}.</p></BaseCard>
       <div class="space-y-2"><h2 class="text-lg font-semibold text-ui-primary">Позиції · {{ receipt.items.length }}</h2><p class="text-sm text-ui-secondary">Загальна закупівля: <strong class="text-ui-primary">{{ receipt.effective_purchase_value ?? receipt.items.reduce((sum, item) => sum + Number(effectiveValue(item)), 0).toFixed(2) }} грн</strong></p><p v-if="!isPosted" class="flex items-start gap-2 text-xs text-ui-muted"><InformationCircleIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Перевірте дані перед додаванням: кількість і собівартість можна виправити кнопкою «Редагувати».</p></div>
       <div class="grid gap-2 md:hidden" aria-label="Позиції приймання">
         <BaseCard v-for="{ item, product } in receiptRows" :key="item.id" padding="sm">
-          <InventoryProductCard v-if="product" :product="product" :framed="false" :show-stock="false" />
+          <InventoryProductCard v-if="product" :product="product" :framed="false" :show-stock="isPosted" />
           <p v-else>Товар #{{ item.product_id }} · {{ item.barcode || 'Без штрихкоду' }}</p>
           <div class="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-ui-subtle p-3"><div><p class="text-xs text-ui-muted">Кількість</p><p class="font-semibold">{{ effectiveQuantity(item) }} од.</p></div><div><p class="text-xs text-ui-muted">Закупівля за од.</p><p class="font-semibold">{{ effectiveCost(item) }} грн</p></div><div class="col-span-2 flex justify-between gap-2 border-t border-ui-border pt-2"><span class="text-sm text-ui-secondary">Сума рядка</span><strong>{{ effectiveValue(item) }} грн</strong></div></div>
           <p v-if="item.last_correction_id" class="mt-2 text-xs text-ui-accent">Скориговано · оригінал: {{ item.quantity }} од. × {{ item.purchase_unit_cost }} грн</p>
@@ -517,7 +574,7 @@ onMounted(async () => {
         <template #head><tr><th class="w-[36%]">Товар</th><th>Кількість</th><th>Закупівля / од.</th><th>Сума</th><th>Партія / термін</th><th>Розподіли</th><th>Залишок після</th><th>Дії</th></tr></template>
         <tr v-for="{ item, product } in receiptRows" :key="item.id">
           <td class="min-w-[20rem] max-w-md whitespace-normal">
-            <InventoryProductCard v-if="product" :product="product" :framed="false" :show-stock="false" />
+            <InventoryProductCard v-if="product" :product="product" :framed="false" :show-stock="isPosted" />
             <div v-else class="flex items-center gap-3"><CubeIcon class="h-12 w-12 shrink-0 text-ui-muted" aria-hidden="true" /><div><p class="font-medium">Товар #{{ item.product_id }}</p><p class="text-xs text-ui-muted">{{ item.barcode || 'Без штрихкоду' }}</p><p class="text-xs text-ui-muted">Назва та фото недоступні</p></div></div>
           </td>
           <td class="font-semibold whitespace-nowrap">{{ effectiveQuantity(item) }} од.<p v-if="item.last_correction_id" class="text-xs font-normal text-ui-accent">Скориговано</p></td>
@@ -529,10 +586,9 @@ onMounted(async () => {
           <td><BaseButton v-if="canEditReceipt" variant="secondary" class="min-h-11" :disabled="addLocked || posting" @click="openEdit(item)">{{ isPosted ? 'Коригувати' : 'Редагувати' }}</BaseButton></td>
         </tr>
       </BaseTable>
-      <BaseCard variant="subtle" padding="sm" class="flex flex-wrap items-center justify-between gap-4"><span class="text-sm text-ui-secondary">Проведення оновить залишки та не може бути скасоване цією формою.</span><BaseButton variant="primary" class="min-h-11 w-full sm:w-auto" v-if="canPostInventory" :disabled="isPosted || posting || creating || adding || addLocked || !receipt.items.length" @click="postConfirmationOpen = true"><CheckIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Прийняти товари</BaseButton></BaseCard>
+      <BaseCard variant="subtle" padding="sm" class="flex flex-wrap items-center justify-between gap-4"><span class="text-sm text-ui-secondary">Проведення оновить залишки та не може бути скасоване цією формою.</span><BaseButton variant="primary" class="min-h-11 w-full sm:w-auto" v-if="canPostInventory" :disabled="isPosted || posting || creating || adding || addLocked || !receipt.items.length" @click="confirmPosting"><CheckIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Прийняти товари</BaseButton></BaseCard>
     </template>
-    <div v-if="pendingEdit && !editOpen" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">Є незавершений запит зміни. Нові операції з цим прийманням заблоковано до звірки.<BaseButton variant="secondary" class="mt-2 min-h-11 w-full" @click="editOpen = true">Перевірити / повторити запит</BaseButton></div>
-    <InventoryReceiptItemEditModal v-model="editOpen" :item="editItem" :product="editItem ? postedBalances[editItem.product_id] : null" :posted="isPosted" :pending="editing" :locked="Boolean(pendingEdit)" :error="editError" @save="saveEdit" @remove="saveEdit(undefined, true)" @retry="sendEdit" />
+    <div v-if="pendingEdit && !editOpen" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">Є незавершений запит зміни. Нові операції з цим прийманням заблоковано до звірки.<BaseButton variant="secondary" class="mt-2 min-h-11 w-full" @click="showEditor(pendingEdit.item)">Перевірити / повторити запит</BaseButton></div>
     <section v-if="receipt?.revision" class="space-y-3 rounded-xl bg-ui-subtle p-4" aria-label="Історія змін приймання">
       <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="font-semibold">Історія змін · версія {{ receipt.revision }}</h2><BaseButton variant="secondary" class="min-h-11" :loading="historyBusy" @click="loadHistory()">Оновити історію</BaseButton></div>
       <p v-if="historyError" role="alert" class="text-sm text-ui-danger">{{ historyError }}</p>
@@ -540,21 +596,5 @@ onMounted(async () => {
       <article v-for="change in receiptChanges" :key="change.id" class="rounded-xl bg-ui-surface p-3 text-sm"><p class="font-semibold">{{ change.operation === 'posted_correction' ? 'Коригування' : change.operation === 'draft_delete' ? 'Видалення' : 'Редагування' }} · позиція #{{ change.target_item_id }}</p><p>{{ change.reason }}</p><p class="text-ui-secondary">{{ change.created_at }} · користувач #{{ change.actor_id }} · залишок {{ change.on_hand_delta > 0 ? '+' : '' }}{{ change.on_hand_delta }} од. · сума {{ change.purchase_value_delta }} грн</p></article>
       <div v-if="historyTotal > 20" class="flex items-center justify-between"><BaseButton variant="secondary" :disabled="historyBusy || historyPage <= 1" @click="loadHistory(historyPage - 1)">Назад</BaseButton><span>{{ historyPage }} / {{ Math.ceil(historyTotal / 20) }}</span><BaseButton variant="secondary" :disabled="historyBusy || historyPage * 20 >= historyTotal" @click="loadHistory(historyPage + 1)">Далі</BaseButton></div>
     </section>
-    <BaseModal v-model="itemReviewOpen" style="--modal-bg: var(--bo-surface)" aria-label="Перевірка позиції" :close-on-backdrop="!adding" :close-on-escape="!adding" max-width-class="max-w-lg">
-      <template #head><h2 class="text-lg font-semibold">Перевірте перед додаванням</h2></template>
-      <template #body>
-        <form class="space-y-4" @submit.prevent="addItem">
-          <p class="break-words font-semibold">{{ selectedProduct?.name }}</p>
-          <p class="text-sm text-ui-secondary">Можна виправити кількість і закупівлю зараз. Збережені рядки поки не редагуються.</p>
-          <BaseInput v-model.number="quantity" type="number" min="1" step="1" inputmode="numeric" label="Кількість, од." required :disabled="adding || addLocked" />
-          <BaseInput v-model.number="unitCost" type="number" min="0" step="0.01" inputmode="decimal" label="Закупівля за одиницю, грн" required :disabled="adding || addLocked" />
-          <p class="text-lg font-semibold">Разом: {{ ((quantity || 0) * (unitCost || 0)).toFixed(2) }} грн</p>
-          <p v-if="errorMessage" role="alert" class="text-sm text-ui-danger">{{ errorMessage }}</p>
-          <BaseButton type="submit" variant="primary" class="min-h-11 w-full" :loading="adding" :disabled="addLocked || posting">Додати до приймання</BaseButton>
-          <BaseButton type="button" variant="neutral" class="min-h-11 w-full" :disabled="adding" @click="itemReviewOpen = false">Повернутися</BaseButton>
-        </form>
-      </template>
-    </BaseModal>
-    <ConfirmActionModal v-model="postConfirmationOpen" title="Провести приймання?" message="Залишки буде збільшено, а документ стане доступним лише для перегляду." confirm-label="Провести" :pending="posting" @confirm="postReceipt" />
   </div>
 </template>

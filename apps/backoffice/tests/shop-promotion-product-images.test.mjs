@@ -15,7 +15,7 @@ const sharedSource = (await readFile(new URL('index.ts', sharedUtilsUrl), 'utf8'
   .replace("'./publicSiteRedirect'", JSON.stringify(new URL('publicSiteRedirect.ts', sharedUtilsUrl).href))
   .replace("'./sitemapEtag'", JSON.stringify(new URL('sitemapEtag.ts', sharedUtilsUrl).href))
 const { resolveApiAssetUrl } = await import(moduleUrl(sharedSource))
-const formSource = await read('../components/ShopPromotionFormModal.vue')
+const formSource = await read('../components/modals/promotions/ShopPromotionFormModal.vue')
 const optionsSource = formSource.slice(formSource.indexOf('const productOptions ='), formSource.indexOf('const categoryOptions ='))
 const mapOptions = products => new Function('products', 'computed', 'assetUrl', 'productDisplayImage', `${compile(optionsSource)}; return productOptions;`)(
   { value: products },

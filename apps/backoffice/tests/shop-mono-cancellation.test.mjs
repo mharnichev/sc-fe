@@ -9,7 +9,9 @@ const require = createRequire(import.meta.url)
 const vue = createRequire(require.resolve('nuxt/package.json'))('vue')
 const source = readFileSync(new URL('../components/orders/OrderShopMonoCancellation.vue', import.meta.url), 'utf8')
   .split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*\n/gm, '')
-const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
+const dialogSource = readFileSync(new URL('../components/modals/commerce/useCommerceDialog.ts', import.meta.url), 'utf8')
+  .replace(/^import .*\n/gm, '').replace(/^export /gm, '')
+const js = ts.transpileModule(dialogSource + '\n' + source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
 
 function setup(t, { archived = false, permitted = true, revision = 7, reject, orderPatch, responsePatch } = {}) {
   const order = vue.reactive({
@@ -17,9 +19,15 @@ function setup(t, { archived = false, permitted = true, revision = 7, reject, or
     archived, status: archived ? 'cancelled' : 'pending', ...orderPatch,
   })
   const auth = vue.reactive({ user: { id: 12, can_manage_fiscal_settings: permitted }, sessionRevision: 0 })
-  const requests = [], events = []
+  const requests = [], events = [], dialogs = []
+  const modal = {
+    open(key, props, { signal }) {
+      dialogs.push({ key, props, signal })
+      return new Promise(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))
+    },
+  }
   const context = {
-    ...vue, defineProps: () => ({ order }), defineEmits: () => (...args) => events.push(args),
+    ...vue, AbortController, onMounted: fn => fn(), useModalStore: () => modal, defineProps: () => ({ order }), defineEmits: () => (...args) => events.push(args),
     useAuthStore: () => auth, salesErrorDetail: cause => cause,
     useApi: settings => async (path, options) => {
       requests.push({ path, options, settings })
@@ -33,10 +41,10 @@ function setup(t, { archived = false, permitted = true, revision = 7, reject, or
   }
   const scope = vue.effectScope()
   t.after(() => scope.stop())
-  scope.run(() => runInNewContext(js + '\nglobalThis.view = { action, open, outcome, confirmation, submit };', context))
+  scope.run(() => runInNewContext(js + '\nMonoContent.setup({ dialogLabel: label.value }, { slots: {}, emit() {} }); globalThis.view = { action, MonoDialog, outcome, confirmation, submit, commerceContent };', context))
   const view = context.view
-  const confirm = () => { view.open.value = true; return view.submit() }
-  return { ...view, confirm, requests, events, auth }
+  const confirm = () => { void view.MonoDialog.show(order.id); return view.submit() }
+  return { ...view, confirm, requests, events, auth, dialogs }
 }
 
 for (const archived of [false, true]) {
@@ -45,6 +53,12 @@ for (const archived of [false, true]) {
     await view.submit()
     assert.equal(view.requests.length, 0)
     await Promise.all([view.confirm(), view.submit()])
+    assert.equal(view.dialogs.length, 1)
+    assert.equal(view.dialogs[0].key, 'order.monoCancel')
+    assert.equal(view.dialogs[0].props.identity, 42)
+    assert.equal(view.dialogs[0].signal.aborted, true)
+    assert.equal(view.MonoDialog.active.value, false)
+    assert.equal(view.commerceContent(view.dialogs[0].props.token), undefined)
     const [read, write] = view.requests
     assert.equal(view.requests.length, 2)
     assert.match(read.path, /\/online-payment\/cancellation$/)

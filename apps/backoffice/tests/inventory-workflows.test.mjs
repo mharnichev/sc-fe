@@ -32,7 +32,7 @@ test('receipt workflow has barcode lookup, additive item semantics, allocations,
   assert.match(receiving, /allocationTotal\.value > itemQuantity/)
   assert.match(receiving, /createInventoryIdempotencyKey\(\)/)
   assert.match(receiving, /postInventoryReceipt/)
-  assert.match(receiving, /ConfirmActionModal/)
+  assert.match(receiving, /useConfirm\(\)[\s\S]*?onConfirm: postReceipt,/)
   assert.match(receiving, /getInventoryReceipt/)
   assert.match(receiving, /watch\(receiptIdFromRoute/)
   assert.match(receiving, /receiptLoadRequest/)
@@ -40,7 +40,12 @@ test('receipt workflow has barcode lookup, additive item semantics, allocations,
   assert.match(receiving, /receiptIdFromRoute\.value !== activeReceipt\.id/)
   assert.match(receiving, /productLookupRequest/)
   assert.match(receiving, /productSearchRequest/)
-  assert.match(receiving, /if \(adding\.value \|\| posting\.value \|\| loadingReceipt\.value \|\| pendingStorageError\.value \|\| editOpen\.value \|\| editLocked\.value\) return/)
+  const addGuard = receiving.match(/const addItem = async \(\) => \{\s*if \(([^)]+)\) return/)?.[1]
+  assert.ok(addGuard, 'addItem must guard concurrent operations before changing the receipt')
+  const blockers = addGuard.split(/\s*\|\|\s*/)
+  for (const state of ['adding', 'posting', 'loadingReceipt', 'pendingStorageError', 'editOpen', 'editLocked']) {
+    assert.ok(blockers.includes(state + '.value'), 'addItem must be blocked by ' + state)
+  }
   assert.match(receiving, /cost < 0 \|\| isPosted\.value/)
   assert.match(receiving, /posting\.value \|\| adding\.value/)
   assert.match(receiving, /postKey\.value = ''/)
@@ -57,7 +62,7 @@ test('count workflow upserts scanned quantities, renders server differences, and
   assert.match(counts, /difference/)
   assert.match(counts, /createInventoryIdempotencyKey\(\)/)
   assert.match(counts, /postInventoryCount/)
-  assert.match(counts, /ConfirmActionModal/)
+  assert.match(counts, /useConfirm\(\)[\s\S]*?onConfirm: postCount,/)
   assert.match(counts, /getInventoryCount/)
   assert.match(counts, /watch\(countIdFromRoute/)
   assert.match(counts, /countLoadRequest/)

@@ -27,7 +27,6 @@ const savingItem = ref(false)
 const posting = ref(false)
 const searching = ref(false)
 const errorMessage = ref('')
-const postConfirmationOpen = ref(false)
 const createKey = ref('')
 const postKey = ref('')
 let countLoadRequest = 0
@@ -136,6 +135,14 @@ const setItem = async () => {
   }
   finally { savingItem.value = false }
 }
+const ask = useConfirm()
+const confirmPosting = () => ask({
+  title: 'Провести інвентаризацію?',
+  message: 'Різниця між очікуваною та фактичною кількістю змінить залишки. Після проведення документ лише для перегляду.',
+  confirmLabel: 'Провести',
+  onConfirm: postCount,
+})
+
 const postCount = async () => {
   const activeCount = count.value
   if (!activeCount || isPosted.value || posting.value || savingItem.value) return
@@ -146,11 +153,11 @@ const postCount = async () => {
     const next = await api.postInventoryCount(activeCount.id, postKey.value) as InventoryCount
     if (request !== countLoadRequest || countIdFromRoute.value !== activeCount.id || count.value?.id !== activeCount.id) return
     count.value = next
-    postConfirmationOpen.value = false
     toast.success('Інвентаризацію проведено. Редагування заблоковано.')
   }
   catch (cause) {
     if (request === countLoadRequest && countIdFromRoute.value === activeCount.id) errorMessage.value = inventoryApiErrorMessage(cause, 'Не вдалося провести інвентаризацію.')
+    return errorMessage.value || false
   }
   finally { posting.value = false }
 }
@@ -162,7 +169,7 @@ watch(countIdFromRoute, async (id) => {
   ++countLoadRequest
   createKey.value = ''
   postKey.value = ''
-  postConfirmationOpen.value = false
+  ask.cancel()
   selectedProduct.value = null
   ++productLookupRequest
   ++productSearchRequest
@@ -210,8 +217,7 @@ watch(countIdFromRoute, async (id) => {
         </BaseCard>
       </div>
       <BaseTable :wrapper-class="count.items.length ? 'hidden md:block' : ''" caption="Рядки інвентаризації" min-width="48rem" :empty="!count.items.length" empty-title="Позицій ще немає"><template #head><tr><th>Товар</th><th>Очікувано</th><th>Фактично</th><th>Різниця</th></tr></template><tr v-for="item in count.items" :key="item.id"><td>Товар #{{ item.product_id }}<p class="text-xs text-ui-muted">{{ item.barcode || '—' }}</p></td><td>{{ item.expected_quantity ?? '—' }}</td><td class="font-medium text-ui-primary">{{ item.counted_quantity }}</td><td :class="item.difference && item.difference < 0 ? 'text-[var(--bo-danger-text)]' : item.difference && item.difference > 0 ? 'text-[var(--bo-success-text)]' : 'text-ui-secondary'">{{ item.difference === null ? '—' : item.difference > 0 ? `+${item.difference}` : item.difference }}</td></tr></BaseTable>
-      <BaseCard variant="subtle" padding="sm" class="flex flex-wrap items-center justify-between gap-4"><span class="text-sm text-ui-secondary">Проведення застосує різницю до залишків і не може бути скасоване цією формою.</span><BaseButton class="min-h-11 w-full sm:w-auto" variant="primary" :disabled="isPosted || savingItem || !count.items.length" @click="postConfirmationOpen = true">Провести інвентаризацію</BaseButton></BaseCard>
+      <BaseCard variant="subtle" padding="sm" class="flex flex-wrap items-center justify-between gap-4"><span class="text-sm text-ui-secondary">Проведення застосує різницю до залишків і не може бути скасоване цією формою.</span><BaseButton class="min-h-11 w-full sm:w-auto" variant="primary" :disabled="isPosted || savingItem || !count.items.length" @click="confirmPosting">Провести інвентаризацію</BaseButton></BaseCard>
     </template>
-    <ConfirmActionModal v-model="postConfirmationOpen" title="Провести інвентаризацію?" message="Різниця між очікуваною та фактичною кількістю змінить залишки. Після проведення документ лише для перегляду." confirm-label="Провести" :pending="posting" @confirm="postCount" />
   </div>
 </template>

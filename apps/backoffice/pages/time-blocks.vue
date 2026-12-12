@@ -220,12 +220,8 @@ const serviceOptions = computed<Service[]>(() => normalizeItems(services.value))
 const servicesById = computed(() => new Map(serviceOptions.value.map(service => [Number(service.id), service])))
 const deletingBlockIds = ref<number[]>([])
 const deletingAvailabilityId = ref<number | null>(null)
-const timeBlockModalOpen = ref(false)
-const availabilityModalOpen = ref(false)
-const availabilityToDelete = ref<MasterAvailabilityWindow | null>(null)
-const blockSummaryToDelete = ref<BlockDaySummary | null>(null)
+const modal = useModal()
 const selectedScheduleItem = ref<SelectedScheduleItem | null>(null)
-const selectedMasterIdentity = ref<MasterMonthStat | null>(null)
 
 const masterDisplayName = (master?: Master | null) => {
   if (!master) return 'Усі майстри'
@@ -491,16 +487,19 @@ const totalCapacityMinutes = computed(() => {
 })
 const totalBookedMinutes = computed(() => masterStats.value.reduce((total, stat) => total + stat.bookedMinutes, 0))
 
-const openCreateBlock = () => {
-  timeBlockModalOpen.value = true
+const openCreateBlock = async () => {
+  if (!isAdmin.value) return
+  const message = await modal.open('schedule.block', { masters: masterOptions.value })
+  if (message) await handleSaved(message)
 }
 
 const openCreateAvailability = () => {
-  availabilityModalOpen.value = true
+  if (isAdmin.value) void modal.open('schedule.availability', { admin: true, masters: masterOptions.value }, { onProgress: handleSaved })
 }
 
 const openMasterIdentity = (stat: MasterMonthStat) => {
-  selectedMasterIdentity.value = stat
+  const { master, displayName, imageUrl, initials, position } = stat
+  void modal.open('master.identity', { masterId: master.id, displayName, imageUrl, initials, position })
 }
 
 const handleSaved = async (message: string) => {
@@ -508,29 +507,30 @@ const handleSaved = async (message: string) => {
   await refresh()
 }
 
-const availabilityDeleteContextItems = computed(() => {
-  const window = availabilityToDelete.value
-  if (!window) return []
+const availabilityDeleteContextItems = (window: MasterAvailabilityWindow) => {
   const master = window.master || masterOptions.value.find(option => option.id === window.master_id)
   return [
     { label: 'Майстер', value: masterDisplayName(master) },
     { label: 'Повний інтервал', value: `${formatDateTime(window.start_at)} — ${formatDateTime(window.end_at)}` },
     { label: 'Вплив', value: 'Буде видалено весь інтервал на всіх його датах, а не лише показаний день.' },
   ]
-})
+}
+
+const ask = useConfirm()
 
 const openDeleteAvailabilityConfirm = (window: MasterAvailabilityWindow) => {
   if (!isAdmin.value || deletingAvailabilityId.value != null) return
-  availabilityToDelete.value = window
+  void ask({
+    title: 'Видалити робочий час?',
+    message: 'Цей робочий інтервал буде видалено з графіка майстра. Після підтвердження дія набуде чинності одразу.',
+    confirmLabel: 'Так, видалити',
+    contextItems: availabilityDeleteContextItems(window),
+    destructive: true,
+    onConfirm: () => confirmDeleteAvailability(window),
+  })
 }
 
-const handleAvailabilityDeleteConfirmUpdate = (value: boolean) => {
-  if (!value && deletingAvailabilityId.value == null) availabilityToDelete.value = null
-}
-
-const blockDeleteContextItems = computed(() => {
-  const summary = blockSummaryToDelete.value
-  if (!summary) return []
+const blockDeleteContextItems = (summary: BlockDaySummary) => {
   const firstBlock = summary.items[0]
   if (!firstBlock) return []
   const master = firstBlock.master || masterOptions.value.find(option => option.id === firstBlock.master_id)
@@ -539,27 +539,29 @@ const blockDeleteContextItems = computed(() => {
     { label: 'Повні інтервали', value: summary.items.map(block => `#${block.id}: ${formatDateTime(block.start_at)} — ${formatDateTime(block.end_at)}`).join('; ') },
     { label: 'Вплив', value: 'Буде видалено всі вибрані інтервали повністю на всіх їхніх датах.' },
   ]
-})
+}
 
-const blockDeleteMessage = computed(() => {
-  const count = blockSummaryToDelete.value?.items.length || 0
+const blockDeleteMessage = (summary: BlockDaySummary) => {
+  const count = summary.items.length
   return count > 1
     ? `Буде повністю видалено ${count} початкових інтервалів блокування, включно з частинами поза показаним днем або місяцем.`
     : 'Початковий інтервал блокування буде видалено повністю, включно з частинами поза показаним днем або місяцем.'
-})
+}
 
 const openDeleteBlockConfirm = (summary: BlockDaySummary) => {
   if (!isAdmin.value || deletingBlockIds.value.length) return
-  blockSummaryToDelete.value = summary
+  void ask({
+    title: 'Видалити блокування?',
+    message: blockDeleteMessage(summary),
+    confirmLabel: 'Так, видалити',
+    contextItems: blockDeleteContextItems(summary),
+    destructive: true,
+    onConfirm: () => confirmDeleteBlockSummary(summary),
+  })
 }
 
-const handleBlockDeleteConfirmUpdate = (value: boolean) => {
-  if (!value && !deletingBlockIds.value.length) blockSummaryToDelete.value = null
-}
-
-const confirmDeleteBlockSummary = async () => {
-  const summary = blockSummaryToDelete.value
-  if (!summary || deletingBlockIds.value.length) return
+const confirmDeleteBlockSummary = async (summary: BlockDaySummary) => {
+  if (!isAdmin.value || deletingBlockIds.value.length) return
 
   deletingBlockIds.value = summary.items.map(block => block.id)
   const results = await Promise.allSettled(summary.items.map(block => api.adminDeleteTimeBlock(block.id)))
@@ -568,7 +570,6 @@ const confirmDeleteBlockSummary = async () => {
 
   try {
     await refresh()
-    blockSummaryToDelete.value = null
     selectedScheduleItem.value = null
     if (!failedResult) {
       toast.success(summary.items.length > 1 ? 'Блокування дня видалено.' : 'Блокування часу видалено.')
@@ -585,19 +586,18 @@ const confirmDeleteBlockSummary = async () => {
   }
 }
 
-const confirmDeleteAvailability = async () => {
-  const window = availabilityToDelete.value
-  if (!window || deletingAvailabilityId.value != null) return
+const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
+  if (!isAdmin.value || deletingAvailabilityId.value != null) return
 
   deletingAvailabilityId.value = window.id
   try {
     await api.adminDeleteAvailabilityWindow(window.id)
     toast.success('Робочий інтервал видалено.')
-    availabilityToDelete.value = null
     await refresh()
   }
   catch (cause) {
     toast.error(apiErrorMessage(cause, 'Не вдалося видалити робочий інтервал.'))
+    return false
   }
   finally {
     deletingAvailabilityId.value = null
@@ -932,71 +932,5 @@ const confirmDeleteAvailability = async () => {
         </article>
       </div>
     </BaseCard>
-
-    <AvailabilityWindowFormModal
-      :model-value="availabilityModalOpen"
-      admin
-      :masters="masterOptions"
-      :disabled="!isAdmin"
-      @saved="handleSaved"
-      @update:model-value="availabilityModalOpen = $event"
-    />
-    <TimeBlockFormModal
-      :model-value="timeBlockModalOpen"
-      :masters="masterOptions"
-      :disabled="!isAdmin"
-      @saved="handleSaved"
-      @update:model-value="timeBlockModalOpen = $event"
-    />
-    <BaseModal
-      :model-value="Boolean(selectedMasterIdentity)"
-      max-width-class="max-w-sm"
-      aria-label="Деталі майстра"
-      @update:model-value="selectedMasterIdentity = null"
-    >
-      <template #head="{ close, titleId }">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <p class="ui-eyebrow text-sm uppercase tracking-[0.25em]">Майстер</p>
-            <h2 :id="titleId" class="mt-2 text-2xl font-semibold text-ui-primary">Деталі майстра</h2>
-          </div>
-          <ModalCloseButton @click="close" />
-        </div>
-      </template>
-      <template #body>
-        <div v-if="selectedMasterIdentity" class="flex items-center gap-3">
-          <span class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-subtle text-sm font-semibold text-ui-secondary">
-            <img v-if="selectedMasterIdentity.imageUrl" :src="selectedMasterIdentity.imageUrl" :alt="selectedMasterIdentity.displayName" class="h-full w-full object-cover">
-            <span v-else>{{ selectedMasterIdentity.initials }}</span>
-          </span>
-          <div class="min-w-0">
-            <p class="break-words text-lg font-semibold text-ui-primary">{{ selectedMasterIdentity.displayName }}</p>
-            <p class="mt-1 text-sm text-ui-muted">{{ selectedMasterIdentity.position }}</p>
-          </div>
-        </div>
-      </template>
-    </BaseModal>
-    <ConfirmActionModal
-      :model-value="Boolean(availabilityToDelete)"
-      title="Видалити робочий час?"
-      message="Цей робочий інтервал буде видалено з графіка майстра. Після підтвердження дія набуде чинності одразу."
-      confirm-label="Так, видалити"
-      :context-items="availabilityDeleteContextItems"
-      :pending="deletingAvailabilityId != null"
-      destructive
-      @confirm="confirmDeleteAvailability"
-      @update:model-value="handleAvailabilityDeleteConfirmUpdate"
-    />
-    <ConfirmActionModal
-      :model-value="Boolean(blockSummaryToDelete)"
-      title="Видалити блокування?"
-      :message="blockDeleteMessage"
-      confirm-label="Так, видалити"
-      :context-items="blockDeleteContextItems"
-      :pending="deletingBlockIds.length > 0"
-      destructive
-      @confirm="confirmDeleteBlockSummary"
-      @update:model-value="handleBlockDeleteConfirmUpdate"
-    />
   </div>
 </template>

@@ -27,30 +27,14 @@ const createForm = reactive({
   permissions: Object.fromEntries(adminPermissionOptions.map(({ key }) => [key, false])) as Record<AdminDelegablePermission, boolean>,
 })
 const resetPassword = reactive({ adminId: null as number | null, value: '' })
-const actionTarget = ref<AdminUser | null>(null)
-const actionType = ref<'lock' | 'unlock' | 'totp-reset' | 'totp-disable' | 'totp-require' | 'totp-unrequire' | null>(null)
+type AdminAction = 'lock' | 'unlock' | 'totp-reset' | 'totp-disable' | 'totp-require' | 'totp-unrequire'
+const ask = useConfirm()
 const saving = ref(false)
 
 const { data: users, pending, error, refresh } = await useAsyncData(
   'backoffice-admin-users',
   () => canManageUsers.value ? api.listAdminUsers() : Promise.resolve([] as AdminUser[]),
 )
-
-const confirmOpen = computed({
-  get: () => Boolean(actionTarget.value && actionType.value),
-  set: (value: boolean) => {
-    if (!value) {
-      actionTarget.value = null
-      actionType.value = null
-    }
-  },
-})
-
-const requestAction = (user: AdminUser, action: NonNullable<typeof actionType.value>) => {
-  if (!canManageTotp.value || !canManageTarget(user)) return
-  actionTarget.value = user
-  actionType.value = action
-}
 
 const canGrantPermission = (permission: AdminDelegablePermission) =>
   isSuperuser.value || Boolean(auth.user?.[permission])
@@ -63,24 +47,23 @@ const accountPermissions = (user: AdminUser) => {
   return permissions.length ? permissions.join(', ') : 'Без спеціальних прав'
 }
 
-const actionTitle = computed(() => {
-  if (actionType.value === 'lock') return 'Заблокувати адміністратора?'
-  if (actionType.value === 'unlock') return 'Розблокувати адміністратора?'
-  if (actionType.value === 'totp-reset') return 'Скинути Google Authenticator?'
-  if (actionType.value === 'totp-disable') return 'Вимкнути 2FA для облікового запису?'
-  if (actionType.value === 'totp-require') return 'Зробити 2FA обов’язковою?'
+const actionTitle = (action: AdminAction) => {
+  if (action === 'lock') return 'Заблокувати адміністратора?'
+  if (action === 'unlock') return 'Розблокувати адміністратора?'
+  if (action === 'totp-reset') return 'Скинути Google Authenticator?'
+  if (action === 'totp-disable') return 'Вимкнути 2FA для облікового запису?'
+  if (action === 'totp-require') return 'Зробити 2FA обов’язковою?'
   return 'Скасувати примусову вимогу 2FA?'
-})
+}
 
-const actionMessage = computed(() => {
-  const email = actionTarget.value?.email ?? ''
-  if (actionType.value === 'lock') return `Обліковий запис ${email} буде заблоковано, а його активні сеанси завершаться.`
-  if (actionType.value === 'unlock') return `Обліковий запис ${email} знову зможе входити.`
-  if (actionType.value === 'totp-reset') return `Ключ 2FA для ${email} буде видалено. Адміністратор має налаштувати автентифікатор заново; для майстра примусової вимоги не буде.`
-  if (actionType.value === 'totp-disable') return `Автентифікатор і примусова вимога 2FA для ${email} будуть видалені. Активні сеанси завершаться.`
-  if (actionType.value === 'totp-require') return `Якщо ${email} ще не підключив 2FA, під час наступного входу він має налаштувати Google Authenticator. Активні сеанси завершаться.`
+const actionMessage = (action: AdminAction, email: string) => {
+  if (action === 'lock') return `Обліковий запис ${email} буде заблоковано, а його активні сеанси завершаться.`
+  if (action === 'unlock') return `Обліковий запис ${email} знову зможе входити.`
+  if (action === 'totp-reset') return `Ключ 2FA для ${email} буде видалено. Адміністратор має налаштувати автентифікатор заново; для майстра примусової вимоги не буде.`
+  if (action === 'totp-disable') return `Автентифікатор і примусова вимога 2FA для ${email} будуть видалені. Активні сеанси завершаться.`
+  if (action === 'totp-require') return `Якщо ${email} ще не підключив 2FA, під час наступного входу він має налаштувати Google Authenticator. Активні сеанси завершаться.`
   return `Для ${email} більше не вимагатиметься налаштувати 2FA під час входу. Уже підключений автентифікатор залишиться активним.`
-})
+}
 
 const isMasterAccount = (user: AdminUser) => !user.is_superuser
   && (user.role === 'barber' || user.role === 'master' || user.master_id != null)
@@ -125,10 +108,20 @@ const submitPasswordReset = async (user: AdminUser) => {
   }
 }
 
-const confirmAction = async () => {
-  const user = actionTarget.value
-  const action = actionType.value
-  if (!user || !action || !canManageTotp.value || !canManageTarget(user) || saving.value) return
+const requestAction = async (user: AdminUser, action: AdminAction) => {
+  if (!canManageTotp.value || !canManageTarget(user) || saving.value) return
+  const confirmed = await ask({
+    title: actionTitle(action),
+    message: actionMessage(action, user.email),
+    confirmLabel: action === 'lock' ? 'Заблокувати' : action === 'unlock' ? 'Розблокувати' : action === 'totp-reset' ? 'Скинути 2FA' : action === 'totp-disable' ? 'Вимкнути 2FA' : action === 'totp-require' ? 'Вимагати 2FA' : 'Не вимагати 2FA',
+    destructive: ['lock', 'totp-reset', 'totp-disable', 'totp-require'].includes(action),
+    onConfirm: () => confirmAction(user, action),
+  })
+  if (confirmed) await refresh()
+}
+
+const confirmAction = async (user: AdminUser, action: AdminAction) => {
+  if (!canManageTotp.value || !canManageTarget(user) || saving.value) return false
   saving.value = true
   try {
     if (action === 'lock') await api.lockAdminUser(user.id)
@@ -136,11 +129,9 @@ const confirmAction = async () => {
     else if (action === 'totp-reset') await api.resetAdminTotp(user.id)
     else if (action === 'totp-disable') await api.disableAdminTotp(user.id)
     else await api.setAdminTotpPolicy(user.id, action === 'totp-require')
-    confirmOpen.value = false
-    await refresh()
     toast.success(action === 'lock' ? 'Обліковий запис заблоковано.' : action === 'unlock' ? 'Обліковий запис розблоковано.' : action === 'totp-reset' ? 'Google Authenticator скинуто.' : action === 'totp-disable' ? '2FA для облікового запису вимкнено.' : action === 'totp-require' ? 'Під час наступного входу потрібно налаштувати 2FA.' : 'Вимогу 2FA скасовано.')
   } catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося змінити налаштування адміністратора.'))
+    return apiErrorMessage(cause, 'Не вдалося змінити налаштування адміністратора.')
   } finally {
     saving.value = false
   }
@@ -268,15 +259,5 @@ const totpStatus = (user: AdminUser) => user.role === 'barber'
               </td>
             </tr>
     </BaseTable>
-
-    <ConfirmActionModal
-      v-model="confirmOpen"
-      :title="actionTitle"
-      :message="actionMessage"
-      :confirm-label="actionType === 'lock' ? 'Заблокувати' : actionType === 'unlock' ? 'Розблокувати' : actionType === 'totp-reset' ? 'Скинути 2FA' : actionType === 'totp-disable' ? 'Вимкнути 2FA' : actionType === 'totp-require' ? 'Вимагати 2FA' : 'Не вимагати 2FA'"
-      :pending="saving"
-      :destructive="actionType === 'lock' || actionType === 'totp-reset' || actionType === 'totp-disable' || actionType === 'totp-require'"
-      @confirm="confirmAction"
-    />
   </div>
 </template>

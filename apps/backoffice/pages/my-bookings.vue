@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { EyeIcon } from '@heroicons/vue/24/outline'
-import type { Booking, BookingPricingPayload, BookingSchedulePayload, BookingStatus } from '~/composables/useBackofficeApi'
+import type { Booking, BookingStatus } from '~/composables/useBackofficeApi'
 
 const api = useBackofficeApi()
-const toast = useBaseToastNotification()
 const {
   statuses,
   todayInput,
@@ -47,12 +46,6 @@ const { data, pending, error, refresh } = await useAsyncData(
 
 const { data: services } = await useAsyncData('my-booking-service-options', () => api.getServices())
 
-const selected = ref<Booking | null>(null)
-const actionError = ref('')
-const pendingStatus = ref<BookingStatus | ''>('')
-const pendingDelete = ref(false)
-const pendingSchedule = ref(false)
-const pendingPricing = ref(false)
 const statusOptions = computed(() => [
   { value: '', label: 'Будь-який статус' },
   ...statuses.map(status => ({ value: status, label: formatBookingStatus(status) })),
@@ -83,14 +76,7 @@ const removeBooking = (id: number) => {
     total: Math.max(0, data.value.total - (previous.length - items.length)),
   }
 }
-const reconciliation = useBookingReconciliation(selected, {
-  load: api.getMyBooking,
-  onUpdated: replaceBooking,
-  onDeleted: removeBooking,
-  refreshList: refresh,
-})
-const { busy: bookingBusy, checking: bookingChecking, needsRefresh: bookingNeedsRefresh, notice: bookingNotice, error: bookingError } = reconciliation
-
+const openBooking = useBookingListModal({ personal: true, replaceBooking, removeBooking, refresh })
 const bookings = computed(() => normalizeItems(data.value))
 const serviceOptions = computed(() => normalizeItems(services.value))
 const total = computed(() => normalizeTotal(data.value))
@@ -110,53 +96,6 @@ const clearFilters = async () => {
   filters.date_to = addDaysInput(todayInput(), 14)
   filters.status = ''
   await refresh()
-}
-
-const allowedStatusActions = (booking: Booking | null) =>
-  booking && booking.status !== 'completed' ? statuses.filter(status => status !== booking.status) : []
-
-const updateStatus = async (status: BookingStatus) => {
-  if (!selected.value || selected.value.status === 'completed' || bookingBusy.value) return
-  pendingStatus.value = status
-  try {
-    if (await reconciliation.mutate(booking => api.updateMyBookingStatus(booking.id, status), 'Не вдалося оновити статус запису. Спробуйте ще раз.')) {
-      toast.success('Статус бронювання оновлено.')
-      await refresh()
-    }
-  } finally { pendingStatus.value = '' }
-}
-
-const updateSchedule = async (payload: BookingSchedulePayload) => {
-  if (!selected.value || bookingBusy.value || selected.value.status === 'completed') return
-  pendingSchedule.value = true
-  try {
-    if (await reconciliation.mutate(booking => api.updateMyBookingSchedule(booking.id, payload), 'Не вдалося зберегти час та послуги бронювання.')) {
-      toast.success('Час та послуги бронювання оновлено.')
-      await refresh()
-    }
-  } finally { pendingSchedule.value = false }
-}
-
-const updatePricing = async (payload: BookingPricingPayload) => {
-  if (!selected.value || bookingBusy.value || selected.value.status === 'completed') return
-  pendingPricing.value = true
-  try {
-    if (await reconciliation.mutate(booking => api.updateMyBookingPricing(booking.id, payload), 'Не вдалося зберегти ціну бронювання.')) {
-      toast.success('Ціну бронювання оновлено.')
-      await refresh()
-    }
-  } finally { pendingPricing.value = false }
-}
-
-const deleteSelectedBooking = async () => {
-  if (!selected.value || bookingBusy.value) return
-  pendingDelete.value = true
-  try {
-    if (await reconciliation.mutate(async booking => { await api.deleteMyBooking(booking.id) }, 'Не вдалося видалити запис. Спробуйте ще раз.', true)) {
-      toast.success('Бронювання видалено.')
-      await refresh()
-    }
-  } finally { pendingDelete.value = false }
 }
 
 </script>
@@ -226,7 +165,7 @@ const deleteSelectedBooking = async () => {
               class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-300 text-slate-700 transition hover:bg-slate-50 xl:h-8 xl:w-8"
               aria-label="Переглянути бронювання"
               title="Переглянути"
-              @click="selected = booking"
+              @click="openBooking(booking.id)"
             >
               <EyeIcon class="h-3.5 w-3.5 xl:h-4 xl:w-4" aria-hidden="true" />
               <span class="sr-only">Переглянути</span>
@@ -263,7 +202,7 @@ const deleteSelectedBooking = async () => {
               class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-300 text-slate-700 transition hover:bg-slate-50 xl:h-8 xl:w-8"
               aria-label="Переглянути бронювання"
               title="Переглянути"
-              @click="selected = booking"
+              @click="openBooking(booking.id)"
             >
               <EyeIcon class="h-3.5 w-3.5 xl:h-4 xl:w-4" aria-hidden="true" />
               <span class="sr-only">Переглянути</span>
@@ -273,28 +212,5 @@ const deleteSelectedBooking = async () => {
       </div>
     </section>
 
-    <BookingDetailsModal
-      :busy="bookingBusy"
-      :checking="bookingChecking"
-      :needs-refresh="bookingNeedsRefresh"
-      :notice="bookingNotice"
-      :action-error="bookingError"
-      @refresh="reconciliation.refreshSelected"
-      :booking="selected"
-      :allowed-statuses="allowedStatusActions(selected)"
-      :pending-status="pendingStatus"
-      :pending-delete="pendingDelete"
-      :can-edit="Boolean(selected && selected.status !== 'completed')"
-      :can-edit-pricing="Boolean(selected && selected.status !== 'completed')"
-      :pending-schedule="pendingSchedule"
-      :pending-pricing="pendingPricing"
-      :can-delete="Boolean(selected)"
-      :services="serviceOptions"
-      @close="selected = null"
-      @update-status="updateStatus"
-      @update-schedule="updateSchedule"
-      @update-pricing="updatePricing"
-      @delete="deleteSelectedBooking"
-    />
   </div>
 </template>

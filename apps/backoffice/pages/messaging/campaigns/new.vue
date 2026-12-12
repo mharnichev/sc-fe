@@ -4,7 +4,7 @@ import { isNotificationType, channelStrategyLabel } from '~/utils/campaignAudien
 import { localDateTimeToIso } from '~/utils/newMasterCampaign.mjs'
 import { loadSegmentServiceOptions } from '~/utils/segmentRules.mjs'
 import { campaignFieldExplanations } from '~/utils/campaignFieldHelp'
-import type { AudienceEstimate, CampaignPayload, MessageTemplate, MessagingCampaign, RecipientPreview } from '~/types/messaging'
+import type { AudienceEstimate, CampaignPayload, MessageTemplate, MessagingCampaign } from '~/types/messaging'
 
 const api = useBackofficeApi()
 const router = useRouter()
@@ -39,13 +39,9 @@ const { canSendMessagingCampaigns, canCreateMessagingDrafts } = useBackofficeAcc
 const step = ref(1)
 const saving = ref(false)
 const existingNotification = ref<MessagingCampaign | null>(null)
-const showSendConfirm = ref(false)
-const showRecipients = ref(false)
+const modal = useModal()
 const audienceLoading = ref(false)
-const recipientLoading = ref(false)
-const recipientError = ref('')
 const estimate = ref<AudienceEstimate | null>(null)
-const recipients = ref<RecipientPreview[]>([])
 
 const form = reactive<CampaignPayload>({
   name: '',
@@ -213,20 +209,7 @@ const insertVariable = (variable: string) => {
   form.message_body = `${form.message_body}${form.message_body ? ' ' : ''}${variable}`
 }
 
-const previewRecipients = async () => {
-  showRecipients.value = true
-  recipientLoading.value = true
-  recipientError.value = ''
-  try {
-    recipients.value = await api.previewMessagingRecipients(form.audience_rules, 50)
-  }
-  catch {
-    recipientError.value = 'Не вдалося завантажити список отримувачів.'
-  }
-  finally {
-    recipientLoading.value = false
-  }
-}
+const previewRecipients = () => modal.open('messaging.recipients', { rules: form.audience_rules })
 
 const save = async (activate = false) => {
   if (!canCreateMessagingDrafts.value || saving.value) return
@@ -258,7 +241,6 @@ const save = async (activate = false) => {
   }
   finally {
     saving.value = false
-    showSendConfirm.value = false
   }
 }
 
@@ -275,6 +257,14 @@ const stepValid = computed<Record<number, boolean>>(() => newMasterDraft.value ?
 const nextStep = () => {
   if (step.value < 6) step.value += 1
 }
+const ask = useConfirm()
+const confirmActivation = () => ask({
+  title: 'Активувати сповіщення?',
+  message: 'Правило надсилатиме повідомлення після відповідної сервісної події. Перевірте тип сповіщення, канал та текст.',
+  confirmLabel: 'Активувати',
+  onConfirm: () => save(true),
+})
+
 </script>
 
 <template>
@@ -455,7 +445,7 @@ const nextStep = () => {
             <p v-if="!notificationDraft" class="text-sm text-ui-muted">Збереження створює чернетку без відправки. На сторінці кампанії перевірте конкретну аудиторію та підтвердьте запуск окремою дією.</p>
             <div class="flex flex-wrap gap-3">
               <BaseButton variant="primary" :loading="saving" :disabled="saving || !canCreateMessagingDrafts || !nameValid || !form.message_body.trim() || scheduleErrors.length > 0 || (audienceMode === 'segments' && (!segmentsValid || !frequencyValid))" @click="save(false)"><CheckIcon class="h-4 w-4" aria-hidden="true" />{{ notificationDraft ? 'Створити сповіщення' : 'Створити кампанію' }}</BaseButton>
-              <BaseButton v-if="notificationDraft" class="messaging-primary-action rounded-full px-5 py-3 text-sm font-medium disabled:opacity-50" :disabled="saving || validationErrors.length > 0 || !canSendMessagingCampaigns" @click="showSendConfirm = true">
+              <BaseButton v-if="notificationDraft" class="messaging-primary-action rounded-full px-5 py-3 text-sm font-medium disabled:opacity-50" :disabled="saving || validationErrors.length > 0 || !canSendMessagingCampaigns" @click="confirmActivation">
                 {{ form.schedule_mode === 'later' ? 'Запланувати кампанію' : 'Активувати кампанію' }}
               </BaseButton>
             </div>
@@ -470,26 +460,5 @@ const nextStep = () => {
         </div>
       </BaseCard>
     </div>
-
-    <BaseModal v-model="showRecipients" max-width-class="max-w-5xl">
-      <template #head="{ close }">
-        <div class="flex items-center justify-between gap-4">
-          <h2 class="text-2xl font-semibold text-ui-primary">Попередній список отримувачів</h2>
-          <ModalCloseButton @click="close" />
-        </div>
-      </template>
-      <template #body>
-        <MessagingRecipientPreviewTable :recipients="recipients" :pending="recipientLoading" :error="recipientError" />
-      </template>
-    </BaseModal>
-
-    <ConfirmActionModal
-      v-model="showSendConfirm"
-      title="Активувати сповіщення?"
-      message="Правило надсилатиме повідомлення після відповідної сервісної події. Перевірте тип сповіщення, канал та текст."
-      confirm-label="Активувати"
-      :pending="saving"
-      @confirm="save(true)"
-    />
   </div>
 </template>

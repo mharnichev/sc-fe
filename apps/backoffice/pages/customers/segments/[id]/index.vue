@@ -9,9 +9,7 @@ const { data: segment, error, pending, refresh } = await useAsyncData(`segment-$
 const campaigns = ref<MessagingCampaign[]>([])
 const campaignsPending = ref(false)
 const campaignsError = ref('')
-const archiveOpen = ref(false)
-const archiving = ref(false)
-const archiveError = ref('')
+const confirm = useConfirm()
 async function loadCampaigns() {
   campaignsPending.value = true
   campaignsError.value = ''
@@ -29,14 +27,18 @@ async function loadCampaigns() {
   finally { campaignsPending.value = false }
 }
 onMounted(loadCampaigns)
-async function archive() {
-  archiving.value = true
-  archiveError.value = ''
-  try {
-    segment.value = await api.archiveSegment(id)
-    archiveOpen.value = false
-  } catch (reason) { archiveError.value = segmentApiError(reason) }
-  finally { archiving.value = false }
+function archive() {
+  if (!segment.value) return
+  void confirm({
+    title: `Архівувати «${segment.value.name}»?`,
+    message: 'Історичні результати кампаній залишаться доступними. Запланована кампанія, яка ще не зафіксувала аудиторію, не зможе використати цей сегмент. Перевірте пов’язані кампанії перед архівуванням.',
+    confirmLabel: 'Архівувати сегмент',
+    destructive: true,
+    async onConfirm() {
+      try { segment.value = await api.archiveSegment(id) }
+      catch (reason) { return segmentApiError(reason) }
+    },
+  })
 }
 </script>
 <template>
@@ -55,7 +57,7 @@ async function archive() {
         <NuxtLink v-if="segment.status === 'active'" :to="`/messaging/campaigns/new?segment_id=${id}`" class="base-button base-button--primary px-4 py-2">Створити кампанію</NuxtLink>
         <NuxtLink v-if="segment.status === 'active'" :to="`/customers/segments/${id}/edit`" class="base-button base-button--neutral px-4 py-2">Редагувати</NuxtLink>
         <NuxtLink :to="`/customers/segments/new?duplicate=${id}`" class="base-button base-button--neutral px-4 py-2">Дублювати</NuxtLink>
-        <BaseButton v-if="segment.status === 'active'" variant="danger-outline" @click="archiveOpen = true">Архівувати</BaseButton>
+        <BaseButton v-if="segment.status === 'active'" variant="danger-outline" @click="archive">Архівувати</BaseButton>
       </div>
       <p v-if="segment.status === 'active'" class="text-sm text-ui-muted">«Створити кампанію» відкриває підготовку чернетки з цим сегментом. Запуск потребує окремого підтвердження в кампанії.</p>
       <BaseCard><h2 class="mb-3 text-xl font-semibold text-ui-primary">Критерії</h2><p class="text-sm text-ui-secondary">{{ summarizeRules(segment.rules) }}</p></BaseCard>
@@ -67,9 +69,6 @@ async function archive() {
         <p v-else-if="!campaigns.length" class="text-sm text-ui-muted">Немає кампаній із поточним посиланням на цей сегмент. Історичні знімки доступні в результатах відповідних кампаній.</p>
         <ul v-else class="space-y-2"><li v-for="campaign in campaigns" :key="campaign.id"><NuxtLink :to="`/messaging/campaigns/${campaign.id}`" class="text-cyan-700 underline">{{ campaign.name }}{{ campaign.status === 'archived' ? ' (архів)' : '' }}</NuxtLink></li></ul>
       </BaseCard>
-      <BaseModal v-model="archiveOpen" aria-label="Архівування сегмента" :close-on-backdrop="!archiving" :close-on-escape="!archiving">
-        <template #body><div class="space-y-4"><h2 class="text-xl font-semibold text-ui-primary">Архівувати «{{ segment.name }}»?</h2><p class="text-sm text-ui-secondary">Історичні результати кампаній залишаться доступними. Запланована кампанія, яка ще не зафіксувала аудиторію, не зможе використати цей сегмент. Перевірте пов’язані кампанії перед архівуванням.</p><p v-if="archiveError" role="alert" class="text-sm text-rose-600">{{ archiveError }}</p><div class="flex flex-wrap gap-3"><BaseButton variant="danger" :loading="archiving" @click="archive">Архівувати сегмент</BaseButton><BaseButton variant="neutral" :disabled="archiving" @click="archiveOpen = false">Скасувати</BaseButton></div></div></template>
-      </BaseModal>
     </template>
   </div>
 </template>

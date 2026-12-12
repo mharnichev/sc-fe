@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
 import { orderPaymentMethodLabel } from '~/utils/orderSales'
 import { productDisplayImages } from '~/utils/productImages'
 import { ArrowLeftIcon, ArrowPathIcon, ChevronDownIcon, ShoppingBagIcon, UserIcon, TruckIcon, CreditCardIcon, DocumentTextIcon, Cog6ToothIcon, ArrowUturnLeftIcon, ChartBarIcon, ClipboardDocumentListIcon, PlusIcon, PhotoIcon } from '@heroicons/vue/24/outline'
@@ -91,7 +92,8 @@ const {
   { watch: [orderId] },
 )
 
-const statusOpen = ref(false)
+const StatusDialog = useCommerceDialog('order.status')
+const StatusContent = StatusDialog.Content
 const statusDraft = ref('')
 const statusPending = ref(false)
 const statusError = ref('')
@@ -251,7 +253,7 @@ const closePendingDocuments = () => {
 }
 watch([orderId, () => auth.user?.id], () => {
   closePendingDocuments(); documentPrintPending.value = false; documentError.value = ''
-  statusOpen.value = false; statusPending.value = false; statusError.value = ''
+  StatusDialog.dismiss(); statusPending.value = false; statusError.value = ''
 }, { flush: 'sync' })
 onBeforeUnmount(closePendingDocuments)
 const createDocument = async () => {
@@ -354,7 +356,7 @@ const onOrderCancelled = async (result: OrderCancellationState) => {
 }
 
 const confirmCancellationFromStatus = async () => {
-  statusOpen.value = false
+  StatusDialog.dismiss()
   await nextTick()
   cancellation.value?.showConfirmation()
 }
@@ -388,7 +390,7 @@ const openStatus = () => {
   if (!canUpdateStatus.value || !order.value) return
   statusDraft.value = order.value.status
   statusError.value = ''
-  statusOpen.value = true
+  void StatusDialog.show(orderId.value)
 }
 
 const updateStatus = async () => {
@@ -408,7 +410,7 @@ const updateStatus = async () => {
     order.value = result
     toast.success('Статус замовлення оновлено.')
     await reloadSales()
-    if (generation === orderContext) statusOpen.value = false
+    if (generation === orderContext) StatusDialog.dismiss()
   }
   catch (err: unknown) {
     if (generation !== orderContext) return
@@ -473,15 +475,7 @@ const updateStatus = async () => {
         <OrderProjections :order="order" compact />
       </BaseCard>
       <BaseBadge v-if="order.simulation && (!isBarber || isPosSale)" tone="warning">Тестовий продаж · без реальних платежів</BaseBadge>
-      <BaseModal
-        v-if="!isBarber"
-        v-model="statusOpen"
-        compact
-        max-width-class="max-w-md"
-        aria-label="Змінити статус замовлення"
-        :close-on-backdrop="!statusPending"
-        :close-on-escape="!statusPending"
-      >
+      <StatusContent v-if="!isBarber" compact max-width-class="max-w-md" dialog-label="Змінити статус замовлення" :busy="statusPending">
         <template #head>
           <h2 class="text-lg font-semibold">Змінити статус замовлення</h2>
         </template>
@@ -492,14 +486,14 @@ const updateStatus = async () => {
             <p v-if="statusLocked" class="text-sm text-ui-secondary">Замовлення закрите.</p>
             <p v-if="statusError" class="ui-status-danger rounded-xl p-3 text-sm" role="alert">{{ statusError }}</p>
             <div class="flex flex-wrap justify-end gap-2">
-              <BaseButton variant="neutral" :disabled="statusPending" @click="statusOpen = false">Закрити</BaseButton>
+              <BaseButton variant="neutral" :disabled="statusPending" @click="StatusDialog.dismiss()">Закрити</BaseButton>
               <BaseButton type="submit" variant="primary" :loading="statusPending" :disabled="!canSubmitStatus">
                 {{ statusDraft === 'cancelled' ? 'Продовжити' : 'Оновити статус' }}
               </BaseButton>
             </div>
           </form>
         </template>
-      </BaseModal>
+      </StatusContent>
       <p v-if="fulfillmentError" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="status">Не вдалося оновити окремий статус виконання: {{ apiErrorMessage(fulfillmentError, 'показано дані замовлення.') }}</p>
       <div v-if="!isBarber || isPosSale" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <BaseCard as="section" class="min-w-0">

@@ -32,12 +32,7 @@ const pageSize = 100
 const filters = reactive({ search: '', is_active: '' })
 const draft = reactive({ ...filters })
 const activeFilterCount = computed(() => [filters.search.trim(), filters.is_active].filter(Boolean).length)
-const editing = ref<Promotion | null>(null)
-const promotionModalOpen = ref(false)
-const togglingPromotion = ref<Promotion | null>(null)
-const togglePending = ref(false)
-const deletingPromotion = ref<Promotion | null>(null)
-const deletePending = ref(false)
+const modal = useModal()
 
 const { data, pending, error, refresh } = await useAsyncData(
   'admin-promotions',
@@ -94,25 +89,11 @@ const promotionPeriod = (promotion: Promotion) => {
   return `До ${formatDateTime(promotion.ends_at)}`
 }
 
-const openCreatePromotion = () => {
-  editing.value = null
-  promotionModalOpen.value = true
-}
-
-const editPromotion = (promotion: Promotion) => {
-  editing.value = promotion
-  promotionModalOpen.value = true
-}
-
-const handlePromotionSaved = async (message: string) => {
+const editPromotion = async (promotion?: Promotion) => {
+  const message = await modal.open('promotion.form', { promotion })
+  if (!message) return
   toast.success(message)
-  editing.value = null
   await refresh()
-}
-
-const handlePromotionModalUpdate = (value: boolean) => {
-  promotionModalOpen.value = value
-  if (!value) editing.value = null
 }
 
 const applyFilters = async () => {
@@ -127,77 +108,58 @@ const clearFilters = () => {
   draft.is_active = ''
 }
 
-const toggleContextItems = computed(() => {
-  if (!togglingPromotion.value) return []
-  return [
-    { label: 'Акція', value: promotionName(togglingPromotion.value) },
-    { label: 'Код', value: togglingPromotion.value.code },
-    { label: 'Новий статус', value: togglingPromotion.value.is_active ? 'неактивна' : 'активна' },
+const ask = useConfirm()
+
+const openTogglePromotionConfirm = async (promotion: Promotion) => {
+  const contextItems = [
+    { label: 'Акція', value: promotionName(promotion) },
+    { label: 'Код', value: promotion.code },
+    { label: 'Новий статус', value: promotion.is_active ? 'неактивна' : 'активна' },
   ]
-})
-
-const openTogglePromotionConfirm = (promotion: Promotion) => {
-  togglingPromotion.value = promotion
+  const confirmed = await ask({
+    title: promotion.is_active ? 'Деактивувати акцію?' : 'Активувати акцію?',
+    message: promotion.is_active ? 'Акція перестане застосовуватися до нових бронювань. Ви точно хочете виконати цю дію?' : 'Акція знову стане доступною для нових бронювань. Ви точно хочете виконати цю дію?',
+    confirmLabel: promotion.is_active ? 'Так, деактивувати' : 'Так, активувати',
+    contextItems,
+    destructive: Boolean(promotion.is_active),
+    onConfirm: async () => {
+      try {
+        await api.adminUpdatePromotion(promotion.id, { is_active: !promotion.is_active })
+        toast.success('Статус акції оновлено.')
+      }
+      catch (cause) {
+        toast.error(apiErrorMessage(cause, 'Не вдалося оновити статус акції.'))
+        return false
+      }
+    },
+  })
+  if (confirmed) await refresh()
 }
 
-const handleToggleConfirmUpdate = (value: boolean) => {
-  if (!value && !togglePending.value) togglingPromotion.value = null
-}
-
-const confirmTogglePromotion = async () => {
-  const promotion = togglingPromotion.value
-  if (!promotion) return
-
-  togglePending.value = true
-  try {
-    await api.adminUpdatePromotion(promotion.id, { is_active: !promotion.is_active })
-    toast.success('Статус акції оновлено.')
-    togglingPromotion.value = null
-    await refresh()
-  }
-  catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося оновити статус акції.'))
-  }
-  finally {
-    togglePending.value = false
-  }
-}
-
-const deleteContextItems = computed(() => {
-  if (!deletingPromotion.value) return []
-  return [
-    { label: 'Акція', value: promotionName(deletingPromotion.value) },
-    { label: 'Код', value: deletingPromotion.value.code },
-    { label: 'Знижка', value: `${deletingPromotion.value.discount_percent}%` },
+const openDeletePromotionConfirm = async (promotion: Promotion) => {
+  const contextItems = [
+    { label: 'Акція', value: promotionName(promotion) },
+    { label: 'Код', value: promotion.code },
+    { label: 'Знижка', value: `${promotion.discount_percent}%` },
   ]
-})
-
-const openDeletePromotionConfirm = (promotion: Promotion) => {
-  deletingPromotion.value = promotion
-}
-
-const handleDeleteConfirmUpdate = (value: boolean) => {
-  if (!value && !deletePending.value) deletingPromotion.value = null
-}
-
-const confirmDeletePromotion = async () => {
-  const promotion = deletingPromotion.value
-  if (!promotion) return
-
-  deletePending.value = true
-  try {
-    await api.adminDeletePromotion(promotion.id)
-    toast.success('Акцію деактивовано.')
-    if (editing.value?.id === promotion.id) editing.value = null
-    deletingPromotion.value = null
-    await refresh()
-  }
-  catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося деактивувати акцію.'))
-  }
-  finally {
-    deletePending.value = false
-  }
+  const confirmed = await ask({
+    title: 'Видалити акцію?',
+    message: 'Backend виконує soft delete: акція стане неактивною і не застосовуватиметься до нових бронювань.',
+    confirmLabel: 'Так, видалити',
+    contextItems,
+    destructive: true,
+    onConfirm: async () => {
+      try {
+        await api.adminDeletePromotion(promotion.id)
+        toast.success('Акцію деактивовано.')
+      }
+      catch (cause) {
+        toast.error(apiErrorMessage(cause, 'Не вдалося деактивувати акцію.'))
+        return false
+      }
+    },
+  })
+  if (confirmed) await refresh()
 }
 </script>
 
@@ -209,7 +171,7 @@ const confirmDeletePromotion = async () => {
           <p class="text-xs uppercase tracking-[0.22em] text-cyan-700 xl:text-sm xl:tracking-[0.3em]">Барбершоп</p>
           <h1 class="mt-1 text-2xl font-semibold text-slate-900 xl:mt-2 xl:text-3xl">Акції</h1>
         </div>
-        <BaseButton type="button" variant="create" size="sm" class="w-full max-md:h-11 max-md:px-2 md:w-auto" @click="openCreatePromotion">
+        <BaseButton type="button" variant="create" size="sm" class="w-full max-md:h-11 max-md:px-2 md:w-auto" @click="editPromotion()">
           <PlusIcon class="h-4 w-4" aria-hidden="true" />
           Створити акцію
         </BaseButton>
@@ -377,33 +339,5 @@ const confirmDeletePromotion = async () => {
       </BaseTable>
     </section>
 
-    <PromotionFormModal
-      :model-value="promotionModalOpen"
-      :promotion="editing"
-      @saved="handlePromotionSaved"
-      @update:model-value="handlePromotionModalUpdate"
-    />
-    <ConfirmActionModal
-      :model-value="Boolean(togglingPromotion)"
-      :title="togglingPromotion?.is_active ? 'Деактивувати акцію?' : 'Активувати акцію?'"
-      :message="togglingPromotion?.is_active ? 'Акція перестане застосовуватися до нових бронювань. Ви точно хочете виконати цю дію?' : 'Акція знову стане доступною для нових бронювань. Ви точно хочете виконати цю дію?'"
-      :confirm-label="togglingPromotion?.is_active ? 'Так, деактивувати' : 'Так, активувати'"
-      :context-items="toggleContextItems"
-      :pending="togglePending"
-      :destructive="Boolean(togglingPromotion?.is_active)"
-      @confirm="confirmTogglePromotion"
-      @update:model-value="handleToggleConfirmUpdate"
-    />
-    <ConfirmActionModal
-      :model-value="Boolean(deletingPromotion)"
-      title="Видалити акцію?"
-      message="Backend виконує soft delete: акція стане неактивною і не застосовуватиметься до нових бронювань."
-      confirm-label="Так, видалити"
-      :context-items="deleteContextItems"
-      :pending="deletePending"
-      destructive
-      @confirm="confirmDeletePromotion"
-      @update:model-value="handleDeleteConfirmUpdate"
-    />
   </div>
 </template>

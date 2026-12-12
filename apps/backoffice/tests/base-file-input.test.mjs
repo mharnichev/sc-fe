@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 const componentSource = await readFile(new URL('../components/BaseFileInput.vue', import.meta.url), 'utf8')
-const masterFormSource = await readFile(new URL('../components/MasterFormModal.vue', import.meta.url), 'utf8')
+const masterFormSource = await readFile(new URL('../components/modals/masters/MasterFormModal.vue', import.meta.url), 'utf8')
 
 test('BaseFileInput replaces the native file control with an accessible themed drop zone', () => {
   assert.match(componentSource, /type="file"/)

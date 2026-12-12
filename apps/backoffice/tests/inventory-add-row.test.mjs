@@ -25,7 +25,16 @@ function harness(add, storage = memoryStorage(), getReceipt = async () => draft,
   const noop = () => {}
   const guards = []
   const watchers = []
-  const globals = {
+  const dialogs = []
+  const modal = {
+    open(key, props, options) {
+      return new Promise(resolve => {
+        dialogs.push({ key, props, ...options, close: resolve })
+        options.signal.addEventListener('abort', () => resolve(), { once: true })
+      })
+    },
+  }
+  const globals = { useConfirm: () => ({ cancel() {} }), useModalStore: () => modal,
     provide: () => {},
     ...utils, ref, shallowRef: ref, computed, watch: (target, callback) => { if (!Array.isArray(target)) watchers.push(callback) }, onMounted: noop, onBeforeUnmount: noop,
     sessionStorage: storage, window: {},
@@ -35,11 +44,12 @@ function harness(add, storage = memoryStorage(), getReceipt = async () => draft,
     useBaseToastNotification: () => ({ success: noop }),
     useBackofficeApi: () => ({ addInventoryReceiptItem: add, lookupInventoryProductByBarcode: async () => product, getInventoryReceipt: getReceipt, ...overrides.api }),
   }
-  const state = new Function(...Object.keys(globals), `${script}\nreturn { receipt, selectedProduct, quantity, unitCost, batchNumber, allocationQuantities, pendingAdd, adding, addLocked, errorMessage, addItem, loadReceipt, selectProduct, postReceipt, posting, postConfirmationOpen, postedBalances, guards: null };`)(...Object.values(globals))
+  const state = new Function(...Object.keys(globals), `${script}\nreturn { receipt, reviewItem, selectedProduct, quantity, unitCost, batchNumber, allocationQuantities, pendingAdd, adding, addLocked, errorMessage, addItem, loadReceipt, selectProduct, postReceipt, posting, confirmPosting, postedBalances, guards: null };`)(...Object.values(globals))
   state.receipt.value = structuredClone(draft)
   state.selectedProduct.value = product
   state.unitCost.value = 5
   state.quantity.value = 3
+  state.dialogs = dialogs
   state.guards = guards
   state.restore = async () => { state.receipt.value = null; await watchers[0](12) }
   state.storage = storage
@@ -318,4 +328,32 @@ test('reselecting or rescanning the same product preserves the edited purchase c
   state.selectProduct({ ...product, id: 8, purchase_unit_cost: '12.50' }, true)
   assert.equal(state.unitCost.value, 17)
   assert.equal(state.quantity.value, 2)
+})
+
+test('receipt review keeps draft changes on cancel and validates before committing', async () => {
+  const calls = []
+  const state = harness(async (...args) => { calls.push(args); return draft })
+  const first = state.reviewItem()
+  const dialog = state.dialogs[0]
+  assert.equal(dialog.key, 'inventory.receiptReview')
+  assert.equal(dialog.props.product.id, product.id)
+  dialog.onProgress({ quantity: 2, unitCost: 7.5 })
+  dialog.close()
+  await first
+  assert.equal(calls.length, 0)
+  const second = state.reviewItem()
+  const review = state.dialogs[1]
+  assert.equal(review.props.quantity, 2)
+  assert.equal(review.props.unitCost, 7.5)
+  review.onProgress({ quantity: 0, unitCost: 7.5 })
+  assert.equal(await review.beforeResolve(), false)
+  assert.ok(review.props.errorMessage)
+  assert.equal(calls.length, 0)
+  review.onProgress({ quantity: 4, unitCost: 7.5 })
+  assert.equal(await review.beforeResolve(), true)
+  review.close(true)
+  await second
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][1].quantity, 4)
+  assert.equal(calls[0][1].purchase_unit_cost, '7.50')
 })

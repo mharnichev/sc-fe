@@ -31,11 +31,8 @@ definePageMeta({
   },
 })
 
-const editing = ref<MasterService | null>(null)
+const modal = useModal()
 const deletingId = ref<number | string | null>(null)
-const serviceModalOpen = ref(false)
-const togglingService = ref<MasterService | null>(null)
-const togglePending = ref(false)
 
 const [{ data, pending, error, refresh }, { data: baseServiceData }] = await Promise.all([
   useAsyncData(
@@ -56,86 +53,69 @@ const [{ data, pending, error, refresh }, { data: baseServiceData }] = await Pro
 const services = computed(() => normalizeItems(data.value))
 const baseServiceOptions = computed(() => normalizeItems(baseServiceData.value).filter(service => service.is_active))
 
-const openCreateService = () => {
+const editService = async (service?: MasterService) => {
   if (!barberId.value) return
-  editing.value = null
-  serviceModalOpen.value = true
-}
-
-const editService = (service: MasterService) => {
-  if (!barberId.value) return
-  editing.value = service
-  serviceModalOpen.value = true
-}
-
-const handleServiceSaved = async (message: string) => {
+  const message = await modal.open('service.mine', { service, barberId: barberId.value, baseServiceOptions: baseServiceOptions.value, useOwnEndpoint: true })
+  if (!message) return
   toast.success(message)
-  editing.value = null
   await refresh()
 }
 
-const handleServiceModalUpdate = (value: boolean) => {
-  serviceModalOpen.value = value
-  if (!value) editing.value = null
-}
+const ask = useConfirm()
 
-const toggleContextItems = computed(() => {
-  if (!togglingService.value) return []
-  return [
-    { label: 'Майстер', value: linkedMaster.value ? masterName(linkedMaster.value) : 'Ваш профіль майстра' },
-    { label: 'Послуга', value: serviceName(togglingService.value) },
-    { label: 'Поточний статус', value: togglingService.value.is_active ? 'активна' : 'неактивна' },
-    { label: 'Новий статус', value: togglingService.value.is_active ? 'неактивна' : 'активна' },
-  ]
-})
-
-const openToggleServiceConfirm = (service: MasterService) => {
+const openToggleServiceConfirm = async (service: MasterService) => {
   if (!barberId.value) return
-  togglingService.value = service
-}
-
-const handleToggleConfirmUpdate = (value: boolean) => {
-  if (!value && !togglePending.value) togglingService.value = null
-}
-
-const confirmToggleService = async () => {
-  const service = togglingService.value
-  if (!service || !barberId.value) return
-
-  togglePending.value = true
-  try {
-    await api.updateMyService(service.id, { is_active: !service.is_active })
-    toast.success('Статус послуги оновлено.')
-    togglingService.value = null
-    await refresh()
-  }
-  catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося оновити статус послуги.'))
-  }
-  finally {
-    togglePending.value = false
-  }
+  const contextItems = [
+    { label: 'Майстер', value: linkedMaster.value ? masterName(linkedMaster.value) : 'Ваш профіль майстра' },
+    { label: 'Послуга', value: serviceName(service) },
+    { label: 'Поточний статус', value: service.is_active ? 'активна' : 'неактивна' },
+    { label: 'Новий статус', value: service.is_active ? 'неактивна' : 'активна' },
+  ]
+  const confirmed = await ask({
+    title: service.is_active ? 'Деактивувати послугу?' : 'Активувати послугу?',
+    message: service.is_active ? 'Ця послуга стане неактивною у вашому профілі майстра. Історія записів збережеться. Ви точно хочете виконати цю дію?' : 'Ця послуга знову стане активною у вашому профілі майстра. Ви точно хочете виконати цю дію?',
+    confirmLabel: service.is_active ? 'Так, деактивувати' : 'Так, активувати',
+    contextItems,
+    destructive: Boolean(service.is_active),
+    onConfirm: async () => {
+      if (!barberId.value) return false
+      try {
+        await api.updateMyService(service.id, { is_active: !service.is_active })
+        toast.success('Статус послуги оновлено.')
+      }
+      catch (cause) {
+        toast.error(apiErrorMessage(cause, 'Не вдалося оновити статус послуги.'))
+        return false
+      }
+    },
+  })
+  if (confirmed) await refresh()
 }
 
 const deleteService = async (service: MasterService) => {
-  if (!barberId.value || !confirm(`Disable service "${serviceName(service)}"? It will be removed from активний lists but kept in history.`)) return
-
-  deletingId.value = service.id
-  try {
-    await api.deleteMasterService(barberId.value, service.id)
-    toast.success('Послугу вимкнено.')
-    if (editing.value?.id === service.id) {
-      editing.value = null
-      serviceModalOpen.value = false
-    }
-    await refresh()
-  }
-  catch (cause) {
-    toast.error(apiErrorMessage(cause, 'Не вдалося видалити послугу.'))
-  }
-  finally {
-    deletingId.value = null
-  }
+  if (!barberId.value) return
+  const confirmed = await ask({
+    title: `Деактивувати послугу «${serviceName(service)}»?`,
+    message: 'Послуга зникне зі списку активних, але залишиться в історії.',
+    confirmLabel: 'Деактивувати',
+    destructive: true,
+    onConfirm: async () => {
+      if (!barberId.value) return false
+      deletingId.value = service.id
+      try {
+        await api.deleteMasterService(barberId.value, service.id)
+        toast.success('Послугу вимкнено.')
+      }
+      catch (cause) {
+        toast.error(apiErrorMessage(cause, 'Не вдалося видалити послугу.'))
+        return false
+      }
+      finally {
+        deletingId.value = null
+      }
+    },
+  })
+  if (confirmed) await refresh()
 }
 </script>
 
@@ -147,7 +127,7 @@ const deleteService = async (service: MasterService) => {
         <h1 class="mt-1 text-2xl font-semibold text-slate-900 xl:mt-2 xl:text-3xl">Мої послуги</h1>
         <p v-if="linkedMaster" class="mt-1 text-xs text-slate-500 xl:mt-2 xl:text-sm">{{ masterName(linkedMaster) }}</p>
       </div>
-      <BaseButton type="button" :disabled="!isBarber || !barberId" class="backoffice-page-create-button inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium disabled:opacity-60 sm:w-auto xl:min-h-11 xl:gap-2 xl:px-5 xl:py-3 xl:text-sm" @click="openCreateService">
+      <BaseButton type="button" :disabled="!isBarber || !barberId" class="backoffice-page-create-button inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium disabled:opacity-60 sm:w-auto xl:min-h-11 xl:gap-2 xl:px-5 xl:py-3 xl:text-sm" @click="editService()">
         <PlusIcon class="h-4 w-4" aria-hidden="true" />
         Створити послугу
       </BaseButton>
@@ -157,7 +137,7 @@ const deleteService = async (service: MasterService) => {
       Для керування особистими послугами потрібен доступ до профілю майстра.
     </p>
 
-    <section class="space-y-3 rounded-[1.25rem] border border-slate-200 bg-white p-3 shadow-sm xl:space-y-4 xl:rounded-[1.5rem] xl:p-4">
+    <section class="space-y-3 rounded-[0.625rem] border border-slate-200 bg-white p-3 shadow-sm xl:space-y-4 xl:rounded-[0.75rem] xl:p-4">
       <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600 xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
         {{ apiErrorMessage(error, 'Не вдалося завантажити послуги майстра.') }}
       </p>
@@ -257,25 +237,5 @@ const deleteService = async (service: MasterService) => {
             </tr>
       </BaseTable>
     </section>
-    <MyServiceFormModal
-      :model-value="serviceModalOpen"
-      :barber-id="barberId"
-      :service="editing"
-      :base-service-options="baseServiceOptions"
-      use-own-endpoint
-      @saved="handleServiceSaved"
-      @update:model-value="handleServiceModalUpdate"
-    />
-    <ConfirmActionModal
-      :model-value="Boolean(togglingService)"
-      :title="togglingService?.is_active ? 'Деактивувати послугу?' : 'Активувати послугу?'"
-      :message="togglingService?.is_active ? 'Ця послуга стане неактивною у вашому профілі майстра. Історія записів збережеться. Ви точно хочете виконати цю дію?' : 'Ця послуга знову стане активною у вашому профілі майстра. Ви точно хочете виконати цю дію?'"
-      :confirm-label="togglingService?.is_active ? 'Так, деактивувати' : 'Так, активувати'"
-      :context-items="toggleContextItems"
-      :pending="togglePending"
-      :destructive="Boolean(togglingService?.is_active)"
-      @confirm="confirmToggleService"
-      @update:model-value="handleToggleConfirmUpdate"
-    />
   </div>
 </template>

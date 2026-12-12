@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
 import { ArchiveBoxIcon, PhotoIcon, QrCodeIcon, ShoppingBagIcon, TagIcon } from '@heroicons/vue/24/outline'
 import type { PosOffer } from '~/types/posSale'
 import { posMoney } from '~/composables/usePosSale'
@@ -12,14 +13,16 @@ const assetUrl = useAssetUrl()
 const failed = ref<string[]>([])
 const visiblePhotos = computed(() => productDisplayImages(props.offer).filter(url => !failed.value.includes(url)))
 watch(() => props.offer, () => { failed.value = [] })
+const ProductDialog = useCommerceDialog('pos.product')
+const ProductContent = ProductDialog.Content
 </script>
 
 <template>
-  <BaseModal :model-value="!!offer" aria-label="Деталі товару" max-width-class="max-w-lg" compact @close="emit('close')">
-    <template #head>
+  <ProductContent dialog-label="Деталі товару" max-width-class="max-w-lg" compact :identity="offer?.id" @dismiss="emit('close')">
+    <template #head="{ close }">
       <div class="flex items-center justify-between gap-2">
         <h2 class="flex items-center gap-2 text-base font-semibold"><ShoppingBagIcon class="h-5 w-5 text-ui-secondary" aria-hidden="true" />Деталі товару</h2>
-        <ModalCloseButton @click="emit('close')" />
+        <ModalCloseButton @click="close" />
       </div>
     </template>
     <template #body>
@@ -41,5 +44,5 @@ watch(() => props.offer, () => { failed.value = [] })
         <BaseEmptyState v-else compact title="Фото відсутні"><template #icon><PhotoIcon class="h-5 w-5" aria-hidden="true" /></template></BaseEmptyState>
       </div>
     </template>
-  </BaseModal>
+  </ProductContent>
 </template>

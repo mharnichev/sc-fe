@@ -113,9 +113,9 @@ test('category status filter uses the custom BaseSelect options API', () => {
 test('category visibility confirms hides and refreshes flat and recursive views', () => {
   assert.match(categoriesSource, /pendingCategoryIds = ref<Set<number>>/)
   assert.match(categoriesSource, /Promise\.all\(\[refresh\(\), refreshTree\(\)\]\)/)
-  assert.match(categoriesSource, /<ConfirmActionModal/)
+  assert.match(categoriesSource, /const ask = useConfirm\(\)/)
   assert.match(categoriesSource, /Категорія і вся її гілка будуть приховані з shop/)
-  assert.match(categoriesSource, /if \(await updateCategoryVisibility\(category\)\) categoryToHide\.value = null/)
+  assert.match(categoriesSource, /if \(category\.is_active\) \{\s*void ask\(\{[\s\S]*?onConfirm: \(\) => updateCategoryVisibility\(category\),/)
   assert.match(categoriesSource, /<BaseToggle/)
   assert.match(categoriesSource, /handleCategoryVisibilityChange\(item, \$event\)/)
   assert.match(treeItemSource, /<BaseToggle/)

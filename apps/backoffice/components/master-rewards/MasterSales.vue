@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
 import { BanknotesIcon, GiftIcon, ClockIcon, ShoppingBagIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import type { RewardEntry, RewardSummary } from '~/types/masterRewards'
 import { rewardDate, rewardMoney, rewardPercent } from '~/utils/masterRewardsView'
@@ -15,6 +16,8 @@ const statusLabel = (entry: RewardEntry) => {
   if (entry.needs_review || entry.status === 'needs_review') return entry.status === 'transferred' ? 'Передано · на розгляді' : 'На розгляді'
   return entry.status === 'transferred' ? 'Передано' : 'Очікується'
 }
+const SaleDialog = useCommerceDialog('rewards.detail')
+const SaleContent = SaleDialog.Content
 </script>
 
 <template>
@@ -53,7 +56,7 @@ const statusLabel = (entry: RewardEntry) => {
     </BaseTable>
   </section>
 
-  <BaseModal max-width-class="max-w-md !h-auto" :model-value="!!detail" aria-label="Деталі продажу" @close="detail = null">
+  <SaleContent max-width-class="max-w-md !h-auto" :identity="detail?.id" dialog-label="Деталі продажу" @dismiss="detail = null">
     <template #head="{ close }">
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-lg font-semibold">Деталі продажу</h2>
@@ -78,7 +81,7 @@ const statusLabel = (entry: RewardEntry) => {
         </dl>
       </div>
     </template>
-  </BaseModal>
+  </SaleContent>
 </template>
 
 <style scoped>

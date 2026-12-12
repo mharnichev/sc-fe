@@ -12,7 +12,7 @@ const importSource = source => import(`data:text/javascript;base64,${Buffer.from
 Object.assign(globalThis, await importSource(await readFile(new URL('../composables/useBackofficeAccess.ts', import.meta.url), 'utf8')))
 const utils = await importSource(await readFile(new URL('../utils/orderSales.ts', import.meta.url), 'utf8'))
 Object.assign(globalThis, await importSource(await readFile(new URL('../utils/shopFiscal.ts', import.meta.url), 'utf8')))
-Object.assign(globalThis, { useAssetUrl: () => value => value, useApi: () => async () => ({ order_id: 321, fiscal_profile: 'local_mock' }) })
+Object.assign(globalThis, { useCommerceDialog: () => ({ show() {}, dismiss() {} }), useAssetUrl: () => value => value, useApi: () => async () => ({ order_id: 321, fiscal_profile: 'local_mock' }) })
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
 const makeOrder = (id, revision = 1) => ({ id, revision, simulation: true, total_amount: '1.00', status: 'confirmed', sales_actions: { can_record_payment: true, can_handover: true }, items: [] })
 

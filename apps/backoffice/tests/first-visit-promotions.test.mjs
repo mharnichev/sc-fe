@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
 const apiSource = await readFile(new URL('../composables/useBackofficeApi.ts', import.meta.url), 'utf8')
-const modalSource = await readFile(new URL('../components/PromotionFormModal.vue', import.meta.url), 'utf8')
+const modalSource = await readFile(new URL('../components/modals/promotions/PromotionFormModal.vue', import.meta.url), 'utf8')
 const promotionsPageSource = await readFile(new URL('../pages/promotions.vue', import.meta.url), 'utf8')
 
 const extractDeclaration = (source, startMarker, endMarker) => {
@@ -112,7 +112,7 @@ test('promotion form sends recipient-only offers with the chosen master scope', 
 })
 
 test('editing and resetting a promotion preserves its recipient-only restriction', () => {
-  const source = extractDeclaration(modalSource, 'const fillForm', 'const close')
+  const source = extractDeclaration(modalSource, 'const fillForm', 'const validate')
     .replace('(promotion?: Promotion | null)', '(promotion)')
   const form = validForm()
   const build = new Function('form', 'toDateTimeLocal', 'normalizeNumberIds', 'formError', `${source}\nreturn fillForm`)

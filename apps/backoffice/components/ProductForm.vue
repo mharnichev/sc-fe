@@ -94,7 +94,7 @@ const galleryRows = computed<GalleryRow[]>(() => galleryUrls.value.map((url, ind
 const parseError = ref('')
 const toast = useBaseToastNotification()
 const autoAddress = ref(!props.initialValue)
-const confirmAddressChange = ref(false)
+const ask = useConfirm()
 const addressChanged = computed(() => Boolean(props.initialValue && props.initialValue.slug !== form.slug.trim()))
 
 watch(() => form.name, name => {
@@ -259,13 +259,12 @@ const submit = () => {
   })
 }
 
-const requestSubmit = () => {
-  if (addressChanged.value) confirmAddressChange.value = true
-  else submit()
-}
-
-const submitAddressChange = () => {
-  confirmAddressChange.value = false
+const requestSubmit = async () => {
+  if (addressChanged.value && !await ask({
+    title: 'Змінити адресу товару?',
+    message: 'Адресу товару буде змінено. Перевірити перенаправлення зі старої адреси можна в розділі «Перенаправлення».',
+    confirmLabel: 'Змінити адресу',
+  })) return
   submit()
 }
 </script>
@@ -439,11 +438,4 @@ const submitAddressChange = () => {
       </BaseButton>
     </div>
   </form>
-  <ConfirmActionModal
-    v-model="confirmAddressChange"
-    title="Змінити адресу товару?"
-    message="Адресу товару буде змінено. Перевірити перенаправлення зі старої адреси можна в розділі «Перенаправлення»."
-    confirm-label="Змінити адресу"
-    @confirm="submitAddressChange"
-  />
 </template>

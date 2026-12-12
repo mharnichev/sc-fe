@@ -11,7 +11,7 @@ import {
   PlusIcon,
   TicketIcon,
 } from '@heroicons/vue/24/outline'
-import type { ShopPromotion, ShopPromotionProduct } from '~/composables/useBackofficeApi'
+import type { ShopPromotion } from '~/composables/useBackofficeApi'
 
 definePageMeta({
   middleware: () => {
@@ -22,7 +22,7 @@ definePageMeta({
 
 const api = useBackofficeApi()
 const toast = useBaseToastNotification()
-const { apiErrorMessage, formatDateTime, formatMoney, normalizeItems, normalizeTotal } = useBookingFormatting()
+const { apiErrorMessage, formatDateTime, normalizeItems, normalizeTotal } = useBookingFormatting()
 
 const page = ref(1)
 const pageSize = 100
@@ -34,15 +34,7 @@ const route = useRoute()
 const router = useRouter()
 const filters = reactive({ search: '', is_active: '', trigger: '', status: '', product_id: normalizeProductQuery(route.query.product_id) })
 const draft = reactive({ ...filters })
-const editing = ref<ShopPromotion | null>(null)
-const modalOpen = ref(false)
-const productsModalOpen = ref(false)
-const productsPromotion = ref<ShopPromotion | null>(null)
-const affectedProducts = ref<ShopPromotionProduct[]>([])
-const affectedProductsCount = ref(0)
-const productsPending = ref(false)
-const productsError = ref('')
-let productsRequestId = 0
+const modal = useModal()
 const pendingToggleId = ref<number | null>(null)
 
 const { data, pending, error, refresh } = await useAsyncData(
@@ -81,50 +73,15 @@ const statusOptions = [
   { value: 'disabled', label: 'Вимкнені' },
 ]
 
-const openCreate = () => {
-  editing.value = null
-  modalOpen.value = true
-}
-const openEdit = (promotion: ShopPromotion) => {
-  editing.value = promotion
-  modalOpen.value = true
-}
-const openAffectedProducts = async (promotion: ShopPromotion) => {
-  const requestId = ++productsRequestId
-  productsPromotion.value = promotion
-  productsModalOpen.value = true
-  affectedProducts.value = []
-  affectedProductsCount.value = 0
-  productsError.value = ''
-  productsPending.value = true
-  try {
-    const result = await api.adminGetShopPromotionProducts(promotion.id)
-    if (requestId !== productsRequestId) return
-    affectedProducts.value = result.products
-    affectedProductsCount.value = result.affected_products_count
-  }
-  catch (cause) {
-    if (requestId !== productsRequestId) return
-    productsError.value = apiErrorMessage(cause, 'Не вдалося завантажити товари, на які поширюється акція.')
-  }
-  finally {
-    if (requestId === productsRequestId) productsPending.value = false
-  }
-}
-const closeAffectedProducts = () => {
-  productsRequestId += 1
-  productsModalOpen.value = false
-  productsPromotion.value = null
-  affectedProducts.value = []
-  affectedProductsCount.value = 0
-  productsPending.value = false
-  productsError.value = ''
-}
-const handleSaved = async (message: string) => {
+const openEdit = async (promotion?: ShopPromotion) => {
+  const message = await modal.open('promotion.shop', { promotion })
+  if (!message) return
   toast.success(message)
-  editing.value = null
   await refresh()
 }
+
+const openAffectedProducts = (promotion: ShopPromotion) =>
+  modal.open('promotion.products', { promotionId: promotion.id, name: promotion.name })
 
 const applyFilters = async () => {
   Object.assign(filters, draft)
@@ -207,7 +164,7 @@ const togglePromotion = async (promotion: ShopPromotion) => {
         <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Акції товарів</h1>
         <p class="mt-2 max-w-2xl text-sm text-ui-muted">Окремі знижки магазину. Вони не змішуються з акціями клієнтів Soul Cuts.</p>
       </div>
-      <BaseButton variant="primary" class="min-h-11 gap-2 px-5 py-3 text-sm" @click="openCreate">
+      <BaseButton variant="primary" class="min-h-11 gap-2 px-5 py-3 text-sm" @click="openEdit()">
         <PlusIcon class="h-4 w-4" aria-hidden="true" /> Створити акцію
       </BaseButton>
     </div>
@@ -262,7 +219,6 @@ const togglePromotion = async (promotion: ShopPromotion) => {
               <BaseButton
                 variant="icon"
                 class="h-8 w-8"
-                :disabled="productsPending && productsPromotion?.id === promotion.id"
                 :aria-label="`Переглянути товари акції ${promotion.name}`"
                 title="Переглянути товари"
                 @click="openAffectedProducts(promotion)"
@@ -290,42 +246,6 @@ const togglePromotion = async (promotion: ShopPromotion) => {
     </section>
 
     <p class="flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800"><ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> Backend визначає допустимість, конфлікти та переможну ціну; frontend не перераховує ціни товарів.</p>
-    <ShopPromotionFormModal v-model="modalOpen" :promotion="editing" @saved="handleSaved" />
 
-    <BaseModal :model-value="productsModalOpen" max-width-class="max-w-6xl" aria-label="Товари акції" @update:model-value="productsModalOpen = $event" @close="closeAffectedProducts">
-      <template #head="{ close }">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p class="text-sm uppercase tracking-[0.25em] text-cyan-700">Область застосування</p>
-            <h2 class="mt-2 text-2xl font-semibold text-slate-900">Товари акції</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ productsPromotion?.name || 'Акція' }}</p>
-          </div>
-          <ModalCloseButton @click="close" />
-        </div>
-      </template>
-      <template #body>
-        <BaseLoader v-if="productsPending" label="Завантаження товарів…" />
-        <p v-else-if="productsError" class="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{{ productsError }}</p>
-        <template v-else>
-          <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cyan-50 px-4 py-3 text-sm text-cyan-900">
-            <span>Backend визначив товарів: <strong>{{ affectedProductsCount }}</strong></span>
-            <span class="text-cyan-800">Список показує товари за областю застосування. Видимість відповідає поточному стану каталогу.</span>
-          </div>
-          <BaseTable v-if="affectedProducts.length" caption="Товари акції" min-width="48rem" dense>
-            <template #head>
-              <tr><th>ID</th><th>Товар</th><th>SKU</th><th>Базова ціна</th><th>Видимість</th></tr>
-            </template>
-            <tr v-for="item in affectedProducts" :key="item.product_id">
-              <td class="text-ui-muted">#{{ item.product_id }}</td>
-              <td><NuxtLink class="font-medium text-ui-primary hover:text-ui-accent" :to="`/products/${item.product_id}`">{{ item.product_name }}</NuxtLink></td>
-              <td class="text-ui-secondary">{{ item.sku || '—' }}</td>
-              <td class="text-ui-secondary">{{ formatMoney(item.base_price) }}</td>
-              <td><BaseBadge :tone="item.is_effectively_visible ? 'success' : 'neutral'">{{ item.is_effectively_visible ? 'Видимий' : `Прихований${item.hidden_reason ? ` · ${item.hidden_reason}` : ''}` }}</BaseBadge></td>
-            </tr>
-          </BaseTable>
-          <BaseEmptyState v-else title="Товарів не знайдено" description="Backend не знайшов товарів, які відповідають області застосування цієї акції." />
-        </template>
-      </template>
-    </BaseModal>
   </div>
 </template>

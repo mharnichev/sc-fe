@@ -17,7 +17,7 @@ function runHarness(apiOverrides = {}) {
   const props = reactive({ campaign: { id: 1, name: 'Тестова кампанія', channel: 'telegram', status: 'draft', updated_at: '2026-09-06T10:00:00Z', segment_ids: [12], message_body: 'Тест', promo_code: 'RETURN' }, dirty: false })
   const watchers = []
   const api = { getCampaignRuns: async () => ({ items: [], total: 0 }), getCampaignRun: async () => ({ id: 5, campaign_snapshot: {}, segment_snapshots: [], delivery_counts: {} }), getCampaignRunMembers: async () => ({ items: [], total: 0 }), ...apiOverrides }
-  const globals = { ref, computed, watch: (...args) => { const stop = watch(...args); watchers.push(stop); return stop }, onMounted: () => {}, defineProps: () => props, defineEmits: () => () => {}, useBackofficeApi: () => api, useBookingFormatting: () => ({ apiErrorMessage: (_cause, fallback) => fallback }), useBackofficeAccess: () => ({ canSendMessagingCampaigns: ref(true) }), useBaseToastNotification: () => ({ success: () => {} }), summarizeRules: () => '', channelStrategyLabel, deliveryReasonLabel, previewPageSummary, crypto: { randomUUID: () => 'isolated-test-key' } }
+  const globals = { useConfirm: () => ({ cancel() {} }), ref, computed, watch: (...args) => { const stop = watch(...args); watchers.push(stop); return stop }, onMounted: () => {}, defineProps: () => props, defineEmits: () => () => {}, useBackofficeApi: () => api, useBookingFormatting: () => ({ apiErrorMessage: (_cause, fallback) => fallback }), useBackofficeAccess: () => ({ canSendMessagingCampaigns: ref(true) }), useBaseToastNotification: () => ({ success: () => {} }), summarizeRules: () => '', channelStrategyLabel, deliveryReasonLabel, previewPageSummary, crypto: { randomUUID: () => 'isolated-test-key' } }
   const result = new Function(...Object.keys(globals), `${compiledRun}\nreturn { preview, previewError, previewLoading, previewStale, loadPreview, launch, launchKey, launchError, run, inspectRun, runError };`)(...Object.values(globals))
   return { ...result, props, cleanup: () => watchers.forEach(stop => stop()) }
 }
@@ -84,7 +84,8 @@ test('run retries reuse idempotency key and stale/dirty drafts cannot launch', a
   const harness = runHarness({ previewCampaignAudience: async () => page(1, [member(1, true, 'telegram')]), createCampaignRun: async (_id, input) => { keys.push(input.idempotency_key); if (keys.length === 1) throw new Error('uncertain network'); return { id: 5 } } })
   try {
     await harness.loadPreview()
-    await harness.launch()
+    const failure = await harness.launch()
+    assert.equal(failure, harness.launchError.value)
     assert.equal(harness.launchKey.value, 'isolated-test-key')
     assert.ok(harness.launchError.value)
     await harness.launch()
@@ -102,8 +103,8 @@ test('frozen run template stays literal and unknown queue aggregate is not fabri
   assert.match(runSource, /Зафіксований текст шаблону/)
   assert.doesNotMatch(runSource, /MessagingMessagePreview/)
   assert.match(runSource, /run\.delivery_counts\[status\] \?\? 'Немає даних'/)
-  assert.match(runSource, /@confirm="launch"/)
-  assert.match(runSource, /:context-items="launchContext"/)
+  assert.match(runSource, /askLaunch\(\{[\s\S]*?onConfirm: launch,/)
+  assert.match(runSource, /contextItems: launchContext\.value/)
 })
 
 const editorSource = await readFile(new URL('../components/messaging/CampaignAudienceEditor.vue', import.meta.url), 'utf8')

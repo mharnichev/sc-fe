@@ -130,12 +130,12 @@ const ratingLabel = (row: DashboardMasterBreakdownItem) =>
           <tr v-for="row in sortedRows" :key="row.master_id">
             <td class="sticky left-0 z-10 bg-ui-surface font-medium text-ui-primary">
               <div class="mx-auto flex max-w-28 flex-col items-center gap-1 text-center">
-                <MasterProfileAvatar :master-id="row.master_id" :name="row.master_name" :master="mastersById.get(row.master_id)">
-                  <dl class="grid grid-cols-2 gap-3">
-                    <div><dt>Виручка за період</dt><dd class="font-semibold text-ui-primary">{{ formatMoneyMetric(row.gross_revenue) }}</dd></div>
-                    <div><dt>Завершені візити</dt><dd class="font-semibold text-ui-primary">{{ formatNumber(row.completed_visits) }}</dd></div>
-                  </dl>
-                </MasterProfileAvatar>
+                <MasterProfileAvatar
+                  :master-id="row.master_id"
+                  :name="row.master_name"
+                  :master="mastersById.get(row.master_id)"
+                  :metrics="{ revenue: formatMoneyMetric(row.gross_revenue), visits: formatNumber(row.completed_visits) }"
+                />
                 <span class="max-w-full break-words leading-tight">{{ row.master_name }}</span>
               </div>
             </td>

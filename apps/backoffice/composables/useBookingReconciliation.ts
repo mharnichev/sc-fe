@@ -37,10 +37,10 @@ export const bookingActionErrorMessage = (cause: unknown, fallback: string) => {
 }
 
 export const useBookingReconciliation = (selected: Ref<Booking | null>, options: {
+  initialBookingId?: number
   load: (id: number) => Promise<Booking>
   onUpdated: (booking: Booking) => void
   onDeleted: (id: number) => void
-  refreshList: () => Promise<unknown>
 }) => {
   const checking = ref(false)
   const saving = ref(false)
@@ -52,31 +52,34 @@ export const useBookingReconciliation = (selected: Ref<Booking | null>, options:
   let version = 0
   let lastCheckedAt = Date.now()
   let inFlight: Promise<void> | null = null
-  let resumePromise: Promise<unknown> | null = null
-  const current = (id: number, requestVersion: number) => selected.value?.id === id && version === requestVersion
+  const initialId = ref(options.initialBookingId)
+  const selectedId = () => selected.value?.id ?? initialId.value
+  const current = (id: number, requestVersion: number) => selectedId() === id && version === requestVersion
 
   const applyFresh = (booking: Booking, requestVersion: number) => {
     if (!current(booking.id, requestVersion)) return
-    if (selected.value?.status !== booking.status) {
+    if (selected.value && selected.value.status !== booking.status) {
       error.value = ''
       notice.value = booking.status === 'completed'
         ? COMPLETED_MESSAGE
         : 'Запис змінився, поки сторінка була відкрита. Показуємо актуальні дані — перевірте їх перед наступною дією.'
     }
     selected.value = booking
+    initialId.value = undefined
     options.onUpdated(booking)
   }
 
   const check = (allowDuringSave = false): Promise<void> => {
-    if (!selected.value || saving.value && !allowDuringSave) return Promise.resolve()
+    const id = selectedId()
+    if (id == null || saving.value && !allowDuringSave) return Promise.resolve()
     if (inFlight) return inFlight
-    const id = selected.value.id
     const requestVersion = version
     checking.value = true
     const request = (async () => {
       try {
         const fresh = await Promise.resolve().then(() => options.load(id))
         if (!current(id, requestVersion)) return
+        if (fresh.id !== id) throw new Error('Unexpected booking ID')
         applyFresh(fresh, requestVersion)
         needsRefresh.value = false
         if (verificationError) error.value = ''
@@ -86,6 +89,7 @@ export const useBookingReconciliation = (selected: Ref<Booking | null>, options:
         if (!current(id, requestVersion)) return
         if (errorStatus(cause) === 404) {
           // Archived records are hidden from reads, including after a lost DELETE response.
+          initialId.value = undefined
           options.onDeleted(id)
           selected.value = null
           return
@@ -151,7 +155,7 @@ export const useBookingReconciliation = (selected: Ref<Booking | null>, options:
     }
   }
 
-  const stopSelectionWatch = watch(() => selected.value?.id, () => {
+  const stopSelectionWatch = watch(selectedId, id => {
     version++
     inFlight = null
     checking.value = false
@@ -159,30 +163,32 @@ export const useBookingReconciliation = (selected: Ref<Booking | null>, options:
     notice.value = ''
     error.value = ''
     verificationError = false
-    if (selected.value) void check()
+    if (id != null) void check()
   }, { flush: 'sync', immediate: true })
 
-  const resume = () => {
-    if (document.hidden || saving.value || Date.now() - lastCheckedAt < 30_000) return
-    if (selected.value) void check()
-    else if (!resumePromise) {
-      lastCheckedAt = Date.now()
-      resumePromise = options.refreshList().catch(() => {}).finally(() => { resumePromise = null })
-    }
-  }
-
   if (getCurrentInstance()) {
-    onMounted(() => {
-      window.addEventListener('focus', resume)
-      document.addEventListener('visibilitychange', resume)
+    useBookingResume(() => {
+      if (!saving.value && Date.now() - lastCheckedAt >= 30_000) void check()
     })
     onBeforeUnmount(() => {
       version++
       stopSelectionWatch()
-      window.removeEventListener('focus', resume)
-      document.removeEventListener('visibilitychange', resume)
     })
   }
 
   return { checking, saving, needsRefresh, notice, error, busy, refreshSelected, mutate }
+}
+
+export function useBookingResume(callback: () => void) {
+  const resume = () => {
+    if (!document.hidden) callback()
+  }
+  onMounted(() => {
+    window.addEventListener('focus', resume)
+    document.addEventListener('visibilitychange', resume)
+  })
+  onBeforeUnmount(() => {
+    window.removeEventListener('focus', resume)
+    document.removeEventListener('visibilitychange', resume)
+  })
 }

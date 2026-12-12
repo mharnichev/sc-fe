@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { CheckCircleIcon, PaperAirplaneIcon } from '@heroicons/vue/24/outline'
 import type { CustomerCommunicationProfile } from '~/types/messaging'
 
 const props = defineProps<{ customerId: number | string }>()
@@ -7,10 +6,10 @@ const api = useBackofficeApi()
 const { canCreateMessagingDrafts } = useBackofficeAccess()
 const { apiErrorMessage } = useBookingFormatting()
 const toast = useBaseToastNotification()
-const messageOpen = ref(false)
-const preferencesOpen = ref(false)
-const manualMessage = ref('')
-const saving = ref(false)
+const modal = useModal()
+let controller = new AbortController()
+onScopeDispose(() => controller.abort())
+const manualDraft = reactive({ message: '' })
 const connectLink = ref('')
 const connectLinkLoading = ref(false)
 
@@ -25,6 +24,15 @@ const preferences = reactive<Partial<CustomerCommunicationProfile>>({
   preferred_language: 'uk',
 })
 
+watch(() => props.customerId, () => {
+  controller.abort()
+  controller = new AbortController()
+  manualDraft.message = ''
+  preferences.marketing_consent = false
+  preferences.opt_out = false
+  preferences.preferred_language = 'uk'
+}, { flush: 'sync' })
+
 watch(data, value => {
   if (!value) return
   preferences.marketing_consent = value.marketing_consent
@@ -32,32 +40,19 @@ watch(data, value => {
   preferences.preferred_language = value.preferred_language
 }, { immediate: true })
 
-const sendMessage = async () => {
-  if (!manualMessage.value.trim()) return
-  saving.value = true
-  try {
-    await api.sendCustomerManualMessage(props.customerId, manualMessage.value)
-    manualMessage.value = ''
-    messageOpen.value = false
-    toast.success('Повідомлення поставлено в чергу.')
-    await refresh()
-  }
-  finally {
-    saving.value = false
-  }
+const openMessage = async () => {
+  if (!canCreateMessagingDrafts.value) return
+  const { signal } = controller
+  const sent = await modal.open('messaging.manual', { customerId: props.customerId, draft: manualDraft }, { signal })
+  if (!sent || signal.aborted) return
+  manualDraft.message = ''
+  await refresh()
 }
 
-const savePreferences = async () => {
-  saving.value = true
-  try {
-    await api.updateCustomerCommunication(props.customerId, preferences)
-    preferencesOpen.value = false
-    toast.success('Комунікаційні налаштування оновлено.')
-    await refresh()
-  }
-  finally {
-    saving.value = false
-  }
+const openPreferences = async () => {
+  const { signal } = controller
+  const saved = await modal.open('messaging.preferences', { customerId: props.customerId, draft: preferences }, { signal })
+  if (saved && !signal.aborted) await refresh()
 }
 
 const loadConnectLink = async () => {
@@ -91,8 +86,8 @@ const copyConnectLink = async () => {
         <p class="mt-1 text-sm text-slate-500">Telegram, маркетингова згода, історія повідомлень і запити відгуків.</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <BaseButton v-if="canCreateMessagingDrafts" class="rounded-full border border-slate-300 px-4 py-2 text-sm" @click="messageOpen = true">Надіслати повідомлення</BaseButton>
-        <BaseButton class="rounded-full border border-slate-300 px-4 py-2 text-sm" @click="preferencesOpen = true">Оновити налаштування</BaseButton>
+        <BaseButton v-if="canCreateMessagingDrafts" class="rounded-full border border-slate-300 px-4 py-2 text-sm" @click="openMessage">Надіслати повідомлення</BaseButton>
+        <BaseButton class="rounded-full border border-slate-300 px-4 py-2 text-sm" @click="openPreferences">Оновити налаштування</BaseButton>
       </div>
     </div>
 
@@ -143,51 +138,5 @@ const copyConnectLink = async () => {
         </div>
       </div>
     </template>
-
-    <BaseModal v-model="messageOpen" max-width-class="max-w-lg">
-      <template #head="{ close }">
-        <div class="flex items-center justify-between gap-4">
-          <h2 class="text-2xl font-semibold text-slate-900">Ручне повідомлення</h2>
-          <ModalCloseButton @click="close" />
-        </div>
-      </template>
-      <template #body>
-        <BaseTextarea v-model="manualMessage" class="min-h-40 w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm" placeholder="Текст Telegram повідомлення" />
-        <div class="backoffice-modal-actions mt-4">
-          <BaseButton class="backoffice-modal-action-button backoffice-modal-action-primary" :disabled="saving || !manualMessage.trim()" @click="sendMessage">
-            <PaperAirplaneIcon v-if="!saving" class="h-4 w-4" aria-hidden="true" />
-            {{ saving ? 'Відправляємо...' : 'Надіслати' }}
-          </BaseButton>
-        </div>
-      </template>
-    </BaseModal>
-
-    <BaseModal v-model="preferencesOpen" max-width-class="max-w-lg">
-      <template #head="{ close }">
-        <div class="flex items-center justify-between gap-4">
-          <h2 class="text-2xl font-semibold text-slate-900">Налаштування комунікацій</h2>
-          <ModalCloseButton @click="close" />
-        </div>
-      </template>
-      <template #body>
-        <div class="space-y-4">
-          <label class="inline-flex items-center gap-2 text-sm"><BaseCheckbox v-model="preferences.marketing_consent" /> Є маркетингова згода</label>
-          <BaseToggle v-model="preferences.opt_out" label="Opt-out" />
-          <label class="grid gap-2 text-sm">
-            <span class="font-medium text-slate-700">Мова</span>
-            <BaseSelect native v-model="preferences.preferred_language" class="rounded-2xl border border-slate-300 px-4 py-3">
-              <option value="uk">Українська</option>
-              <option value="en">English</option>
-            </BaseSelect>
-          </label>
-          <div class="backoffice-modal-actions">
-            <BaseButton class="backoffice-modal-action-button backoffice-modal-action-primary" :disabled="saving" @click="savePreferences">
-              <CheckCircleIcon v-if="!saving" class="h-4 w-4" aria-hidden="true" />
-              Зберегти
-            </BaseButton>
-          </div>
-        </div>
-      </template>
-    </BaseModal>
   </section>
 </template>

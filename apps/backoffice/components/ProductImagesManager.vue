@@ -43,8 +43,6 @@ const replacePending = ref<Set<number>>(new Set())
 const updatePending = ref<Set<number>>(new Set())
 const reorderInProgress = ref(false)
 const pendingDeleteId = ref<number | null>(null)
-const deleteTarget = ref<ProductImage | null>(null)
-const deleteConfirmOpen = ref(false)
 const altDrafts = reactive<Record<number, string>>({})
 const altErrors = reactive<Record<number, string>>({})
 const replacementDrafts = reactive<Record<number, ReplacementDraft | undefined>>({})
@@ -334,23 +332,28 @@ const moveImage = async (image: ProductImage, direction: -1 | 1) => {
   }
 }
 
-const removeImage = async () => {
+const ask = useConfirm()
+const confirmRemoveImage = (image: ProductImage) => ask({
+  title: 'Видалити фотографію?',
+  message: 'Фотографію буде видалено з галереї товару. Цю дію не можна скасувати.',
+  confirmLabel: 'Видалити',
+  destructive: true,
+  onConfirm: () => removeImage(image),
+})
+const removeImage = async (image: ProductImage) => {
   if (!catalogEditable.value) return
-  if (!deleteTarget.value) return
-  const image = deleteTarget.value
   pendingDeleteId.value = image.id
   try {
     await api.deleteProductImage(props.productId, image.id)
     if (disposed) return
     syncImages(images.value.filter(item => item.id !== image.id))
     clearReplacementDraft(image.id)
-    deleteTarget.value = null
-    deleteConfirmOpen.value = false
     toast.success('Фотографію видалено.')
   }
   catch (cause) {
     if (disposed) return
     toast.error(errorMessage(cause, 'Не вдалося видалити фотографію.'))
+    return false
   }
   finally {
     if (!disposed) pendingDeleteId.value = null
@@ -453,7 +456,7 @@ onBeforeUnmount(() => {
                 :disabled="pendingDeleteId === image.id || replacePending.has(image.id) || updatePending.has(image.id) || reorderInProgress"
                 aria-label="Видалити фотографію"
                 title="Видалити"
-                @click="deleteTarget = image; deleteConfirmOpen = true"
+                @click="confirmRemoveImage(image)"
               >
                 <TrashIcon class="mx-auto h-4 w-4" />
               </BaseButton>
@@ -493,15 +496,5 @@ onBeforeUnmount(() => {
         </a>
       </div>
     </div>
-
-    <ConfirmActionModal
-      v-model="deleteConfirmOpen"
-      title="Видалити фотографію?"
-      message="Фотографію буде видалено з галереї товару. Цю дію не можна скасувати."
-      confirm-label="Видалити"
-      :pending="deletePending"
-      destructive
-      @confirm="removeImage"
-    />
   </BaseCard>
 </template>
