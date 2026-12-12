@@ -1031,7 +1031,24 @@ test('created bookings support legacy API, newest first, paging and the applied 
   mode = 'rows'
   await page.reload()
   await expect(section.locator('tbody tr')).toHaveCount(10)
-  await expect(section.locator('tbody tr').first().getByRole('link', { name: 'Відкрити запис #101' })).toHaveAttribute('href', /booking_id=101/)
+  const firstBooking = section.locator('tbody tr').first().getByRole('button', { name: 'Відкрити запис #101', exact: true })
+  await expect(firstBooking).toHaveAttribute('aria-haspopup', 'dialog')
+  await page.route('**/backoffice/bookings/101', route => {
+    expect(route.request().method()).toBe('GET')
+    return route.fulfill({ json: {
+      ...rows[0], master_id: master.id, master, customer_name: 'Тестовий Клієнт',
+      end_at: '2026-09-03T09:30:00Z', services: [],
+    } })
+  })
+  const dashboardUrl = page.url()
+  await firstBooking.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: '#101 · Тестовий Клієнт' })).toBeVisible()
+  await expect(page).toHaveURL(dashboardUrl)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(page).toHaveURL(dashboardUrl)
+  await expect(firstBooking).toBeVisible()
   await expect(section.getByText('Сайт').first()).toBeVisible()
   for (const status of ['Очікує', 'Підтверджено', 'Завершено', 'Скасовано']) {
     await expect(section.getByText(status, { exact: false }).first()).toBeVisible()

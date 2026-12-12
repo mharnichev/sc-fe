@@ -160,7 +160,7 @@ const print = async () => {
     </details>
     <BaseButton v-if="canHandover" variant="primary" size="lg" block :loading="busy" @click="emit('handover')"><CheckCircleIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Товар видано</BaseButton>
     <div v-if="showRefresh || showReceipt" class="grid gap-2" :class="{ 'grid-cols-2': showRefresh && showReceipt }">
-      <BaseButton v-if="showRefresh" :variant="waitingForReceipt ? 'neutral' : 'ghost'" size="lg" block class="!px-2" :loading="busy" @click="emit('refresh')"><ArrowPathIcon class="h-4 w-4" aria-hidden="true" />Оновити стан</BaseButton>
+      <BaseButton v-if="showRefresh" variant="primary" size="lg" block class="!px-2" :loading="busy" @click="emit('refresh')"><ArrowPathIcon class="h-4 w-4" aria-hidden="true" />Оновити стан</BaseButton>
       <BaseButton v-if="showReceipt" variant="neutral" size="lg" block class="!px-2" :loading="printBusy" @click="print"><DocumentTextIcon class="h-5 w-5" aria-hidden="true" />Відкрити чек</BaseButton>
     </div>
   </BaseCard>

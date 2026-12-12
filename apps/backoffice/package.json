@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@heroicons/vue": "^2.1.5",
+    "@hwyuanzi/liquid-glass-ui": "github:hwyuanzi/LiquidGlass-UI",
     "@litopis/dom": "0.5.2",
     "@litopis/vue": "0.5.2",
     "@nuxtjs/tailwindcss": "^6.12.1",

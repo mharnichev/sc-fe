@@ -9,12 +9,13 @@ import {
   CheckCircleIcon,
   ClockIcon,
   ExclamationTriangleIcon,
+  EyeIcon,
   InformationCircleIcon,
   ShieldCheckIcon,
   SparklesIcon,
   UserGroupIcon,
 } from '@heroicons/vue/24/outline'
-import type { Master } from '~/composables/useBackofficeApi'
+import type { Booking, Master } from '~/composables/useBackofficeApi'
 import {
   dashboardActionNextSteps,
   dashboardActionLabels,
@@ -46,6 +47,7 @@ definePageMeta({
 })
 
 const api = useBackofficeApi()
+const toast = useBaseToastNotification()
 const auth = useAuthStore()
 const discountsSection = ref<{ refresh: () => Promise<void> } | null>(null)
 const route = useRoute()
@@ -171,7 +173,20 @@ const dashboardAsyncDataKey = computed(() => [
 ].join(':'))
 const createdBookingsPage = ref(1)
 const createdBookingsPageSize = 10
-const bookingDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv', dateStyle: 'short' })
+const selectedCreatedBooking = ref<Booking | null>(null)
+const pendingCreatedBookingId = ref<number | null>(null)
+
+async function openCreatedBooking(id: number) {
+  if (pendingCreatedBookingId.value !== null) return
+  pendingCreatedBookingId.value = id
+  try {
+    selectedCreatedBooking.value = await api.adminGetBooking(id)
+  } catch (error) {
+    toast.error(apiErrorMessage(error, 'Не вдалося завантажити деталі запису.'))
+  } finally {
+    pendingCreatedBookingId.value = null
+  }
+}
 watch(dashboardAsyncDataKey, () => { createdBookingsPage.value = 1 })
 
 const reviewMetricsAsyncDataKey = computed(() => [
@@ -580,11 +595,19 @@ const visibleCreatedBookings = computed(() => {
           </template>
           <tr v-for="booking in visibleCreatedBookings" :key="booking.id" class="relative hover:bg-ui-subtle">
             <td>
-              <NuxtLink
-                class="inline-flex items-center gap-1 font-semibold text-ui-accent after:absolute after:inset-0 focus-visible:underline"
+              <BaseButton
+                type="button"
+                class="inline-flex items-center gap-1 font-semibold text-ui-accent focus-visible:underline"
                 :aria-label="`Відкрити запис #${booking.id}`"
-                :to="{ path: '/bookings', query: { booking_id: booking.id, date: bookingDay.format(new Date(booking.start_at)), status: booking.status } }"
-              >#{{ booking.id }} <ArrowRightIcon class="h-3.5 w-3.5" aria-hidden="true" /></NuxtLink>
+                aria-haspopup="dialog"
+                :aria-disabled="pendingCreatedBookingId !== null || undefined"
+                :aria-busy="pendingCreatedBookingId === booking.id || undefined"
+                @click="openCreatedBooking(booking.id)"
+              >
+                #{{ booking.id }}
+                <BaseLoader v-if="pendingCreatedBookingId === booking.id" as="span" inline size="sm" inherit-color label="Завантажуємо деталі запису" label-class="sr-only" />
+                <EyeIcon v-else class="h-3.5 w-3.5" aria-hidden="true" />
+              </BaseButton>
               <span class="ml-2 text-ui-secondary">{{ formatBookingStatus(booking.status) }}</span>
             </td>
             <td>{{ formatDateTime(booking.created_at) }}</td>
@@ -598,6 +621,14 @@ const visibleCreatedBookings = computed(() => {
           <BaseButton variant="neutral" size="sm" aria-label="Наступна сторінка" :disabled="createdBookingsPage === createdBookingsPageCount" @click="createdBookingsPage++"><ChevronRightIcon class="h-4 w-4" aria-hidden="true" /></BaseButton>
         </nav>
       </section>
+
+      <BookingDetailsModal
+        :booking="selectedCreatedBooking"
+        :masters="masters"
+        :can-edit="false"
+        :can-delete="false"
+        @close="selectedCreatedBooking = null"
+      />
 
       <DashboardTelegramBookingsSection
         :summary="dashboard?.telegram_bookings"
