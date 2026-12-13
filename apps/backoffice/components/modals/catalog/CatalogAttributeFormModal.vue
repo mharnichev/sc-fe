@@ -113,7 +113,9 @@ const save = async () => {
     @update:model-value="emit('update:modelValue', $event)"
   >
     <template #head>
-      <h2 :id="titleId" class="text-lg font-semibold text-ui-primary">{{ title }}</h2>
+      <ModalHeading :title-id="titleId" hide-close>
+        {{ title }}
+      </ModalHeading>
     </template>
     <template #body>
       <form class="min-w-0 space-y-4" @submit.stop.prevent="save">
@@ -160,14 +162,14 @@ const save = async () => {
         <p v-if="errorMessage" role="alert" class="ui-status-danger rounded-lg px-3 py-2 text-sm [overflow-wrap:anywhere]">
           {{ errorMessage }}
         </p>
-        <div class="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+        <footer class="backoffice-modal-actions">
           <BaseButton type="button" variant="secondary" size="lg" :disabled="saving" @click="emit('update:modelValue', false)">
             Скасувати
           </BaseButton>
           <BaseButton type="submit" variant="primary" size="lg" :disabled="saving || !canSave" :loading="saving">
             {{ isEditing ? 'Зберегти' : 'Створити' }}
           </BaseButton>
-        </div>
+        </footer>
       </form>
     </template>
   </BaseModal>

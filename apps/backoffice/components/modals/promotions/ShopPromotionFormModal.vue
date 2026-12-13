@@ -296,14 +296,9 @@ watch(form, () => {
 <template>
   <BaseModal :model-value="modelValue" :close-disabled="saving" @after-leave="emit('after-leave')" max-width-class="max-w-5xl" @update:model-value="emit('update:modelValue', $event)" @close="formError = ''">
     <template #head="{ close: closeModal }">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p class="text-sm uppercase tracking-[0.25em] text-cyan-700">Онлайн-магазин</p>
-          <h2 class="mt-2 text-2xl font-semibold text-slate-900">{{ editing ? 'Редагувати акцію товарів' : 'Створити акцію товарів' }}</h2>
-          <p class="mt-1 text-sm text-slate-500">Ціни та конфлікти визначає backend.</p>
-        </div>
-        <ModalCloseButton :disabled="saving" @click="closeModal" />
-      </div>
+      <ModalHeading eyebrow="Онлайн-магазин" subtitle="Ціни та конфлікти визначає backend." :disabled="saving" @close="closeModal">
+        {{ editing ? 'Редагувати акцію товарів' : 'Створити акцію товарів' }}
+      </ModalHeading>
     </template>
 
     <template #body>
@@ -369,13 +364,13 @@ watch(form, () => {
         </section>
         <p v-if="previewMessage" class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" aria-live="polite">{{ previewMessage }}</p>
 
-        <div class="backoffice-modal-actions border-t border-slate-200 pt-5">
+        <footer class="backoffice-modal-actions border-t border-ui pt-5">
           <BaseButton type="button" variant="neutral" :disabled="saving || previewing" @click="runPreview">
             <ArrowPathIcon class="h-4 w-4" aria-hidden="true" /> Перевірити вплив
           </BaseButton>
           <BaseButton type="button" variant="neutral" :disabled="saving" @click="close">Скасувати</BaseButton>
           <BaseButton type="submit" variant="primary" :loading="saving">{{ editing ? 'Зберегти' : 'Створити' }}</BaseButton>
-        </div>
+        </footer>
       </form>
     </template>
   </BaseModal>

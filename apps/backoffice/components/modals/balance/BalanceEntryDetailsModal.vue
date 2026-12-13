@@ -17,7 +17,7 @@ const timeFormat = new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv', d
     max-width-class="max-w-lg"
   >
     <template #head="{ close }">
-      <ModalHeading class="text-base" @close="close">Опис запису</ModalHeading>
+      <ModalHeading @close="close">Опис запису</ModalHeading>
     </template>
     <template #body="{ close }">
       <div>
@@ -31,7 +31,7 @@ const timeFormat = new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv', d
             <span v-if="entry.updated_by_email"> · {{ entry.updated_by_email }}</span>
           </p>
         </div>
-        <div class="mt-4 grid gap-2 border-t border-ui pt-4">
+        <footer class="backoffice-modal-actions border-t border-ui pt-4 mt-4">
           <BaseButton block variant="primary" :disabled="busy" @click="emit('resolve', 'edit')">
             <PencilIcon class="h-4 w-4" aria-hidden="true" /> Редагувати
           </BaseButton>
@@ -39,7 +39,7 @@ const timeFormat = new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv', d
             <TrashIcon class="h-4 w-4" aria-hidden="true" /> Видалити
           </BaseButton>
           <BaseButton block variant="secondary" @click="close">Закрити</BaseButton>
-        </div>
+        </footer>
       </div>
     </template>
   </BaseModal>

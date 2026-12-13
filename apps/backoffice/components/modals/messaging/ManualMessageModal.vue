@@ -37,19 +37,18 @@ const sendMessage = async () => {
     @after-leave="emit('after-leave')"
   >
     <template #head="{ close }">
-      <div class="flex items-center justify-between gap-4">
-        <h2 class="text-2xl font-semibold text-ui-primary">Ручне повідомлення</h2>
-        <ModalCloseButton :disabled="saving" @click="close" />
-      </div>
+      <ModalHeading :disabled="saving" @close="close">
+        Ручне повідомлення
+      </ModalHeading>
     </template>
     <template #body>
       <BaseTextarea v-model="draft.message" :disabled="saving" class="min-h-40 w-full rounded-2xl border border-ui px-4 py-3 text-sm" placeholder="Текст Telegram повідомлення" />
-      <div class="backoffice-modal-actions mt-4">
+      <footer class="backoffice-modal-actions mt-4">
         <BaseButton variant="primary" :disabled="saving || !canCreateMessagingDrafts || !draft.message.trim()" @click="sendMessage">
           <PaperAirplaneIcon v-if="!saving" class="h-4 w-4" aria-hidden="true" />
           {{ saving ? 'Відправляємо...' : 'Надіслати' }}
         </BaseButton>
-      </div>
+      </footer>
     </template>
   </BaseModal>
 </template>

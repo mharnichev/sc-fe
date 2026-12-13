@@ -20,10 +20,10 @@ const ProductContent = ProductDialog.Content
 <template>
   <ProductContent dialog-label="Деталі товару" max-width-class="max-w-lg" compact :identity="offer?.id" @dismiss="emit('close')">
     <template #head="{ close }">
-      <div class="flex items-center justify-between gap-2">
-        <h2 class="flex items-center gap-2 text-base font-semibold"><ShoppingBagIcon class="h-5 w-5 text-ui-secondary" aria-hidden="true" />Деталі товару</h2>
-        <ModalCloseButton @click="close" />
-      </div>
+      <ModalHeading @close="close">
+        <template #leading><ShoppingBagIcon class="h-5 w-5 text-ui-secondary" aria-hidden="true" /></template>
+        Деталі товару
+      </ModalHeading>
     </template>
     <template #body>
       <div v-if="offer" class="space-y-2.5">

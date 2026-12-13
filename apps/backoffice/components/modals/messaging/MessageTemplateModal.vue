@@ -58,22 +58,18 @@ const saveTemplate = async () => {
     @after-leave="emit('after-leave')"
   >
     <template #head="{ close }">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p class="text-sm uppercase tracking-[0.25em] text-ui-accent">Шаблон</p>
-          <h2 class="mt-2 text-2xl font-semibold text-ui-primary">{{ template ? 'Редагувати шаблон' : 'Новий шаблон' }}</h2>
-        </div>
-        <ModalCloseButton :disabled="saving" @click="close" />
-      </div>
+      <ModalHeading eyebrow="Шаблон" :disabled="saving" @close="close">
+        {{ template ? 'Редагувати шаблон' : 'Новий шаблон' }}
+      </ModalHeading>
     </template>
     <template #body>
       <MessagingMessageTemplateEditor v-model="templateForm" />
-      <div class="backoffice-modal-actions mt-6 border-t border-ui pt-5">
+      <footer class="backoffice-modal-actions mt-6 border-t border-ui pt-5">
         <BaseButton variant="primary" :disabled="saving || !canCreateMessagingDrafts || !templateForm.name || !templateForm.message_body" @click="saveTemplate">
           <CheckCircleIcon v-if="!saving" class="h-4 w-4" aria-hidden="true" />
           {{ saving ? 'Збереження...' : 'Зберегти' }}
         </BaseButton>
-      </div>
+      </footer>
     </template>
   </BaseModal>
 </template>

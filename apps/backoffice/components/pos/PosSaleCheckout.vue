@@ -113,19 +113,16 @@ const print = async () => {
     <BaseButton v-if="canRead && checkout.status === 'prepared' && !checkout.payment.invoice_id && checkout.actions.can_resume && !checkout.actions.can_verify_invoice" variant="neutral" size="lg" block :loading="busy" @click="emit('resume')"><ArrowRightIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Продовжити підготовку рахунку</BaseButton>
     <DeferContent compact max-width-class="max-w-md" dialog-label="Відкласти продаж" :busy="busy">
       <template #head="{ close }">
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="text-base font-semibold">Відкласти продаж #{{ checkout.order_id }}?</h3>
-          <ModalCloseButton :disabled="busy" @click="close" />
-        </div>
+        <ModalHeading :disabled="busy" @close="close">Відкласти продаж #{{ checkout.order_id }}?</ModalHeading>
       </template>
       <template #body="{ close }">
         <div class="space-y-3">
           <p class="text-sm text-ui-secondary">Він залишиться у вкладці «Відкриті». Рахунок і резерв не скасовуються.</p>
           <p class="text-sm font-medium">Новий рахунок створюйте лише для іншої покупки. Для цієї відкрийте наявний продаж.</p>
-          <div class="grid gap-2 sm:flex sm:justify-end">
+          <footer class="backoffice-modal-actions">
             <BaseButton variant="danger-outline" size="lg" :disabled="busy" @click="close"><XMarkIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Залишитися</BaseButton>
             <BaseButton variant="primary" size="lg" :loading="busy" @click="defer"><ClockIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Відкласти й відкрити пошук</BaseButton>
-          </div>
+          </footer>
         </div>
       </template>
     </DeferContent>

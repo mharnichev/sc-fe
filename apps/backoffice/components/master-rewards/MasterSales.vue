@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
-import { BanknotesIcon, GiftIcon, ClockIcon, ShoppingBagIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { BanknotesIcon, GiftIcon, ClockIcon, ShoppingBagIcon } from '@heroicons/vue/24/outline'
 import type { RewardEntry, RewardSummary } from '~/types/masterRewards'
 import { rewardDate, rewardMoney, rewardPercent } from '~/utils/masterRewardsView'
 
@@ -58,12 +58,7 @@ const SaleContent = SaleDialog.Content
 
   <SaleContent max-width-class="max-w-md !h-auto" :identity="detail?.id" dialog-label="Деталі продажу" @dismiss="detail = null">
     <template #head="{ close }">
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold">Деталі продажу</h2>
-        <BaseButton variant="ghost" class="min-h-11 min-w-11" aria-label="Закрити" @click="close">
-          <XMarkIcon class="h-5 w-5" aria-hidden="true" />
-        </BaseButton>
-      </div>
+      <ModalHeading @close="close">Деталі продажу</ModalHeading>
     </template>
     <template #body>
       <div v-if="detail" class="space-y-4">

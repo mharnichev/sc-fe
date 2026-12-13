@@ -87,10 +87,9 @@ onBeforeUnmount(() => {
 <template>
   <BaseModal :model-value="modelValue" @after-leave="emit('after-leave')" aria-label="Сканування штрихкоду" max-width-class="max-w-lg" @close="close">
     <template #head>
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold">Сканування штрихкоду</h2>
-        <ModalCloseButton @click="close" />
-      </div>
+      <ModalHeading @close="close">
+        Сканування штрихкоду
+      </ModalHeading>
     </template>
     <template #body>
       <p v-if="error" role="alert" class="mb-3 text-sm text-[var(--bo-danger-text)]">{{ error }}</p>
@@ -101,7 +100,9 @@ onBeforeUnmount(() => {
         </div>
         <p class="mt-3 text-sm">{{ starting ? 'Запускаємо камеру…' : 'Наведіть задню камеру на штрихкод товару. Тримайте код рівно та забезпечте достатнє освітлення.' }}</p>
       </template>
-      <BaseButton type="button" variant="secondary" class="mt-4" @click="close">Ввести вручну</BaseButton>
+      <footer class="backoffice-modal-actions mt-4">
+        <BaseButton type="button" variant="secondary" @click="close">Ввести вручну</BaseButton>
+      </footer>
     </template>
   </BaseModal>
 </template>

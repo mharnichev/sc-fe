@@ -56,7 +56,7 @@ const save = () => {
 <template>
   <BaseModal @after-leave="emit('after-leave')" :close-disabled="pending" :model-value="modelValue" style="--modal-bg: var(--bo-surface)" aria-label="Редагування позиції приймання" :close-on-backdrop="!pending" :close-on-escape="!pending" max-width-class="max-w-lg" @update:model-value="!$event && close()">
     <template #head="{ close }">
-      <ModalHeading class="text-lg" :disabled="pending" @close="close">Редагування позиції</ModalHeading>
+      <ModalHeading :disabled="pending" @close="close">Редагування позиції</ModalHeading>
     </template>
     <template #body>
       <div v-if="item" class="space-y-4">
@@ -68,13 +68,17 @@ const save = () => {
         <p v-if="error" role="alert" class="text-sm text-ui-danger">{{ error }}</p>
         <template v-if="locked">
           <p class="text-sm text-ui-secondary">Результат попереднього запиту невідомий. Повторіть його з тими самими даними.</p>
-          <BaseButton variant="primary" type="button" class="min-h-11 w-full" :loading="pending" @click="submit({ kind: 'retry' })">Повторити запит</BaseButton>
-          <BaseButton variant="neutral" class="min-h-11 w-full" :disabled="pending" @click="close">Повернутися</BaseButton>
+          <footer class="backoffice-modal-actions">
+            <BaseButton variant="primary" type="button" class="min-h-11 w-full" :loading="pending" @click="submit({ kind: 'retry' })">Повторити запит</BaseButton>
+            <BaseButton variant="neutral" class="min-h-11 w-full" :disabled="pending" @click="close">Повернутися</BaseButton>
+          </footer>
         </template>
         <template v-else-if="confirmingRemove">
           <p class="font-medium">Видалити цю позицію з чернетки?</p>
-          <BaseButton variant="danger" type="button" class="min-h-11 w-full" :loading="pending" @click="submit({ kind: 'remove' })">Так, видалити</BaseButton>
-          <BaseButton variant="neutral" type="button" class="min-h-11 w-full" :disabled="pending" @click="confirmingRemove = false">Скасувати</BaseButton>
+          <footer class="backoffice-modal-actions">
+            <BaseButton variant="danger" type="button" class="min-h-11 w-full" :loading="pending" @click="submit({ kind: 'remove' })">Так, видалити</BaseButton>
+            <BaseButton variant="neutral" type="button" class="min-h-11 w-full" :disabled="pending" @click="confirmingRemove = false">Скасувати</BaseButton>
+          </footer>
         </template>
         <form v-else class="space-y-4" @submit.prevent="save">
           <BaseInput v-model="quantity" type="number" :min="posted ? 0 : 1" max="1000000" step="1" inputmode="numeric" label="Кількість, од." required :disabled="disabled" />
@@ -84,10 +88,10 @@ const save = () => {
           <p class="font-semibold">Нова сума рядка: {{ lineTotal === null ? '—' : `${lineTotal} грн` }}</p>
           <p v-if="validationError" role="alert" class="text-sm text-ui-danger">{{ validationError }}</p>
           <BaseButton v-if="!posted" variant="danger-outline" type="button" class="min-h-11 w-full" :disabled="disabled" @click="confirmingRemove = true">Видалити позицію</BaseButton>
-          <div class="backoffice-modal-actions">
+          <footer class="backoffice-modal-actions">
             <BaseButton variant="neutral" type="button" class="min-h-11" :disabled="disabled" @click="close">Повернутися</BaseButton>
             <BaseButton variant="primary" type="submit" class="min-h-11" :loading="pending">Зберегти зміни</BaseButton>
-          </div>
+          </footer>
         </form>
       </div>
     </template>

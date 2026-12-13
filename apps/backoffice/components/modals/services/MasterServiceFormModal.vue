@@ -162,13 +162,9 @@ watch(
 <template>
   <BaseModal :model-value="modelValue" :close-disabled="saving" @after-leave="emit('after-leave')" max-width-class="max-w-3xl" @update:model-value="emit('update:modelValue', $event)" @close="formError = ''">
     <template #head="{ close: closeModal }">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p class="text-sm uppercase tracking-[0.25em] text-cyan-700">Послуги майстра</p>
-          <h2 class="mt-2 text-2xl font-semibold text-slate-900">{{ editing ? 'Редагувати послугу майстра' : 'Створити послугу майстра' }}</h2>
-        </div>
-        <ModalCloseButton :disabled="saving" @click="closeModal" />
-      </div>
+      <ModalHeading eyebrow="Послуги майстра" :disabled="saving" @close="closeModal">
+        {{ editing ? 'Редагувати послугу майстра' : 'Створити послугу майстра' }}
+      </ModalHeading>
     </template>
 
     <template #body>
@@ -231,7 +227,7 @@ watch(
         <p v-if="editing?.base_service" class="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-500">
           Зміни цієї послуги впливають лише на особисту копію майстра. Базова послуга: {{ serviceName(editing.base_service) }}.
         </p>
-        <div class="backoffice-modal-actions">
+        <footer class="backoffice-modal-actions">
           <BaseButton type="submit" :disabled="saving" class="backoffice-modal-action-button backoffice-modal-action-primary">
             <PlusIcon v-if="!editing && !saving" class="h-4 w-4" aria-hidden="true" />
             <PencilSquareIcon v-else-if="editing && !saving" class="h-4 w-4" aria-hidden="true" />
@@ -241,7 +237,7 @@ watch(
             <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
             Скинути
           </BaseButton>
-        </div>
+        </footer>
       </form>
     </template>
   </BaseModal>

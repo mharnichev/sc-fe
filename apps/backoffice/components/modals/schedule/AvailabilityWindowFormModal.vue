@@ -22,13 +22,10 @@ const complete = () => emit('update:modelValue', false)
 <template>
   <BaseModal :model-value="modelValue" @after-leave="emit('after-leave')" fill-height max-width-class="availability-modal max-w-4xl" aria-label="Відкрити для запису" :close-on-backdrop="!busy" :close-on-escape="!busy" @update:model-value="close">
     <template #head>
-      <div class="flex items-start justify-between gap-2.5">
-        <div>
-          <p class="hidden text-[11px] uppercase tracking-[0.18em] text-ui-muted sm:block">{{ admin ? 'Адмін · Доступність' : 'Доступність' }}</p>
-          <h2 class="flex items-center gap-2 text-base font-semibold text-ui-primary sm:mt-1 sm:text-lg"><LockOpenIcon class="h-5 w-5 text-ui-muted" aria-hidden="true" />Графік для запису</h2>
-        </div>
-        <ModalCloseButton :disabled="busy" @click="close" />
-      </div>
+      <ModalHeading :eyebrow="admin ? 'Адмін · Доступність' : 'Доступність'" :disabled="busy" @close="close">
+        Графік для запису
+        <template #leading><LockOpenIcon class="h-5 w-5 text-ui-muted" aria-hidden="true" /></template>
+      </ModalHeading>
     </template>
     <template #body>
       <AvailabilityWindowForm

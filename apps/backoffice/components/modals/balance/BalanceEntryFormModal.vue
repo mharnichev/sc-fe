@@ -20,7 +20,7 @@ const entryFormTitle = computed(() => editingId.value ? 'Редагування 
     :close-on-escape="!saving"
   >
     <template #head="{ close }">
-      <ModalHeading class="text-base" :disabled="saving" @close="close">{{ entryFormTitle }}</ModalHeading>
+      <ModalHeading :disabled="saving" @close="close">{{ entryFormTitle }}</ModalHeading>
     </template>
     <template #body="{ close }">
       <form class="space-y-3" @submit.prevent="emit('resolve', true)">
@@ -50,14 +50,14 @@ const entryFormTitle = computed(() => editingId.value ? 'Редагування 
           </BaseInput>
         </div>
         <p v-if="formError" role="alert">{{ formError }}</p>
-        <div class="grid gap-2 border-t border-ui pt-4">
+        <footer class="backoffice-modal-actions border-t border-ui pt-4">
           <BaseButton block variant="outline" :disabled="saving" @click="close">
             <XMarkIcon class="h-4 w-4" aria-hidden="true" /> Скасувати
           </BaseButton>
           <BaseButton block type="submit" variant="primary" :loading="saving" :disabled="loading">
             <CheckIcon class="h-4 w-4" aria-hidden="true" /> Зберегти
           </BaseButton>
-        </div>
+        </footer>
       </form>
     </template>
   </BaseModal>

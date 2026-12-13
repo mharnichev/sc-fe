@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
-import { GiftIcon, FunnelIcon, PlusIcon, ArrowPathIcon, CheckCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { GiftIcon, FunnelIcon, PlusIcon, ArrowPathIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
 import RewardPeriodFilter from './RewardPeriodFilter.vue'
 import MasterSales from './MasterSales.vue'
 import RewardEntries from './RewardEntries.vue'
@@ -159,12 +159,7 @@ const FiltersContent = FiltersDialog.Content
         </BaseCard>
         <FiltersContent max-width-class="max-w-md !h-auto" dialog-label="Фільтри">
           <template #head="{ close }">
-            <div class="flex items-center justify-between gap-3">
-              <h2 class="text-lg font-semibold">Фільтри</h2>
-              <BaseButton variant="ghost" class="min-h-11 min-w-11" aria-label="Закрити" @click="close">
-                <XMarkIcon class="h-5 w-5" aria-hidden="true" />
-              </BaseButton>
-            </div>
+            <ModalHeading @close="close">Фільтри</ModalHeading>
           </template>
           <template #body>
             <RewardPeriodFilter :from="range.from" :to="range.to" :disabled="locked" @apply="applyRange" />

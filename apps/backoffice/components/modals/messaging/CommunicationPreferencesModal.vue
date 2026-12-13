@@ -37,10 +37,9 @@ const savePreferences = async () => {
     @after-leave="emit('after-leave')"
   >
     <template #head="{ close }">
-      <div class="flex items-center justify-between gap-4">
-        <h2 class="text-2xl font-semibold text-ui-primary">Налаштування комунікацій</h2>
-        <ModalCloseButton :disabled="saving" @click="close" />
-      </div>
+      <ModalHeading :disabled="saving" @close="close">
+        Налаштування комунікацій
+      </ModalHeading>
     </template>
     <template #body>
       <div class="space-y-4">
@@ -53,12 +52,12 @@ const savePreferences = async () => {
             <option value="en">English</option>
           </BaseSelect>
         </label>
-        <div class="backoffice-modal-actions">
+        <footer class="backoffice-modal-actions">
           <BaseButton variant="primary" :disabled="saving" @click="savePreferences">
             <CheckCircleIcon v-if="!saving" class="h-4 w-4" aria-hidden="true" />
             Зберегти
           </BaseButton>
-        </div>
+        </footer>
       </div>
     </template>
   </BaseModal>

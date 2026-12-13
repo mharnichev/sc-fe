@@ -31,17 +31,15 @@ const services = computed(() => profile.value?.services?.map(service => service.
     @after-leave="emit('after-leave')"
   >
     <template #head="{ close }">
-      <div class="flex items-center gap-3">
-        <div class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-subtle font-semibold text-ui-accent">
-          <img v-if="avatarUrl && showAvatar" :src="avatarUrl" alt="" class="h-full w-full object-cover" @error="showAvatar = false" />
-          <span v-else aria-hidden="true">{{ initials(profileName) || 'SC' }}</span>
-        </div>
-        <div class="min-w-0 flex-1">
-          <h2 class="break-words text-base font-semibold text-ui-primary">{{ profileName }}</h2>
-          <p v-if="position" class="text-sm text-ui-secondary">{{ position }}</p>
-        </div>
-        <ModalCloseButton @click="close" />
-      </div>
+      <ModalHeading :subtitle="position || undefined" @close="close">
+        {{ profileName }}
+        <template #leading>
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-subtle font-semibold text-ui-accent">
+            <img v-if="avatarUrl && showAvatar" :src="avatarUrl" alt="" class="h-full w-full object-cover" @error="showAvatar = false" />
+            <span v-else aria-hidden="true">{{ initials(profileName) || 'SC' }}</span>
+          </div>
+        </template>
+      </ModalHeading>
     </template>
     <template #body>
       <div class="space-y-3 text-sm text-ui-secondary">

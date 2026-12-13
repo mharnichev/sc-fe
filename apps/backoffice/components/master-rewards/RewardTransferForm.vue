@@ -11,7 +11,7 @@ const TransferContent = TransferDialog.Content
 </script>
 <template>
   <TransferContent :identity="masterId" dialog-label="Підтвердити передачу винагороди" max-width-class="max-w-2xl" :busy="pending" @dismiss="emit('close')">
-    <template #head><h2 class="text-xl font-semibold">Підтвердити передачу</h2></template>
+    <template #head><ModalHeading hide-close>Підтвердити передачу</ModalHeading></template>
     <template #body>
       <form class="space-y-4" @submit.prevent="submit">
         <p class="ui-status-warning rounded-xl p-3 text-sm font-medium">Гроші передаються вручну поза системою. Ця дія лише записує факт передачі.</p>
@@ -22,7 +22,7 @@ const TransferContent = TransferDialog.Content
         <BaseInput v-model="reason" label="Підстава запису про передачу" required maxlength="1000" :disabled="pending || recoverable" />
         <BaseCheckbox v-model="confirmed" :disabled="pending || recoverable">Я фактично передав/передала цю суму майстру за перелічені нарахування.</BaseCheckbox>
         <p v-if="error" role="alert" class="break-words text-sm text-ui-danger">{{ error }}</p>
-        <div class="flex flex-wrap gap-2"><BaseButton variant="neutral" size="lg" :disabled="pending" @click="emit('close')">Закрити</BaseButton><BaseButton type="submit" variant="primary" size="lg" :loading="pending" :disabled="!recoverable && (!confirmed || !actualDate || !reason.trim() || !entries.length)">{{ recoverable ? 'Відновити той самий запит' : 'Підтвердити передачу' }}</BaseButton></div>
+        <footer class="backoffice-modal-actions"><BaseButton variant="neutral" size="lg" :disabled="pending" @click="emit('close')">Закрити</BaseButton><BaseButton type="submit" variant="primary" size="lg" :loading="pending" :disabled="!recoverable && (!confirmed || !actualDate || !reason.trim() || !entries.length)">{{ recoverable ? 'Відновити той самий запит' : 'Підтвердити передачу' }}</BaseButton></footer>
       </form>
     </template>
   </TransferContent>

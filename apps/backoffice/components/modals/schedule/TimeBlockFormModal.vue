@@ -108,13 +108,9 @@ watch(
 <template>
   <BaseModal :model-value="modelValue" :close-disabled="saving" @after-leave="emit('after-leave')" max-width-class="max-w-2xl" @update:model-value="emit('update:modelValue', $event)" @close="formError = ''">
     <template #head="{ close: closeModal }">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p class="text-sm uppercase tracking-[0.25em] text-cyan-700">Адмін</p>
-          <h2 class="mt-2 text-2xl font-semibold text-slate-900">Створити блокування майстра</h2>
-        </div>
-        <ModalCloseButton :disabled="saving" @click="closeModal" />
-      </div>
+      <ModalHeading eyebrow="Адмін" :disabled="saving" @close="closeModal">
+        Створити блокування майстра
+      </ModalHeading>
     </template>
 
     <template #body>
@@ -218,7 +214,7 @@ watch(
             />
           </span>
         </BaseField>
-        <div class="backoffice-modal-actions">
+        <footer class="backoffice-modal-actions">
           <BaseButton type="submit" :disabled="saving || disabled" class="backoffice-modal-action-button backoffice-modal-action-primary">
             <PlusIcon v-if="!saving" class="h-4 w-4" aria-hidden="true" />
             {{ saving ? 'Створення...' : 'Створити блокування' }}
@@ -227,7 +223,7 @@ watch(
             <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
             Скинути
           </BaseButton>
-        </div>
+        </footer>
       </form>
     </template>
   </BaseModal>

@@ -477,7 +477,7 @@ const updateStatus = async () => {
       <BaseBadge v-if="order.simulation && (!isBarber || isPosSale)" tone="warning">Тестовий продаж · без реальних платежів</BaseBadge>
       <StatusContent v-if="!isBarber" compact max-width-class="max-w-md" dialog-label="Змінити статус замовлення" :busy="statusPending">
         <template #head>
-          <h2 class="text-lg font-semibold">Змінити статус замовлення</h2>
+          <ModalHeading hide-close>Змінити статус замовлення</ModalHeading>
         </template>
         <template #body>
           <form class="space-y-4" @submit.prevent="updateStatus">
@@ -485,12 +485,12 @@ const updateStatus = async () => {
               :options="statusOptions" :disabled="statusPending || statusLocked" />
             <p v-if="statusLocked" class="text-sm text-ui-secondary">Замовлення закрите.</p>
             <p v-if="statusError" class="ui-status-danger rounded-xl p-3 text-sm" role="alert">{{ statusError }}</p>
-            <div class="flex flex-wrap justify-end gap-2">
+            <footer class="backoffice-modal-actions">
               <BaseButton variant="neutral" :disabled="statusPending" @click="StatusDialog.dismiss()">Закрити</BaseButton>
               <BaseButton type="submit" variant="primary" :loading="statusPending" :disabled="!canSubmitStatus">
                 {{ statusDraft === 'cancelled' ? 'Продовжити' : 'Оновити статус' }}
               </BaseButton>
-            </div>
+            </footer>
           </form>
         </template>
       </StatusContent>

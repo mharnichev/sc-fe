@@ -119,13 +119,9 @@ const saveScenario = async () => {
     @after-leave="emit('after-leave')"
   >
     <template #head="{ close }">
-      <div class="flex items-center justify-between gap-4">
-        <div>
-          <p class="text-sm uppercase tracking-[0.24em] text-ui-accent">SMS</p>
-          <h2 class="mt-1 text-2xl font-semibold text-ui-primary">{{ campaign ? 'Редагувати сценарій' : 'Створити сценарій' }}</h2>
-        </div>
-        <ModalCloseButton :disabled="saving" @click="close" />
-      </div>
+      <ModalHeading eyebrow="SMS" :disabled="saving" @close="close">
+        {{ campaign ? 'Редагувати сценарій' : 'Створити сценарій' }}
+      </ModalHeading>
     </template>
     <template #body="{ close }">
       <div class="grid gap-6 xl:grid-cols-[1fr_360px]">
@@ -199,7 +195,7 @@ const saveScenario = async () => {
             Для підтвердження запису додайте обовʼязкові змінні:
             {{ formatTemplateVariables(requiredMissingVariables) }}.
           </div>
-          <div class="flex flex-wrap gap-3">
+          <footer class="backoffice-modal-actions">
             <BaseButton
               variant="success"
               :disabled="saving || !form.name.trim() || !form.message_body.trim() || requiredMissingVariables.length > 0 || !canCreateMessagingDrafts"
@@ -212,7 +208,7 @@ const saveScenario = async () => {
               <XMarkIcon class="h-4 w-4" aria-hidden="true" />
               Скасувати
             </BaseButton>
-          </div>
+          </footer>
         </div>
         <div class="space-y-4">
           <div class="flex items-center gap-2 rounded-[0.625rem] border border-ui bg-ui-subtle p-4 text-sm font-medium text-ui-primary">
