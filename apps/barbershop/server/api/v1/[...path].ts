@@ -1,6 +1,8 @@
 import { appendResponseHeader, splitCookiesString } from 'h3'
 
 const publicApiPrefix = 'public/'
+const homepageReads = new Set(['public/masters', 'public/reviews', 'public/service-catalog', 'public/booking-promotions'])
+const publicPageRead = /^public\/(?:local-editorial\/|services$|reviews\/masters\/\d+(?:\/summary)?$)/
 const customerActivityCookieName = 'sc_customer_activity'
 const reviewTokenHeaderPaths = new Set([
   'public/reviews/request',
@@ -58,12 +60,20 @@ export default defineEventHandler(async (event) => {
   if (customerActivityToken) requestHeaders.set('x-customer-activity-token', customerActivityToken)
   if (customerActivityCookie) requestHeaders.set('cookie', customerActivityCookie)
 
+  const publicRead = method === 'GET' && (homepageReads.has(apiPath) || publicPageRead.test(apiPath))
   const response = await $fetch.raw(upstreamUrl.toString(), {
     method,
     body: method === 'GET' || method === 'HEAD' ? undefined : await readRawBody(event),
     headers: requestHeaders,
+    // Bound the upstream request itself. A Nuxt data timeout alone cannot cancel a local Nitro fetch.
+    timeout: publicRead ? 2500 : undefined,
     ignoreResponseError: true,
     retry: 0,
+  }).catch((error: unknown) => {
+    if (!publicRead) throw error
+    setHeader(event, 'cache-control', 'no-store')
+    setHeader(event, 'retry-after', 30)
+    throw createError({ statusCode: 503, statusMessage: 'Public data temporarily unavailable', cause: error })
   })
 
   setResponseStatus(event, response.status)

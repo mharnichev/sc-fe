@@ -313,7 +313,7 @@ const hideCatalogModal = () => {
                   class="catalog-sidebar__list catalog-sidebar__list--brands"
                 >
                   <li v-for="brand in visibleBrands" :key="brand.id" class="catalog-sidebar__brand-item">
-                    <NuxtLink
+                    <ShopLink
                       class="catalog-sidebar__brand-link"
                       :to="shopBrandPagePath(brand) ?? { path: '/catalog', query: { brand: brand.slug } }"
                       :aria-label="terms.home.viewBrand(brand.name)"
@@ -334,7 +334,7 @@ const hideCatalogModal = () => {
                         height="120"
                         loading="lazy"
                       >
-                    </NuxtLink>
+                    </ShopLink>
                   </li>
                 </TransitionGroup>
                 <div v-else key="brand-empty" class="catalog-sidebar__state catalog-sidebar__brand-empty" role="status">
@@ -362,7 +362,7 @@ const hideCatalogModal = () => {
                     <span>{{ link[locale] }}</span>
                     <BaseIcon class="catalog-sidebar__chevron" name="chevron-right" size="xxs" />
                   </button>
-                  <NuxtLink
+                  <ShopLink
                     v-else
                     class="catalog-sidebar__item"
                     :class="{ 'catalog-sidebar__item--sale': link.to === '/sale' }"
@@ -370,7 +370,7 @@ const hideCatalogModal = () => {
                     @click="hideCatalogModal"
                   >
                     <span>{{ link[locale] }}</span>
-                  </NuxtLink>
+                  </ShopLink>
                 </li>
               </ul>
             </nav>

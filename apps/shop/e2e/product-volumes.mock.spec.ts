@@ -93,7 +93,7 @@ async function fixture(page: Page) {
     const root = document.querySelector('#__nuxt') as HTMLElement & {
       __vue_app__: { config: { globalProperties: { $router: { push: (path: string) => Promise<unknown> } } } }
     }
-    await root.__vue_app__.config.globalProperties.$router.push('/products/' + slug)
+    await root.__vue_app__.config.globalProperties.$router.push('/shop/products/' + slug)
   }, products[0]!.slug)
   return { reads, writes }
 }

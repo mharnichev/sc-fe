@@ -17,7 +17,7 @@ const mockRequests = route => route.request().url().startsWith('http://shop.test
 const root = new URL('../', import.meta.url)
 const sources = Object.fromEntries(await Promise.all([
   ['Button', 'components/ui/BaseButton.vue'], ['Tile', 'components/catalog/CatalogProductTile.vue'],
-  ['Counter', 'components/base/header/NavCartCounter.vue'],
+  ['Counter', 'components/base/header/NavCartCounter.vue'], ['ShopLink', 'components/ShopLink.vue'],
 ].map(async ([name, path]) => [name, await readFile(new URL(path, root), 'utf8')])))
 const sharedCss = await runtime('postcss')([runtime('tailwindcss')({ content: [{ raw: Object.values(sources).join('\n'), extension: 'vue' }] })])
   .process(await readFile(new URL('assets/css/main.css', root), 'utf8'), { from: new URL('assets/css/main.css', root).pathname })
@@ -30,9 +30,10 @@ for (const [name, source] of Object.entries(sources)) {
   modules[name] = `${script.content}\ncomponent.__scopeId = '${id}'; export default component`
   for (const style of descriptor.styles) styles.push(compileStyle({ source: style.content, id, scoped: !!style.scoped }).code)
 }
+modules['~/utils/shopPaths'] = await readFile(new URL('utils/shopPaths.ts', root), 'utf8')
 const entry = `
 import * as Vue from 'vue';
-import Button from 'Button'; import Tile from 'Tile'; import Counter from 'Counter';
+import Button from 'Button'; import Tile from 'Tile'; import Counter from 'Counter'; import ShopLink from 'ShopLink';
 Object.assign(globalThis, Vue);
 const { h, reactive, createApp, defineComponent } = Vue;
 window.calls = []; window.navigations = [];
@@ -58,15 +59,15 @@ const app = createApp({ setup() { return () => [
   h('div', { id: 'tile-fixture', style: 'width:100%;max-width:280px;height:400px' }, [h(Tile, { product: state.product })]),
   h('div', { id: 'counter-fixture' }, [h(Counter, { count: state.counter })]),
 ] }});
-app.component('NuxtLink', Link); app.component('BaseButton', Button);
+app.component('NuxtLink', Link); app.component('ShopLink', ShopLink); app.component('BaseButton', Button);
 for (const name of ['BaseIcon', 'BaseBadge', 'BaseHoverUnderlineText', 'ProductStatusBadges']) app.component(name, { setup(_, { slots }) { return () => h('span', { class: name === 'BaseIcon' ? 'base-icon' : name === 'BaseBadge' ? 'base-badge' : '' }, slots.default?.()) } });
 app.mount('#app');
 `
 const bundle = await build({ stdin: { contents: entry, resolveDir: dirname(runtime.resolve('vue/package.json')) }, bundle: true, write: false, format: 'iife', define: { 'import.meta.client': 'true' }, plugins: [{
   name: 'mounted-fixtures', setup(builder) {
-    builder.onResolve({ filter: /^(Button|Tile|Counter|#components|~\/utils\/)/ }, args => ({ path: args.path, namespace: 'fixture' }))
+    builder.onResolve({ filter: /^(Button|Tile|Counter|ShopLink|#components|~\/utils\/)/ }, args => ({ path: args.path, namespace: 'fixture' }))
     builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({
-      contents: modules[args.path] || (args.path === '#components' ? `import { h } from 'vue'; export const NuxtLink = (props, { slots }) => h(window.NuxtLink, props, slots)` : `export const localizedPackageSize = v => v; export const getProductDiscount = () => null; export const getProductStatusFlags = p => ({ isTop: !!p.is_top }); export const isProductHidden = p => p.hidden; export const isProductUnavailable = p => p.unavailable;`),
+      contents: modules[args.path] || (args.path === '#components' ? `import { h } from 'vue'; export const NuxtLink = (props, { slots }) => h(window.NuxtLink, props, slots); export { default as ShopLink } from 'ShopLink'` : `export const localizedPackageSize = v => v; export const getProductDiscount = () => null; export const getProductStatusFlags = p => ({ isTop: !!p.is_top }); export const isProductHidden = p => p.hidden; export const isProductUnavailable = p => p.unavailable;`),
       loader: 'ts', resolveDir: dirname(runtime.resolve('vue/package.json')),
     }))
   },

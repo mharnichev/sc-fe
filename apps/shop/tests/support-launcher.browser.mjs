@@ -11,14 +11,15 @@ const { build } = runtime('esbuild')
 const { chromium, webkit, expect } = require('@playwright/test')
 const root = new URL('../', import.meta.url)
 const modules = {}, sources = {}, styles = []
-for (const [name, path] of Object.entries({ Launcher: 'components/ShopSupportLauncher.vue', Button: 'components/ui/BaseButton.vue' })) {
+for (const [name, path] of Object.entries({ ShopLink: 'components/ShopLink.vue', Launcher: 'components/ShopSupportLauncher.vue', Button: 'components/ui/BaseButton.vue' })) {
   const source = sources[name] = await readFile(new URL(path, root), 'utf8')
   const { descriptor } = parse(source)
   const id = `data-v-support-${name.toLowerCase()}`
   modules[name] = `${compileScript(descriptor, { id, inlineTemplate: true, genDefaultAs: 'component' }).content}\ncomponent.__scopeId = '${id}'; export default component`
   for (const style of descriptor.styles) styles.push(compileStyle({ source: style.content, id, scoped: !!style.scoped }).code)
 }
-const helper = await readFile(new URL('utils/dobrodesk.ts', root), 'utf8')
+modules['~/utils/dobrodesk'] = await readFile(new URL('utils/dobrodesk.ts', root), 'utf8')
+modules['~/utils/shopPaths'] = await readFile(new URL('utils/shopPaths.ts', root), 'utf8')
 const postcss = runtime('postcss')
 const sheet = postcss.parse(await readFile(new URL('assets/css/main.css', root), 'utf8'))
 // Keep production button/layout CSS, but do not request font assets in this offline fixture.
@@ -29,7 +30,7 @@ const bundle = await build({
   stdin: { contents: `
 import * as Vue from 'vue';
 import { createRouter, createMemoryHistory, RouterLink } from 'vue-router';
-import Launcher from 'Launcher'; import Button from 'Button';
+import Launcher from 'Launcher'; import Button from 'Button'; import ShopLink from 'ShopLink';
 Object.assign(globalThis, Vue);
 window.fixture = Vue.reactive({
   config: { public: { dobrodeskEnabled: true, dobrodeskIntegrationId: 'fixture-public-id' }, app: { baseURL: '/shop/' } },
@@ -42,9 +43,9 @@ window.useRoute = () => fixture.route;
 window.useModalStore = () => fixture.modal;
 window.useShopLocale = () => ({ locale: supportLocale });
 window.useNuxtApp = () => ({ $shopSupport: { status: supportStatus, open() { fixture.calls++; supportStatus.value = 'loading' } } });
-const router = createRouter({ history: createMemoryHistory('/shop/'), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] });
+const router = createRouter({ history: createMemoryHistory('/'), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] });
 const app = Vue.createApp({ render: () => Vue.h(Launcher) });
-app.use(router); app.component('NuxtLink', RouterLink); app.component('BaseButton', Button);
+app.use(router); app.component('ShopLink', ShopLink); app.component('NuxtLink', RouterLink); app.component('BaseButton', Button);
 app.component('BaseIcon', { render: () => Vue.h('span', { 'aria-hidden': 'true', style: 'display:inline-block;width:12px;height:12px' }) });
 router.push('/').then(() => { app.mount('#app'); window.fixtureReady = true });
 window.unmountFixture = () => app.unmount();
@@ -52,8 +53,8 @@ window.unmountFixture = () => app.unmount();
   bundle: true, write: false, format: 'iife',
   define: { __VUE_OPTIONS_API__: 'true', __VUE_PROD_DEVTOOLS__: 'false', __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: 'true', 'import.meta.dev': 'false' },
   plugins: [{ name: 'support-fixture', setup(builder) {
-    builder.onResolve({ filter: /^(Launcher|Button|~\/utils\/dobrodesk)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
-    builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: modules[args.path] || helper, loader: 'ts', resolveDir: dirname(runtime.resolve('vue/package.json')) }))
+    builder.onResolve({ filter: /^(Launcher|Button|ShopLink|~\/utils\/dobrodesk|~\/utils\/shopPaths)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
+    builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: modules[args.path], loader: 'ts', resolveDir: dirname(runtime.resolve('vue/package.json')) }))
   } }],
 })
 
@@ -161,7 +162,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       await expect(button).toBeDisabled()
       await expect(launcher.getByRole('status')).toContainText('Chat is temporarily unavailable.')
       const contacts = launcher.getByRole('link', { name: 'Other ways to contact us' })
-      await expect(contacts).toHaveAttribute('href', '/shop/contacts')
+      await expect(contacts).toHaveAttribute('href', '/en/shop/contacts')
       await contacts.focus()
       await expect(contacts).toBeFocused()
       await geometry()

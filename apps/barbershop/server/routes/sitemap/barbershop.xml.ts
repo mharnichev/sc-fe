@@ -172,7 +172,9 @@ export default defineEventHandler(async (event) => {
   }
   catch (error) {
     console.error('[sitemap] No usable public catalogue snapshot', error)
-    throw createError({ statusCode: 502, statusMessage: 'Unable to build sitemap from the public catalogue' })
+    setHeader(event, 'Cache-Control', 'no-store')
+    setHeader(event, 'Retry-After', 30)
+    throw createError({ statusCode: 503, statusMessage: 'Unable to build sitemap from the public catalogue' })
   }
 
   if (result.freshness === 'stale') {

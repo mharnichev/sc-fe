@@ -9,7 +9,7 @@ const headerElement = ref<HTMLElement | null>(null)
 const isOpen = ref(false)
 const headerTheme = ref<HeaderTheme>('dark')
 const shouldRenderDesktopNav = ref(false)
-const { locale, localeOptions, setLocale, terms } = useBlogLocale()
+const { locale, localeOptions, localizedPath, localizedSitePath, setLocale, terms } = useBlogLocale()
 const { openSubscribeModal } = useSubscribeModal()
 const { trackBlogEvent } = useBlogAnalytics()
 const route = useRoute()
@@ -109,12 +109,12 @@ const closeMenu = () => {
   isOpen.value = false
 }
 
-const handleLocaleClick = (localeCode: LocaleCode) => {
+const handleLocaleClick = async (localeCode: LocaleCode) => {
   trackBlogEvent('locale_select', {
     locale: localeCode,
     source: 'menu',
   })
-  setLocale(localeCode)
+  await setLocale(localeCode)
 }
 
 const navigateToMenuLink = async (item: BlogMenuLink) => {
@@ -133,11 +133,11 @@ const navigateToMenuLink = async (item: BlogMenuLink) => {
   }
 
   if (item.external) {
-    window.location.assign(item.href)
+    window.location.assign(localizedSitePath(item.href))
     return
   }
 
-  await navigateTo(item.href)
+  await navigateTo(localizedPath(item.href))
 }
 
 const syncPageOverflow = () => {
@@ -302,7 +302,7 @@ onBeforeUnmount(() => {
           </button>
           <a
             v-else-if="item.external"
-            :href="item.href"
+            :href="localizedSitePath(item.href)"
             class="type-display group block text-left leading-[1.05] transition-colors duration-300"
             :class="menuLinkClass"
             style="font-size: clamp(2.2rem, 3.5vw, 4rem);"
@@ -312,7 +312,7 @@ onBeforeUnmount(() => {
           </a>
           <NuxtLink
             v-else
-            :to="item.href"
+            :to="localizedPath(item.href)"
             class="type-display group block text-left leading-[1.05] transition-colors duration-300"
             :class="menuLinkClass"
             style="font-size: clamp(2.2rem, 3.5vw, 4rem);"
@@ -372,7 +372,7 @@ onBeforeUnmount(() => {
               </button>
               <a
                 v-else-if="item.external"
-                :href="item.href"
+                :href="localizedSitePath(item.href)"
                 :class="[mobileMenuLinkClass, 'relative z-10']"
                 :style="mobileMenuLinkStyle(index)"
                 @click.prevent="navigateToMenuLink(item)"
@@ -381,7 +381,7 @@ onBeforeUnmount(() => {
               </a>
               <NuxtLink
                 v-else
-                :to="item.href"
+                :to="localizedPath(item.href)"
                 :class="[mobileMenuLinkClass, 'relative z-10']"
                 :style="mobileMenuLinkStyle(index)"
                 @click.prevent="navigateToMenuLink(item)"

@@ -153,14 +153,14 @@ useSeo(() => terms.value.seo.brandsTitle, () => copy.value.description)
         <h2 :id="`brand-heading-${group.letter}`">{{ group.letter }}</h2>
         <TransitionGroup tag="ul" name="brand-filter" class="brands-page__grid" @before-leave="pinLeavingItem">
           <li v-for="brand in group.items" :key="brand.id">
-            <NuxtLink class="brands-page__card" :to="shopBrandPagePath(brand) ?? { path: '/catalog', query: { brand: brand.slug } }">
+            <ShopLink class="brands-page__card" :to="shopBrandPagePath(brand) ?? { path: '/catalog', query: { brand: brand.slug } }">
               <h3>{{ brand.name }}</h3>
               <span class="brands-page__logo">
                 <span v-if="logoUrl(brand) && isMonochromeBrandLogo(brand.slug)" class="brands-page__logo-mask" :style="{ '--brand-logo-url': `url(${JSON.stringify(logoUrl(brand))})` }" aria-hidden="true" />
                 <img v-else-if="logoUrl(brand) && !failedLogos.has(brand.id)" :src="logoUrl(brand)" alt="" width="220" height="88" loading="lazy" @error="markLogoFailed(brand.id)">
                 <span v-else class="brands-page__no-logo">{{ copy.noLogo }}</span>
               </span>
-            </NuxtLink>
+            </ShopLink>
           </li>
         </TransitionGroup>
       </section>

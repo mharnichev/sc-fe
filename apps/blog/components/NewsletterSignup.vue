@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import FeedbackFace from '~/components/ui/FeedbackFace.vue'
 
-const { terms } = useBlogLocale()
+const { localizedPath, terms } = useBlogLocale()
 const { subscribeToBlog, subscriptionError, confirmationToken } = useBlogSubscription()
 const { trackBlogEvent } = useBlogAnalytics()
 const email = ref('')
@@ -95,7 +95,7 @@ const handleSubmit = async () => {
           </div>
           <p class="text-xs leading-5 text-white/50 sm:col-span-2">
             {{ terms.subscriptionConsentPrefix }}
-            <NuxtLink class="underline decoration-white/25 underline-offset-4 transition hover:text-white" to="/terms">
+            <NuxtLink class="underline decoration-white/25 underline-offset-4 transition hover:text-white" :to="localizedPath('/terms')">
               {{ terms.termsLinkLabel }}
             </NuxtLink>
             {{ terms.subscriptionConsentSuffix }}

@@ -37,7 +37,9 @@ export default defineEventHandler(async (event) => {
   }
   catch (error) {
     console.error('[sitemap-index] Unable to read the section sitemap manifests', error)
-    throw createError({ statusCode: 502, statusMessage: 'Unable to build the public sitemap index' })
+    setHeader(event, 'Cache-Control', 'no-store')
+    setHeader(event, 'Retry-After', 30)
+    throw createError({ statusCode: 503, statusMessage: 'Unable to build the public sitemap index' })
   }
 
   const ageMs = Math.max(0, Date.now() - sitemap.fetchedAt)

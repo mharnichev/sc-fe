@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
-import { blogCanonicalUrl } from '~/utils/blogSeo'
+import { blogCanonicalUrl, blogLocalizedPageHead } from '~/utils/blogSeo'
 import { formatPostDate, formatReadMinutes, getFeaturedPost, getLatestPosts } from '~/data/posts'
 
-const { locale, terms } = useBlogLocale()
+const { locale, localizedPath, terms } = useBlogLocale()
 const { trackBlogEvent } = useBlogAnalytics()
 const featuredPost = computed(() => getFeaturedPost(locale.value))
 const coverSizes = '(min-width: 1240px) 658px, (min-width: 1024px) calc(57.5vw - 55.2px), (min-width: 768px) calc(100vw - 48px), calc(100vw - 32px)'
@@ -16,14 +16,16 @@ const handleFeaturedPostClick = (source: string) => {
   })
 }
 
-const canonicalUrl = blogCanonicalUrl(String(useRuntimeConfig().public.siteUrl), '/')
+const siteUrl = String(useRuntimeConfig().public.siteUrl)
+const canonicalUrl = computed(() => blogCanonicalUrl(siteUrl, '/', locale.value))
 
-useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
+useHead(() => blogLocalizedPageHead(siteUrl, '/', locale.value))
 useBlogPageLastModified('/')
 
 useSeoMeta({
   title: () => terms.value.homeTitle,
   description: () => terms.value.homeDescription,
+  ogUrl: () => canonicalUrl.value,
 })
 
 useHead(() => ({
@@ -56,7 +58,7 @@ useHead(() => ({
       <div class="site-container grid gap-6 pb-6 pt-[90px] md:gap-8 md:pb-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-stretch lg:pb-10">
         <NuxtLink
           class="group h-[200px] overflow-hidden bg-neutral-900 md:h-auto md:min-h-[24rem] lg:min-h-[36rem]"
-          :to="`/posts/${featuredPost.slug}`"
+          :to="localizedPath(`/posts/${featuredPost.slug}`)"
           @click="handleFeaturedPostClick('featured_cover')"
         >
           <picture class="block h-full w-full">
@@ -96,7 +98,7 @@ useHead(() => ({
               <span>{{ formatReadMinutes(featuredPost.readMinutes, locale) }}</span>
             </div>
             <BaseButton
-              :to="`/posts/${featuredPost.slug}`"
+              :to="localizedPath(`/posts/${featuredPost.slug}`)"
               class="mt-6"
               variant="light"
               @click="handleFeaturedPostClick('featured_cta')"
@@ -115,7 +117,7 @@ useHead(() => ({
             <p class="eyebrow">{{ terms.latest }}</p>
             <h2 class="section-heading mt-3">{{ terms.newStories }}</h2>
           </div>
-          <NuxtLink class="type-meta w-fit text-sm text-white" to="/posts">
+          <NuxtLink class="type-meta w-fit text-sm text-white" :to="localizedPath('/posts')">
             <BaseHoverUnderlineText>{{ terms.viewAllPosts }}</BaseHoverUnderlineText>
           </NuxtLink>
         </div>

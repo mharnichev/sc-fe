@@ -78,5 +78,5 @@ test('intent created after preview blocks apply; resolving it permits a fresh ex
   assert.equal(state.recovery.intentBlocked.value, false)
   assert.equal(state.cart.items[0].product.id, 2)
   assert.equal(state.stored.get('shop-checkout-reminder-order-v1:customer:10'), 'b'.repeat(64))
-  assert.deepEqual(state.navigations, ['/checkout/purchase'])
+  assert.deepEqual(state.navigations, ['/shop/checkout/purchase'])
 })

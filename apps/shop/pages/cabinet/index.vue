@@ -58,7 +58,7 @@ useSeo(() => terms.value.cabinet.myAccount, () => terms.value.cabinet.accountInt
       <section class="cabinet-overview__orders soft-surface">
         <div class="cabinet-overview__section-head">
           <h2>{{ terms.cabinet.recentOrders }}</h2>
-          <NuxtLink to="/cabinet/purchase-history">{{ terms.cabinet.viewAllOrders }}</NuxtLink>
+          <ShopLink to="/cabinet/purchase-history">{{ terms.cabinet.viewAllOrders }}</ShopLink>
         </div>
         <p v-if="orderState.loading" class="cabinet-overview__muted" role="status">{{ terms.common.loading }}</p>
         <div v-else-if="orderState.error" class="cabinet-overview__notice" role="alert">
@@ -68,11 +68,11 @@ useSeo(() => terms.value.cabinet.myAccount, () => terms.value.cabinet.accountInt
         <p v-else-if="!recentOrders.length" class="cabinet-overview__muted">{{ terms.cabinet.noRecentOrders }}</p>
         <ul v-else class="cabinet-overview__order-list">
           <li v-for="order in recentOrders" :key="order.id">
-            <NuxtLink :to="`/cabinet/orders/${order.id}`">
+            <ShopLink :to="`/cabinet/orders/${order.id}`">
               <span><strong>#{{ order.id }}</strong><small>{{ formatDate(order.created_at) }}</small></span>
               <span><strong>{{ formatPrice(order.total_amount) }}</strong><small>{{ order.item_count }} {{ terms.cabinet.orderItems.toLowerCase() }}</small></span>
               <BaseIcon name="simple-arrow-right" size="xxs" />
-            </NuxtLink>
+            </ShopLink>
           </li>
         </ul>
       </section>

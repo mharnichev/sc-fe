@@ -35,7 +35,7 @@ for (const width of [390, 1440]) {
     if (width === 1440) await page.locator('.shop-header').getByRole('link', { name: 'Бренди', exact: true }).click()
     else await page.evaluate(() => {
       const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__?: { config: { globalProperties: { $router: { push: (path: string) => unknown } } } } }).__vue_app__!
-      void app.config.globalProperties.$router.push('/brands')
+      void app.config.globalProperties.$router.push('/shop/brands')
     })
     await expect.poll(() => pendingBrands).toBeGreaterThan(0)
     await page.waitForTimeout(1200)
@@ -46,7 +46,7 @@ for (const width of [390, 1440]) {
     await expect(overlay.locator('.page-transition-overlay__logo')).toHaveCSS('opacity', '1')
     await page.evaluate(async () => {
       const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__?: { config: { globalProperties: { $router: { push: (path: string) => Promise<unknown> } } } } }).__vue_app__!
-      await app.config.globalProperties.$router.push('/brands')
+      await app.config.globalProperties.$router.push('/shop/brands')
     })
     await page.waitForTimeout(150)
     await expect(overlay).toHaveAttribute('data-state', 'visible')
@@ -56,7 +56,7 @@ for (const width of [390, 1440]) {
       const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__?: { config: { globalProperties: { $router: { beforeEach: (guard: (to: { query: Record<string, unknown> }) => unknown) => () => void, push: (path: string) => Promise<unknown> } } } } }).__vue_app__!
       const router = app.config.globalProperties.$router
       const remove = router.beforeEach(to => to.query.abort ? false : undefined)
-      await router.push('/brands?abort=1')
+      await router.push('/shop/brands?abort=1')
       remove()
     })
     await expect(overlay).toHaveAttribute('data-state', 'visible')
@@ -68,13 +68,13 @@ for (const width of [390, 1440]) {
       const remove = router.beforeEach(async to => {
         if (to.query.cancel) { state.transitionGuardReady = true; await gate }
       })
-      state.transitionGuardDone = router.push('/brands?cancel=1').finally(remove)
+      state.transitionGuardDone = router.push('/shop/brands?cancel=1').finally(remove)
     })
     await page.waitForFunction(() => (window as typeof window & { transitionGuardReady?: boolean }).transitionGuardReady)
     await page.evaluate(async () => {
       const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__?: { config: { globalProperties: { $router: { push: (path: string) => Promise<unknown> } } } } }).__vue_app__!
       const state = window as typeof window & { releaseTransitionGuard?: () => void, transitionGuardDone?: Promise<unknown> }
-      await app.config.globalProperties.$router.push('/brands')
+      await app.config.globalProperties.$router.push('/shop/brands')
       state.releaseTransitionGuard!()
       await state.transitionGuardDone
     })
@@ -82,7 +82,7 @@ for (const width of [390, 1440]) {
     releaseBrands()
     await expect(page.locator('.brands-page')).toBeVisible()
     await expect(overlay).toHaveAttribute('data-state', 'hidden')
-    for (const path of ['/brands?probe=1', '/brands?probe=1#brand-F', '/contacts']) {
+    for (const path of ['/shop/brands?probe=1', '/shop/brands?probe=1#brand-F', '/shop/contacts']) {
       await page.evaluate(path => {
         const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__?: { config: { globalProperties: { $router: { push: (path: string) => unknown } } } } }).__vue_app__!
         void app.config.globalProperties.$router.push(path)
@@ -122,11 +122,11 @@ test('a synchronous replacement releases the overlay while the previous page is 
     const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__?: { config: { globalProperties: { $router: { push: (path: string) => unknown } } } } }).__vue_app__!
     void app.config.globalProperties.$router.push(path)
   }, path)
-  await push('/brands')
+  await push('/shop/brands')
   await expect.poll(() => brandsPending).toBe(true)
   const overlay = page.getByTestId('page-transition-overlay')
   await expect(overlay).toHaveAttribute('data-state', 'visible')
-  await push('/contacts')
+  await push('/shop/contacts')
   await expect(page).toHaveURL(/\/contacts$/)
   await expect(overlay).toHaveAttribute('data-state', 'hidden')
   releaseBrands()

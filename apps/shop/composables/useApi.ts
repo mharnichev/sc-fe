@@ -98,6 +98,15 @@ export const useApi = (settings: ApiSessionPolicy = {}) => {
       const getSessionStatus = () => auth.sessionStatus
       const path = String(request).split('?')[0] || ''
       const method = String(options.method || 'GET').toUpperCase()
+      // A render gets one budget, including pagination and category lookups.
+      if (import.meta.server && method === 'GET' && /^\/public\/(products|brands|categories|shop-editorial)(?:\/|$)/.test(path)) {
+        const event = nuxtApp.ssrContext?.event
+        if (event) {
+          const deadline = event.context.catalogReadSignal ??= AbortSignal.timeout(5000)
+          options.signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline
+          options.retry = 0
+        }
+      }
       // Checkout validates before persisting its intent; retries keep that exact body.
       if (options.body && !(path === '/public/orders' && method === 'POST')) {
         options.body = safeRequestBody(path, method, options.body) as typeof options.body

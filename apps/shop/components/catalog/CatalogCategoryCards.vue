@@ -12,7 +12,7 @@ const { categoryDisplayName, categoryDisplayDescription } = useCategoryDisplay()
 <template>
   <ul class="category-cards">
     <li v-for="category in categories" :key="category.id">
-      <NuxtLink class="category-cards__card" :to="categoryDestination(tree, category)" :data-category-artwork="category.slug">
+      <ShopLink class="category-cards__card" :to="categoryDestination(tree, category)" :data-category-artwork="category.slug">
         <CategoryArtwork class="category-cards__artwork" :slug="category.slug" />
         <span class="category-cards__caption">
           <span class="category-cards__copy">
@@ -23,7 +23,7 @@ const { categoryDisplayName, categoryDisplayDescription } = useCategoryDisplay()
             <BaseIcon name="arrow-right" size="xs" />
           </span>
         </span>
-      </NuxtLink>
+      </ShopLink>
     </li>
   </ul>
 </template>

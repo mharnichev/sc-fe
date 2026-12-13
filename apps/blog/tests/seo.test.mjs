@@ -22,11 +22,13 @@ const pageHead = async (page, {
   siteUrl = 'https://soulcuts.com.ua',
   editorialPost = null,
   editorialFailure = null,
+  editorialListFailure = null,
   redirectLocation = null,
 } = {}) => {
   const heads = []
   const seoMetas = []
   const responseHeaders = new Map()
+  let responseStatus
   const editorialCalls = []
   const navigateCalls = []
   const language = { value: locale }
@@ -54,7 +56,10 @@ const pageHead = async (page, {
     formatReadMinutes: data.formatReadMinutes,
     postMetadata: metadata.postMetadata,
     useBlogEditorialContent: () => ({
-      listPublished: async () => [],
+      listPublished: async () => {
+        if (editorialListFailure) throw editorialListFailure
+        return []
+      },
       getPublished: async postSlug => {
         editorialCalls.push(['get', postSlug])
         if (editorialFailure) throw editorialFailure
@@ -77,7 +82,15 @@ const pageHead = async (page, {
     },
     navigateTo: async (...args) => { navigateCalls.push(args); return undefined },
     useRuntimeConfig: () => ({ public: { siteUrl } }),
-    useBlogLocale: () => ({ locale: language, terms: { value: { contacts: {} } } }),
+    useBlogLocale: () => ({
+      locale: language,
+      localizedPath: (path, targetLocale = language.value) => {
+        const sectionPath = path === '/' ? '/blog/' : `/blog${path}`
+        return targetLocale === 'en' ? `/en${sectionPath}` : sectionPath
+      },
+      localizedSitePath: path => language.value === 'en' ? `/en${path}` : path,
+      terms: { value: { contacts: {} } },
+    }),
     useBlogAnalytics: () => ({ trackBlogEvent: () => {} }),
     useBlogFeedback: () => ({ sendFeedback: () => {} }),
     useRoute: () => ({ params: { slug }, path: `/posts/${slug}`, query: { utm_source: 'test' } }),
@@ -89,10 +102,12 @@ const pageHead = async (page, {
     useHead: head => heads.push(head),
     useSeoMeta: meta => seoMetas.push(meta),
     useResponseHeader,
+    setResponseStatus: status => { responseStatus = status },
     createError: error => Object.assign(new Error(error.statusMessage), error),
   }
   let source = (await read(`../pages/${page}`)).match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
   if (page === 'terms.vue') source = source.replace("import termsMarkdown from '~/data/terms-and-conditions.md?raw'", "const termsMarkdown = '# Terms\\n\\n---\\n\\n# Soul Cuts — Terms of Use'")
+  source = source.replaceAll('import.meta.server', 'true')
   source = source.replace(/^import .*$/gm, '')
   const names = Object.keys(mocks)
   const compiled = stripTypeScriptTypes(`const { ${names.join(', ')} } = mocks\n${source}`)
@@ -102,6 +117,8 @@ const pageHead = async (page, {
     heads: () => heads.map(head => typeof head === 'function' ? head() : head),
     meta: () => Object.fromEntries(Object.entries(seoMetas.at(-1)).map(([key, value]) => [key, typeof value === 'function' ? value() : value])),
     lastModified: () => responseHeaders.get('Last-Modified'),
+    responseHeaders,
+    responseStatus: () => responseStatus,
     editorialCalls,
     navigateCalls,
   }
@@ -118,9 +135,63 @@ for (const [page, path] of [['index.vue', '/'], ['posts/index.vue', '/posts'], [
 }
 
 test('canonical helpers remove query/fragment/trailing slash and reject unsafe base URLs', () => {
-  assert.equal(seo.blogCanonicalUrl('https://soulcuts.com.ua/blog/', '/posts/?utm_source=x#top'), 'https://soulcuts.com.ua/blog/posts')
+  assert.equal(seo.blogCanonicalUrl('https://soulcuts.com.ua/blog/', '/posts/?utm_source=x#top', 'uk'), 'https://soulcuts.com.ua/blog/posts')
+  assert.equal(seo.blogCanonicalUrl('https://soulcuts.com.ua/blog/', '/', 'en'), 'https://soulcuts.com.ua/en/blog/')
   for (const invalid of ['javascript:alert(1)', 'https://user:secret@example.com/blog', 'https://example.com/blog?tracking=1', 'https://example.com/private']) {
-    assert.throws(() => seo.blogCanonicalUrl(invalid), /Invalid blog site URL/)
+    assert.throws(() => seo.blogCanonicalUrl(invalid, '/', 'uk'), /Invalid blog site URL/)
+  }
+})
+
+test('locale paths keep the blog root slash and localize the main-site booking anchor', async () => {
+  const activeLocale = { value: 'uk' }
+  const source = (await read('../composables/useBlogLocale.ts'))
+    .replace(/^import .*$/gm, '')
+    .replace('export const useBlogLocale =', 'const useBlogLocale =')
+  const compiled = stripTypeScriptTypes(source)
+  const locale = new Function('mocks', `
+    const { blogTerms, localeOptions, useI18n, useLocalePath, computed } = mocks
+    ${compiled}
+    return useBlogLocale()
+  `)({
+    blogTerms: { uk: {}, en: {} },
+    localeOptions: [],
+    useI18n: () => ({ locale: activeLocale, setLocale: async value => { activeLocale.value = value } }),
+    useLocalePath: () => (path, targetLocale) => targetLocale === 'en' ? `/en${path}` : path,
+    computed: callback => Object.defineProperty({}, 'value', { get: callback }),
+  })
+
+  assert.equal(locale.localizedPath('/'), '/blog/')
+  assert.equal(locale.localizedSitePath('/#booking-stepper'), '/#booking-stepper')
+  activeLocale.value = 'en'
+  assert.equal(locale.localizedPath('/'), '/en/blog/')
+  assert.equal(locale.localizedSitePath('/#booking-stepper'), '/en/#booking-stepper')
+})
+
+test('fixed public pages publish reciprocal language URLs and localized Open Graph URLs', async () => {
+  const pages = [
+    ['index.vue', '/'],
+    ['contacts.vue', '/contacts'],
+    ['terms.vue', '/terms'],
+  ]
+
+  for (const [page, path] of pages) {
+    for (const locale of ['uk', 'en']) {
+      const actual = await pageHead(page, { locale })
+      const links = actual.heads().flatMap(head => head.link || [])
+      const base = locale === 'en' ? 'https://soulcuts.com.ua/en/blog' : 'https://soulcuts.com.ua/blog'
+      const canonicalPath = path === '/' ? `${base}/` : `${base}${path}`
+
+      assert.deepEqual(links.filter(link => link.rel === 'canonical'), [{ rel: 'canonical', href: canonicalPath }])
+      assert.deepEqual(
+        links.filter(link => link.rel === 'alternate').map(({ hreflang, href }) => ({ hreflang, href })),
+        [
+          { hreflang: 'uk', href: `https://soulcuts.com.ua/blog${path === '/' ? '/' : path}` },
+          { hreflang: 'en', href: `https://soulcuts.com.ua/en/blog${path === '/' ? '/' : path}` },
+          { hreflang: 'x-default', href: `https://soulcuts.com.ua/blog${path === '/' ? '/' : path}` },
+        ],
+      )
+      assert.equal(actual.meta().ogUrl, canonicalPath)
+    }
   }
 })
 
@@ -152,7 +223,8 @@ for (const rawPost of data.posts) {
       assert.equal(scripts.length, 1)
       assert.equal(scripts[0].type, 'application/ld+json')
       const schema = JSON.parse(scripts[0].innerHTML)
-      const url = `https://soulcuts.com.ua/blog/posts/${post.slug}`
+      const localePrefix = locale === 'en' ? '/en' : ''
+      const url = `https://soulcuts.com.ua${localePrefix}/blog/posts/${post.slug}`
       assert.equal(schema['@type'], 'BlogPosting')
       assert.equal(schema.headline, post.title)
       assert.equal(schema.description, post.excerpt)
@@ -163,7 +235,7 @@ for (const rawPost of data.posts) {
       assert.deepEqual(schema.publisher, { '@type': 'Organization', name: 'Soul Cuts', url: 'https://soulcuts.com.ua/' })
       assert.equal(schema.url, url)
       assert.equal(schema.mainEntityOfPage['@id'], url)
-      assert.equal(schema.inLanguage, locale === 'uk' ? 'uk-UA' : 'en')
+      assert.equal(schema.inLanguage, locale === 'uk' ? 'uk-UA' : 'en-GB')
       assert.deepEqual(schema.image, [new URL(post.coverImage, 'https://soulcuts.com.ua/blog/').href])
       const links = heads.flatMap(head => head.link || [])
       assert.deepEqual(links.filter(link => link.rel === 'canonical'), [{ rel: 'canonical', href: url }])
@@ -215,13 +287,73 @@ test('CMS articles render localized SEO metadata and BlogPosting dates from modi
   assert.equal(article.dateModified, editorialPost.modified_at)
 })
 
+test('English CMS articles announce reciprocal routes only when the translation flag is true', async () => {
+  const editorialPost = {
+    id: 21,
+    slug: 'english-editorial-story',
+    title: 'English title',
+    summary: 'English summary',
+    body: 'English body.',
+    seo_title: 'English search title',
+    seo_description: 'English search description',
+    cover_url: null,
+    cover_alt: null,
+    published_at: '2026-12-10T12:00:00Z',
+    modified_at: '2026-12-11T08:15:00Z',
+    is_noindex: false,
+    has_english_translation: true,
+  }
+  const actual = await pageHead('posts/[slug].vue', { slug: editorialPost.slug, locale: 'en', editorialPost })
+  const heads = actual.heads()
+  const links = heads.flatMap(head => head.link || [])
+  const canonical = links.find(link => link.rel === 'canonical')
+  const articleScript = heads.flatMap(head => head.script || []).find(script => script.key === 'blog-article')
+
+  assert.equal(canonical.href, `https://soulcuts.com.ua/en/blog/posts/${editorialPost.slug}`)
+  assert.deepEqual(
+    links.filter(link => link.rel === 'alternate').map(({ hreflang, href }) => ({ hreflang, href })),
+    [
+      { hreflang: 'uk', href: `https://soulcuts.com.ua/blog/posts/${editorialPost.slug}` },
+      { hreflang: 'en', href: `https://soulcuts.com.ua/en/blog/posts/${editorialPost.slug}` },
+      { hreflang: 'x-default', href: `https://soulcuts.com.ua/blog/posts/${editorialPost.slug}` },
+    ],
+  )
+  assert.equal(JSON.parse(articleScript.innerHTML).inLanguage, 'en-GB')
+})
+
+test('English CMS fallback is noindex, canonical to Ukrainian, and has no English alternate or structured data', async () => {
+  const editorialPost = {
+    id: 22,
+    slug: 'ukrainian-only-story',
+    title: 'Український заголовок',
+    summary: 'Короткий опис',
+    body: 'Текст українською.',
+    seo_title: 'Український заголовок',
+    seo_description: null,
+    cover_url: null,
+    cover_alt: null,
+    published_at: '2026-12-10T12:00:00Z',
+    modified_at: '2026-12-11T08:15:00Z',
+    is_noindex: false,
+    has_english_translation: false,
+  }
+  const actual = await pageHead('posts/[slug].vue', { slug: editorialPost.slug, locale: 'en', editorialPost })
+  const heads = actual.heads()
+  const links = heads.flatMap(head => head.link || [])
+
+  assert.equal(actual.meta().robots, 'noindex, nofollow, noarchive, nosnippet')
+  assert.equal(actual.responseHeaders.get('X-Robots-Tag'), 'noindex, nofollow, noarchive, nosnippet')
+  assert.deepEqual(links, [{ rel: 'canonical', href: `https://soulcuts.com.ua/blog/posts/${editorialPost.slug}` }])
+  assert.equal(heads.flatMap(head => head.script || []).some(script => script.key === 'blog-article'), false)
+})
+
 test('CMS slug changes resolve through the registry to a permanent page redirect', async () => {
   const actual = await pageHead('posts/[slug].vue', {
     slug: 'previous-editorial-url',
     redirectLocation: '/blog/posts/current-editorial-url',
   })
 
-  assert.deepEqual(actual.navigateCalls, [['/posts/current-editorial-url', { redirectCode: 301 }]])
+  assert.deepEqual(actual.navigateCalls, [['/blog/posts/current-editorial-url', { redirectCode: 301 }]])
   assert.deepEqual(actual.editorialCalls, [
     ['get', 'previous-editorial-url'],
     ['redirect', '/blog/posts/previous-editorial-url'],
@@ -236,6 +368,24 @@ test('CMS upstream failures produce a 503 instead of a false 404', async () => {
     }),
     error => error.statusCode === 503,
   )
+})
+
+test('posts archive preserves static cards and returns retryable no-store 503 on editorial API failure', async () => {
+  const actual = await pageHead('posts/index.vue', {
+    editorialListFailure: Object.assign(new Error('API unavailable'), { statusCode: 502 }),
+  })
+
+  assert.equal(actual.responseStatus(), 503)
+  assert.equal(actual.responseHeaders.get('Cache-Control'), 'no-store')
+  assert.equal(actual.responseHeaders.get('Retry-After'), '30')
+})
+
+test('posts archive does not mark a valid empty editorial list as unavailable', async () => {
+  const actual = await pageHead('posts/index.vue')
+
+  assert.equal(actual.responseStatus(), undefined)
+  assert.equal(actual.responseHeaders.has('Cache-Control'), false)
+  assert.equal(actual.responseHeaders.has('Retry-After'), false)
 })
 
 test('JSON-LD serialization round-trips hostile text without closing its script', () => {

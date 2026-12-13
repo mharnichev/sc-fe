@@ -76,7 +76,7 @@ async function fixture(page: Page, locale: 'uk' | 'en') {
   })
   await page.route('**/sale-fixture.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#eee"/><rect x="85" y="40" width="70" height="160" fill="#246"/></svg>' }))
   // Hydrate on a page with no product SSR data, then use the actual Nuxt router.
-  await page.goto('/shop/contacts')
+  await page.goto(locale === 'en' ? '/en/shop/contacts' : '/shop/contacts')
   await page.waitForFunction(() => (document.querySelector('#__nuxt') as NuxtRoot | null)?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
   return { calls, writes }
 }
@@ -85,7 +85,7 @@ for (const locale of ['uk', 'en'] as const) {
   test(`Sale fences every listing/facet through URL, pagination, sorting and filters (${locale})`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 })
     const { calls, writes } = await fixture(page, locale)
-    await navigate(page, '/sale?has_discount=false&limit=2')
+    await navigate(page, `${locale === 'en' ? '/en' : ''}/shop/sale?has_discount=false&limit=2`)
     const title = locale === 'uk' ? 'Знижки на чоловічу косметику' : 'Men’s Grooming Sale'
     await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible()
     await expect(page).toHaveTitle(new RegExp(title))
@@ -95,7 +95,7 @@ for (const locale of ['uk', 'en'] as const) {
     const saleLink = page.locator('.shop-header__popular-btn--sale')
     const labelWindow = saleLink.locator('.base-animated-menu-text__window')
     const saleHover = saleLink.locator('.base-animated-menu-text__hover')
-    await expect(saleLink).toHaveAttribute('href', '/shop/sale')
+    await expect(saleLink).toHaveAttribute('href', locale === 'en' ? '/en/shop/sale' : '/shop/sale')
     await expect(saleLink).toHaveCSS('color', 'rgb(194, 65, 12)')
     await expect(labelWindow).toHaveCSS('overflow-y', 'hidden')
 
@@ -182,11 +182,11 @@ for (const locale of ['uk', 'en'] as const) {
     await page.locator('.base-bottom-bar').getByRole('button', { name: locale === 'uk' ? 'Каталог' : 'Catalog', exact: true }).click()
     const lastEntry = page.locator('.catalog-sidebar__navigation .catalog-sidebar__list > li').last().getByRole('link')
     await expect(lastEntry).toHaveText(locale === 'uk' ? 'Спеціальна пропозиція' : 'Special offer')
-    await expect(lastEntry).toHaveAttribute('href', '/shop/sale')
+    await expect(lastEntry).toHaveAttribute('href', locale === 'en' ? '/en/shop/sale' : '/shop/sale')
     await expect(lastEntry).toHaveCSS('color', 'rgb(194, 65, 12)')
     await page.screenshot({ path: `/tmp/sc-fe-sale-ui-${locale}-390-menu-20261101.png`, animations: 'disabled' })
     await lastEntry.click()
-    await expect(page).toHaveURL(/\/shop\/sale$/)
+    await expect(page).toHaveURL(locale === 'en' ? /\/en\/shop\/sale$/ : /\/shop\/sale$/)
     await expect(page.getByRole('heading', { level: 1, name: locale === 'uk' ? 'Знижки на чоловічу косметику' : 'Men’s Grooming Sale', exact: true })).toBeVisible()
     await expect(page.locator('.base-bottom-bar').getByRole('button', { name: locale === 'uk' ? 'Каталог' : 'Catalog', exact: true })).toHaveAttribute('aria-current', 'page')
     await expect(page.locator('.catalog-route__content .catalog-product-tile').first()).toContainText('Sale fixture 1')
@@ -218,13 +218,13 @@ test('desktop search panel supports keyboard entry, escape, reopening and base-p
   await expect(input).toBeFocused()
   await input.fill('fixture second search')
   const productLink = panel.locator('.catalog-product-tile__link').first()
-  await expect(productLink).toHaveAttribute('href', '/shop/products/sale-fixture-1')
+  await expect(productLink).toHaveAttribute('href', '/en/shop/products/sale-fixture-1')
   // Exercise the actual link's bubbling selection handler without navigating to
   // a product detail page, which intentionally records product views.
   await productLink.evaluate(link => link.addEventListener('click', event => event.preventDefault(), { capture: true, once: true }))
   await productLink.click()
   await expect(panel).toHaveCount(0)
-  await expect(page).toHaveURL(/\/shop\/contacts$/)
+  await expect(page).toHaveURL(/\/en\/shop\/contacts$/)
   expect(writes).toEqual([])
 })
 

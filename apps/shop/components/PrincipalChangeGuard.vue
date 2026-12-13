@@ -2,6 +2,7 @@
 import type { IsolatedBodyElementState } from '~/types/principalChange'
 
 const auth = useCustomerAuthStore()
+const { localizedPath } = useShopLocale()
 const checking = ref(false)
 const isolatedBodyElements = new Map<HTMLElement, IsolatedBodyElementState>()
 const previousFocusedElement = ref<HTMLElement | null>(null)
@@ -80,7 +81,7 @@ const acceptChange = async () => {
   checking.value = true
   try {
     const outcome = await auth.acceptPendingPrincipalChange()
-    if (outcome === 'changed') window.location.replace('/')
+    if (outcome === 'changed') window.location.replace(localizedPath('/'))
   }
   finally {
     checking.value = false

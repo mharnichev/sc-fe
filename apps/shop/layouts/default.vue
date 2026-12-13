@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { shopRoutePath } from '~/utils/shopPaths'
 const { locale } = useShopLocale()
 const route = useRoute()
+const sectionPath = computed(() => shopRoutePath(route.path))
 const isPageTransitionVisible = usePageTransitionOverlay()
 const isHydrated = ref(false)
 const headerState = ref<{ visible: boolean, height: number } | null>(null)
@@ -31,13 +33,13 @@ useHead({
 </script>
 
 <template>
-  <div class="shop-layout--fixed-header min-h-screen" :class="{ 'shop-layout--home': route.path === '/' }" :style="layoutStyle">
+  <div class="shop-layout--fixed-header min-h-screen" :class="{ 'shop-layout--home': sectionPath === '/' }" :style="layoutStyle">
     <BaseHeader @visibility-change="handleHeaderVisibilityChange" />
     <main class="relative z-10 min-h-screen bg-white">
-      <div class="site-container" :class="{ 'site-container--home': route.path === '/' }">
+      <div class="site-container" :class="{ 'site-container--home': sectionPath === '/' }">
         <slot />
       </div>
-      <HomeJournalSection v-if="route.path === '/'" class="home-journal-section" />
+      <HomeJournalSection v-if="sectionPath === '/'" class="home-journal-section" />
     </main>
     <div class="footer-reveal">
       <BaseFooter class="footer-reveal__content" />

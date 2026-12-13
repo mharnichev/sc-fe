@@ -9,7 +9,12 @@ const domain = useBarbershopDomain()
 const localizedService = useLocalizedService()
 const { trackContactClick, trackEvent, canTrackEvent } = useAnalytics()
 const bookingFunnel = useBookingFunnel()
-const { data: masters } = await useAsyncData('booking-masters', domain.getMasters)
+// Availability is only needed for the interactive booking form.
+const { data: masters, status: mastersStatus } = useAsyncData('contact-masters', domain.getMasters, {
+  server: false,
+  lazy: true,
+  default: () => [],
+})
 const maxSelectedServices = 3
 
 const form = reactive({
@@ -24,7 +29,9 @@ const form = reactive({
 })
 
 const state = reactive({ loading: false, success: '', error: '', browserSessionCreated: false })
-const browserSessionHint = 'Ми зберегли ваш запис на цьому пристрої на 30 днів. Він доступний у «Мої записи».'
+const browserSessionHint = computed(() => locale.value === 'en'
+  ? 'We saved your appointment on this device for 30 days. You can find it in My appointments.'
+  : 'Ми зберегли ваш запис на цьому пристрої на 30 днів. Він доступний у «Мої записи».')
 
 const slotUnavailableMessage = computed(() => locale.value === 'en'
   ? 'That time is no longer available. Please choose another available time.'
@@ -33,8 +40,14 @@ const slotUnavailableMessage = computed(() => locale.value === 'en'
 const phoneHref = computed(() => `tel:${terms.value.pages.contacts.phone.replace(/[^\d+]/g, '')}`)
 const emailHref = computed(() => `mailto:${terms.value.pages.contacts.email}`)
 
-const minScheduledAt = kyivDateTimeLocalInput(new Date())
-const maxScheduledAt = kyivDateTimeLocalInput(new Date(Date.now() + 90 * 24 * 60 * 60 * 1000))
+const minScheduledAt = ref<string>()
+const maxScheduledAt = ref<string>()
+const updateBookingWindow = () => {
+  const now = Date.now()
+  minScheduledAt.value = kyivDateTimeLocalInput(new Date(now))
+  maxScheduledAt.value = kyivDateTimeLocalInput(new Date(now + 90 * 24 * 60 * 60 * 1000))
+}
+onMounted(updateBookingWindow)
 
 const masterName = (master: {
   full_name?: string | null
@@ -400,7 +413,7 @@ const submit = async () => {
         >
       </div>
       <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <select v-model="form.master_id" required class="glass-control glass-control--light min-w-0 max-w-full rounded-2xl px-4 py-3 outline-none">
+        <select v-model="form.master_id" :disabled="mastersStatus === 'pending'" required class="glass-control glass-control--light min-w-0 max-w-full rounded-2xl px-4 py-3 outline-none">
           <option value="">{{ terms.pages.contacts.placeholders.master }}</option>
           <option v-for="master in masters || []" :key="master.id" :value="master.id">{{ masterName(master) }}</option>
         </select>
@@ -447,13 +460,14 @@ const submit = async () => {
         v-model="form.scheduled_at"
         type="datetime-local"
         required
+        @focus="updateBookingWindow"
         :min="minScheduledAt"
         :max="maxScheduledAt"
         class="glass-control glass-control--light min-w-0 max-w-full w-full rounded-2xl px-4 py-3 outline-none"
         @change="handleScheduledAtChange"
       >
       <p class="-mt-2 text-xs text-white/55">
-        Дата й час інтерпретуються у часовому поясі Europe/Kyiv.
+        {{ locale === 'en' ? 'Dates and times are shown in Kyiv time (Europe/Kyiv).' : 'Дата й час інтерпретуються у часовому поясі Europe/Kyiv.' }}
       </p>
       <textarea
         v-model="form.note"

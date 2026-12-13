@@ -4,7 +4,6 @@ import { cartFingerprint, reminderOrderStorageKey, recoveryPrivacyScript } from 
 import { reportCommerceError } from '~/utils/commerceTelemetry'
 
 const domain = useCatalogDomain()
-const config = useRuntimeConfig()
 const cart = useCartStore()
 const auth = useCustomerAuthStore()
 const { locale, setLocale } = useShopLocale()
@@ -93,7 +92,7 @@ const apply = async () => {
   intentBlocked.value = false
   cart.setItems(items.value.map(item => ({ product: item.product, quantity: item.quantity })))
   token.value = ''
-  await navigateTo('/checkout/purchase')
+  await navigateTo('/shop/checkout/purchase')
 }
 watch(() => auth.sessionRevision, () => {
   if (!ready.value) return
@@ -105,7 +104,7 @@ onUnmounted(() => { token.value = '' })
 useHead({
   // Executes in the server-rendered head before the router captures its initial URL.
   // The pre plugin immediately moves the capability into private Nuxt state.
-  script: [{ key: 'checkout-recovery-privacy', tagPriority: 'critical', innerHTML: recoveryPrivacyScript(config.app.baseURL) }],
+  script: [{ key: 'checkout-recovery-privacy', tagPriority: 'critical', innerHTML: recoveryPrivacyScript('/shop/') }],
   meta: [{ name: 'referrer', content: 'no-referrer' }, { name: 'robots', content: 'noindex, nofollow, noarchive' }],
 })
 </script>

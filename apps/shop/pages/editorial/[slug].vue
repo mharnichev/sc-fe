@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { setResponseStatus } from 'h3'
-import { shopSeoUrl } from '~/utils/shopSeo'
+import { shopPath } from '~/utils/shopPaths'
 import { shopEditorialCopyLength, shopEditorialDateLabel, shopEditorialErrorStatus } from '~/utils/shopEditorial'
 
 const route = useRoute()
@@ -47,21 +47,31 @@ const intro = computed(() => locale.value === 'uk' ? page.value?.intro_uk || '' 
 const content = computed(() => locale.value === 'uk' ? page.value?.content_uk || '' : page.value?.content_en || page.value?.content_uk || '')
 const seoTitle = computed(() => {
   if (!page.value) return 'Soul Cuts'
-  const saved = locale.value === 'uk' ? page.value.seo_title_uk : page.value.seo_title_en
-  return saved?.trim() || title.value || 'Soul Cuts'
+  if (locale.value === 'en') return page.value.seo_title_en?.trim() || page.value.title_en?.trim() || ''
+  return page.value.seo_title_uk?.trim() || page.value.title_uk?.trim() || 'Soul Cuts'
 })
 const seoDescription = computed(() => {
   if (!page.value) return ''
-  const saved = locale.value === 'uk' ? page.value.seo_description_uk : page.value.seo_description_en
-  return saved?.trim() || intro.value
+  if (locale.value === 'en') {
+    return page.value.seo_description_en?.trim() || page.value.intro_en?.trim() || ''
+  }
+  return page.value.seo_description_uk?.trim() || page.value.intro_uk?.trim() || ''
 })
+const hasEnglishTranslation = computed(() => Boolean(
+  page.value?.title_en?.trim()
+  && page.value.intro_en?.trim()
+  && page.value.content_en?.trim()
+  && shopEditorialCopyLength([page.value.intro_en, page.value.content_en]) >= 160,
+))
 const isIndexable = computed(() => Boolean(
   page.value?.is_effectively_indexable
   && (page.value.page_kind !== 'facet' || !page.value.filters.attribute_value_ids?.length || products.value.length > 0)
-  && shopEditorialCopyLength([intro.value, content.value]) >= 160,
+  && (locale.value === 'en'
+    ? hasEnglishTranslation.value
+    : shopEditorialCopyLength([page.value.intro_uk, page.value.content_uk]) >= 160),
 ))
 const canonicalUrl = computed(() => page.value
-  ? shopSeoUrl(config.public.siteUrl, config.app.baseURL, `/editorial/${page.value.slug}`).href
+  ? new URL(shopPath(`/editorial/${page.value.slug}`, locale.value), config.public.siteUrl).href
   : null)
 const startDate = computed(() => shopEditorialDateLabel(page.value?.starts_on, locale.value))
 const endDate = computed(() => shopEditorialDateLabel(page.value?.ends_on, locale.value))
@@ -73,6 +83,8 @@ useSeo(
   () => isIndexable.value,
   () => canonicalUrl.value,
   () => page.value?.content_updated_at,
+  true,
+  () => hasEnglishTranslation.value,
 )
 
 const copy = computed(() => locale.value === 'uk' ? {
@@ -100,7 +112,7 @@ const copy = computed(() => locale.value === 'uk' ? {
   </div>
   <article v-else-if="page" class="shop-editorial-page">
     <nav class="mb-4" :aria-label="locale === 'uk' ? 'Навігація' : 'Breadcrumbs'">
-      <NuxtLink to="/catalog" class="text-sm font-semibold text-stone-600 underline-offset-4 hover:underline">{{ copy.back }}</NuxtLink>
+      <ShopLink to="/catalog" class="text-sm font-semibold text-stone-600 underline-offset-4 hover:underline">{{ copy.back }}</ShopLink>
     </nav>
 
     <header class="shop-editorial-page__header">
@@ -116,7 +128,7 @@ const copy = computed(() => locale.value === 'uk' ? {
       <h2>{{ copy.products }}</h2>
       <CatalogProductGrid v-if="products.length" :products="products" :pending="pending" />
       <p v-else-if="!pending" class="shop-editorial-page__empty">{{ copy.empty }}</p>
-      <NuxtLink to="/catalog" class="shop-editorial-page__catalog-link">{{ copy.catalog }}</NuxtLink>
+      <ShopLink to="/catalog" class="shop-editorial-page__catalog-link">{{ copy.catalog }}</ShopLink>
     </section>
 
     <section class="shop-editorial-page__content" :aria-label="title">

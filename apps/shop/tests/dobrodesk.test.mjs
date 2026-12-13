@@ -1,3 +1,4 @@
+import { publicI18n } from '../../../i18n.config.ts'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
@@ -139,8 +140,8 @@ test('shop appearance is forwarded intact and keeps text and actions readable', 
 
 const nuxtSource = await readFile(new URL('../nuxt.config.ts', import.meta.url), 'utf8')
 const configured = value => {
-  const code = ts.transpileModule(nuxtSource.replaceAll('import.meta.url', JSON.stringify(new URL('../nuxt.config.ts', import.meta.url).href)), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace('export default ', 'result = ')
-  const context = { process: { env: value === undefined ? {} : { NUXT_PUBLIC_DOBRODESK_ENABLED: value } }, URL, defineNuxtConfig: config => config }
+  const code = ts.transpileModule(nuxtSource.replace(/^import .*publicI18n.*$/m, '').replaceAll('import.meta.url', JSON.stringify(new URL('../nuxt.config.ts', import.meta.url).href)), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace('export default ', 'result = ')
+  const context = { publicI18n, process: { env: value === undefined ? {} : { NUXT_PUBLIC_DOBRODESK_ENABLED: value } }, URL, defineNuxtConfig: config => config }
   vm.runInNewContext(code, context)
   return context.result
 }

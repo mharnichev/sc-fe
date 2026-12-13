@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { shopPath } from '~/utils/shopPaths'
+import { setResponseStatus } from 'h3'
 import type { ProductDto } from '@shared-types'
 import AppSection from '~/components/ui/AppSection.vue'
 
@@ -6,12 +8,13 @@ definePageMeta({
   middleware: (to) => {
     const catalogKeys = ['category', 'type', 'brand', 'q', 'ordering', 'sort', 'priceMin', 'priceMax', 'price_min', 'price_max', 'in_stock', 'is_top', 'has_discount', 'limit', 'offset']
     if (catalogKeys.some(key => to.query[key] != null)) {
-      return navigateTo({ path: '/catalog', query: to.query, hash: to.hash }, { redirectCode: 302, replace: true })
+      return navigateTo({ path: shopPath('/catalog', to.path.startsWith('/en/') ? 'en' : 'uk'), query: to.query, hash: to.hash }, { redirectCode: 302, replace: true })
     }
   },
 })
 
 const domain = useCatalogDomain()
+const event = useRequestEvent()
 const { terms } = useShopLocale()
 const heroHeadingParts = computed(() => terms.value.home.heading.split(terms.value.home.headingHighlight))
 const HOME_PAGE_LIMIT = 12
@@ -20,7 +23,7 @@ const POPULAR_PRODUCTS_LIMIT = 24
 const [
   { data: popularProductsPage, pending: arePopularProductsLoading },
   { data: brands, pending: areBrandsLoading },
-  { data: initialProductsPage, pending: isFirstLoading },
+  { data: initialProductsPage, pending: isFirstLoading, error: initialProductsError },
 ] = await Promise.all([
   useAsyncData(
     'shop-home-popular-products',
@@ -46,6 +49,8 @@ const [
     }),
   ),
 ])
+
+if (event && initialProductsError.value) setResponseStatus(event, 503)
 
 const products = ref<ProductDto[]>([])
 const pagination = reactive({ limit: HOME_PAGE_LIMIT, offset: 0, total: 0 })

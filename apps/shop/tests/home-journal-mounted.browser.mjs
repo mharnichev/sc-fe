@@ -51,7 +51,7 @@ const bundle = await build({ stdin: { contents: entry, resolveDir: dirname(runti
   loader: { '.webp': 'dataurl', '.png': 'dataurl' }, plugins: [{ name: 'journal-fixture', setup(builder) {
     builder.onResolve({ filter: new RegExp(`^(${Object.keys(modules).join('|')})$`) }, args => ({ path: args.path, namespace: 'fixture' }))
     builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: modules[args.path], loader: 'ts', resolveDir: dirname(runtime.resolve('vue/package.json')) }))
-    builder.onResolve({ filter: /^~\// }, args => ({ path: join(root, args.path.slice(2)) }))
+    builder.onResolve({ filter: /^~\// }, args => ({ path: join(root, args.path.slice(2) + (args.path === '~/utils/shopPaths' ? '.ts' : '')) }))
   } }],
 })
 const icon = await readFile(join(root, 'public/lehko/icons/default/product-buy-arrow.svg'))
@@ -85,7 +85,7 @@ test('journal mounted layout renders snapshot images and localized root-blog lin
   assert.equal(await journal.locator('h2').textContent().then(v => v.trim()), 'Наш світ. Наша культура.')
   const hrefs = await journal.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')))
   assert.equal(hrefs.length, 6)
-  assert.ok(hrefs.every(href => /^\/blog\/posts\/[a-z-]+\/$/.test(href)))
+  assert.ok(hrefs.every(href => /^\/blog\/posts\/[a-z-]+$/.test(href)))
   assert.equal(await journal.evaluate(el => getComputedStyle(el).backgroundImage.startsWith('url("data:image/png;')), true)
   assert.equal(Math.round((await journal.boundingBox()).width), 1440)
   const desktopCards = await journal.locator('article').all()
@@ -95,6 +95,8 @@ test('journal mounted layout renders snapshot images and localized root-blog lin
   await page.evaluate(() => { fixture.locale = 'en' })
   assert.equal(await journal.locator('h2').textContent().then(v => v.trim()), 'Our world. Our culture.')
   assert.equal(await journal.locator('.home-journal__read').first().textContent().then(v => v.trim()), 'Read the story')
+  const englishHrefs = await journal.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href')))
+  assert.ok(englishHrefs.every(href => /^\/en\/blog\/posts\/[a-z-]+$/.test(href)))
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     const grid = journal.locator('.home-journal__grid')

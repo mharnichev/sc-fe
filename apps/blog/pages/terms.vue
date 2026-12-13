@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
+import { blogCanonicalUrl, blogLocalizedPageHead } from '~/utils/blogSeo'
 import termsMarkdown from '~/data/terms-and-conditions.md?raw'
 
 const { locale } = useBlogLocale()
@@ -104,7 +105,8 @@ const renderMarkdown = (markdown: string) => {
 const renderedTerms = computed(() => renderMarkdown(localizedTerms.value))
 
 const runtimeConfig = useRuntimeConfig()
-const pageUrl = computed(() => `${String(runtimeConfig.public.siteUrl).replace(/\/+$/, '')}/terms`)
+const siteUrl = String(runtimeConfig.public.siteUrl)
+const pageUrl = computed(() => blogCanonicalUrl(siteUrl, '/terms', locale.value))
 useBlogPageLastModified('/terms')
 
 useSeoMeta({
@@ -115,9 +117,7 @@ useSeoMeta({
   ogUrl: () => pageUrl.value,
 })
 
-useHead(() => ({
-  link: [{ rel: 'canonical', href: pageUrl.value }],
-}))
+useHead(() => blogLocalizedPageHead(siteUrl, '/terms', locale.value))
 </script>
 
 <template>

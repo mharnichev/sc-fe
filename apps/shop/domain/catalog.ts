@@ -675,6 +675,8 @@ export const useCatalogDomain = () => {
       if (tree.length) return tree.map(mapCategoryTreeNode)
     }
     catch (error) {
+      // Do not start a second catalogue read after the SSR tree request failed.
+      if (import.meta.server) throw error
       console.error(error)
     }
 

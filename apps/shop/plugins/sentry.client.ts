@@ -71,7 +71,7 @@ export default defineNuxtPlugin(nuxtApp => {
       } catch { configureCommerceTelemetry() }
     }, { flush: 'sync' })
     const unhandled = (error: unknown) => {
-      const path = router.currentRoute.value.path
+      const path = router.currentRoute.value.path.replace(/^\/shop\//, '/')
       const flow = /^\/checkout(?:\/|$)/.test(path) ? 'checkout' : /^\/payment\/|^\/cabinet\/orders\/|^\/tracking\//.test(path) ? 'payment' : undefined
       // Report programming failures blocking commerce. HTTP/business failures are handled at source.
       if (flow && error instanceof Error && ['TypeError', 'ReferenceError', 'SyntaxError', 'RangeError'].includes(error.name) && !commerceHttpStatus(error)) reportCommerceError('unhandled_code', error, { flow })

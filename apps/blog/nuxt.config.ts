@@ -1,3 +1,8 @@
+import { utimes } from 'node:fs/promises'
+import { blogLastModifiedHeader, getBlogSitemapPageMetadata } from './data/pageMetadata'
+import { postMetadata, blogPostLastmod, isIndexableBlogPost } from './data/postMetadata'
+import { publicI18n } from '../../i18n.config'
+
 declare const process: {
   env: Record<string, string | undefined>
 }
@@ -47,6 +52,18 @@ const originFromUrl = (value: string) => {
 }
 
 const apiOrigin = originFromUrl(apiBase)
+const blogPublicFontsPath = new URL('./public/fonts', import.meta.url).pathname
+// The archive includes CMS posts. Only the build-owned documents are immutable until the next build.
+const staticPages = getBlogSitemapPageMetadata().filter(page => page.path !== '/posts')
+const staticPosts = Object.values(postMetadata).flatMap(post => {
+  const lastmod = blogPostLastmod(post)
+  return isIndexableBlogPost(post) && lastmod ? [{ path: `/posts/${post.slug}`, lastmod }] : []
+})
+const staticRevisions = new Map<string, string>()
+for (const { path, lastmod } of [...staticPages, ...staticPosts]) {
+  staticRevisions.set('/blog' + path, lastmod)
+  staticRevisions.set('/en/blog' + path, lastmod)
+}
 const uniqueSources = (...sources: string[]) => [...new Set(sources.filter(Boolean))]
 const googleScriptSources = [
   'https://www.googletagmanager.com',
@@ -132,7 +149,35 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   compatibilityDate: '2026-05-08',
   ssr: true,
+  hooks: {
+    'pages:extend': (pages) => {
+      for (const page of pages) {
+        page.path = page.path === '/' ? '/blog' : `/blog${page.path}`
+      }
+    },
+  },
   nitro: {
+    prerender: {
+      crawlLinks: false,
+      failOnError: true,
+      routes: [...staticRevisions.keys()],
+    },
+    hooks: {
+      async 'prerender:route'(route) {
+        const lastmod = staticRevisions.get(route.route)
+        if (!lastmod || !route.fileName?.endsWith('.html')) return
+        const timestamp = new Date(lastmod)
+        const output = new URL(`.output/public/${route.fileName.replace(/^\/+/, '')}`, import.meta.url)
+        await utimes(output, timestamp, timestamp)
+      },
+    },
+    publicAssets: [
+      {
+        dir: blogPublicFontsPath,
+        baseURL: '/blog/fonts',
+        maxAge: 60 * 60 * 24 * 365,
+      },
+    ],
     externals: {
       inline: [
         'vue',
@@ -149,7 +194,8 @@ export default defineNuxtConfig({
       ],
     },
   },
-  modules: ['@nuxtjs/tailwindcss'],
+  modules: ['@nuxtjs/tailwindcss', '@nuxtjs/i18n'],
+  i18n: { ...publicI18n },
   css: [
     '~/assets/css/animations/reveal.css',
     '~/assets/css/main.css',
@@ -169,9 +215,18 @@ export default defineNuxtConfig({
     },
   },
   routeRules: {
-    '/posts': { headers: editorialPageHeaders },
-    '/posts/**': { headers: editorialPageHeaders },
-    '/newsletter/unsubscribe': {
+    ...Object.fromEntries([...staticRevisions].map(([path, date]) => [path, {
+      headers: {
+        ...securityHeaders,
+        'Cache-Control': 'public, no-cache',
+        'Last-Modified': blogLastModifiedHeader(date),
+      },
+    }])),
+    '/blog/posts': { headers: editorialPageHeaders },
+    '/blog/posts/**': { headers: editorialPageHeaders },
+    '/en/blog/posts': { headers: editorialPageHeaders },
+    '/en/blog/posts/**': { headers: editorialPageHeaders },
+    '/blog/newsletter/unsubscribe': {
       headers: {
         ...securityHeaders,
         'Cache-Control': 'private, no-store',
@@ -181,10 +236,10 @@ export default defineNuxtConfig({
     '/**': {
       headers: securityHeaders,
     },
-    '/_nuxt/**': {
+    '/blog/_nuxt/**': {
       headers: immutableAssetHeaders,
     },
-    '/fonts/**': {
+    '/blog/fonts/**': {
       headers: immutableAssetHeaders,
     },
   },
@@ -197,6 +252,8 @@ export default defineNuxtConfig({
     '@shared-utils': sharedUtilsPath,
   },
   app: {
+    baseURL: '/',
+    buildAssetsDir: '/blog/_nuxt/',
     head: {
       titleTemplate: '%s | Soulcuts Journal',
       meta: [

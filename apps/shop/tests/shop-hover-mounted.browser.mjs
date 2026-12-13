@@ -12,7 +12,7 @@ const { chromium, webkit, expect } = require('@playwright/test')
 const root = new URL('../', import.meta.url)
 const modules = {}, styles = []
 const sources = {}
-for (const [name, path] of Object.entries({ Tile: 'components/catalog/CatalogProductTile.vue', Button: 'components/ui/BaseButton.vue', Badge: 'components/ui/BaseBadge.vue', Underline: 'components/ui/BaseHoverUnderlineText.vue' })) {
+for (const [name, path] of Object.entries({ ShopLink: 'components/ShopLink.vue', Tile: 'components/catalog/CatalogProductTile.vue', Button: 'components/ui/BaseButton.vue', Badge: 'components/ui/BaseBadge.vue', Underline: 'components/ui/BaseHoverUnderlineText.vue' })) {
   const source = sources[name] = await readFile(new URL(path, root), 'utf8')
   const { descriptor } = parse(source)
   const id = `data-v-hover-${name.toLowerCase()}`
@@ -23,6 +23,7 @@ for (const [name, path] of Object.entries({ Tile: 'components/catalog/CatalogPro
 const shared = await runtime('postcss')([runtime('tailwindcss')({ content: [{ raw: Object.values(sources).join('\n'), extension: 'vue' }] })])
   .process(await readFile(new URL('assets/css/main.css', root), 'utf8'), { from: new URL('assets/css/main.css', root).pathname })
 styles.unshift(shared.css, await readFile(new URL('assets/css/typography.css', root), 'utf8'))
+modules['~/utils/shopPaths'] = await readFile(new URL('utils/shopPaths.ts', root), 'utf8')
 const entry = `
 import * as Vue from 'vue'; import Tile from 'Tile'; import Button from 'Button'; import Badge from 'Badge'; import Underline from 'Underline';
 Object.assign(globalThis, Vue);
@@ -43,8 +44,8 @@ for (const name of ['BaseIcon', 'ProductStatusBadges']) app.component(name, { se
 app.mount('#app'); window.unmountFixture = () => app.unmount();
 `
 const bundle = await build({ stdin: { contents: entry, resolveDir: dirname(runtime.resolve('vue/package.json')) }, bundle: true, write: false, format: 'iife', define: { 'import.meta.client': 'true' }, plugins: [{ name: 'hover-fixture', setup(builder) {
-  builder.onResolve({ filter: /^(Tile|Button|Badge|Underline|#components|~\/utils\/)/ }, args => ({ path: args.path, namespace: 'fixture' }))
-  builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: modules[args.path] || (args.path === '#components' ? `import { h } from 'vue'; export const NuxtLink = (props, { slots }) => h(window.NuxtLink, props, slots)` : 'export const localizedPackageSize = v => v; export const getProductDiscount = p => p.fixtureDiscount ? { compareAtPrice: 200 } : null; export const getProductStatusFlags = () => ({ isTop: false }); export const isProductHidden = () => false; export const isProductUnavailable = () => false;'), loader: 'ts', resolveDir: dirname(runtime.resolve('vue/package.json')) }))
+  builder.onResolve({ filter: /^(Tile|Button|Badge|Underline|ShopLink|#components|~\/utils\/)/ }, args => ({ path: args.path, namespace: 'fixture' }))
+  builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: modules[args.path] || (args.path === '#components' ? `import { h } from 'vue'; export const NuxtLink = (props, { slots }) => h(window.NuxtLink, props, slots); export { default as ShopLink } from 'ShopLink'` : 'export const localizedPackageSize = v => v; export const getProductDiscount = p => p.fixtureDiscount ? { compareAtPrice: 200 } : null; export const getProductStatusFlags = () => ({ isTop: false }); export const isProductHidden = () => false; export const isProductUnavailable = () => false;'), loader: 'ts', resolveDir: dirname(runtime.resolve('vue/package.json')) }))
 } }] })
 const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1kAAAAASUVORK5CYII=', 'base64')
 const longName = 'Professional nourishing shampoo for daily salon care and exceptionally soft healthy shiny hair with botanical extracts and a lasting fresh fragrance '.repeat(3)

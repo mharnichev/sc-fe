@@ -134,9 +134,9 @@ const unavailableMessage = computed(() => terms.value.checkout.unavailableProduc
                 <div class="basket-sidebar__title-row">
                   <div class="basket-sidebar__title-copy">
                     <p class="basket-sidebar__brand">{{ item.product.brand.name }}</p>
-                    <NuxtLink v-if="!isProductHidden(item.product)" :to="`/products/${item.product.slug}`" class="basket-sidebar__name" @click="hideBasketModal">
+                    <ShopLink v-if="!isProductHidden(item.product)" :to="`/products/${item.product.slug}`" class="basket-sidebar__name" @click="hideBasketModal">
                       <BaseHoverUnderlineText>{{ productDisplayName(item.product) }}</BaseHoverUnderlineText>
-                    </NuxtLink>
+                    </ShopLink>
                     <span v-else class="basket-sidebar__name basket-sidebar__name--unavailable" aria-disabled="true">
                       {{ productDisplayName(item.product) }}
                     </span>

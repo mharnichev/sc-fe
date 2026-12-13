@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { terms } = useShopLocale()
+const { terms, locale, localizedPath } = useShopLocale()
 const currentYear = new Date().getFullYear()
 
 const contacts = computed(() => [
@@ -19,10 +19,10 @@ const contacts = computed(() => [
 ])
 
 const footerLinks = computed(() => [
-  { label: terms.value.common.journal, to: '/blog/', external: true },
-  { label: terms.value.common.catalog, to: '/catalog' },
-  { label: terms.value.common.contact, to: '/contacts' },
-  { label: terms.value.support.title, to: '/delivery-payment' },
+  { label: terms.value.common.journal, to: locale.value === 'en' ? '/en/blog/' : '/blog/', external: true },
+  { label: terms.value.common.catalog, to: localizedPath('/catalog') },
+  { label: terms.value.common.contact, to: localizedPath('/contacts') },
+  { label: terms.value.support.title, to: localizedPath('/delivery-payment') },
 ])
 
 const hours = computed(() => [

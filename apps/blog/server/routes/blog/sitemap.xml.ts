@@ -1,8 +1,8 @@
-import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../data/postMetadata'
-import { getBlogSitemapPageMetadata } from '../../data/pageMetadata'
+import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../../data/postMetadata'
+import { getBlogSitemapPageMetadata } from '../../../data/pageMetadata'
 import { matchesIfNoneMatch, sitemapEtag } from '@shared-utils'
-import { listIndexableEditorialPosts } from '../utils/blogEditorialSitemap'
-import type { BlogEditorialSitemapEntry } from '../../data/blogEditorial'
+import { listIndexableEditorialPosts } from '../../utils/blogEditorialSitemap'
+import type { BlogEditorialSitemapEntry } from '../../../data/blogEditorial'
 
 const xmlEscape = (value: string) => value
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')

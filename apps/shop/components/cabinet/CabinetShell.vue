@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { shopRoutePath } from '~/utils/shopPaths'
 const auth = useCustomerAuthStore()
 const route = useRoute()
+const sectionPath = computed(() => shopRoutePath(route.path))
 const { terms } = useShopLocale()
 const isHydrated = ref(false)
 
@@ -29,14 +31,14 @@ const navItems = computed(() => [
 ])
 
 const activeNavPath = computed(() => navItems.value
-  .filter(item => route.path === item.to || route.path.startsWith(`${item.to}/`)
-    || (item.to === '/cabinet/purchase-history' && route.path.startsWith('/cabinet/orders/')))
+  .filter(item => sectionPath.value === item.to || sectionPath.value.startsWith(`${item.to}/`)
+    || (item.to === '/cabinet/purchase-history' && sectionPath.value.startsWith('/cabinet/orders/')))
   .sort((a, b) => b.to.length - a.to.length)[0]?.to)
 
 const logout = async () => {
   try {
     await auth.logout()
-    await navigateTo('/')
+    await navigateTo('/shop/')
   }
   catch {
     // Keep the account open while the server session remains active.
@@ -60,7 +62,7 @@ const logout = async () => {
       </div>
 
       <nav class="cabinet-shell__nav" :aria-label="terms.common.cabinet">
-        <NuxtLink
+        <ShopLink
           v-for="item in navItems"
           :key="item.to"
           class="cabinet-shell__nav-link"
@@ -70,7 +72,7 @@ const logout = async () => {
         >
           <BaseIcon :name="item.icon" size="xxs" />
           <span><BaseHoverUnderlineText>{{ item.label }}</BaseHoverUnderlineText></span>
-        </NuxtLink>
+        </ShopLink>
         <button class="cabinet-shell__nav-link" type="button" :disabled="auth.logoutPending" @click="logout">
           <BaseIcon name="log-out-outline" size="xxs" />
           <span><BaseHoverUnderlineText>{{ terms.common.logOut }}</BaseHoverUnderlineText></span>

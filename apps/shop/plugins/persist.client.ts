@@ -80,12 +80,14 @@ export default defineNuxtPlugin(nuxtApp => {
       }
     }
 
-    void customerAuth.fetchMe().then(async () => {
+    return customerAuth.fetchMe().then(async () => {
       if (scope === 'guest' || !customerAuth.isAuthenticated) return
       await Promise.allSettled([cart.syncFromServer(), favorites.syncFromServer()])
     }).catch(allowConfirmedAnonymousCarryovers).finally(() => { persistenceReady.value = true })
   }
 
-  // Restore guest data before the cabinet guard can establish a cookie session.
-  nuxtApp.hook('app:mounted', restorePersistedState)
+  // A direct SPA entry has no server markup to hydrate. Restore the guest cart
+  // before the first session check can merge it into the customer's cart.
+  if (nuxtApp.payload?.serverRendered === false) return restorePersistedState()
+  nuxtApp.hook('app:mounted', () => { void restorePersistedState() })
 })

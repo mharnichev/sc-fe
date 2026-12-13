@@ -53,7 +53,7 @@ for (const width of [390, 768, 1024, 1440]) {
       await trigger.click()
       await page.evaluate(async () => {
         const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__: { config: { globalProperties: { $router: { push: (path: string) => Promise<unknown> } } } } }).__vue_app__
-        await app.config.globalProperties.$router.push('/brands')
+        await app.config.globalProperties.$router.push('/shop/brands')
       })
       await expect(panel).not.toBeVisible()
       await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden')

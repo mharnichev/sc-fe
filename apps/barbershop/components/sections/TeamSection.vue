@@ -47,6 +47,8 @@ const { data: masters, pending: mastersPending, error: mastersError, refresh: re
   default: () => [],
 })
 
+if (import.meta.server && mastersError.value) useResponseHeader('Cache-Control').value = 'no-store'
+
 const activeMemberIndex = ref(0)
 const teamSection = ref<HTMLElement | null>(null)
 const isTeamVisible = ref(false)

@@ -24,7 +24,7 @@ const states = [
 ] as const
 for (const [status, label] of states) test(`real delivery state ${status} keeps payment separate`, async ({ page }) => {
   await setup(page, () => ({ ...order, shipments: [{ ...parcel, delivery_status: status, events: [{ ...parcel.events[0], normalized_status: status }] }] }))
-  await page.goto('/cabinet/orders/321')
+  await page.goto('/shop/cabinet/orders/321')
   const region = page.getByRole('region', { name: 'Відправлення', exact: true })
   await expect(region.locator('.base-badge')).toHaveText(label)
   await expect(region.locator('.base-badge .base-icon svg')).toHaveCount(1)
@@ -46,7 +46,7 @@ for (const width of [320, 360, 390, 430, 1440]) test(`fixture history/details fi
     { ...parcel, id: 73, tracking_number: 'MOCK-' + 'A'.repeat(32), carrier: 'mock_nova_poshta', simulation: true, status: 'delivered', items: null, events: [] },
   ], delivery_summary: { delivered: 2, ready_for_pickup: 1 }, total_amount: '400', subtotal_amount: '400' }
   await setup(page, () => fixture)
-  await page.goto('/cabinet/purchase-history')
+  await page.goto('/shop/cabinet/purchase-history')
   const card = page.locator('.purchase-history__card')
   await expect(card.locator('.purchase-history__total')).toHaveCSS('background-color', 'rgb(10, 10, 10)')
   await expect(card.locator('.purchase-history__total')).toHaveCSS('color', 'rgb(255, 255, 255)')
@@ -85,7 +85,7 @@ test('English locale, keyboard copy and live locale changes preserve tracking se
   await context.addCookies([{ name: 'shop-locale', value: 'en', domain: '127.0.0.1', path: '/' }])
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (value: string) => { Reflect.set(window, '__fixtureCopied', value) } } }))
   await setup(page, () => ({ ...order, shipments: [{ ...parcel, delivery_status: 'delivered' }] }))
-  await page.goto('/cabinet/orders/321')
+  await page.goto('/shop/cabinet/orders/321')
   const region = page.getByRole('region', { name: 'Shipments', exact: true })
   await expect(region.locator('.base-badge')).toHaveText('Received')
   await expect(page.getByText('Unpaid', { exact: true })).toHaveCount(0)
@@ -108,7 +108,7 @@ test('English locale, keyboard copy and live locale changes preserve tracking se
 test('clipboard failure is accessible and never exposes its internal message', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('INTERNAL_CLIPBOARD_SECRET') } } }))
   await setup(page)
-  await page.goto('/cabinet/orders/321')
+  await page.goto('/shop/cabinet/orders/321')
   await page.getByRole('button', { name: 'Копіювати ТТН', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Відправлення', exact: true }).getByRole('status')).toContainText('Не вдалося скопіювати')
   await expect(page.getByText('INTERNAL_CLIPBOARD_SECRET')).toHaveCount(0)
@@ -122,7 +122,7 @@ test('received, cancelled and legacy orders remain in history with independent p
       { ...order, id: 322, status: 'cancelled', payment_status: 'INTERNAL_PAYMENT_SECRET', shipments: [], delivery_summary: {} },
     ], total: 2, page: 1, page_size: 10 } }); return true
   })
-  await page.goto('/cabinet/purchase-history')
+  await page.goto('/shop/cabinet/purchase-history')
   await expect(page.locator('.purchase-history__card')).toHaveCount(2)
   await expect(page.locator('.purchase-history__card').first()).toContainText('Посилку отримано')
   await expect(page.locator('.purchase-history__card').last()).toContainText('Скасовано')
@@ -137,7 +137,7 @@ for (const mode of ['empty', 'error', 'missing'] as const) test(`preserves ${mod
     if (path.endsWith('/public/orders/me')) { await route.fulfill(mode === 'error' ? { status: 503, json: { detail: 'INTERNAL_ORDER_SECRET' } } : { json: { items: [], total: 0, page: 1, page_size: 10 } }); return true }
     return false
   })
-  await page.goto(mode === 'missing' ? '/cabinet/orders/321' : '/cabinet/purchase-history')
+  await page.goto(mode === 'missing' ? '/shop/cabinet/orders/321' : '/shop/cabinet/purchase-history')
   await expect(page.getByRole('heading', { name: mode === 'empty' ? 'Поки порожньо' : mode === 'error' ? 'Не вдалося завантажити замовлення' : 'Замовлення не знайдено', exact: true })).toBeVisible()
   await expect(page.getByText('INTERNAL_ORDER_SECRET')).toHaveCount(0)
 })
@@ -146,8 +146,10 @@ test('switching accounts discards a late successful response from the previous o
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
   let pending = false
+  let currentCustomerId = 42
   await setup(page, () => order, async route => {
     const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/public/customers/me')) { await route.fulfill({ json: { id: currentCustomerId, phone: currentCustomerId === 42 ? '+380990000001' : '+380990000002' } }); return true }
     if (path.endsWith('/public/orders/me/322')) { await route.fulfill({ json: { ...order, id: 322, items: [{ ...item, product_name: 'CURRENT_CUSTOMER_PRODUCT' }], shipments: [], delivery_summary: {} } }); return true }
     if (!path.endsWith('/public/orders/me/321')) return false
     if (route.request().headers().authorization === 'Bearer fixture-second') { await route.fulfill({ status: 404, json: { detail: 'not found' } }); return true }
@@ -155,10 +157,13 @@ test('switching accounts discards a late successful response from the previous o
     await gate
     await route.fulfill({ json: { ...order, items: [{ ...item, product_name: 'PRIVATE_OLD_CUSTOMER_PRODUCT' }] } }); return true
   })
-  await page.goto('/cabinet/purchase-history')
+  await page.goto('/shop/cabinet/purchase-history')
   await expect(page.locator('.purchase-history__card')).toBeVisible()
+  const previousOrderRequest = page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/public/orders/me/321'))
   await page.locator('.purchase-history__details').click()
+  const previousRequest = await previousOrderRequest
   await expect.poll(() => pending).toBe(true)
+  currentCustomerId = 43
   await page.evaluate(() => {
     type Store = { setSession: (session: {
       customer: { id: number, phone: string }
@@ -177,10 +182,10 @@ test('switching accounts discards a late successful response from the previous o
       server_time: new Date().toISOString(), access_expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
       idle_expires_at: new Date(Date.now() + 30 * 86400_000).toISOString(), absolute_expires_at: new Date(Date.now() + 365 * 86400_000).toISOString(),
     })
-    return app.config.globalProperties.$router.push('/cabinet/orders/322')
+    return app.config.globalProperties.$router.push('/shop/cabinet/orders/322')
   })
   await expect(page.getByText('CURRENT_CUSTOMER_PRODUCT', { exact: true })).toBeVisible()
-  const late = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/public/orders/me/321') && response.request().headers().authorization === 'Bearer fixture-first')
+  const late = page.waitForResponse(response => response.request() === previousRequest)
   release()
   await (await late).finished()
   await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
@@ -193,15 +198,19 @@ for (const width of [320, 360, 390, 430]) test(`mobile confirmation visibility a
   await page.setViewportSize({ width, height: 844 })
   const body = { firstName: 'Fixture', lastName: 'Customer', phoneNumber: '+380990000001', shippingCompany: 'novaPost', shippingMethod: 'warehouse', shippingCity: 'Fixture', shippingWarehouseNumber: '1', paymentMethod: 'cashOnDelivery', items: [{ product_id: 5, quantity: 3 }] }
   await page.addInitScript(({ body }) => sessionStorage.setItem('shop-checkout-intent-v1', JSON.stringify({ key: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', body, scope: 'guest' })), { body })
-  await page.route('**/api/v1/**', route => route.fulfill({ json: new URL(route.request().url()).pathname.endsWith('/public/orders') && route.request().method() === 'POST' ? { ...order, id: 987, status: 'pending', fulfillment_status: 'reserved', fiscal_status: 'not_requested' } : { items: [], total: 0 } }))
-  await page.goto('/checkout/purchase')
+  await page.route('**/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/public/customers/me')) return route.fulfill({ status: 401, json: { detail: 'Not authenticated' } })
+    return route.fulfill({ json: path.endsWith('/public/orders') && route.request().method() === 'POST' ? { ...order, id: 987, status: 'pending', fulfillment_status: 'reserved', fiscal_status: 'not_requested' } : { items: [], total: 0 } })
+  })
+  await page.goto('/shop/checkout/purchase')
   const retry = page.getByRole('button', { name: 'Перевірити замовлення', exact: true })
   await expect(retry).toBeVisible()
   await retry.click()
   const number = page.getByTestId('order-number')
   await expect(number).toContainText('987')
   await expect(number).toBeInViewport({ ratio: 1 })
-  await expect(number).toBeFocused()
+  await expect(page.locator('.checkout-page__success')).toBeFocused()
   await expect(page.locator('.checkout-page__success')).toBeInViewport({ ratio: 1 })
   await expect(page.getByText('Не оплачено', { exact: true })).toHaveCount(0)
   expect(await page.evaluate(() => scrollY)).toBe(0)
@@ -210,7 +219,7 @@ for (const width of [320, 360, 390, 430]) test(`mobile confirmation visibility a
 
 test('historical unit price stays distinct from the total for several units', async ({ page }) => {
   await setup(page)
-  await page.goto('/cabinet/orders/321')
+  await page.goto('/shop/cabinet/orders/321')
   const metadata = page.locator('.order-detail__item-meta').first()
   await expect(page.locator('.order-detail__product').first().getByRole('spinbutton')).toHaveValue('3')
   await expect(metadata.locator('dd').nth(0)).toContainText('100,00')
@@ -227,7 +236,7 @@ for (const detail of [false, true]) for (const width of [320, 1440]) test(`base 
     await wait
     await route.fulfill({ json: detail ? order : { items: [order], total: 1, page: 1, page_size: 10 } }); return true
   })
-  await page.goto(detail ? '/cabinet/orders/321' : '/cabinet/purchase-history')
+  await page.goto(detail ? '/shop/cabinet/orders/321' : '/shop/cabinet/purchase-history')
   const skeleton = page.locator('.order-loading')
   await expect(skeleton).toBeVisible()
   await expect(skeleton).toHaveAttribute('role', 'status')
@@ -248,7 +257,7 @@ test('refresh during a pending clipboard write does not leave copying disabled',
     await route.fulfill({ json: { status: 'queued', retry_after_seconds: 60 } })
     return true
   })
-  await page.goto('/cabinet/orders/321')
+  await page.goto('/shop/cabinet/orders/321')
   const copy = page.getByRole('button', { name: 'Копіювати ТТН' })
   await copy.click()
   await expect(copy).toBeDisabled()
@@ -262,9 +271,9 @@ test('refresh during a pending clipboard write does not leave copying disabled',
 test('completed does not imply receipt; both TTN and adjacent icon copy', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (value: string) => { Reflect.set(window, '__fixtureCopied', value) } } }))
   await setup(page)
-  await page.goto('/cabinet/purchase-history')
+  await page.goto('/shop/cabinet/purchase-history')
   await expect(page.locator('.purchase-history__status')).toHaveText('У дорозі')
-  await page.goto('/cabinet/orders/321')
+  await page.goto('/shop/cabinet/orders/321')
   await expect(page.locator('.shipments__card .order-status-badge')).toHaveText('У дорозі')
   const number = page.getByRole('button', { name: parcel.tracking_number, exact: true })
   await number.focus()
@@ -285,7 +294,7 @@ test('history and detail show catalog photo with a safe fallback for missing/bro
     { ...item, id: 43, product_name: 'Без фото', product_image_url: null },
     { ...item, id: 44, product_name: 'Недоступне фото', product_image_url: '/fixture-broken-photo.jpg' },
   ] }))
-  for (const url of ['/cabinet/purchase-history', '/cabinet/orders/321']) {
+  for (const url of ['/shop/cabinet/purchase-history', '/shop/cabinet/orders/321']) {
     await page.goto(url)
     const photo = page.locator('.order-item-image img')
     await expect(photo).toHaveCount(1)
@@ -300,14 +309,14 @@ test('history and detail show catalog photo with a safe fallback for missing/bro
 test('backend media photos use the API origin when shop runs on another port', async ({ page }) => {
   await page.route('http://127.0.0.1:9/media/demo-photo.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="tan"/></svg>' }))
   await setup(page, () => ({ ...order, items: [{ ...item, product_image_url: '/media/demo-photo.svg' }] }))
-  await page.goto('/cabinet/purchase-history')
+  await page.goto('/shop/cabinet/purchase-history')
   await expect(page.locator('.order-item-image img')).toHaveAttribute('src', 'http://127.0.0.1:9/media/demo-photo.svg')
 })
 
 
 test('received history is compact, hover has no outline and keyboard focus remains visible', async ({ page }) => {
   await setup(page, () => ({ ...order, shipments: [{ ...parcel, delivery_status: 'delivered' }], delivery_summary: { delivered: 1 } }))
-  await page.goto('/cabinet/purchase-history')
+  await page.goto('/shop/cabinet/purchase-history')
   const card = page.locator('.purchase-history__card')
   const delivery = card.getByLabel('Зведення доставки')
   await expect(delivery).toContainText('Посилку отримано')
@@ -327,7 +336,7 @@ test('received history is compact, hover has no outline and keyboard focus remai
 
 test('purchased quantities use the disabled base stepper in history and details', async ({ page }) => {
   await setup(page)
-  for (const url of ['/cabinet/purchase-history', '/cabinet/orders/321']) {
+  for (const url of ['/shop/cabinet/purchase-history', '/shop/cabinet/orders/321']) {
     await page.goto(url)
     const counter = page.locator('.base-quantity-stepper')
     await expect(counter).toHaveCount(1)
@@ -353,7 +362,7 @@ for (const width of [320, 1440]) test(`base order pagination selects pages and b
     if (current === 2 && requested.length === 2) await wait
     await route.fulfill({ json: { items: [{ ...order, id: 320 + current }], total: 30, page: current, page_size: 10 } }); return true
   })
-  await page.goto('/cabinet/purchase-history')
+  await page.goto('/shop/cabinet/purchase-history')
   const pagination = page.locator('.base-pagination')
   const pageLabel = english ? 'Page' : 'Сторінка'
   const next = english ? 'Next' : 'Далі'
@@ -376,7 +385,7 @@ for (const width of [320, 1440]) test(`base order pagination selects pages and b
 
 test('simulated payment and received parcel do not show online-payment confirmation', async ({ page }) => {
   await setup(page, () => ({ ...order, status: 'paid', payment_status: 'simulated_paid', shipments: [{ ...parcel, delivery_status: 'delivered' }] }))
-  for (const path of ['/cabinet/purchase-history', '/cabinet/orders/321']) {
+  for (const path of ['/shop/cabinet/purchase-history', '/shop/cabinet/orders/321']) {
     await page.goto(path)
     await expect(page.locator(path.includes('purchase-history') ? '.purchase-history__card' : '.shipments__card')).toBeVisible()
     await expect(page.getByText(/^(Не оплачено|Оплачено|оплачено|Unpaid|Paid)$/)).toHaveCount(0)
@@ -386,7 +395,7 @@ test('simulated payment and received parcel do not show online-payment confirmat
 
 test('compact detail preserves cancellation, prices and one adjacent quantity without empty documents', async ({ page }) => {
   await setup(page, () => ({ ...order, status: 'cancelled', shipments: [{ ...parcel, delivery_status: 'delivered' }] }))
-  await page.goto('/cabinet/orders/321')
+  await page.goto('/shop/cabinet/orders/321')
   await expect(page.locator('.order-detail__status')).toHaveText('Скасовано')
   await expect(page.locator('.order-detail__amount')).toContainText('300')
   await expect(page.locator('.order-detail__product .base-quantity-stepper__input')).toHaveValue('3')
@@ -398,7 +407,7 @@ test('compact detail preserves cancellation, prices and one adjacent quantity wi
 
 for (const state of ['delivered', 'in_transit']) test(`parcel ${state} starts compact and history toggles by keyboard`, async ({ page }) => {
   await setup(page, () => ({ ...order, shipments: [{ ...parcel, delivery_status: state, events: [{ ...parcel.events[0], normalized_status: state }] }] }))
-  await page.goto('/cabinet/orders/321')
+  await page.goto('/shop/cabinet/orders/321')
   const card = page.locator('.shipments__card')
   const disclosure = card.locator('details')
   await expect(disclosure).not.toHaveAttribute('open')
@@ -416,7 +425,7 @@ for (const state of ['delivered', 'in_transit']) test(`parcel ${state} starts co
 
 test('details arrow is small and turns down on hover with reduced-motion support', async ({ page }) => {
   await setup(page)
-  await page.goto('/cabinet/purchase-history')
+  await page.goto('/shop/cabinet/purchase-history')
   const link = page.locator('.purchase-history__details')
   const arrow = link.locator('.purchase-history__details-arrow')
   await expect(arrow.locator('svg')).toHaveCount(1)
@@ -438,7 +447,7 @@ test('details arrow is small and turns down on hover with reduced-motion support
 
 test('base accordion animates safely through rapid toggles and reduced motion', async ({ page }) => {
   await setup(page)
-  await page.goto('/cabinet/orders/321')
+  await page.goto('/shop/cabinet/orders/321')
   const accordion = page.locator('.shipments__card .base-accordion')
   const summary = accordion.locator('summary')
   await expect(accordion).not.toHaveAttribute('open')
@@ -458,7 +467,7 @@ test('base accordion animates safely through rapid toggles and reduced motion', 
 
 test('back arrow loops left by eight pixels only on interaction and respects reduced motion', async ({ page }) => {
   await setup(page)
-  await page.goto('/cabinet/orders/321')
+  await page.goto('/shop/cabinet/orders/321')
   const link = page.locator('.order-detail__back')
   const arrow = link.locator('.order-detail__back-arrow')
   await expect(arrow.locator('svg')).toHaveCount(1)
@@ -486,7 +495,7 @@ test('back arrow loops left by eight pixels only on interaction and respects red
 
 test('soft surfaces share pale radial washes without a hover background or border', async ({ page }) => {
   await setup(page)
-  await page.goto('/cabinet/purchase-history')
+  await page.goto('/shop/cabinet/purchase-history')
   const card = page.locator('.purchase-history__card')
   await expect(card).toHaveClass(/soft-surface/)
   const background = await card.evaluate(el => getComputedStyle(el).backgroundImage)
@@ -503,10 +512,10 @@ test('purchased product image and name link to current catalog URL independently
   await setup(page)
   await page.route('**/api/v1/public/products/5', route => route.fulfill({ json: { id: 5, slug: 'historical-product-current-slug' } }))
   await page.route('**/api/v1/public/products/by-slug/historical-product-current-slug', route => route.fulfill({ status: 404, json: { detail: 'Not found' } }))
-  for (const path of ['/cabinet/purchase-history', '/cabinet/orders/321']) {
+  for (const path of ['/shop/cabinet/purchase-history', '/shop/cabinet/orders/321']) {
     await page.goto(path)
     const link = page.locator(path.includes('purchase-history') ? '.purchase-history__product-link' : '.order-detail__product-link')
-    await expect(link).toHaveAttribute('href', '/products/id/5')
+    await expect(link).toHaveAttribute('href', '/shop/products/id/5')
     await expect(link.locator('.base-quantity-stepper')).toHaveCount(0)
     await link.click()
     await expect(page).toHaveURL(/products\/historical-product-current-slug$/)
@@ -519,12 +528,12 @@ for (const width of [390, 1440]) test(`cabinet reuses soft surfaces without layo
   await page.setViewportSize({ width, height: 1000 })
   await setup(page)
   for (const [path, selector] of [
-    ['/cabinet', '.cabinet-overview__identity, .cabinet-overview__orders'],
-    ['/cabinet/contact', '.account-contact__details, .account-contact__method'],
-    ['/cabinet/shop-rules', '.account-rules__card'],
-    ['/cabinet/purchase-history', '.purchase-history__card'],
-    ['/cabinet/orders/321', '.shipments__card'],
-    ['/cabinet/settings', ''], ['/cabinet/favorites', ''],
+    ['/shop/cabinet', '.cabinet-overview__identity, .cabinet-overview__orders'],
+    ['/shop/cabinet/contact', '.account-contact__details, .account-contact__method'],
+    ['/shop/cabinet/shop-rules', '.account-rules__card'],
+    ['/shop/cabinet/purchase-history', '.purchase-history__card'],
+    ['/shop/cabinet/orders/321', '.shipments__card'],
+    ['/shop/cabinet/settings', ''], ['/shop/cabinet/favorites', ''],
   ]) {
     await page.goto(path)
     await expect(page.locator('.cabinet-shell__content')).toBeVisible()
@@ -535,6 +544,6 @@ for (const width of [390, 1440]) test(`cabinet reuses soft surfaces without layo
       expect(await surface.evaluate(el => getComputedStyle(el).backgroundImage)).toContain('radial-gradient')
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    if (path === '/cabinet' || path === '/cabinet/contact') await page.screenshot({ path: `${artifacts}/cabinet-surface-${path === '/cabinet' ? 'overview' : 'contact'}-${width}.png`, fullPage: true })
+    if (path === '/shop/cabinet' || path === '/shop/cabinet/contact') await page.screenshot({ path: `${artifacts}/cabinet-surface-${path === '/shop/cabinet' ? 'overview' : 'contact'}-${width}.png`, fullPage: true })
   }
 })

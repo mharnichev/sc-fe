@@ -7,7 +7,6 @@ const LOCALE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
 export const useTerms = () => {
   const route = useRoute()
   const preference = useCookie<LocaleCode>('barbershop-locale', useBarbershopCookieOptions({
-    default: () => 'uk',
     maxAge: LOCALE_COOKIE_MAX_AGE,
   }))
   const locale = computed<LocaleCode>(() => isPublicLocalizedPage(route.path)

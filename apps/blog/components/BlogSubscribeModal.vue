@@ -3,7 +3,7 @@ import FeedbackFace from '~/components/ui/FeedbackFace.vue'
 import logoNameDark from '../../barbershop/assets/images/main/sc-logo-name-dark.webp'
 
 const { initialEmail, isOpen } = useSubscribeModal()
-const { terms } = useBlogLocale()
+const { localizedPath, terms } = useBlogLocale()
 const { subscribeToBlog, subscriptionError, confirmationToken } = useBlogSubscription()
 const { trackBlogEvent } = useBlogAnalytics()
 const isModalVisible = ref(false)
@@ -176,7 +176,7 @@ onMounted(() => {
         <p class="mt-7 max-w-lg text-xs leading-6 text-white/55">
           <span class="block">
             {{ terms.subscriptionConsentPrefix }}
-            <NuxtLink class="underline decoration-white/25 underline-offset-4 transition hover:text-white" to="/terms" @click="closeModal">
+            <NuxtLink class="underline decoration-white/25 underline-offset-4 transition hover:text-white" :to="localizedPath('/terms')" @click="closeModal">
               {{ terms.termsLinkLabel }}
             </NuxtLink>
             {{ terms.subscriptionConsentSuffix }}

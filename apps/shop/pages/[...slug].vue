@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shopRoutePath } from '~/utils/shopPaths'
 import { setHeader } from 'h3'
 import { isSamePublicSiteRedirectPath } from '@shared-utils'
 import legacyPaths from '~/data/legacy-category-paths.json'
@@ -14,7 +15,7 @@ definePageMeta({ shopCatalog: true })
 
 const route = useRoute()
 const nuxtApp = useNuxtApp()
-const config = useRuntimeConfig()
+const { localizedPath } = useShopLocale()
 const event = useRequestEvent()
 const domain = useCatalogDomain()
 const segments = (Array.isArray(route.params.slug) ? route.params.slug : [route.params.slug])
@@ -25,16 +26,16 @@ const isRedirecting = ref(false)
 
 const redirectMissingShopRoute = async () => {
   const requestedRoutePath = route.path
-  const sourcePath = shopRedirectSourcePath(requestedRoutePath, config.app.baseURL)
+  const sourcePath = shopRedirectSourcePath(shopRoutePath(requestedRoutePath), '/shop/')
   if (!sourcePath) return false
 
   const resolution = await domain.resolveShopRedirect(sourcePath)
   const internalDestination = resolution
-    ? shopRedirectRoutePath(resolution.location, config.app.baseURL)
+    ? shopRedirectRoutePath(resolution.location, '/shop/')
     : null
-  const destination = internalDestination || resolution?.location || null
+  const destination = internalDestination ? localizedPath(internalDestination) : resolution?.location || null
   const isSameDestination = internalDestination
-    ? isSameShopRoute(requestedRoutePath, internalDestination, config.app.baseURL)
+    ? isSameShopRoute(shopRoutePath(requestedRoutePath), internalDestination, '/shop/')
     : Boolean(resolution && isSamePublicSiteRedirectPath(sourcePath, resolution.location))
   if (route.path !== requestedRoutePath || !destination || isSameDestination) return false
 
@@ -72,10 +73,10 @@ else if (currentCategory) {
     ? categoryGoodsPath(currentCategoryPath)
     : canonicalPath
 
-  if (route.path !== expectedPath) {
+  if (route.path !== localizedPath(expectedPath)) {
     isRedirecting.value = true
     await navigateTo(
-      { path: expectedPath, query: route.query, hash: route.hash },
+      { path: localizedPath(expectedPath), query: route.query, hash: route.hash },
       { redirectCode: 301, replace: true },
     )
   }
@@ -99,7 +100,7 @@ else {
       : categoryLandingPath(legacyCategoryPath)
     isRedirecting.value = true
     await navigateTo(
-      { path: destination, query: route.query, hash: route.hash },
+      { path: localizedPath(destination), query: route.query, hash: route.hash },
       { redirectCode: 301, replace: true },
     )
   }
@@ -107,7 +108,7 @@ else {
     if (!(await redirectMissingShopRoute())) {
       isRedirecting.value = true
       await nuxtApp.runWithContext(() => navigateTo(
-        { path: '/catalog', query: { ...route.query, category: legacyCategory }, hash: route.hash },
+        { path: localizedPath('/catalog'), query: { ...route.query, category: legacyCategory }, hash: route.hash },
         { redirectCode: 301, replace: true },
       ))
     }

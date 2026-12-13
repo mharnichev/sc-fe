@@ -16,9 +16,9 @@ test('actual NuxtLink keeps journal at root /blog/ and other footer links under 
   assert.match(footer, /<NuxtLink[^>]*:external="link\.external"/)
   assert.ok(footer.includes(':trailing-slash="link.external ? \'append\' : undefined"'))
   const context = vm.createContext({ ...vue, ...ufo, URL, isAbsoluteHref, isRootedPath, sanitizeAnchorHref,
-    useShopLocale: () => ({ terms: { value: { common: { journal: 'Journal', catalog: 'Catalog', contact: 'Contact' }, support: { title: 'Policy' }, footer: {} } } }),
-    useRouter: () => createRouter({ history: createMemoryHistory('/shop/'), routes: [] }),
-    useRuntimeConfig: () => ({ app: { baseURL: '/shop/' } }),
+    useShopLocale: () => ({ locale: vue.ref('uk'), localizedPath: path => '/shop' + path, terms: { value: { common: { journal: 'Journal', catalog: 'Catalog', contact: 'Contact' }, support: { title: 'Policy' }, footer: {} } } }),
+    useRouter: () => createRouter({ history: createMemoryHistory('/'), routes: [] }),
+    useRuntimeConfig: () => ({ app: { baseURL: '/' } }),
     resolveComponent: () => 'RouterLink', nuxtLinkDefaults: {}, hashMode: false,
   })
   vm.runInContext(footer.split('<script setup lang="ts">')[1].split('</script>')[0] + '\nglobalThis.links = footerLinks.value', context)

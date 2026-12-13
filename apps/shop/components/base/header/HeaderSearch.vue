@@ -29,7 +29,7 @@ const emit = defineEmits<{
   close: [restoreFocus?: boolean]
 }>()
 
-const { locale, terms } = useShopLocale()
+const { locale, terms, localizedPath } = useShopLocale()
 const {
   searchTerm,
   suggestions,
@@ -172,7 +172,7 @@ const submitSearch = async (value = searchTerm.value) => {
   const q = value.trim()
   closeSearch()
   emit('close')
-  await navigateTo({ path: '/catalog', query: q ? { q } : undefined })
+  await navigateTo({ path: localizedPath('/catalog'), query: q ? { q } : undefined })
 }
 
 const selectResult = () => {

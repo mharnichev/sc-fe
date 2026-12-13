@@ -13,6 +13,7 @@
   "dependencies": {
     "@dobrodesk/widget": "0.3.2",
     "@heroicons/vue": "^2.1.5",
+    "@nuxtjs/i18n": "10.8.0",
     "@nuxtjs/tailwindcss": "^6.12.1",
     "@pinia/nuxt": "^0.11.3",
     "@shared-types": "workspace:*",

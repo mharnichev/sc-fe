@@ -44,14 +44,14 @@ type WidgetState = { allowed: boolean, visible: boolean, locale: string }
 // Only public pages and the approved contact page may load support without query/hash.
 export const isDobrodeskPublicRoute = (route: Route, baseURL = '/') => {
   if (route.hash || Object.keys(route.query).length) return false
-  let path = route.path
+  let path = route.path.replace(/^\/en(?=\/shop\/)/, '')
   const base = baseURL.replace(/\/$/, '')
   if (base && (path === base || path.startsWith(`${base}/`))) path = path.slice(base.length) || '/'
   path = path.replace(/\/$/, '') || '/'
   if (path === '/cabinet/contact') return true
   if (/\/(booking|cabinet|account|checkout|auth|login|logout|register|password|reset-password|payment|orders|review|api|admin|blog)(?:\/|$)/i.test(path)) return false
   // Nuxt's [...slug].vue is the public category landing/goods route.
-  if (route.name === 'slug' && /^\/[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/.test(path)) return true
+  if (String(route.name).split('___')[0] === 'slug' && /^\/[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/.test(path)) return true
   return ['/', '/catalog', '/top', '/contacts', '/delivery-payment'].includes(path)
     || /^\/(products|catalog)\/[^/]+(?:\/[^/]+)*$/.test(path)
 }

@@ -3,31 +3,23 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   const auth = useCustomerAuthStore()
   if (auth.pendingPrincipalChange) return abortNavigation()
-  if (!to.path.startsWith('/cabinet')) return
+  if (to.path !== '/shop/cabinet' && !to.path.startsWith('/shop/cabinet/')) return
 
-  const nuxtApp = useNuxtApp()
-  const guardRoute = async () => {
+  const app = useNuxtApp()
+  const verifiedAtStartup = app.isHydrating && !app.payload.serverRendered && !auth.initialSessionBootstrap
+  if (!verifiedAtStartup) {
     try {
       await auth.revalidateSession()
     }
     catch {
-      // Protected routes remain unavailable until the cookie session can be verified.
+      // Only a confirmed active session can enter a private page.
     }
-
-    if (auth.pendingPrincipalChange) return abortNavigation()
-    if (auth.isAuthenticated) return
-    if (auth.sessionStatus === 'offline') return navigateTo('/')
-
-    useModalStore().openModal('UserAuthModal', { redirectTo: to.fullPath })
-    return navigateTo('/')
   }
 
-  if (nuxtApp.isHydrating) {
-    nuxtApp.hook('app:mounted', () => {
-      window.setTimeout(() => void guardRoute(), 0)
-    })
-    return
-  }
+  if (auth.pendingPrincipalChange) return abortNavigation()
+  if (auth.isAuthenticated) return
+  if (auth.sessionStatus === 'offline') return navigateTo('/shop/')
 
-  return guardRoute()
+  useModalStore().openModal('UserAuthModal', { redirectTo: to.fullPath })
+  return navigateTo('/shop/')
 })

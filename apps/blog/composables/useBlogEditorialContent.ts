@@ -8,6 +8,8 @@ import type { LocaleCode } from '~/data/locale'
 
 export const useBlogEditorialContent = () => {
   const api = useBlogApi()
+  // All pages of one SSR list share the same deadline, including redirect resolution.
+  const signal = import.meta.server ? AbortSignal.timeout(5000) : undefined
 
   const listPublished = async (locale: LocaleCode, indexableOnly = false) => {
     const items: BlogEditorialPostListItem[] = []
@@ -16,6 +18,7 @@ export const useBlogEditorialContent = () => {
 
     while (items.length < total) {
       const result = await api<BlogEditorialPostPage>('/public/blog-editorial/posts', {
+        signal,
         query: { locale, indexable_only: indexableOnly, page, page_size: 100 },
       })
       total = result.total
@@ -29,11 +32,13 @@ export const useBlogEditorialContent = () => {
 
   const getPublished = (slug: string, locale: LocaleCode) =>
     api<BlogEditorialPostDetail>(`/public/blog-editorial/posts/${encodeURIComponent(slug)}`, {
+      signal,
       query: { locale },
     })
 
   const resolveRedirect = async (path: string) => {
     const response = await api<BlogSiteRedirectResolution>('/public/seo/redirects/resolve', {
+      signal,
       query: { path },
     })
     return response.location

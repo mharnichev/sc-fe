@@ -13,7 +13,7 @@ const products = Array.from({ length: 8 }, (_, index) => ({
   category_tree: [], average_rating: '4.8', reviews_count: 12, parameters: {}, is_effectively_visible: true, is_available_for_purchase: true,
 }))
 
-async function fixture(page: Page, items = products, basket: typeof products = []) {
+async function fixture(page: Page, items = products, basket: typeof products = [], locale: 'uk' | 'en' = 'uk') {
   const writes: string[] = []
   await page.addInitScript(({ items, basket }) => {
     localStorage.setItem('shop-recently-viewed', JSON.stringify({ version: 1, products: items }))
@@ -38,13 +38,13 @@ async function fixture(page: Page, items = products, basket: typeof products = [
   })
   await page.route('**/recent-fixture.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#f3f3f3"/><rect x="110" y="55" width="80" height="190" rx="12" fill="#203f4f"/><text x="150" y="145" fill="white" text-anchor="middle">FIXTURE</text></svg>' }))
   // Start on a page without product SSR data; navigate through Nuxt so all catalog requests use the browser mocks.
-  await page.goto('contacts')
+  await page.goto(locale === 'en' ? '/en/shop/contacts' : '/shop/contacts')
   await page.waitForFunction(() => {
     const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating: boolean } } } } } | null)?.__vue_app__
     return app?.config.globalProperties.$nuxt?.isHydrating === false
   })
-  await page.locator('a[href="/shop/"]:visible').first().click()
-  await expect(page).toHaveURL(/\/shop\/$/)
+  await page.locator(locale === 'en' ? 'a[href="/en/shop/"]:visible' : 'a[href="/shop/"]:visible').first().click()
+  await expect(page).toHaveURL(locale === 'en' ? /\/en\/shop\/$/ : /\/shop\/$/)
   return writes
 }
 
@@ -53,7 +53,7 @@ for (const [locale, width] of [['uk', 320], ['en', 1440]] as const) {
     await page.setViewportSize({ width, height: 1000 })
     await context.addCookies([{ name: 'shop-locale', value: locale, url: 'http://127.0.0.1:6078' }])
     const items = products.map((product, index) => index === 1 || index === 2 ? { ...product, stock: 0, is_available_for_purchase: false } : product)
-    const writes = await fixture(page, items, [items[2]!])
+    const writes = await fixture(page, items, [items[2]!], locale)
     const tiles = page.locator('.catalog-product-grid').first().locator('.catalog-product-tile')
     await expect(tiles).toHaveCount(items.length)
     // Bring the first product rows into view so the storefront reveal can run.

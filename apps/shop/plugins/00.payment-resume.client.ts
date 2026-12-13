@@ -3,10 +3,9 @@ export default defineNuxtPlugin({
   enforce: 'pre',
   setup() {
     const router = useRouter()
-    const { app: { baseURL } } = useRuntimeConfig()
     const resume = useState<{ id: number, token: string } | null>('shop-payment-resume', () => null)
     const orderId = (path: string) => {
-      const match = /^\/payment\/([1-9]\d*)\/?$/.exec(path)
+      const match = /^\/shop\/payment\/([1-9]\d*)\/?$/.exec(path)
       const id = Number(match?.[1])
       return Number.isSafeInteger(id) && id > 0 ? id : null
     }
@@ -18,8 +17,7 @@ export default defineNuxtPlugin({
     }
 
     const { pathname, hash, search } = window.location
-    const base = baseURL.replace(/\/$/, '')
-    const initialId = pathname.startsWith(`${base}/`) ? orderId(pathname.slice(base.length)) : null
+    const initialId = orderId(pathname)
     if (initialId && (hash || search)) {
       window.history.replaceState(window.history.state, '', pathname)
       take(initialId, hash)

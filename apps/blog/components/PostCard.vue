@@ -2,7 +2,7 @@
 import type { LocalizedBlogPost } from '~/data/posts'
 import { formatPostDate } from '~/data/posts'
 
-const { locale, terms } = useBlogLocale()
+const { locale, localizedPath, terms } = useBlogLocale()
 const { trackBlogEvent } = useBlogAnalytics()
 
 const props = defineProps<{
@@ -25,7 +25,7 @@ const handlePostClick = () => {
     <NuxtLink
       class="grid h-full transition"
       :class="recommended || borderless ? 'border-0' : 'border border-neutral-800 hover:border-white/45'"
-      :to="`/posts/${post.slug}`"
+      :to="localizedPath(`/posts/${post.slug}`)"
       @click="handlePostClick"
     >
       <div

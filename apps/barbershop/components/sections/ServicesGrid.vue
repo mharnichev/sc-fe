@@ -40,6 +40,8 @@ const { data: serviceCatalog, pending: servicesPending, error: servicesError, re
   default: () => [],
 })
 
+if (import.meta.server && servicesError.value) useResponseHeader('Cache-Control').value = 'no-store'
+
 // A bounded SSR wait must not leave a recoverable API failure frozen in the payload.
 onMounted(() => {
   if (!props.services.length && servicesError.value) void refreshServices({ timeout: 15000 })

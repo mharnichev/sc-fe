@@ -11,6 +11,7 @@ test('home requests in-stock goods on initial load and load more', async () => {
   const page = { items: [{ id: 1 }], total: 3 }
   let pageMeta
   const context = {
+    useRequestEvent: () => undefined,
     definePageMeta: value => { pageMeta = value },
     useCatalogDomain: () => ({
       getProductsPage: async query => { calls.push(query); return page },

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import FeedbackFace from '~/components/ui/FeedbackFace.vue'
 
+definePageMeta({ i18n: false })
+
 const route = useRoute()
-const { terms } = useBlogLocale()
+const { localizedPath, terms } = useBlogLocale()
 const { unsubscribeFromBlog, subscribeToBlog, subscriptionError, unsubscribeToken } = useBlogSubscription()
 const token = ref(unsubscribeToken)
 const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
@@ -113,7 +115,7 @@ useSeoMeta({
         <span>{{ message }}</span>
       </div>
 
-      <NuxtLink class="type-meta mt-8 inline-flex text-sm text-white/55 transition hover:text-white" to="/">
+      <NuxtLink class="type-meta mt-8 inline-flex text-sm text-white/55 transition hover:text-white" :to="localizedPath('/')">
         {{ terms.home }}
       </NuxtLink>
     </div>

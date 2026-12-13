@@ -33,7 +33,7 @@ const props = defineProps<{
 const route = useRoute()
 const router = useRouter()
 const domain = useCatalogDomain()
-const { terms } = useShopLocale()
+const { terms, localizedPath } = useShopLocale()
 
 const readQueryValue = (value: unknown) =>
   Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
@@ -155,7 +155,7 @@ const applyState = async () => {
   }
 
   await router.replace({
-    path: categoryGoodsPath(slugSegments.value),
+    path: localizedPath(categoryGoodsPath(slugSegments.value)),
     query: buildRouteQuery(),
   })
   await refreshProducts()

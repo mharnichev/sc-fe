@@ -13,7 +13,7 @@ const { $shopSupport } = useNuxtApp()
 const supportEnabled = computed(() => auth.isAuthenticated
   && isDobrodeskEnabled(config.public.dobrodeskEnabled)
   && Boolean(config.public.dobrodeskIntegrationId)
-  && isDobrodeskPublicRoute(route, config.app.baseURL))
+  && isDobrodeskPublicRoute(route, '/shop/'))
 const supportLoading = computed(() => $shopSupport?.status.value === 'loading')
 const supportFailed = computed(() => $shopSupport?.status.value === 'error')
 

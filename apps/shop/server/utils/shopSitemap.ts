@@ -171,7 +171,7 @@ async function loadProductDocument(upstream: string, bucket: string, site: strin
 }
 
 export const loadShopSitemapManifest = async (event: H3Event): Promise<ShopSitemapManifest> => {
-  const { apiBase, app, public: { searchIndexingEnabled } } = useRuntimeConfig(event)
+  const { apiBase, public: { searchIndexingEnabled } } = useRuntimeConfig(event)
   if (searchIndexingEnabled !== true) return { items: [] }
 
   const upstreamBase = String(apiBase || '').replace(/\/+$/, '')
@@ -181,7 +181,7 @@ export const loadShopSitemapManifest = async (event: H3Event): Promise<ShopSitem
     readManifest(upstreamBase),
     loadBrowsableSitemapCategories(upstreamBase),
   ])
-  return buildShopSitemapManifest(manifest, app.baseURL, new Set(Object.values(browsableCategories)))
+  return buildShopSitemapManifest(manifest, '/shop/', new Set(Object.values(browsableCategories)))
 }
 
 export const shopSitemapBucketRoute = (pathname: string, appBaseUrl: string): ShopSitemapBucketRoute | null => {
@@ -195,19 +195,19 @@ export const shopSitemapBucketRoute = (pathname: string, appBaseUrl: string): Sh
 }
 
 export const serveShopSitemapBucket = async (event: H3Event, route: ShopSitemapBucketRoute) => {
-  const { apiBase, app, public: { siteUrl, searchIndexingEnabled } } = useRuntimeConfig(event)
+  const { apiBase, public: { siteUrl, searchIndexingEnabled } } = useRuntimeConfig(event)
   const site = new URL(siteUrl)
   if (getRequestURL(event).host !== site.host) throw createError({ statusCode: 404 })
 
   if (!/^[1-9]\d*$/.test(route.bucket) || Number(route.bucket) > SHOP_SITEMAP_MAX_BUCKET) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid sitemap bucket' })
   }
-  if (searchIndexingEnabled !== true) return sendSitemapXml(event, sitemapUrlSetXml([], siteUrl, app.baseURL), null)
+  if (searchIndexingEnabled !== true) return sendSitemapXml(event, sitemapUrlSetXml([], siteUrl, '/shop/'), null)
 
   try {
     const upstreamBase = apiBase.replace(/\/+$/, '')
     if (route.kind === 'products') {
-      const document = await loadProductDocument(upstreamBase, route.bucket, siteUrl, app.baseURL)
+      const document = await loadProductDocument(upstreamBase, route.bucket, siteUrl, '/shop/')
       const modified = shopHttpLastModified(document.lastmod)
       if (modified) setHeader(event, 'Last-Modified', modified)
       return sendSitemapXml(event, document)
@@ -221,11 +221,13 @@ export const serveShopSitemapBucket = async (event: H3Event, route: ShopSitemapB
     if (lastModified) setHeader(event, 'Last-Modified', lastModified)
 
     const items = snapshot.items.filter(entry => Object.hasOwn(browsableCategories, entry.url_path.replace(/\/goods\/$/, '')))
-    const xml = sitemapUrlSetXml(items, siteUrl, app.baseURL)
+    const xml = sitemapUrlSetXml(items, siteUrl, '/shop/')
     return sendSitemapXml(event, xml)
   }
   catch (error) {
     if (error && typeof error === 'object' && 'statusCode' in error && error.statusCode === 404) throw error
+    setHeader(event, 'Cache-Control', 'no-store')
+    setHeader(event, 'Retry-After', 30)
     console.error(`[shop-sitemap] Unable to read ${route.kind} sitemap bucket`, error)
     throw createError({ statusCode: 503, statusMessage: `${route.kind} sitemap temporarily unavailable` })
   }

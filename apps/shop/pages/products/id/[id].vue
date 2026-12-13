@@ -12,7 +12,7 @@ definePageMeta({
       throw createError({ statusCode: code === 404 || code === 403 ? 404 : 503, statusMessage: 'Product unavailable' })
     }
     if (!product.slug?.trim()) throw createError({ statusCode: 404, statusMessage: 'Product unavailable' })
-    return navigateTo(`/products/${encodeURIComponent(product.slug)}`, { redirectCode: 302 })
+    return navigateTo(`/shop/products/${encodeURIComponent(product.slug)}`, { redirectCode: 302 })
   },
 })
 </script>

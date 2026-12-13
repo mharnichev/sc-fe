@@ -18,8 +18,8 @@ test('checkout delivery marks and status art resolve below the deployed /shop/ a
   assert.match(illustration, /shopAsset\(`\/checkout-status\/\$\{tone\}\.webp`\)/)
 })
 
-test('checkout assets also work at a root app base', () => {
+test('checkout assets stay namespaced when the router starts at the site root', () => {
   globalThis.useRuntimeConfig = () => ({ app: { baseURL: '/' } })
   const shopAsset = useShopAsset()
-  for (const asset of assets) assert.equal(shopAsset(asset), asset)
+  for (const asset of assets) assert.equal(shopAsset(asset), `/shop${asset}`)
 })

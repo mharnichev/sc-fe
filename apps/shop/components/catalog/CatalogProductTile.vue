@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ProductDto } from '@shared-types'
-import { NuxtLink } from '#components'
+import { ShopLink } from '#components'
 import { localizedPackageSize } from '~/utils/catalog-metadata-localization'
 import { getProductDiscount, getProductStatusFlags } from '~/utils/product-status'
 import { isProductHidden, isProductUnavailable } from '~/utils/product-visibility'
@@ -185,7 +185,7 @@ const toggleCart = async () => {
     @focusout="resetOnFocusOut"
   >
     <component
-      :is="isHidden ? 'div' : NuxtLink"
+      :is="isHidden ? 'div' : ShopLink"
       class="catalog-product-tile__link"
       :to="isHidden ? undefined : `/products/${product.slug}`"
       :aria-disabled="isHidden || undefined"
@@ -295,7 +295,7 @@ const toggleCart = async () => {
       <div class="catalog-product-tile__desktop-layout">
         <div v-if="!volumeLabel" class="catalog-product-tile__primary">
           <component
-            :is="isHidden ? 'div' : NuxtLink"
+            :is="isHidden ? 'div' : ShopLink"
             class="catalog-product-tile__name-link"
             :to="isHidden ? undefined : `/products/${product.slug}`"
           >
@@ -363,7 +363,7 @@ const toggleCart = async () => {
       <div class="catalog-product-tile__mobile-layout">
         <div v-if="!volumeLabel" class="catalog-product-tile__primary">
           <component
-            :is="isHidden ? 'div' : NuxtLink"
+            :is="isHidden ? 'div' : ShopLink"
             class="catalog-product-tile__mobile-name-link"
             :to="isHidden ? undefined : `/products/${product.slug}`"
           >
