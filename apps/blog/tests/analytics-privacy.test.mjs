@@ -2,11 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
-import ts from 'typescript'
+import { stripTypeScriptTypes as compile } from 'node:module'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const privacySource = read('../utils/blogAnalyticsPrivacy.ts')
-const compile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
 const privacy = await import(`data:text/javascript;base64,${Buffer.from(compile(privacySource)).toString('base64')}`)
 
 function loadAnalytics(path = '/', referrer = '') {

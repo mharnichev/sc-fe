@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 
 const source = readFileSync(new URL('../composables/useBlogSubscription.ts', import.meta.url), 'utf8')
 function loadSubscription(query = {}, path = '/newsletter/unsubscribe') {
@@ -20,7 +20,7 @@ function loadSubscription(query = {}, path = '/newsletter/unsubscribe') {
       return { email: 'reader@example.com', status: 'subscribed', is_subscribed: true }
     },
   })
-  const js = ts.transpileModule(source.replace('export const', 'const'), { compilerOptions: { module: ts.ModuleKind.None } }).outputText
+  const js = stripTypeScriptTypes(source.replace('export const', 'const'))
   vm.runInContext(js + '\nglobalThis.result = useBlogSubscription()', context)
   return { ...context.result, calls }
 }
