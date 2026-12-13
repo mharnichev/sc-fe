@@ -22,7 +22,7 @@ const router = useRouter()
 const catalogToolbar = ref<HTMLElement | null>(null)
 const catalogContent = ref<HTMLElement | null>(null)
 const domain = useCatalogDomain()
-const { locale, terms } = useShopLocale()
+const { locale, terms, localizedPath } = useShopLocale()
 const config = useRuntimeConfig()
 const requestUrl = useRequestURL()
 const shopAsset = useShopAsset()
@@ -276,7 +276,7 @@ const filterDestination = (query: LocationQueryRaw) => {
   const { category: selected, ...filters } = query
   if (selected === props.categorySlug) return { path: route.path, query: filters }
 
-  return { path: '/catalog', query }
+  return { path: localizedPath('/catalog'), query }
 }
 
 const updateQuery = (patch: Record<string, string | string[] | undefined>) => {

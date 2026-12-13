@@ -1,4 +1,4 @@
-import { loadShopSitemapManifest, type ShopSitemapManifest } from '../utils/shopSitemap'
+import { loadShopSitemapManifest, type ShopSitemapManifest } from '../../utils/shopSitemap'
 
 export default defineEventHandler(async (event) => {
   let manifest: ShopSitemapManifest
@@ -7,6 +7,8 @@ export default defineEventHandler(async (event) => {
   }
   catch (error) {
     console.error('[shop-sitemap-manifest] Unable to read the public sitemap manifest', error)
+    setHeader(event, 'Cache-Control', 'no-store')
+    setHeader(event, 'Retry-After', 30)
     throw createError({ statusCode: 503, statusMessage: 'Shop sitemap manifest temporarily unavailable' })
   }
 

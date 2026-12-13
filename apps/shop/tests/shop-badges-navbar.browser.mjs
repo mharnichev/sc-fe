@@ -12,9 +12,10 @@ const { chromium, webkit } = require('@playwright/test')
 const root = new URL('../', import.meta.url)
 const navbar = await readFile(new URL('components/base/BaseBottomBar.vue', root), 'utf8')
 const badges = await readFile(new URL('components/catalog/ProductStatusBadges.vue', root), 'utf8')
+const shopLink = await readFile(new URL('components/ShopLink.vue', root), 'utf8')
 const detail = await readFile(new URL('pages/products/[slug].vue', root), 'utf8')
 const modules = {}, styles = []
-for (const [name, source] of Object.entries({ Navbar: navbar, Badges: badges })) {
+for (const [name, source] of Object.entries({ Navbar: navbar, Badges: badges, ShopLink: shopLink })) {
   const { descriptor } = parse(source)
   const id = `data-v-test-${name.toLowerCase()}`
   const script = compileScript(descriptor, { id, inlineTemplate: true, genDefaultAs: 'component' })
@@ -25,8 +26,9 @@ for (const [name, source] of Object.entries({ Navbar: navbar, Badges: badges }))
 const pageStyle = detail.match(/<style scoped>([\s\S]*?)<\/style>/)[1]
 styles.push(compileStyle({ source: pageStyle, id: 'data-v-test-detail', scoped: true }).code)
 const status = await readFile(new URL('utils/product-status.ts', root), 'utf8')
+modules['~/utils/shopPaths'] = await readFile(new URL('utils/shopPaths.ts', root), 'utf8')
 const entry = `
-import * as Vue from 'vue'; import Navbar from 'Navbar'; import Badges from 'Badges';
+import * as Vue from 'vue'; import Navbar from 'Navbar'; import Badges from 'Badges'; import ShopLink from 'ShopLink';
 Object.assign(globalThis, Vue);
 const { h, reactive, ref, createApp } = Vue;
 window.state = reactive({ route: { path: '/sale', fullPath: '/sale', name: 'sale', meta: {} }, authenticated: true, name: 'Ada Lovelace' });
@@ -39,6 +41,7 @@ window.useModalStore = () => ({ openModal: name => calls.push(name) });
 const terms = { cabinet: { myOrders: 'Orders', settings: 'Settings' }, common: { main: 'Home', cabinet: 'Cabinet', catalog: 'Catalog', cart: 'Cart', favorites: 'Favorites', account: 'Account' }, header: { shopActions: 'Shop actions' }, catalog: { badges: { top: 'TOP', new: 'New', label: 'Product badges' } } };
 window.useShopLocale = () => ({ locale: ref('en'), terms: ref(terms) });
 const app = createApp({ render: () => [h(Navbar), h('div', { 'data-v-test-detail': '', class: 'product-buy__header-badges', id: 'detail-top' }, [h(Badges, { product: { price: '100', is_top: true } })]), h('div', { id: 'unscoped-top' }, [h(Badges, { product: { price: '100', is_top: true } })])] });
+app.component('ShopLink', ShopLink);
 app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()) });
 app.component('BaseIcon', { props: ['name'], setup: props => () => h('span', { class: 'base-icon', 'data-icon': props.name }, props.name === 'star' ? '★' : '') });
 app.component('FeedbackFace', { render: () => h('span', 'Guest') });
@@ -46,7 +49,7 @@ app.component('NavCartCounter', { props: ['count'], setup: props => () => h('spa
 app.mount('#app');
 `
 const bundle = await build({ stdin: { contents: entry, resolveDir: dirname(runtime.resolve('vue/package.json')) }, bundle: true, write: false, format: 'iife', define: { 'import.meta.client': 'true' }, plugins: [{ name: 'scoped-ui', setup(builder) {
-  builder.onResolve({ filter: /^(Navbar|Badges|~\/utils\/product-status)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
+  builder.onResolve({ filter: /^(Navbar|Badges|ShopLink|~\/utils\/product-status|~\/utils\/shopPaths)$/ }, args => ({ path: args.path, namespace: 'fixture' }))
   builder.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: modules[args.path] || status, loader: 'ts', resolveDir: dirname(runtime.resolve('vue/package.json')) }))
 } }] })
 

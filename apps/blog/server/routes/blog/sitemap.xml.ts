@@ -1,8 +1,8 @@
-import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../data/postMetadata'
-import { getBlogSitemapPageMetadata } from '../../data/pageMetadata'
+import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../../data/postMetadata'
+import { getBlogSitemapPageMetadata } from '../../../data/pageMetadata'
 import { matchesIfNoneMatch, sitemapEtag } from '@shared-utils'
-import { listIndexableEditorialPosts } from '../utils/blogEditorialSitemap'
-import type { BlogEditorialSitemapEntry } from '../../data/blogEditorial'
+import { listIndexableEditorialPosts } from '../../utils/blogEditorialSitemap'
+import type { BlogEditorialSitemapEntry } from '../../../data/blogEditorial'
 
 const xmlEscape = (value: string) => value
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
@@ -47,6 +47,7 @@ export const blogSitemapXml = (siteUrl: string, now?: number, editorialPosts: Bl
     })),
   ]
 
+  if (urls.length > 50_000) throw new Error('Blog sitemap URL limit exceeded')
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
@@ -61,13 +62,47 @@ export const blogSitemapXml = (siteUrl: string, now?: number, editorialPosts: Bl
   ].join('\n')
 }
 
+interface BlogDocument {
+  source: string
+  xml: string
+  etag: string
+}
+
+let previous: BlogDocument | undefined
+const pending = new Map<string, Promise<BlogDocument>>()
+
+async function loadBlogDocument(apiBase: string, site: string) {
+  const posts = await listIndexableEditorialPosts(apiBase)
+  // Static posts can become visible at midnight UTC without an editorial write.
+  const now = Date.now()
+  const source = JSON.stringify([site, Math.floor(now / 86_400_000), posts])
+  if (previous?.source === source) return previous
+  const xml = blogSitemapXml(site, now, posts)
+  const document = { source, xml, etag: await sitemapEtag(xml) }
+  previous = source.length + xml.length <= 2 * 1024 * 1024 ? document : undefined
+  return document
+}
+
 export default defineEventHandler(async (event) => {
-  const config = useRuntimeConfig(event)
-  const editorialPosts = await listIndexableEditorialPosts(config.apiBase)
+  const { apiBase, public: { siteUrl } } = useRuntimeConfig(event)
+  const key = JSON.stringify([apiBase, siteUrl])
+  let task = pending.get(key)
+  if (!task) {
+    task = loadBlogDocument(apiBase, String(siteUrl)).finally(() => pending.delete(key))
+    pending.set(key, task)
+  }
+  let document: BlogDocument
+  try {
+    document = await task
+  }
+  catch {
+    setHeader(event, 'cache-control', 'no-store')
+    setHeader(event, 'retry-after', 30)
+    throw createError({ statusCode: 503, statusMessage: 'Blog sitemap temporarily unavailable' })
+  }
+  const { xml, etag } = document
   setHeader(event, 'content-type', 'application/xml; charset=utf-8')
-  setHeader(event, 'cache-control', 'public, max-age=60')
-  const xml = blogSitemapXml(String(config.public.siteUrl || ''), undefined, editorialPosts)
-  const etag = await sitemapEtag(xml)
+  setHeader(event, 'cache-control', 'public, no-cache')
   setHeader(event, 'ETag', etag)
   if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), etag)) {
     setResponseStatus(event, 304)
@@ -75,4 +110,3 @@ export default defineEventHandler(async (event) => {
   }
   return xml
 })
-

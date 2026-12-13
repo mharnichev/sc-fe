@@ -18,6 +18,13 @@ const { locale } = useTerms()
 const route = useRoute()
 const nuxtApp = useNuxtApp()
 const config = useRuntimeConfig()
+if (import.meta.server && props.error.statusCode === 503) {
+  const event = useRequestEvent()
+  if (event) {
+    setHeader(event, 'Cache-Control', 'no-store')
+    setHeader(event, 'Retry-After', 30)
+  }
+}
 const isNotFound = computed(() => props.error.statusCode === 404)
 const sourcePath = isNotFound.value
   ? publicSiteRedirectSourcePath(route.path, config.app.baseURL)

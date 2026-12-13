@@ -94,7 +94,7 @@ onMounted(() => {
               </button>
             </p>
             <p>
-              <a href="/blog/" class="transition hover:text-white" @click="trackEvent('view_blog', { source: 'footer' })">
+              <a :href="locale === 'en' ? '/en/blog/' : '/blog/'" class="transition hover:text-white" @click="trackEvent('view_blog', { source: 'footer' })">
                 <BaseHoverUnderlineText>{{ terms.home.journal.label }}</BaseHoverUnderlineText>
               </a>
             </p>

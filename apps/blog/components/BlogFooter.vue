@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { terms } = useBlogLocale()
+const { localizedPath, localizedSitePath, terms } = useBlogLocale()
 const currentYear = new Date().getFullYear()
 const footerEmail = ref('')
 const { openSubscribeModal } = useSubscribeModal()
@@ -85,22 +85,22 @@ onMounted(() => {
         <div>
           <p class="type-eyebrow text-xs text-white/45">{{ terms.footerExplore }}</p>
           <div class="mt-4 grid gap-2 text-sm text-white/70">
-            <NuxtLink class="transition hover:text-white" to="/" @click="handleFooterNavigationClick('blog_home')">
+            <NuxtLink class="transition hover:text-white" :to="localizedPath('/')" @click="handleFooterNavigationClick('blog_home')">
               {{ terms.home }}
             </NuxtLink>
-            <NuxtLink class="transition hover:text-white" to="/posts" @click="handleFooterNavigationClick('all_posts')">
+            <NuxtLink class="transition hover:text-white" :to="localizedPath('/posts')" @click="handleFooterNavigationClick('all_posts')">
               {{ terms.allPosts }}
             </NuxtLink>
-            <NuxtLink class="transition hover:text-white" to="/about" @click="handleFooterNavigationClick('about')">
+            <NuxtLink class="transition hover:text-white" :to="localizedPath('/about')" @click="handleFooterNavigationClick('about')">
               {{ terms.about.eyebrow }}
             </NuxtLink>
-            <a class="transition hover:text-white" href="/#booking-stepper" @click="handleFooterNavigationClick('barbershop_booking')">
+            <a class="transition hover:text-white" :href="localizedSitePath('/#booking-stepper')" @click="handleFooterNavigationClick('barbershop_booking')">
               {{ terms.bookOnline }}
             </a>
             <button class="text-left transition hover:text-white" type="button" @click="openSubscribeModal('', 'footer_nav')">
               {{ terms.newsletter }}
             </button>
-            <NuxtLink class="transition hover:text-white" to="/terms" @click="handleFooterNavigationClick('terms')">
+            <NuxtLink class="transition hover:text-white" :to="localizedPath('/terms')" @click="handleFooterNavigationClick('terms')">
               {{ terms.termsLinkLabel }}
             </NuxtLink>
           </div>

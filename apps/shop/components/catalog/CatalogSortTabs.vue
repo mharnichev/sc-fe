@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NuxtLink } from '#components'
+import { ShopLink } from '#components'
 
 interface CatalogTab {
   label: string
@@ -55,7 +55,7 @@ const switchTab = (value: string) => {
     <component
       v-for="tab in tabs"
       :key="tab.value"
-      :is="tab.to ? NuxtLink : 'button'"
+      :is="tab.to ? ShopLink : 'button'"
       class="catalog-sort-tabs__button"
       :class="{ 'catalog-sort-tabs__button--active': modelValue === tab.value }"
       :to="tab.to"

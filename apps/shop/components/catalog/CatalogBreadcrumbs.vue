@@ -37,16 +37,16 @@ const skeletonWidths = ['4.5rem', '7rem', '5.5rem']
 
     <ol v-else class="catalog-breadcrumbs__list" tabindex="0">
       <li class="catalog-breadcrumbs__home">
-        <NuxtLink class="catalog-breadcrumbs__home-link" to="/" :aria-label="terms.common.main">
+        <ShopLink class="catalog-breadcrumbs__home-link" to="/" :aria-label="terms.common.main">
           <BaseIcon name="home" size="xxs" />
-        </NuxtLink>
+        </ShopLink>
         <BaseIcon class="catalog-breadcrumbs__separator" name="chevron-right" size="xxs" />
       </li>
 
       <li v-for="(item, index) in items" :key="item.id || item.slug" class="catalog-breadcrumbs__item">
-        <NuxtLink v-if="item.to" class="catalog-breadcrumbs__link" :to="item.to">
+        <ShopLink v-if="item.to" class="catalog-breadcrumbs__link" :to="item.to">
           <BaseHoverUnderlineText>{{ item.name }}</BaseHoverUnderlineText>
-        </NuxtLink>
+        </ShopLink>
         <span v-else class="catalog-breadcrumbs__current">{{ item.name }}</span>
         <BaseIcon
           v-if="index < items.length - 1"

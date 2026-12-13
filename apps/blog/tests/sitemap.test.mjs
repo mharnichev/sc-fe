@@ -43,10 +43,10 @@ globalThis.__blogSitemapRuntimeMocks = {
   setHeader: (event, name, value) => event.responseHeaders.set(name.toLowerCase(), value),
   setResponseStatus: (event, statusCode) => { event.statusCode = statusCode },
 }
-const routeSource = `const { defineEventHandler, useRuntimeConfig, setHeader, getRequestHeader, setResponseStatus, listIndexableEditorialPosts } = globalThis.__blogSitemapRuntimeMocks\n${(await readFile(new URL('../server/routes/sitemap.xml.ts', import.meta.url), 'utf8'))
-  .replace("import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../data/postMetadata'", 'const { blogPostLastmod, isIndexableBlogPost, postMetadata } = globalThis.__blogSitemapRuntimeMocks')
-  .replace("import { getBlogSitemapPageMetadata } from '../../data/pageMetadata'", 'const { getBlogSitemapPageMetadata } = globalThis.__blogSitemapRuntimeMocks')
-  .replace("import { listIndexableEditorialPosts } from '../utils/blogEditorialSitemap'", '')
+const routeSource = `const { defineEventHandler, useRuntimeConfig, setHeader, getRequestHeader, setResponseStatus, listIndexableEditorialPosts } = globalThis.__blogSitemapRuntimeMocks\n${(await readFile(new URL('../server/routes/blog/sitemap.xml.ts', import.meta.url), 'utf8'))
+  .replace("import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../../data/postMetadata'", 'const { blogPostLastmod, isIndexableBlogPost, postMetadata } = globalThis.__blogSitemapRuntimeMocks')
+  .replace("import { getBlogSitemapPageMetadata } from '../../../data/pageMetadata'", 'const { getBlogSitemapPageMetadata } = globalThis.__blogSitemapRuntimeMocks')
+  .replace("import { listIndexableEditorialPosts } from '../../utils/blogEditorialSitemap'", '')
   .replace("import { matchesIfNoneMatch, sitemapEtag } from '@shared-utils'", `import { matchesIfNoneMatch, sitemapEtag } from '${sitemapEtagUrl}'`)}`
 const { blogSitemapXml, default: handleBlogSitemap } = await import(toDataUrl(routeSource))
 
@@ -141,17 +141,20 @@ globalThis.__blogSitemapManifestMocks = {
   useRuntimeConfig: () => ({ apiBase: 'http://backend:8000/api/v1' }),
   getLatestIndexableEditorialModifiedAt: async (apiBase) => {
     assert.equal(apiBase, 'http://backend:8000/api/v1')
+    if (globalThis.__blogSitemapManifestMocks.error) throw globalThis.__blogSitemapManifestMocks.error
     return null
   },
   setHeader: (_event, name, value) => manifestHeaders.set(name, value),
+  createError: error => Object.assign(new Error(error.statusMessage), error),
 }
-const sitemapManifestRouteSource = (await readFile(new URL('../server/routes/sitemap-manifest.json.ts', import.meta.url), 'utf8'))
-  .replace("import { getBlogSitemapManifestItems } from '../../data/sitemapManifest'", 'const { getBlogSitemapManifestItems } = globalThis.__blogSitemapManifestMocks')
-  .replace("import { getLatestIndexableEditorialModifiedAt } from '../utils/blogEditorialSitemap'", 'const { getLatestIndexableEditorialModifiedAt } = globalThis.__blogSitemapManifestMocks')
+const sitemapManifestRouteSource = (await readFile(new URL('../server/routes/blog/sitemap-manifest.json.ts', import.meta.url), 'utf8'))
+  .replace("import { getBlogSitemapManifestItems } from '../../../data/sitemapManifest'", 'const { getBlogSitemapManifestItems } = globalThis.__blogSitemapManifestMocks')
+  .replace("import { getLatestIndexableEditorialModifiedAt } from '../../utils/blogEditorialSitemap'", 'const { getLatestIndexableEditorialModifiedAt } = globalThis.__blogSitemapManifestMocks')
   .replace('defineEventHandler((event)', 'globalThis.__blogSitemapManifestMocks.defineEventHandler((event)')
   .replace('defineEventHandler(async (event)', 'globalThis.__blogSitemapManifestMocks.defineEventHandler(async (event)')
   .replace('useRuntimeConfig(event)', 'globalThis.__blogSitemapManifestMocks.useRuntimeConfig(event)')
   .replaceAll('setHeader(event,', 'globalThis.__blogSitemapManifestMocks.setHeader(event,')
+  .replace('createError({', 'globalThis.__blogSitemapManifestMocks.createError({')
 const { default: blogSitemapManifestHandler } = await import(toDataUrl(sitemapManifestRouteSource))
 
 test('blog sitemap manifest lists local sitemap leaves with the latest known editorial date', async () => {
@@ -170,5 +173,20 @@ test('blog sitemap manifest lastmod follows newer CMS editorial dates', () => {
   assert.deepEqual(sitemapManifestData.getBlogSitemapManifestItems('2026-12-11T08:15:00Z'), [
     { path: '/blog/sitemap.xml', lastmod: '2026-12-11T08:15:00.000Z' },
   ])
+})
+
+test('blog sitemap manifest returns a retryable no-store 503 when the editorial API fails', async () => {
+  manifestHeaders.clear()
+  globalThis.__blogSitemapManifestMocks.error = new Error('API unavailable')
+  try {
+    await assert.rejects(blogSitemapManifestHandler({}), error => error.statusCode === 503)
+    assert.deepEqual(Object.fromEntries(manifestHeaders), {
+      'cache-control': 'no-store',
+      'retry-after': 30,
+    })
+  }
+  finally {
+    globalThis.__blogSitemapManifestMocks.error = null
+  }
 })
 

@@ -10,7 +10,7 @@ export default defineNitroPlugin((nitro) => {
   if (config.productCacheWarmupEnabled !== true) return
 
   const site = new URL(config.public.siteUrl)
-  const shopBase = config.app.baseURL.replace(/\/+$/, '')
+  const shopBase = '/shop'
   const headers = { host: site.host, 'x-forwarded-proto': site.protocol.slice(0, -1) }
   const shutdown = new AbortController()
   const warmed = new Map<string, number>()

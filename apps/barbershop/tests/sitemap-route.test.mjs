@@ -144,13 +144,16 @@ test('fixed sitemap routes use the exact editorial source dates in both locales'
   assert.equal(entry('/en/barbershop-odesa'), undefined)
 })
 
-test('cold upstream timeout returns 502 rather than static-only XML', async () => {
+test('cold upstream timeout returns 503 rather than static-only XML', async () => {
   runtimeMocks.config = { public: { siteUrl: 'https://other.example' }, apiBase: 'https://api.example/v1' }
   runtimeMocks.fetch = async () => { throw new Error('timeout') }
   const originalError = console.error
   console.error = () => {}
   try {
-    await assert.rejects(handleSitemap({ headers: {} }), error => error.statusCode === 502)
+    const event = { headers: {} }
+    await assert.rejects(handleSitemap(event), error => error.statusCode === 503)
+    assert.equal(event.headers['Cache-Control'], 'no-store')
+    assert.equal(event.headers['Retry-After'], 30)
   }
   finally {
     console.error = originalError

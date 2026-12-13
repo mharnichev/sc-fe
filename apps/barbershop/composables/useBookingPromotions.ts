@@ -1,35 +1,30 @@
 import type { PublicBookingPromotion } from '~/utils/bookingPromotions'
 
 const OFFER_REFRESH_INTERVAL_MS = 5 * 60 * 1000
-let refreshInFlight: Promise<void> | null = null
 
 /** Public offer terms only. Customer eligibility is confirmed by booking quotes. */
 export const useBookingPromotions = () => {
   const api = useApi()
+  const cacheControl = import.meta.server ? useResponseHeader('Cache-Control') : null
   const { data: offers, pending, refresh: refreshAsyncData } = useAsyncData<PublicBookingPromotion[]>(
     'public-booking-promotions',
     async () => {
       try {
-        return await api<PublicBookingPromotion[]>('/public/booking-promotions')
+        return await api<PublicBookingPromotion[]>('/public/booking-promotions', { timeout: 3000 })
       }
       catch {
+        if (cacheControl) cacheControl.value = 'no-store'
         // Expired or disabled terms must disappear instead of remaining in the payload cache.
         return []
       }
     },
     {
       default: () => [],
+      dedupe: 'defer',
     },
   )
 
-  const refresh = async () => {
-    if (!refreshInFlight) {
-      refreshInFlight = refreshAsyncData().finally(() => {
-        refreshInFlight = null
-      })
-    }
-    await refreshInFlight
-  }
+  const refresh = () => refreshAsyncData()
 
   if (import.meta.client) {
     const refreshWhenVisible = () => {

@@ -1,7 +1,8 @@
 import type { MaybeRefOrGetter } from 'vue'
 import { toValue } from 'vue'
 import { getRequestURL, setHeader } from 'h3'
-import { shopHttpLastModified, shopIndexableUrl, validShopLastmod } from '~/utils/shopSeo'
+import { shopHttpLastModified, shopIndexableUrl, shopPublicPaths, validShopLastmod } from '~/utils/shopSeo'
+import { shopPath, shopRoutePath } from '~/utils/shopPaths'
 
 export const useSeo = (
   title: MaybeRefOrGetter<string>,
@@ -11,6 +12,7 @@ export const useSeo = (
   canonicalUrl?: MaybeRefOrGetter<string | null | undefined>,
   lastModified?: MaybeRefOrGetter<string | null | undefined>,
   emitHttpLastModified = true,
+  hasEnglishCopy?: MaybeRefOrGetter<boolean>,
 ) => {
   const route = useRoute()
   const config = useRuntimeConfig()
@@ -21,7 +23,28 @@ export const useSeo = (
     if (explicit) return new URL(explicit, config.public.siteUrl).href
 
     const url = new URL(route.fullPath, config.public.siteUrl)
-    return shopIndexableUrl(config.public.siteUrl, config.app.baseURL, route.path, url.searchParams)
+    const basePath = shopPath('/', locale.value).replace(/\/+$/, '')
+    return shopIndexableUrl(config.public.siteUrl, basePath, shopRoutePath(route.path), url.searchParams)
+  })
+  const isStaticTranslatedRoute = computed(() => {
+    const path = shopRoutePath(route.path).replace(/\/+$/, '') || '/'
+    return shopPublicPaths.some(publicPath => publicPath === path)
+  })
+  const alternateLinks = computed(() => {
+    if (!canonical.value || config.public.searchIndexingEnabled !== true) return []
+    const available = hasEnglishCopy === undefined ? isStaticTranslatedRoute.value : toValue(hasEnglishCopy)
+    if (!available) return []
+
+    const canonicalUrl = new URL(canonical.value)
+    const pathWithQuery = `${canonicalUrl.pathname}${canonicalUrl.search}`
+    const ukrainian = new URL(shopPath(pathWithQuery, 'uk'), config.public.siteUrl).href
+    const english = new URL(shopPath(pathWithQuery, 'en'), config.public.siteUrl).href
+
+    return [
+      { rel: 'alternate' as const, hreflang: 'uk', href: ukrainian },
+      { rel: 'alternate' as const, hreflang: 'en', href: english },
+      { rel: 'alternate' as const, hreflang: 'x-default', href: ukrainian },
+    ]
   })
   const robots = computed(() => {
     if (!canonical.value) return 'noindex, nofollow'
@@ -46,7 +69,10 @@ export const useSeo = (
   }
 
   useHead(() => ({
-    link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
+    link: [
+      ...(canonical.value ? [{ rel: 'canonical' as const, href: canonical.value }] : []),
+      ...alternateLinks.value,
+    ],
   }))
   useSeoMeta({
     title,

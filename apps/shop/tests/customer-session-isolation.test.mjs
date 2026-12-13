@@ -363,7 +363,7 @@ test('cabinet route guard rechecks an existing customer before allowing protecte
     () => 'aborted',
   )
 
-  assert.equal(await run({ path: '/cabinet/orders', fullPath: '/cabinet/orders' }), 'aborted')
+  assert.equal(await run({ path: '/shop/cabinet/orders', fullPath: '/shop/cabinet/orders' }), 'aborted')
   assert.equal(revalidations, 1)
   assert.equal(auth.isAuthenticated, true)
   assert.equal(auth.pendingPrincipalChange.status, 'checking')

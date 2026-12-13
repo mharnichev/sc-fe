@@ -2,7 +2,7 @@
 import { setHeader } from 'h3'
 import { isSamePublicSiteRedirectPath } from '@shared-utils'
 import type { ProductDto, ProductReviewListDto } from '@shared-types'
-import { NuxtLink } from '#components'
+import { ShopLink } from '#components'
 import { localBrandLogoUrl, resolveApiAssetUrl } from '@shared-utils'
 import { productCategoryPaths, type CategoryRouteCrumb } from '~/utils/category-routing'
 import { getProductDiscount } from '~/utils/product-status'
@@ -11,6 +11,7 @@ import { isProductEffectivelyVisible, isProductUnavailable } from '~/utils/produ
 import { catalogCharacteristicKind, localizedMetadataLabel, localizedPackageSize, localizedVolumeLabel } from '~/utils/catalog-metadata-localization'
 import { shopBrandPagePath } from '~/utils/shopEditorial'
 import { isSameShopRoute, shopRedirectRoutePath, shopRedirectSourcePath } from '~/utils/shopRedirect'
+import { shopPath, shopRoutePath } from '~/utils/shopPaths'
 const { runtimeMessage } = useShopRuntimeDisplay()
 
 const { categoryDisplayName } = useCategoryDisplay()
@@ -79,7 +80,19 @@ const isNotFoundError = (error: unknown) => {
 }
 
 const visibleProduct = computed(() => product.value && isProductEffectivelyVisible(product.value) ? product.value : null)
-const indexableProduct = computed(() => visibleProduct.value?.is_indexable === false ? null : visibleProduct.value)
+const hasEnglishProductCopy = computed(() => {
+  const item = visibleProduct.value
+  if (!item?.name_en?.trim()) return false
+  const hasSourceDescription = Boolean(htmlToText(item.description))
+  const hasSourceShortDescription = Boolean(htmlToText(item.short_description))
+  return (!hasSourceDescription || Boolean(htmlToText(item.description_en)))
+    && (!hasSourceShortDescription || Boolean(htmlToText(item.short_description_en)))
+})
+const indexableProduct = computed(() => {
+  const item = visibleProduct.value
+  if (!item || item.is_indexable === false) return null
+  return locale.value === 'en' && !hasEnglishProductCopy.value ? null : item
+})
 const productNotFound = computed(() => isNotFoundError(productError.value)
   || Boolean(product.value && !visibleProduct.value))
 const isRedirecting = ref(false)
@@ -88,18 +101,17 @@ const redirectMissingProduct = async () => {
   if (productPending.value || !isNotFoundError(productError.value)) return
 
   const requestedRoutePath = route.path
-  const sourcePath = shopRedirectSourcePath(requestedRoutePath, config.app.baseURL)
+  const sourcePath = shopRedirectSourcePath(shopRoutePath(requestedRoutePath), '/shop/')
   if (!sourcePath || pendingProductRedirectLookups.has(requestedRoutePath)) return
 
   pendingProductRedirectLookups.add(requestedRoutePath)
   try {
     const resolution = await domain.resolveShopRedirect(sourcePath)
-    const internalDestination = resolution
-      ? shopRedirectRoutePath(resolution.location, config.app.baseURL)
-      : null
+    const internalRoutePath = resolution ? shopRedirectRoutePath(resolution.location, '/shop/') : null
+    const internalDestination = internalRoutePath ? shopPath(internalRoutePath, locale.value) : null
     const destination = internalDestination || resolution?.location || null
     const isSameDestination = internalDestination
-      ? isSameShopRoute(requestedRoutePath, internalDestination, config.app.baseURL)
+      ? isSameShopRoute(shopRoutePath(requestedRoutePath), shopRoutePath(internalDestination), '/shop/')
       : Boolean(resolution && isSamePublicSiteRedirectPath(sourcePath, resolution.location))
     if (route.path !== requestedRoutePath || productPending.value || !isNotFoundError(productError.value)
       || !destination || isSameDestination) return
@@ -627,16 +639,16 @@ useSeo(
   () => Boolean(indexableProduct.value),
   undefined,
   () => indexableProduct.value?.content_updated_at,
+  true,
+  () => hasEnglishProductCopy.value,
 )
 
-const router = useRouter()
 const offerAvailability = computed(() => visibleProduct.value?.offer_availability
   || (visibleProduct.value && isProductUnavailable(visibleProduct.value) ? 'OutOfStock' : 'InStock'))
 useHead(() => {
   const item = indexableProduct.value
   if (!item) return {}
-  const absoluteUrl = (path: Parameters<typeof router.resolve>[0]) =>
-    new URL(router.resolve(path).href, config.public.siteUrl).href
+  const absoluteUrl = (path: string) => new URL(shopPath(path, locale.value), config.public.siteUrl).href
   const url = absoluteUrl('/products/' + encodeURIComponent(item.slug))
   const rating = Number(averageRating.value)
   const breadcrumbList = productBreadcrumbItems.value
@@ -650,7 +662,7 @@ useHead(() => {
   const variants = item.volume_variants.filter(variant => item.volume_variant_cards.some(card => card.id === variant.id && card.is_indexable !== false))
     .sort((a, b) => a.volume_ml - b.volume_ml || a.id - b.id)
   const groupId = item.variant_group_key && variants.length > 1
-    ? new URL(router.resolve('/').href, config.public.siteUrl).href + '#product-group-' + encodeURIComponent(item.variant_group_key)
+    ? new URL(shopPath('/', locale.value), config.public.siteUrl).href + '#product-group-' + encodeURIComponent(item.variant_group_key)
     : null
   const currentVariant = variants.find(variant => variant.id === item.id)
   const productSchema = {
@@ -787,7 +799,7 @@ useHead(() => {
             <div>
               <div class="product-buy__header">
                 <component
-                  :is="brandPagePath ? NuxtLink : 'span'"
+                  :is="brandPagePath ? ShopLink : 'span'"
                   v-if="product.brand.id && product.brand.name"
                   class="product-buy__brand"
                   :to="brandPagePath"

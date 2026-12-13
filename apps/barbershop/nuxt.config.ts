@@ -1,3 +1,4 @@
+import { publicI18n } from '../../i18n.config'
 import { utimes } from 'node:fs/promises'
 import { barbershopPageEditorialLastmod } from './data/pageEditorialLastmod'
 
@@ -146,19 +147,20 @@ const staticAssetHeaders = {
 }
 
 // Only code-owned pages can bypass runtime rendering. CMS, booking and XML stay live.
-const codeOwnedPages = ['/about', '/blog-faq', '/terms'] as const
+const codeOwnedPages = ['/about', '/blog-faq', '/terms', '/careers', '/contacts', '/znyzhka-dlia-zsu'] as const
 const localizedRoutes = (paths: readonly string[]) => paths.flatMap(path => [path, `/en${path}`])
 const liveEditorialRoutes = localizedRoutes(['/barbershop-odesa', '/locations/**', '/masters', '/masters/**', '/services', '/services/**'])
 
 export default defineNuxtConfig({
-  hooks: {
-    'pages:extend'(pages) {
-      const publicPages = pages.filter(page => !page.path.startsWith('/booking'))
-      pages.push(...publicPages.map(page => ({
-        ...page,
-        path: page.path === '/' ? '/en' : `/en${page.path}`,
-        name: `${String(page.name)}-en`,
-      })))
+  i18n: {
+    ...publicI18n,
+    customRoutes: 'config',
+    pages: {
+      'booking/index': false,
+      'booking/cancel': false,
+      'booking/manage': false,
+      'booking/repeat': false,
+      'booking/waitlist-offer': false,
     },
   },
   devtools: { enabled: false },
@@ -167,7 +169,7 @@ export default defineNuxtConfig({
   experimental: {
     viteEnvironmentApi: true,
   },
-  modules: ['@nuxtjs/tailwindcss', '@pinia/nuxt'],
+  modules: ['@nuxtjs/tailwindcss', '@pinia/nuxt', '@nuxtjs/i18n'],
   css: ['~/assets/css/main.css', '~/assets/css/typography.css'],
   components: [
     {

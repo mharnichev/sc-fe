@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { terms } = useBlogLocale()
+const { localizedPath, localizedSitePath, terms } = useBlogLocale()
 const { openSubscribeModal } = useSubscribeModal()
 const { trackBlogEvent } = useBlogAnalytics()
 const route = useRoute()
@@ -100,21 +100,21 @@ onBeforeUnmount(() => {
     >
       <nav class="flex flex-col items-center gap-7" :aria-label="terms.postMenu">
         <NuxtLink
-          to="/"
+          :to="localizedPath('/')"
           class="text-3xl font-semibold uppercase leading-tight tracking-[0.04em] text-white transition hover:text-white/70 sm:text-4xl"
           @click="handleHomeClick"
         >
           {{ terms.home }}
         </NuxtLink>
         <a
-          href="/"
+          :href="localizedSitePath('/')"
           class="text-3xl font-semibold uppercase leading-tight tracking-[0.04em] text-white transition hover:text-white/70 sm:text-4xl"
           @click="handleBarbershopClick"
         >
           {{ terms.barbershopHome }}
         </a>
         <a
-          href="/#booking-stepper"
+          :href="localizedSitePath('/#booking-stepper')"
           class="max-w-4xl break-words text-2xl font-semibold uppercase leading-tight tracking-[0.03em] text-white transition hover:text-white/70 sm:text-3xl lg:text-4xl"
           @click="handleBookingClick"
         >

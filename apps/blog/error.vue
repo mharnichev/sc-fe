@@ -14,13 +14,16 @@ const props = defineProps<{
   }
 }>()
 
-const { locale } = useBlogLocale()
+const { locale, localizedPath } = useBlogLocale()
 const route = useRoute()
 const nuxtApp = useNuxtApp()
 const config = useRuntimeConfig()
 const isNotFound = computed(() => props.error.statusCode === 404)
+const pathForRedirectLookup = locale.value === 'en' && route.path.startsWith('/en/blog')
+  ? route.path.slice('/en'.length)
+  : route.path
 const sourcePath = isNotFound.value
-  ? publicSiteRedirectSourcePath(route.path, config.app.baseURL)
+  ? publicSiteRedirectSourcePath(pathForRedirectLookup, config.app.baseURL)
   : null
 const lookupPath = sourcePath && isPublicSiteRedirectPath(sourcePath) ? sourcePath : null
 const { data: resolvedLocation } = await useAsyncData(`blog-site-redirect:${lookupPath || 'not-found'}`, async () => {
@@ -42,9 +45,23 @@ const { data: resolvedLocation } = await useAsyncData(`blog-site-redirect:${look
     return null
   }
 })
-const redirectLocation = resolvedLocation.value && lookupPath
-  && !isSamePublicSiteRedirectPath(lookupPath, resolvedLocation.value)
+const resolvedRedirectLocation = resolvedLocation.value && lookupPath
   ? resolvedLocation.value
+  : null
+const blogRedirectPath = resolvedRedirectLocation
+  ? ['/en/blog', '/blog'].find(prefix => resolvedRedirectLocation === prefix || resolvedRedirectLocation.startsWith(`${prefix}/`))
+  : undefined
+const localizedRedirectLocation = blogRedirectPath
+  && resolvedRedirectLocation
+  ? `${locale.value === 'en' ? '/en/blog' : '/blog'}${resolvedRedirectLocation.slice(blogRedirectPath.length)}`
+  : resolvedRedirectLocation
+const redirectComparisonPath = localizedRedirectLocation?.startsWith('/en/blog')
+  ? localizedRedirectLocation.slice('/en'.length)
+  : localizedRedirectLocation
+const redirectLocation = lookupPath && localizedRedirectLocation
+  && redirectComparisonPath
+  && !isSamePublicSiteRedirectPath(lookupPath, redirectComparisonPath)
+  ? localizedRedirectLocation
   : null
 
 if (redirectLocation) {
@@ -77,10 +94,10 @@ const description = computed(() => locale.value === 'uk'
       :description="description"
       :seed="error.statusCode"
     >
-      <button type="button" class="blog-error-page__button" @click="clearError({ redirect: '/' })">
+      <button type="button" class="blog-error-page__button" @click="clearError({ redirect: localizedPath('/') })">
         {{ locale === 'uk' ? 'На головну' : 'Home' }}
       </button>
-      <NuxtLink class="blog-error-page__link" to="/posts">
+      <NuxtLink class="blog-error-page__link" :to="localizedPath('/posts')">
         {{ locale === 'uk' ? 'Усі пости' : 'All posts' }}
       </NuxtLink>
     </FeedbackState>

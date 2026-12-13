@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NuxtLink } from '#components'
+import { ShopLink } from '#components'
 import type { RouteLocationRaw } from 'vue-router'
 
 const props = withDefaults(defineProps<{
@@ -47,7 +47,7 @@ const pageControl = (page: number) => {
   <nav v-if="pageCount > 1" class="base-pagination" :aria-label="ariaLabel || (locale === 'en' ? 'Pagination' : 'Пагінація')">
     <component
       class="base-pagination__button"
-      :is="pageLink(currentPage - 1) ? NuxtLink : 'button'"
+      :is="pageLink(currentPage - 1) ? ShopLink : 'button'"
       v-bind="pageControl(currentPage - 1)"
       :aria-label="terms.cabinet.previousPageLabel"
     >
@@ -59,7 +59,7 @@ const pageControl = (page: number) => {
       <component
         class="base-pagination__page"
         :class="{ 'base-pagination__page--active': page === currentPage }"
-        :is="pageLink(page) ? NuxtLink : 'button'"
+        :is="pageLink(page) ? ShopLink : 'button'"
         v-bind="pageControl(page)"
         :aria-label="`${terms.cabinet.pageLabel} ${page}`"
         :aria-current="page === currentPage ? 'page' : undefined"
@@ -70,7 +70,7 @@ const pageControl = (page: number) => {
 
     <component
       class="base-pagination__button"
-      :is="pageLink(currentPage + 1) ? NuxtLink : 'button'"
+      :is="pageLink(currentPage + 1) ? ShopLink : 'button'"
       v-bind="pageControl(currentPage + 1)"
       :aria-label="terms.cabinet.nextPageLabel"
     >

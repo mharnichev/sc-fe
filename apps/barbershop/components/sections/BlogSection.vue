@@ -1,11 +1,11 @@
 <script setup lang="ts">
 type AssetModule = { default: string }
 
-const { terms } = useTerms()
+const { terms, locale } = useTerms()
 
-const blogHref = '/blog/'
-const leadPostHref = '/blog/posts/history-of-idem-na-bukvy'
-const secondaryPostHref = '/blog/posts/barbering-in-the-museum'
+const blogHref = computed(() => locale.value === 'en' ? '/en/blog/' : '/blog/')
+const leadPostHref = computed(() => blogHref.value + 'posts/history-of-idem-na-bukvy')
+const secondaryPostHref = computed(() => blogHref.value + 'posts/barbering-in-the-museum')
 const leadPostCover = ref('')
 const leadPostCoverMobile = ref('')
 const secondaryPostCover = ref('')

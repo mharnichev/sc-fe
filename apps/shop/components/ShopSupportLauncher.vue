@@ -8,7 +8,7 @@ const { locale } = useShopLocale()
 const { $shopSupport } = useNuxtApp()
 const visible = computed(() => isDobrodeskEnabled(config.public.dobrodeskEnabled)
   && Boolean(config.public.dobrodeskIntegrationId)
-  && isDobrodeskPublicRoute(route, config.app.baseURL)
+  && isDobrodeskPublicRoute(route, '/shop/')
   && !/\/cabinet\/contact\/?$/.test(route.path)
   && !modal.activeModal)
 const label = computed(() => locale.value === 'uk' ? 'Допомога' : 'Support')
@@ -20,7 +20,7 @@ const loading = computed(() => $shopSupport.status.value === 'loading')
   <aside v-if="visible" class="shop-support" :aria-label="label">
     <div v-if="failed" class="shop-support__error" role="status">
       <p>{{ locale === 'uk' ? 'Чат тимчасово недоступний.' : 'Chat is temporarily unavailable.' }}</p>
-      <NuxtLink to="/contacts">{{ locale === 'uk' ? 'Інші способи зв’язку' : 'Other ways to contact us' }}</NuxtLink>
+      <ShopLink to="/contacts">{{ locale === 'uk' ? 'Інші способи зв’язку' : 'Other ways to contact us' }}</ShopLink>
     </div>
     <BaseButton
       class="shop-support__launcher"

@@ -1,3 +1,4 @@
+import { publicI18n } from '../../../i18n.config.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -6,10 +7,16 @@ import ts from 'typescript-test-api'
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 
 test('Shop defaults to /shop/, root browser API and private SSR upstream', () => {
-  const code = read('nuxt.config.ts').replace(/declare const process: \{[\s\S]*?\n\}/, '').replace('export default defineNuxtConfig(', 'globalThis.config = defineNuxtConfig(')
-  const context = { process: { env: {} }, URL, defineNuxtConfig: value => value }
+  const code = read('nuxt.config.ts').replace(/^import .*publicI18n.*$/m, '').replace(/declare const process: \{[\s\S]*?\n\}/, '').replace('export default defineNuxtConfig(', 'globalThis.config = defineNuxtConfig(')
+  const context = { publicI18n, process: { env: {} }, URL, defineNuxtConfig: value => value }
   vm.runInNewContext(code.replaceAll('import.meta.url', JSON.stringify(new URL('../nuxt.config.ts', import.meta.url).href)), context)
-  assert.equal(context.config.app.baseURL, '/shop/')
+  assert.equal(context.config.app.baseURL, '/')
+  assert.equal(context.config.app.buildAssetsDir, '/shop/_nuxt/')
+  assert.equal(context.config.i18n.defaultLocale, 'uk')
+  assert.equal(context.config.i18n.strategy, 'prefix_except_default')
+  const pages = [{ path: '/' }, { path: '/catalog' }]
+  context.config.hooks['pages:extend'](pages)
+  assert.deepEqual(pages.map(page => page.path), ['/shop/', '/shop/catalog'])
   assert.equal(context.config.runtimeConfig.public.apiBase, '/api/v1')
   assert.equal(context.config.runtimeConfig.public.dobrodeskEnabled, false)
   assert.ok(context.config.runtimeConfig.apiBase.startsWith('http://'))
@@ -21,7 +28,7 @@ test('static assets stay under the configured mount', () => {
     const context = { useRuntimeConfig: () => ({ app: { baseURL } }) }
     vm.runInNewContext(read('composables/useShopAsset.ts').replace('export const', 'globalThis.').replace('(path: string)', '(path)'), context)
     const asset = context.useShopAsset()
-    assert.equal(asset('/lehko/icons/default/info.svg'), `${baseURL}lehko/icons/default/info.svg`)
+    assert.equal(asset('/lehko/icons/default/info.svg'), '/shop/lehko/icons/default/info.svg')
     assert.equal(asset(''), '')
   }
 })

@@ -232,7 +232,7 @@ onBeforeUnmount(() => {
             </template>
             <template v-else>
               <li v-for="brand in visibleBrands" :key="brand.id" class="brand-slider__item">
-                <NuxtLink
+                <ShopLink
                   class="brand-slider__card"
                   :class="{ 'brand-slider__card--leaving': leavingBrandIds.has(brand.id) }"
                   :to="shopBrandPagePath(brand) ?? { path: '/catalog', query: { brand: brand.slug } }"
@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
                       loading="lazy"
                     >
                   </span>
-                </NuxtLink>
+                </ShopLink>
               </li>
             </template>
           </ul>

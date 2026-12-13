@@ -28,7 +28,7 @@ test('journal images retain the approved immutable snapshot bytes', () => {
   }
 })
 
-test('journal copy changes UK/EN without changing stories, URLs or UTC dates', () => {
+test('journal copy changes UK/EN with localized URLs and unchanged stories and UTC dates', () => {
   const locale = vue.ref('uk')
   const script = parse(source).descriptor.scriptSetup.content.replace(/^import (\w+) from ['"]([^'"]+)['"]$/gm, (_, name, path) => `const ${name} = ${JSON.stringify(path)}`)
   const js = ts.transpileModule(script, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
@@ -37,11 +37,12 @@ test('journal copy changes UK/EN without changing stories, URLs or UTC dates', (
   const before = JSON.stringify(model.stories)
   assert.equal(model.copy.value.read, 'Читати історію')
   assert.match(model.formatDate('2026-07-14'), /2026/)
+  assert.equal(model.storyUrl(model.stories[0].slug), '/blog/posts/history-of-idem-na-bukvy')
   locale.value = 'en'
   assert.equal(model.copy.value.read, 'Read the story')
   assert.equal(model.formatDate('2026-07-14'), '14 July 2026')
-  assert.equal(model.storyUrl(model.stories[0].slug), '/blog/posts/history-of-idem-na-bukvy/')
-  assert.equal(model.storyUrl(model.stories[1].slug), '/blog/posts/barbering-in-the-museum/')
+  assert.equal(model.storyUrl(model.stories[0].slug), '/en/blog/posts/history-of-idem-na-bukvy')
+  assert.equal(model.storyUrl(model.stories[1].slug), '/en/blog/posts/barbering-in-the-museum')
   assert.equal(JSON.stringify(model.stories), before)
   assert.doesNotMatch(source, /https:\/\/soulcuts\.com\.ua|\/shop\/blog|\bfetch\(|useApi\(/)
 })
@@ -49,9 +50,9 @@ test('journal copy changes UK/EN without changing stories, URLs or UTC dates', (
 test('journal is a full-width home-only layout band while preserving page safety and compact popular spacing', () => {
   const layout = read('layouts/default.vue')
   const home = read('pages/index.vue')
-  assert.match(layout, /<HomeJournalSection v-if="route\.path === '\/'" class="home-journal-section"/)
+  assert.match(layout, /<HomeJournalSection v-if="sectionPath === '\/'" class="home-journal-section"/)
   assert.match(layout, /<slot \/>\s*<\/div>\s*<HomeJournalSection/)
-  assert.match(layout, /'site-container--home': route\.path === '\/'/)
+  assert.match(layout, /'site-container--home': sectionPath === '\/'/)
   assert.match(layout, /\.site-container--home\s*\{\s*padding-bottom: 0/)
   assert.match(layout, /isHydrated && isPageTransitionVisible/)
   assert.match(home, /<div class="space-y-16">/)

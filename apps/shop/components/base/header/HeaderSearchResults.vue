@@ -63,13 +63,13 @@ const selectProductResult = (event: MouseEvent) => {
         <h6 class="header-search-results__title">{{ terms.catalog.sidebarFallbackTitle }}</h6>
         <ul class="header-search-results__list header-search-results__list--categories">
           <li v-for="category in results.categories" :key="category.id">
-            <NuxtLink
+            <ShopLink
               class="header-search-results__item header-search-results__item--category"
               :to="categoryLink(category)"
               @click="emit('select')"
             >
               <BaseHoverUnderlineText>{{ categoryDisplayName(category) }}</BaseHoverUnderlineText>
-            </NuxtLink>
+            </ShopLink>
           </li>
         </ul>
       </template>

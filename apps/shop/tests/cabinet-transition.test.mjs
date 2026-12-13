@@ -15,7 +15,7 @@ function setup() {
   const hooks = {}
   let id = 0
   const router = {
-    currentRoute: { value: { fullPath: '/', path: '/' } },
+    currentRoute: { value: { fullPath: '/shop/', path: '/shop/' } },
     beforeEach: fn => { router.before = fn },
     afterEach: fn => { router.after = fn },
     onError: fn => { router.error = fn },
@@ -55,7 +55,7 @@ function setup() {
 }
 
 test('all seven cabinet child routes skip the global overlay and delay', async () => {
-  const paths = ['/cabinet', '/cabinet/settings', '/cabinet/favorites', '/cabinet/purchase-history', '/cabinet/orders/321', '/cabinet/contact', '/cabinet/shop-rules']
+  const paths = ['/shop/cabinet', '/shop/cabinet/settings', '/shop/cabinet/favorites', '/shop/cabinet/purchase-history', '/shop/cabinet/orders/321', '/shop/cabinet/contact', '/shop/cabinet/shop-rules']
   for (const from of paths) for (const to of paths) {
     const app = setup()
     await app.begin(from, to)
@@ -66,13 +66,13 @@ test('all seven cabinet child routes skip the global overlay and delay', async (
 
 test('cabinet query/hash navigation also skips the global transition', async () => {
   const app = setup()
-  await app.begin('/cabinet/', '/cabinet/purchase-history?page=2#orders')
+  await app.begin('/shop/cabinet/', '/shop/cabinet/purchase-history?page=2#orders')
   assert.equal(app.visible.value, false)
   assert.equal(app.timers.size, 0)
 })
 
 test('entering/leaving cabinet shows the overlay only while a destination is still loading', async () => {
-  for (const [from, to] of [['/', '/cabinet'], ['/cabinet', '/contacts'], ['/cabinet-other', '/cabinet']]) {
+  for (const [from, to] of [['/shop/', '/shop/cabinet'], ['/shop/cabinet', '/shop/contacts'], ['/shop/cabinet-other', '/shop/cabinet']]) {
     const app = setup()
     assert.equal(app.begin(from, to), undefined)
     app.commit(to)
@@ -94,10 +94,10 @@ test('query-only public navigation skips the overlay', async () => {
 
 test('internal navigation cancels a pending cabinet-entry reveal', async () => {
   const app = setup()
-  app.begin('/', '/cabinet')
-  app.commit('/cabinet')
+  app.begin('/shop/', '/shop/cabinet')
+  app.commit('/shop/cabinet')
   assert.equal(app.timers.size, 1)
-  await app.begin('/cabinet', '/cabinet/favorites')
+  await app.begin('/shop/cabinet', '/shop/cabinet/favorites')
   assert.equal(app.visible.value, false)
   assert.equal(app.timers.size, 0)
   app.hooks['page:finish'](app.page())
@@ -107,10 +107,10 @@ test('internal navigation cancels a pending cabinet-entry reveal', async () => {
 for (const failure of ['abort', 'router']) {
   test(`${failure} still releases the overlay`, async () => {
     const app = setup()
-    app.begin('/', '/cabinet')
+    app.begin('/shop/', '/shop/cabinet')
     await app.flush(120)
     assert.equal(app.visible.value, true)
-    if (failure === 'abort') app.commit('/cabinet', new Error('aborted'))
+    if (failure === 'abort') app.commit('/shop/cabinet', new Error('aborted'))
     else app.router.error(new Error('failed'), app.target())
     assert.equal(app.visible.value, false)
   })

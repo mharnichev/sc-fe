@@ -1,4 +1,2 @@
-export const useShopAsset = () => {
-  const config = useRuntimeConfig()
-  return (path: string) => path ? `${config.app.baseURL.replace(/\/$/, '')}/${path.replace(/^\//, '')}` : ''
-}
+export const useShopAsset = () =>
+  (path: string) => path ? `/shop/${path.replace(/^\//, '')}` : ''

@@ -582,7 +582,7 @@ export const useCatalogDomain = () => {
   const getCatalogPage = async (query: CatalogQuery) => {
     const response = await api<PaginatedResponse<PublicProductDto> & PublicCategoryFilters>(
       '/public/products/catalog',
-      { query },
+      { query: { ...query, view: 'card' } },
     )
 
     return { ...mapProductPage(response, resolveAssetUrl), ...mapCategoryFilters(response) }
@@ -675,6 +675,8 @@ export const useCatalogDomain = () => {
       if (tree.length) return tree.map(mapCategoryTreeNode)
     }
     catch (error) {
+      // Do not start a second catalogue read after the SSR tree request failed.
+      if (import.meta.server) throw error
       console.error(error)
     }
 

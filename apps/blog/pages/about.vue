@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
+import { blogCanonicalUrl, blogLocalizedPageHead } from '~/utils/blogSeo'
 import communityImage from '~/assets/images/posts/barbering-museum-cover-1600.jpg'
 import cultureAwardImage from '~/assets/images/about-community-award.webp'
 import cultureSigningImage from '~/assets/images/about-community-signing.webp'
 
-const { terms } = useBlogLocale()
+const { locale, localizedPath, localizedSitePath, terms } = useBlogLocale()
 const { trackBlogEvent } = useBlogAnalytics()
 const runtimeConfig = useRuntimeConfig()
 
 const about = computed(() => terms.value.about)
 const siteUrl = computed(() => String(runtimeConfig.public.siteUrl).replace(/\/+$/, ''))
-const pageUrl = computed(() => `${siteUrl.value}/about`)
+const pageUrl = computed(() => blogCanonicalUrl(siteUrl.value, '/about', locale.value))
 const socialImageUrl = computed(() => new URL(communityImage, `${siteUrl.value}/`).toString())
 useBlogPageLastModified('/about')
 
@@ -33,8 +34,9 @@ useSeoMeta({
 })
 
 useHead(() => ({
+  ...blogLocalizedPageHead(siteUrl.value, '/about', locale.value),
   link: [
-    { rel: 'canonical', href: pageUrl.value },
+    ...blogLocalizedPageHead(siteUrl.value, '/about', locale.value).link,
     { rel: 'preload', as: 'image', href: communityImage, fetchpriority: 'high' },
   ],
   script: [
@@ -50,7 +52,7 @@ useHead(() => ({
         isPartOf: {
           '@type': 'WebSite',
           name: 'Soulcuts Journal',
-          url: siteUrl.value,
+          url: blogCanonicalUrl(siteUrl.value, '/', locale.value),
         },
         about: {
           '@type': 'HairSalon',
@@ -208,10 +210,10 @@ useHead(() => ({
           <div>
             <p class="blog-body-copy text-white/60">{{ about.ctaDescription }}</p>
             <div class="mt-7 flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
-              <BaseButton to="/posts" variant="light" @click="trackCta('posts')">
+              <BaseButton :to="localizedPath('/posts')" variant="light" @click="trackCta('posts')">
                 {{ about.storiesCta }}
               </BaseButton>
-              <BaseButton href="/#booking-stepper" variant="outline-light" @click="trackCta('booking')">
+              <BaseButton :href="localizedSitePath('/#booking-stepper')" variant="outline-light" @click="trackCta('booking')">
                 {{ about.bookingCta }}
               </BaseButton>
             </div>

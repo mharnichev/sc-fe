@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { setResponseStatus } from 'h3'
-import { shopSeoUrl } from '~/utils/shopSeo'
-import { isShopBrandSlug, shopEditorialErrorStatus } from '~/utils/shopEditorial'
+import { shopPath } from '~/utils/shopPaths'
+import { isShopBrandSlug, shopEditorialCopyLength, shopEditorialErrorStatus } from '~/utils/shopEditorial'
 
 const route = useRoute()
 const config = useRuntimeConfig()
@@ -61,11 +61,19 @@ const seoTitle = computed(() => {
 })
 const seoDescription = computed(() => {
   const saved = locale.value === 'uk' ? brand.value?.seo_description_uk : brand.value?.seo_description_en
-  return saved?.trim() || brandDescription.value || brandHistory.value
+  if (saved?.trim()) return saved.trim()
+  return locale.value === 'uk'
+    ? brand.value?.description_uk?.trim() || brand.value?.description?.trim() || brand.value?.history_uk?.trim() || ''
+    : brand.value?.description_en?.trim() || brand.value?.history_en?.trim() || ''
 })
-const isIndexable = computed(() => brand.value?.is_effectively_indexable === true)
+const hasEnglishCopy = computed(() => shopEditorialCopyLength([
+  brand.value?.description_en,
+  brand.value?.history_en,
+]) >= 160)
+const isIndexable = computed(() => brand.value?.is_effectively_indexable === true
+  && (locale.value !== 'en' || hasEnglishCopy.value))
 const canonicalUrl = computed(() => brand.value
-  ? shopSeoUrl(config.public.siteUrl, config.app.baseURL, `/brands/${brand.value.slug}`).href
+  ? new URL(shopPath(`/brands/${brand.value.slug}`, locale.value), config.public.siteUrl).href
   : null)
 
 useSeo(
@@ -75,6 +83,8 @@ useSeo(
   () => isIndexable.value,
   () => canonicalUrl.value,
   () => brand.value?.content_updated_at,
+  true,
+  () => hasEnglishCopy.value,
 )
 
 const copy = computed(() => locale.value === 'uk' ? {
@@ -98,7 +108,7 @@ const copy = computed(() => locale.value === 'uk' ? {
   </div>
   <section v-else-if="brand" class="brand-editorial">
     <nav class="mb-4" aria-label="Навігація">
-      <NuxtLink to="/brands" class="text-sm font-semibold text-stone-600 underline-offset-4 hover:underline">{{ copy.back }}</NuxtLink>
+      <ShopLink to="/brands" class="text-sm font-semibold text-stone-600 underline-offset-4 hover:underline">{{ copy.back }}</ShopLink>
     </nav>
 
     <header class="brand-editorial__header">
@@ -114,9 +124,9 @@ const copy = computed(() => locale.value === 'uk' ? {
       <h2>{{ copy.products }}</h2>
       <CatalogProductGrid v-if="products?.length" :products="products" :pending="brandPending || productPending" />
       <p v-else-if="!productPending" class="brand-editorial__empty">{{ copy.empty }}</p>
-      <NuxtLink :to="{ path: '/catalog', query: { brand: brand.slug } }" class="brand-editorial__catalog-link">
+      <ShopLink :to="{ path: '/catalog', query: { brand: brand.slug } }" class="brand-editorial__catalog-link">
         {{ copy.catalog }}
-      </NuxtLink>
+      </ShopLink>
     </section>
   </section>
 </template>

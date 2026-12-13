@@ -695,7 +695,7 @@ for (const invalidate of ['close', 'resize', 'reload', 'order', 'user', 'unmount
   else if (invalidate === 'order' || invalidate === 'unmount') await page.evaluate(path => {
     const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__: { config: { globalProperties: { $router: { push: (path: string) => Promise<unknown> } } } } }).__vue_app__
     return app.config.globalProperties.$router.push(path)
-  }, invalidate === 'order' ? '/payment/988' : '/contacts')
+  }, invalidate === 'order' ? '/shop/payment/988' : '/shop/contacts')
   else if (invalidate === 'user') {
     currentUser = true
     await page.evaluate(() => {

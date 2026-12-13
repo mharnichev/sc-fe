@@ -1,7 +1,7 @@
 import type { H3Event } from 'h3'
-import type { ShopSitemapEntry } from './sitemapXml'
+import type { ProductSitemapDocument, ShopSitemapEntry } from './sitemapXml'
 import { shopHttpLastModified, validShopLastmod } from '../../utils/shopSeo'
-import { sendSitemapXml, sitemapUrlSetXml } from './sitemapXml'
+import { productSitemapDocument, sendSitemapXml, sitemapUrlSetXml } from './sitemapXml'
 
 export const SHOP_SITEMAP_UPSTREAM_TIMEOUT_MS = 5000
 export const SHOP_SITEMAP_MAX_BUCKET = 2_147_483_647
@@ -34,6 +34,7 @@ type ShopSitemapManifestBucket = {
   entity_type: 'product' | 'category'
   bucket: number
   count: number
+  version: string
   lastmod?: string | null
 }
 
@@ -106,21 +107,81 @@ export const buildShopSitemapManifest = (
   return { items }
 }
 
+const upstreamOptions = { retry: 0, timeout: SHOP_SITEMAP_UPSTREAM_TIMEOUT_MS }
+const manifests = new Map<string, Promise<ShopApiSitemapManifest>>()
+
+function readManifest(upstream: string) {
+  let task = manifests.get(upstream)
+  if (!task) {
+    task = $fetch<ShopApiSitemapManifest>(upstream + '/public/seo/sitemap/shop/manifest', upstreamOptions)
+      .finally(() => manifests.delete(upstream))
+    manifests.set(upstream, task)
+  }
+  return task
+}
+
+const productDocuments = new Map<string, ProductSitemapDocument>()
+const generating = new Map<string, Promise<ProductSitemapDocument>>()
+const MAX_XML_BYTES = 12 * 1024 * 1024
+const xmlBytes = (xml: string) => xml.length * 2
+let storedBytes = 0
+
+function rememberDocument(key: string, document: ProductSitemapDocument) {
+  // Old API versions only compared the latest stock timestamp in the shard.
+  if (!document.version.startsWith('v2:')) return
+  const size = xmlBytes(document.xml)
+  if (size > MAX_XML_BYTES) return
+  const old = productDocuments.get(key)
+  if (old) {
+    storedBytes -= xmlBytes(old.xml)
+    productDocuments.delete(key)
+  }
+  productDocuments.set(key, document)
+  storedBytes += size
+  while (storedBytes > MAX_XML_BYTES || productDocuments.size > 16) {
+    const first = productDocuments.entries().next().value
+    if (!first) break
+    productDocuments.delete(first[0])
+    storedBytes -= xmlBytes(first[1].xml)
+  }
+}
+
+async function loadProductDocument(upstream: string, bucket: string, site: string, base: string): Promise<ProductSitemapDocument> {
+  const key = JSON.stringify([upstream, bucket, site, base])
+  // Recheck the revision after joining a build that started before this request.
+  const pending = generating.get(key)
+  const existing = pending ? await pending : productDocuments.get(key)
+  if (existing) {
+    const manifest = await readManifest(upstream)
+    const current = manifest.items.find(item => item.entity_type === 'product' && item.bucket === Number(bucket))
+    if (current && current.count > 0 && current.version === existing.version) return existing
+    const newer = generating.get(key)
+    if (newer) return newer
+  }
+  const task = $fetch<ShopSitemapSnapshot>(upstream + '/public/seo/sitemap/shop/product/' + bucket, upstreamOptions)
+    .then(async (snapshot) => {
+      if (!snapshot?.version || !Array.isArray(snapshot.items)) throw new Error('Invalid product sitemap snapshot')
+      const document = await productSitemapDocument(snapshot.items, site, base, snapshot.version, snapshot.lastmod)
+      rememberDocument(key, document)
+      return document
+    })
+    .finally(() => generating.delete(key))
+  generating.set(key, task)
+  return task
+}
+
 export const loadShopSitemapManifest = async (event: H3Event): Promise<ShopSitemapManifest> => {
-  const { apiBase, app, public: { searchIndexingEnabled } } = useRuntimeConfig(event)
+  const { apiBase, public: { searchIndexingEnabled } } = useRuntimeConfig(event)
   if (searchIndexingEnabled !== true) return { items: [] }
 
   const upstreamBase = String(apiBase || '').replace(/\/+$/, '')
   if (!upstreamBase) throw new Error('Missing shop sitemap upstream')
 
   const [manifest, browsableCategories] = await Promise.all([
-    $fetch<ShopApiSitemapManifest>(`${upstreamBase}/public/seo/sitemap/shop/manifest`, {
-      retry: 0,
-      timeout: SHOP_SITEMAP_UPSTREAM_TIMEOUT_MS,
-    }),
+    readManifest(upstreamBase),
     loadBrowsableSitemapCategories(upstreamBase),
   ])
-  return buildShopSitemapManifest(manifest, app.baseURL, new Set(Object.values(browsableCategories)))
+  return buildShopSitemapManifest(manifest, '/shop/', new Set(Object.values(browsableCategories)))
 }
 
 export const shopSitemapBucketRoute = (pathname: string, appBaseUrl: string): ShopSitemapBucketRoute | null => {
@@ -134,40 +195,39 @@ export const shopSitemapBucketRoute = (pathname: string, appBaseUrl: string): Sh
 }
 
 export const serveShopSitemapBucket = async (event: H3Event, route: ShopSitemapBucketRoute) => {
-  const { apiBase, app, public: { siteUrl, searchIndexingEnabled } } = useRuntimeConfig(event)
+  const { apiBase, public: { siteUrl, searchIndexingEnabled } } = useRuntimeConfig(event)
   const site = new URL(siteUrl)
   if (getRequestURL(event).host !== site.host) throw createError({ statusCode: 404 })
 
   if (!/^[1-9]\d*$/.test(route.bucket) || Number(route.bucket) > SHOP_SITEMAP_MAX_BUCKET) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid sitemap bucket' })
   }
-  if (searchIndexingEnabled !== true) return sendSitemapXml(event, sitemapUrlSetXml([], siteUrl, app.baseURL), null)
+  if (searchIndexingEnabled !== true) return sendSitemapXml(event, sitemapUrlSetXml([], siteUrl, '/shop/'), null)
 
   try {
-    const collection = route.kind === 'products' ? 'product' : 'category'
     const upstreamBase = apiBase.replace(/\/+$/, '')
-    const [snapshot, browsableCategories] = await Promise.all([
-      $fetch<ShopSitemapSnapshot>(`${upstreamBase}/public/seo/sitemap/shop/${collection}/${route.bucket}`, {
-        retry: 0,
-        timeout: SHOP_SITEMAP_UPSTREAM_TIMEOUT_MS,
-      }),
-      collection === 'category' ? loadBrowsableSitemapCategories(upstreamBase) : undefined,
-    ])
-    if (!snapshot || typeof snapshot.version !== 'string' || !Array.isArray(snapshot.items)) {
-      throw new Error(`Invalid ${collection} sitemap snapshot`)
+    if (route.kind === 'products') {
+      const document = await loadProductDocument(upstreamBase, route.bucket, siteUrl, '/shop/')
+      const modified = shopHttpLastModified(document.lastmod)
+      if (modified) setHeader(event, 'Last-Modified', modified)
+      return sendSitemapXml(event, document)
     }
-
+    const [snapshot, browsableCategories] = await Promise.all([
+      $fetch<ShopSitemapSnapshot>(`${upstreamBase}/public/seo/sitemap/shop/category/${route.bucket}`, upstreamOptions),
+      loadBrowsableSitemapCategories(upstreamBase),
+    ])
+    if (!snapshot?.version || !Array.isArray(snapshot.items)) throw new Error('Invalid category sitemap snapshot')
     const lastModified = shopHttpLastModified(snapshot.lastmod)
     if (lastModified) setHeader(event, 'Last-Modified', lastModified)
 
-    const items = browsableCategories
-      ? snapshot.items.filter(entry => Object.hasOwn(browsableCategories, entry.url_path.replace(/\/goods\/$/, '')))
-      : snapshot.items
-    const xml = sitemapUrlSetXml(items, siteUrl, app.baseURL, route.kind === 'products')
+    const items = snapshot.items.filter(entry => Object.hasOwn(browsableCategories, entry.url_path.replace(/\/goods\/$/, '')))
+    const xml = sitemapUrlSetXml(items, siteUrl, '/shop/')
     return sendSitemapXml(event, xml)
   }
   catch (error) {
     if (error && typeof error === 'object' && 'statusCode' in error && error.statusCode === 404) throw error
+    setHeader(event, 'Cache-Control', 'no-store')
+    setHeader(event, 'Retry-After', 30)
     console.error(`[shop-sitemap] Unable to read ${route.kind} sitemap bucket`, error)
     throw createError({ statusCode: 503, statusMessage: `${route.kind} sitemap temporarily unavailable` })
   }

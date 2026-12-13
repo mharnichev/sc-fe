@@ -16,7 +16,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     load: () => import('@dobrodesk/widget'),
   })
   const update = () => lifecycle.update({
-    allowed: isDobrodeskPublicRoute(router.currentRoute.value, config.app.baseURL)
+    allowed: isDobrodeskPublicRoute(router.currentRoute.value, '/shop/')
       && (!/\/cabinet\/contact\/?$/.test(router.currentRoute.value.path) || auth.isAuthenticated),
     visible: !modal.activeModal,
     locale: locale.value,

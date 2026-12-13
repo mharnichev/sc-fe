@@ -4,7 +4,7 @@ WORKDIR /repo
 
 RUN npm install --global pnpm@9.12.3
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY i18n.config.ts package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/barbershop ./apps/barbershop
 COPY apps/blog/assets ./apps/blog/assets

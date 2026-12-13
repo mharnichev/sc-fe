@@ -17,6 +17,8 @@ const { data: reviewsResponse, pending, error, refresh: refreshReviews } = await
   }),
 })
 
+if (import.meta.server && error.value) useResponseHeader('Cache-Control').value = 'no-store'
+
 const reviews = computed(() =>
   (reviewsResponse.value?.items || [])
     .filter(review => Boolean(reviewText(review).trim()))

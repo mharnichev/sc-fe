@@ -10,17 +10,37 @@ export const blogBaseUrl = (siteUrl: string) => {
   return `${configured.origin}/blog`
 }
 
-export const blogCanonicalUrl = (siteUrl: string, path = '/') => {
-  const base = blogBaseUrl(siteUrl)
+export const blogCanonicalUrl = (siteUrl: string, path: string, locale: LocaleCode) => {
+  const defaultBase = blogBaseUrl(siteUrl)
+  const base = locale === 'en' ? `${new URL(defaultBase).origin}/en/blog` : defaultBase
   // Route queries (including tracking parameters) never form part of a canonical.
   const pathname = path.split(/[?#]/, 1)[0] || '/'
-  return `${base}/${pathname.replace(/^\/+|\/+$/g, '')}`
+  const relativePath = pathname.replace(/^\/+|\/+$/g, '')
+  return relativePath ? `${base}/${relativePath}` : `${base}/`
 }
+
+export const blogCanonicalPageHead = (siteUrl: string, path: string, locale: LocaleCode) => ({
+  link: [{ rel: 'canonical' as const, href: blogCanonicalUrl(siteUrl, path, locale) }],
+  meta: [{ property: 'og:locale', content: locale === 'uk' ? 'uk_UA' : 'en_GB' }],
+})
+
+export const blogLocalizedPageHead = (siteUrl: string, path: string, locale: LocaleCode) => ({
+  link: [
+    { rel: 'canonical' as const, href: blogCanonicalUrl(siteUrl, path, locale) },
+    { rel: 'alternate' as const, hreflang: 'uk', href: blogCanonicalUrl(siteUrl, path, 'uk') },
+    { rel: 'alternate' as const, hreflang: 'en', href: blogCanonicalUrl(siteUrl, path, 'en') },
+    { rel: 'alternate' as const, hreflang: 'x-default', href: blogCanonicalUrl(siteUrl, path, 'uk') },
+  ],
+  meta: [
+    { property: 'og:locale', content: locale === 'uk' ? 'uk_UA' : 'en_GB' },
+    { property: 'og:locale:alternate', content: locale === 'uk' ? 'en_GB' : 'uk_UA' },
+  ],
+})
 
 export const blogImageUrl = (siteUrl: string, image: string) => new URL(image, `${blogBaseUrl(siteUrl)}/`).toString()
 
 export const blogArticleSchema = (siteUrl: string, post: LocalizedBlogPost, locale: LocaleCode, modifiedAt?: string) => {
-  const url = blogCanonicalUrl(siteUrl, `/posts/${post.slug}`)
+  const url = blogCanonicalUrl(siteUrl, `/posts/${post.slug}`, locale)
   const publisher = {
     '@type': 'Organization',
     name: 'Soul Cuts',
@@ -44,12 +64,12 @@ export const blogArticleSchema = (siteUrl: string, post: LocalizedBlogPost, loca
       ...(post.authorType === 'Organization' ? { url: publisher.url } : {}),
     },
     publisher,
-    inLanguage: locale === 'uk' ? 'uk-UA' : 'en',
+    inLanguage: locale === 'uk' ? 'uk-UA' : 'en-GB',
     articleSection: post.category,
     isPartOf: {
       '@type': 'Blog',
       name: 'Soulcuts Journal',
-      url: blogCanonicalUrl(siteUrl),
+      url: blogCanonicalUrl(siteUrl, '/', locale),
     },
   }
 }

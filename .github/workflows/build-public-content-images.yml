@@ -58,8 +58,8 @@ jobs:
             response.setHeader('content-type', 'application/json')
             if (pathname === `${prefix}/sitemap-lastmod`) {
               response.end(JSON.stringify({ modified_at: editorialFixture.modified_at }))
-            } else if (pathname === `${prefix}/posts`) {
-              response.end(JSON.stringify({ items: [editorialFixture], total: 1 }))
+            } else if (pathname === `${prefix}/sitemap-entries`) {
+              response.end(JSON.stringify([editorialFixture]))
             } else {
               response.writeHead(404).end('{}')
             }

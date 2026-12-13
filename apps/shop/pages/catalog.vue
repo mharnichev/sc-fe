@@ -2,12 +2,14 @@
 import { categoryGoodsPath, categoryLandingPath, categoryPathBySlug } from '~/utils/category-routing'
 
 const route = useRoute()
+const { localizedPath } = useShopLocale()
 const domain = useCatalogDomain()
 const selectedCategory = route.query.category
 const isRedirecting = ref(false)
 
 if (typeof selectedCategory === 'string' && selectedCategory) {
-  const { data: categoryTree } = await useAsyncData('shop-category-tree-all-goods', domain.getCategoryTree)
+  const { data: categoryTree, error } = await useAsyncData('shop-category-tree-all-goods', domain.getCategoryTree)
+  if (import.meta.server && error.value) throw createError({ statusCode: 503, statusMessage: 'Category data temporarily unavailable' })
   const path = categoryPathBySlug(categoryTree.value || [], selectedCategory)
   const category = path.at(-1)
 
@@ -23,7 +25,7 @@ if (typeof selectedCategory === 'string' && selectedCategory) {
 
     isRedirecting.value = true
     await navigateTo(
-      { path: destination, query: remainingQuery, hash: route.hash },
+      { path: localizedPath(destination), query: remainingQuery, hash: route.hash },
       { redirectCode: 301, replace: true },
     )
   }

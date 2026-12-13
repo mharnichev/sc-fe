@@ -1,20 +1,22 @@
 <script setup lang="ts">
+import { shopRoutePath } from '~/utils/shopPaths'
 const cart = useCartStore()
 const favorites = useFavoritesStore()
 const auth = useCustomerAuthStore()
 const modal = useModalStore()
 const route = useRoute()
+const sectionPath = computed(() => shopRoutePath(route.path))
 const { terms } = useShopLocale()
 const isHydrated = ref(false)
-const isCabinet = computed(() => route.path === '/cabinet' || route.path.startsWith('/cabinet/'))
+const isCabinet = computed(() => sectionPath.value === '/cabinet' || sectionPath.value.startsWith('/cabinet/'))
 const isCatalogRoute = computed(() => route.meta.shopCatalog === true
-  || ['/catalog', '/products', '/brands', '/top', '/sale'].some(path => route.path === path || route.path.startsWith(`${path}/`)))
-const isCheckoutRoute = computed(() => ['/checkout', '/payment'].some(path => route.path === path || route.path.startsWith(`${path}/`)))
-const isFavoritesRoute = computed(() => route.path === '/favorites' || route.path.startsWith('/favorites/'))
+  || ['/catalog', '/products', '/brands', '/top', '/sale'].some(path => sectionPath.value === path || sectionPath.value.startsWith(`${path}/`)))
+const isCheckoutRoute = computed(() => ['/checkout', '/payment'].some(path => sectionPath.value === path || sectionPath.value.startsWith(`${path}/`)))
+const isFavoritesRoute = computed(() => sectionPath.value === '/favorites' || sectionPath.value.startsWith('/favorites/'))
 const cabinetLinks = computed(() => [
-  { to: '/cabinet/purchase-history', icon: 'clock', label: terms.value.cabinet.myOrders, active: route.path.startsWith('/cabinet/purchase-history') || route.path.startsWith('/cabinet/orders/') },
-  { to: '/cabinet/settings', icon: 'settings', label: terms.value.cabinet.settings, active: route.path === '/cabinet' || route.path === '/cabinet/settings' || route.path.startsWith('/cabinet/settings/') },
-  { to: '/cabinet/favorites', icon: 'heart', label: terms.value.common.favorites, active: route.path === '/cabinet/favorites' || route.path.startsWith('/cabinet/favorites/') },
+  { to: '/cabinet/purchase-history', icon: 'clock', label: terms.value.cabinet.myOrders, active: sectionPath.value.startsWith('/cabinet/purchase-history') || sectionPath.value.startsWith('/cabinet/orders/') },
+  { to: '/cabinet/settings', icon: 'settings', label: terms.value.cabinet.settings, active: sectionPath.value === '/cabinet' || sectionPath.value === '/cabinet/settings' || sectionPath.value.startsWith('/cabinet/settings/') },
+  { to: '/cabinet/favorites', icon: 'heart', label: terms.value.common.favorites, active: sectionPath.value === '/cabinet/favorites' || sectionPath.value.startsWith('/cabinet/favorites/') },
 ])
 
 onMounted(() => {
@@ -192,12 +194,12 @@ onBeforeUnmount(() => {
     ]"
     :aria-label="isCabinet ? terms.common.cabinet : terms.header.shopActions"
   >
-    <NuxtLink to="/" class="base-bottom-bar__btn" :class="{ 'base-bottom-bar__btn--active': route.path === '/' && !isCatalogRoute }" :aria-label="terms.common.main">
+    <ShopLink to="/" class="base-bottom-bar__btn" :class="{ 'base-bottom-bar__btn--active': sectionPath === '/' && !isCatalogRoute }" :aria-label="terms.common.main">
       <BaseIcon name="home" size="xxs" effect="button" />
-    </NuxtLink>
+    </ShopLink>
 
     <template v-if="isCabinet">
-      <NuxtLink
+      <ShopLink
         v-for="item in cabinetLinks"
         :key="item.to"
         :to="item.to"
@@ -207,7 +209,7 @@ onBeforeUnmount(() => {
         :aria-current="item.active ? 'page' : undefined"
       >
         <BaseIcon :name="item.icon" size="xxs" effect="button" />
-      </NuxtLink>
+      </ShopLink>
     </template>
 
     <template v-else>

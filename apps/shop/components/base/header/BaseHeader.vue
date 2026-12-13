@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shopRoutePath } from '~/utils/shopPaths'
 import type { CategoryTreeNodeDto } from '@shared-types'
 import { categoryDestination } from '~/utils/category-routing'
 const shopAsset = useShopAsset()
@@ -26,7 +27,7 @@ const auth = useCustomerAuthStore()
 const modal = useModalStore()
 const domain = useCatalogDomain()
 const route = useRoute()
-const isHome = computed(() => route.path === '/')
+const isHome = computed(() => shopRoutePath(route.path) === '/')
 const isScrolled = ref(false)
 const { locale, localeOptions, setLocale, terms } = useShopLocale()
 const shopHeader = ref<HTMLElement | null>(null)
@@ -282,14 +283,14 @@ onMounted(() => {
 const openAccount = async () => {
   closeOverlays()
   if (auth.isAuthenticated) {
-    await navigateTo('/cabinet')
+    await navigateTo('/shop/cabinet')
     return
   }
-  modal.openModal('UserAuthModal', { redirectTo: '/cabinet' })
+  modal.openModal('UserAuthModal', { redirectTo: '/shop/cabinet' })
 }
 const openFavorites = async () => {
   if (auth.isAuthenticated) {
-    await navigateTo('/cabinet/favorites')
+    await navigateTo('/shop/cabinet/favorites')
     return
   }
   modal.openModal('UserAuthModal')
@@ -392,7 +393,7 @@ onBeforeUnmount(() => {
     <div :class="['shop-header__desktop', { 'shop-header__desktop--searching': isSearchFocus }]">
       <div class="shop-header__row shop-header__row--main">
         <div class="shop-header__primary">
-          <NuxtLink to="/" class="shop-header__soulcuts" :aria-label="terms.brand.homeLabel" @click="closeOverlays">
+          <ShopLink to="/" class="shop-header__soulcuts" :aria-label="terms.brand.homeLabel" @click="closeOverlays">
             <img
               class="shop-header__soulcuts-logo"
               :src="shopAsset('/soulcuts/sc-logo-name-dark.webp')"
@@ -401,7 +402,7 @@ onBeforeUnmount(() => {
               height="52"
               decoding="async"
             >
-          </NuxtLink>
+          </ShopLink>
 
           <button class="shop-header__action shop-header__tablet-catalog" type="button" :aria-label="terms.common.catalog" @click="openCatalog">
             <BaseIcon name="catalog" size="xs" />
@@ -465,7 +466,7 @@ onBeforeUnmount(() => {
           class="shop-header__popular"
           :aria-label="terms.header.popularNavigation"
         >
-          <NuxtLink
+          <ShopLink
             v-for="link in headerCategoryLinks"
             :key="link.slug"
             :to="categoryDestination(link.slug)"
@@ -478,8 +479,8 @@ onBeforeUnmount(() => {
             @click="closeOverlays"
           >
             <BaseAnimatedMenuText :text="link[locale]" />
-          </NuxtLink>
-          <NuxtLink
+          </ShopLink>
+          <ShopLink
             to="/brands"
             class="shop-header__popular-btn"
             @mouseenter="closeMenu()"
@@ -487,10 +488,10 @@ onBeforeUnmount(() => {
             @click="closeOverlays"
           >
             <BaseAnimatedMenuText :text="terms.home.brandsEyebrow" />
-          </NuxtLink>
-          <NuxtLink to="/sale" class="shop-header__popular-btn shop-header__popular-btn--sale" @mouseenter="closeMenu()" @focus="closeMenu()" @click="closeOverlays">
+          </ShopLink>
+          <ShopLink to="/sale" class="shop-header__popular-btn shop-header__popular-btn--sale" @mouseenter="closeMenu()" @focus="closeMenu()" @click="closeOverlays">
             <BaseAnimatedMenuText :text="locale === 'uk' ? 'Спеціальна пропозиція' : 'Special offer'" />
-          </NuxtLink>
+          </ShopLink>
         </nav>
       </div>
     </div>
@@ -499,9 +500,9 @@ onBeforeUnmount(() => {
       <button class="shop-header__mobile-btn" type="button" :aria-label="terms.common.catalog" @click="openCatalog">
         <BaseIcon name="catalog" size="xs" />
       </button>
-      <NuxtLink to="/" class="shop-header__mobile-logo" :aria-label="terms.brand.homeLabel" @click="closeOverlays">
+      <ShopLink to="/" class="shop-header__mobile-logo" :aria-label="terms.brand.homeLabel" @click="closeOverlays">
         <img :src="shopAsset('/soulcuts/sc-logo-name-dark.webp')" alt="Soul Cuts" width="140" height="40">
-      </NuxtLink>
+      </ShopLink>
       <div class="shop-header__mobile-actions">
         <button ref="mobileSearchButton" class="shop-header__mobile-btn" type="button" :aria-label="terms.common.search" :aria-expanded="isMobileSearchOpen" aria-controls="shop-mobile-search" @click="openMobileSearch">
           <BaseIcon name="search" size="xs" />
@@ -552,9 +553,9 @@ onBeforeUnmount(() => {
           <div class="cl__category_list cl__category_list--compact">
             <ul v-if="activeCategory" class="cl__compact-list">
               <li v-for="subCategory in activeCategory.children" :key="subCategory.id">
-                <NuxtLink class="cl__compact-link" :to="categoryLink(subCategory)" @click="closeOverlays">
+                <ShopLink class="cl__compact-link" :to="categoryLink(subCategory)" @click="closeOverlays">
                   <span><BaseHoverUnderlineText>{{ categoryDisplayName(subCategory) }}</BaseHoverUnderlineText></span>
-                </NuxtLink>
+                </ShopLink>
               </li>
             </ul>
           </div>

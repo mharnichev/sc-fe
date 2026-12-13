@@ -22,7 +22,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import { computed, mergeProps, resolveComponent, useAttrs } from 'vue'
 
 const attrs = useAttrs()
-const nuxtLink = resolveComponent('NuxtLink')
+const nuxtLink = resolveComponent('ShopLink')
 
 const props = withDefaults(defineProps<{
   label?: string

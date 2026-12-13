@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shopRoutePath } from '~/utils/shopPaths'
 const props = defineProps<{
   modelValue: boolean
 }>()
@@ -27,7 +28,7 @@ const logout = async () => {
   try {
     await auth.logout()
     hideCabinetModal()
-    if (route.path === '/cabinet' || route.path.startsWith('/cabinet/')) await navigateTo('/')
+    if (shopRoutePath(route.path) === '/cabinet' || shopRoutePath(route.path).startsWith('/cabinet/')) await navigateTo('/shop/')
   }
   catch {
     // Keep the cabinet open while the server session remains active.
@@ -49,38 +50,38 @@ const logout = async () => {
 
     <div class="cabinet-sidebar">
       <p v-if="auth.error" class="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700" role="status">{{ auth.error }}</p>
-      <NuxtLink to="/cabinet" class="cabinet-sidebar__link" @click="hideCabinetModal">
+      <ShopLink to="/cabinet" class="cabinet-sidebar__link" @click="hideCabinetModal">
         <BaseIcon name="user" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.cabinet.myAccount }}</BaseHoverUnderlineText></span>
-      </NuxtLink>
-      <NuxtLink to="/cabinet/purchase-history" class="cabinet-sidebar__link" @click="hideCabinetModal">
+      </ShopLink>
+      <ShopLink to="/cabinet/purchase-history" class="cabinet-sidebar__link" @click="hideCabinetModal">
         <BaseIcon name="clock" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.cabinet.myOrders }}</BaseHoverUnderlineText></span>
-      </NuxtLink>
-      <NuxtLink to="/cabinet/settings" class="cabinet-sidebar__link" @click="hideCabinetModal">
+      </ShopLink>
+      <ShopLink to="/cabinet/settings" class="cabinet-sidebar__link" @click="hideCabinetModal">
         <BaseIcon name="settings" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.cabinet.settings }}</BaseHoverUnderlineText></span>
-      </NuxtLink>
-      <NuxtLink to="/cabinet/contact" class="cabinet-sidebar__link" @click="hideCabinetModal">
+      </ShopLink>
+      <ShopLink to="/cabinet/contact" class="cabinet-sidebar__link" @click="hideCabinetModal">
         <BaseIcon name="message-outline" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.cabinet.contactUs }}</BaseHoverUnderlineText></span>
-      </NuxtLink>
-      <NuxtLink to="/cabinet/shop-rules" class="cabinet-sidebar__link" @click="hideCabinetModal">
+      </ShopLink>
+      <ShopLink to="/cabinet/shop-rules" class="cabinet-sidebar__link" @click="hideCabinetModal">
         <BaseIcon name="info-outline" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.cabinet.shopRules }}</BaseHoverUnderlineText></span>
-      </NuxtLink>
-      <NuxtLink to="/cabinet/favorites" class="cabinet-sidebar__link" @click="hideCabinetModal">
+      </ShopLink>
+      <ShopLink to="/cabinet/favorites" class="cabinet-sidebar__link" @click="hideCabinetModal">
         <BaseIcon name="heart" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.common.favorites }}</BaseHoverUnderlineText></span>
-      </NuxtLink>
-      <NuxtLink to="/checkout/purchase" class="cabinet-sidebar__link" @click="hideCabinetModal">
+      </ShopLink>
+      <ShopLink to="/checkout/purchase" class="cabinet-sidebar__link" @click="hideCabinetModal">
         <BaseIcon name="shopping-cart" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.common.checkout }}</BaseHoverUnderlineText></span>
-      </NuxtLink>
-      <NuxtLink to="/catalog" class="cabinet-sidebar__link" @click="hideCabinetModal">
+      </ShopLink>
+      <ShopLink to="/catalog" class="cabinet-sidebar__link" @click="hideCabinetModal">
         <BaseIcon name="catalog" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.common.catalog }}</BaseHoverUnderlineText></span>
-      </NuxtLink>
+      </ShopLink>
       <button class="cabinet-sidebar__link cabinet-sidebar__link--logout" type="button" :disabled="auth.logoutPending" @click="logout">
         <BaseIcon name="log-out-outline" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.common.logOut }}</BaseHoverUnderlineText></span>

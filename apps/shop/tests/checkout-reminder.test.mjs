@@ -31,7 +31,8 @@ test('recovery matching and early head stripping respect root and deployed base,
 
 test('pre plugin consumes and deletes SSR carrier at deployed base and sanitizes SPA recovery before later guards', () => {
   const source = readFileSync(new URL('../plugins/00.checkout-recovery.client.ts', import.meta.url), 'utf8').replace(/^import .*\n/gm, '').replace(/import\.meta\.hot/g, 'false')
-  for (const base of ['/', '/shop/']) {
+  {
+    const base = '/shop/'
     const token = 'A'.repeat(43), state = { value: '' }, carrier = { __scCheckoutRecoveryToken: token, location: { pathname: `${base}checkout/recover`, hash: '', search: '' }, history: { replaceState() {} } }
     let guard
     const context = vm.createContext({ ...module.exports, window: carrier, defineNuxtPlugin: plugin => plugin, useRuntimeConfig: () => ({ app: { baseURL: base } }), useRouter: () => ({ beforeEach: fn => { guard = fn; return () => {} } }), useState: () => state })
@@ -40,11 +41,11 @@ test('pre plugin consumes and deletes SSR carrier at deployed base and sanitizes
     assert.equal(state.value, token)
     assert.equal('__scCheckoutRecoveryToken' in carrier, false)
     state.value = ''
-    const ordinary = { path: '/catalog', query: { brand: 'one' }, hash: '#details' }
+    const ordinary = { path: '/shop/catalog', query: { brand: 'one' }, hash: '#details' }
     assert.equal(guard(ordinary), undefined)
     assert.equal(ordinary.query.brand, 'one')
-    const redirected = guard({ path: '/checkout/recover', hash: `#token=${token}`, query: { sensitive: 'discard' } })
-    assert.equal(redirected.path, '/checkout/recover')
+    const redirected = guard({ path: '/shop/checkout/recover', hash: `#token=${token}`, query: { sensitive: 'discard' } })
+    assert.equal(redirected.path, '/shop/checkout/recover')
     assert.equal(redirected.hash, '')
     assert.equal(Object.keys(redirected.query).length, 0)
     assert.equal(state.value, token)

@@ -10,6 +10,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-07-28',
   ssr: false,
   devtools: { enabled: false },
+  spaLoadingTemplate: './spa-loading-template.html',
   app: {
     head: {
       title: 'Soul Cuts Backoffice',

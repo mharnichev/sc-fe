@@ -245,3 +245,26 @@ test('pins dates only for fixed standalone pages and rejects invalid or future L
   assert.equal(shopSeo.shopHttpLastModified('invalid-date'), null)
   assert.equal(shopSeo.shopHttpLastModified('2999-12-05T11:10:00Z'), null)
 })
+
+test('product XML shares a build and revalidates the bucket before reusing its ETag', async () => {
+  let snapshot = { ...productSnapshot, version: 'v2:7:first' }
+  const route = { kind: 'products', bucket: '71' }
+  const requests = installRuntime(url => url.endsWith('/manifest')
+    ? { items: [{ entity_type: 'product', bucket: 71, version: snapshot.version, count: 1 }] }
+    : snapshot)
+  const read = (event = createEvent('/shop/sitemap-products-71.xml')) =>
+    shopSitemap.serveShopSitemapBucket(event, route)
+  const first = createEvent('/shop/sitemap-products-71.xml')
+  const [xml, concurrent] = await Promise.all([read(first), read()])
+  assert.equal(xml, concurrent)
+  const headers = { 'if-none-match': first.responseHeaders.get('etag') }
+  const warm = createEvent('/shop/sitemap-products-71.xml', 'GET', headers)
+  assert.equal(await read(warm), null)
+  assert.equal(warm.statusCode, 304)
+  assert.equal(requests.filter(request => request.url.endsWith('/product/71')).length, 1)
+  snapshot = { ...snapshot, version: 'v2:7:second', items: [{ url_path: '/products/replaced' }] }
+  const changed = createEvent('/shop/sitemap-products-71.xml', 'GET', headers)
+  assert.match(await read(changed), /products\/replaced/)
+  assert.equal(changed.statusCode, 200)
+  assert.equal(requests.filter(request => request.url.endsWith('/product/71')).length, 2)
+})

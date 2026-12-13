@@ -8,6 +8,7 @@ export interface BlogEditorialPostListItem {
   published_at: string
   modified_at: string
   is_noindex: boolean
+  has_english_translation: boolean
 }
 
 export interface BlogEditorialPostDetail extends BlogEditorialPostListItem {

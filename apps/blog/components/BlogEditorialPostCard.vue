@@ -7,10 +7,14 @@ const props = defineProps<{
   post: BlogEditorialPostListItem
 }>()
 
-const { locale, terms } = useBlogLocale()
+const { locale, localizedPath, terms } = useBlogLocale()
 const { trackBlogEvent } = useBlogAnalytics()
 const siteUrl = String(useRuntimeConfig().public.siteUrl)
 const coverUrl = computed(() => props.post.cover_url ? blogImageUrl(siteUrl, props.post.cover_url) : null)
+const postPath = computed(() => localizedPath(
+  `/posts/${props.post.slug}`,
+  locale.value === 'en' && !props.post.has_english_translation ? 'uk' : locale.value,
+))
 
 const handlePostClick = () => {
   trackBlogEvent('post_click', {
@@ -24,7 +28,7 @@ const handlePostClick = () => {
   <article class="group h-full bg-neutral-900">
     <NuxtLink
       class="grid h-full border border-neutral-800 transition hover:border-white/45"
-      :to="`/posts/${post.slug}`"
+      :to="postPath"
       @click="handlePostClick"
     >
       <div class="aspect-[4/3] overflow-hidden bg-neutral-800">

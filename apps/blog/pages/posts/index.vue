@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
-import { blogCanonicalUrl } from '~/utils/blogSeo'
+import { blogCanonicalUrl, blogLocalizedPageHead } from '~/utils/blogSeo'
 import FeedbackState from '~/components/ui/FeedbackState.vue'
 import { getLocalizedPosts } from '~/data/posts'
 import { useBlogEditorialContent } from '~/composables/useBlogEditorialContent'
@@ -26,9 +26,10 @@ const emptyPostsDescription = computed(() => locale.value === 'uk'
   ? 'Ми вже готуємо наступний матеріал. Загляньте трохи пізніше.'
   : 'We are already preparing the next story. Check back soon.')
 
-const canonicalUrl = blogCanonicalUrl(String(useRuntimeConfig().public.siteUrl), '/posts')
+const siteUrl = String(useRuntimeConfig().public.siteUrl)
+const canonicalUrl = computed(() => blogCanonicalUrl(siteUrl, '/posts', locale.value))
 
-useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
+useHead(() => blogLocalizedPageHead(siteUrl, '/posts', locale.value))
 const pageLastmod = useBlogPageLastModified('/posts')
 const latestEditorialDate = computed(() => (editorialPosts.value || [])
   .filter(post => !staticSlugs.has(post.slug))
@@ -41,6 +42,11 @@ const listLastmod = computed(() => [pageLastmod, latestEditorialDate.value]
   .filter((value): value is string => Boolean(value))
   .sort()
   .at(-1) || pageLastmod)
+if (editorialError.value && import.meta.server) {
+  setResponseStatus(503)
+  useResponseHeader('Cache-Control').value = 'no-store'
+  useResponseHeader('Retry-After').value = '30'
+}
 if (listLastmod.value) {
   useResponseHeader('Last-Modified').value = new Date(listLastmod.value).toUTCString()
 }
@@ -48,6 +54,7 @@ if (listLastmod.value) {
 useSeoMeta({
   title: () => terms.value.allPosts,
   description: () => terms.value.postsDescription,
+  ogUrl: () => canonicalUrl.value,
 })
 </script>
 
@@ -82,7 +89,7 @@ useSeoMeta({
           :description="emptyPostsDescription"
           style="--feedback-state-surface: #0a0a0a"
         />
-        <p v-if="editorialError && !posts.length" class="mt-5 text-center text-sm text-neutral-500" role="status">
+        <p v-if="editorialError" class="mt-5 text-center text-sm text-neutral-500" role="status">
           {{ locale === 'uk' ? 'Нові матеріали поки недоступні.' : 'New articles are temporarily unavailable.' }}
         </p>
       </div>

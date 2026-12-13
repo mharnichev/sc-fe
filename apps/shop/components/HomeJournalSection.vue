@@ -4,7 +4,7 @@ import museumCover from '~/assets/images/journal/barbering-museum.webp'
 import journalBackground from '~/assets/images/journal/bg-dark-1.png'
 
 const { locale } = useShopLocale()
-const storyUrl = (slug: string) => `/blog/posts/${slug}/`
+const storyUrl = (slug: string) => `${locale.value === 'en' ? '/en' : ''}/blog/posts/${slug}`
 
 // App-local previews of the two published Soulcuts Journal stories.
 const stories = [

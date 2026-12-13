@@ -105,10 +105,10 @@ useSeo(() => terms.value.cabinet.myOrders, () => terms.value.cabinet.purchaseHis
               </div>
               <ul v-if="order.items?.length" class="purchase-history__products" :aria-label="terms.cabinet.items">
                 <li v-for="item in order.items.slice(0, 3)" :key="item.id">
-                  <NuxtLink class="purchase-history__product-link" :aria-label="orderItemName(item)" :to="`/products/id/${item.product_id}`">
+                  <ShopLink class="purchase-history__product-link" :aria-label="orderItemName(item)" :to="`/products/id/${item.product_id}`">
                   <OrderItemImage :src="item.product_image_url" :name="orderItemName(item)" />
                   <span class="purchase-history__product-name">{{ orderItemName(item) }}</span>
-                  </NuxtLink>
+                  </ShopLink>
                   <BaseQuantityStepper class="purchase-history__quantity" variant="stacked" :model-value="item.quantity" :min="1" disabled :aria-label="terms.checkout.quantityFor(orderItemName(item))" />
                 </li>
                 <li v-if="order.items.length > 3">+ {{ order.items.length - 3 }}</li>

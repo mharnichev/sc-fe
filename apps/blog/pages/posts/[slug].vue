@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { blogArticleSchema, blogCanonicalUrl, blogImageUrl, serializeBlogJsonLd } from '~/utils/blogSeo'
+import { blogArticleSchema, blogCanonicalPageHead, blogCanonicalUrl, blogImageUrl, blogLocalizedPageHead, serializeBlogJsonLd } from '~/utils/blogSeo'
 import { formatPostDate, getPostBySlug, getRelatedPosts, loadBlogPostImage, localizePost, type BlogPost, type BlogPostImageKey } from '~/data/posts'
 import { blogLastModifiedHeader } from '~/data/pageMetadata'
 import { blogPostLastmod } from '~/data/postMetadata'
@@ -8,7 +8,7 @@ import type { BlogEditorialPostDetail } from '~/data/blogEditorial'
 
 type AssetModule = { default: string }
 
-const { locale, terms } = useBlogLocale()
+const { locale, localizedPath, localizedSitePath, terms } = useBlogLocale()
 const { trackBlogEvent } = useBlogAnalytics()
 const route = useRoute()
 const slug = Array.isArray(route.params.slug) ? route.params.slug[0] : route.params.slug
@@ -49,14 +49,16 @@ const { data: editorialPost, error: editorialError } = await useAsyncData<BlogEd
       if (location) {
         const target = new URL(location, siteUrl)
         const siteOrigin = new URL(siteUrl).origin
-        const blogPrefix = new URL(blogCanonicalUrl(siteUrl)).pathname.replace(/\/$/, '')
-        const targetPath = target.pathname === blogPrefix
-          ? '/'
-          : target.pathname.startsWith(`${blogPrefix}/`)
-            ? target.pathname.slice(blogPrefix.length)
-            : null
-        if (target.origin === siteOrigin && targetPath && targetPath !== route.path) {
-          redirectTarget.value = `${targetPath}${target.search}${target.hash}`
+        const defaultBlogPrefix = new URL(blogCanonicalUrl(siteUrl, '/', 'uk')).pathname.replace(/\/$/, '')
+        const englishBlogPrefix = new URL(blogCanonicalUrl(siteUrl, '/', 'en')).pathname.replace(/\/$/, '')
+        const blogPrefix = [englishBlogPrefix, defaultBlogPrefix]
+          .find(prefix => target.pathname === prefix || target.pathname.startsWith(`${prefix}/`))
+        const targetPath = blogPrefix ? target.pathname.slice(blogPrefix.length) || '/' : null
+        if (target.origin === siteOrigin && targetPath) {
+          const localizedTarget = localizedPath(targetPath, locale.value)
+          if (localizedTarget && localizedTarget !== route.path) {
+            redirectTarget.value = `${localizedTarget}${target.search}${target.hash}`
+          }
         }
       }
       return null
@@ -66,6 +68,8 @@ const { data: editorialPost, error: editorialError } = await useAsyncData<BlogEd
 )
 
 if (editorialError.value) {
+  useResponseHeader('Cache-Control').value = 'no-store'
+  useResponseHeader('Retry-After').value = '30'
   throw createError({
     statusCode: 503,
     statusMessage: 'Blog content is temporarily unavailable',
@@ -81,9 +85,16 @@ if (!rawPost && !editorialPost.value) {
 }
 
 const articleSlug = rawPost?.slug ?? editorialPost.value?.slug ?? slug
-const articleUrl = blogCanonicalUrl(siteUrl, `/posts/${articleSlug}`)
+const articlePath = `/posts/${articleSlug}`
+const hasEnglishTranslation = computed(() => rawPost ? true : Boolean(editorialPost.value?.has_english_translation))
+const seoLocale = computed(() => locale.value === 'en' && hasEnglishTranslation.value ? 'en' : 'uk')
+const articleUrl = computed(() => blogCanonicalUrl(siteUrl, articlePath, seoLocale.value))
 const isUnlisted = rawPost?.visibility === 'unlisted'
-const isNoindex = computed(() => Boolean(isUnlisted || editorialPost.value?.is_noindex))
+const isEnglishPartial = computed(() => !rawPost && locale.value === 'en' && !hasEnglishTranslation.value)
+const isNoindex = computed(() => Boolean(isUnlisted || editorialPost.value?.is_noindex || isEnglishPartial.value))
+const hasLocalizedAlternates = computed(() => rawPost
+  ? !isUnlisted
+  : Boolean(editorialPost.value?.has_english_translation && !editorialPost.value.is_noindex))
 const lastmod = rawPost
   ? blogPostLastmod(rawPost)
   : editorialPost.value?.modified_at.slice(0, 10) || null
@@ -121,13 +132,13 @@ const pageDescription = computed(() => rawPost
 const editorialArticleSchema = computed(() => {
   const editorial = editorialPost.value
   if (!editorial) return null
-  const publisherUrl = `${new URL(blogCanonicalUrl(siteUrl)).origin}/`
+  const publisherUrl = `${new URL(blogCanonicalUrl(siteUrl, '/', seoLocale.value)).origin}/`
   return {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
-    '@id': `${articleUrl}#article`,
-    url: articleUrl,
-    mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl },
+    '@id': `${articleUrl.value}#article`,
+    url: articleUrl.value,
+    mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl.value },
     headline: editorial.title,
     description: editorial.seo_description || editorial.summary || editorial.title,
     ...(editorialCoverUrl.value ? { image: [editorialCoverUrl.value] } : {}),
@@ -135,9 +146,9 @@ const editorialArticleSchema = computed(() => {
     dateModified: editorial.modified_at,
     author: { '@type': 'Organization', name: 'Soul Cuts', url: publisherUrl },
     publisher: { '@type': 'Organization', name: 'Soul Cuts', url: publisherUrl },
-    inLanguage: locale.value === 'uk' ? 'uk-UA' : 'en',
+    inLanguage: seoLocale.value === 'uk' ? 'uk-UA' : 'en-GB',
     articleSection: 'Blog',
-    isPartOf: { '@type': 'Blog', name: 'Soulcuts Journal', url: blogCanonicalUrl(siteUrl) },
+    isPartOf: { '@type': 'Blog', name: 'Soulcuts Journal', url: blogCanonicalUrl(siteUrl, '/', seoLocale.value) },
   }
 })
 const postContent = ref<HTMLElement | null>(null)
@@ -248,7 +259,8 @@ useSeoMeta({
   ogDescription: () => pageDescription.value,
   ogImage: () => rawPost ? blogImageUrl(siteUrl, post.value.coverImage) : editorialCoverUrl.value || undefined,
   ogType: 'article',
-  ogUrl: articleUrl,
+  ogUrl: () => articleUrl.value,
+  ogLocale: () => seoLocale.value === 'uk' ? 'uk_UA' : 'en_GB',
   articlePublishedTime: rawPost?.publishedAt || editorialPost.value?.published_at,
   articleModifiedTime: modifiedAt,
   twitterCard: 'summary_large_image',
@@ -257,23 +269,35 @@ useSeoMeta({
 useHead(() => {
   if (isRedirecting.value) return {}
   if (editorialPost.value) {
+    if (isEnglishPartial.value) {
+      return {
+        ...blogCanonicalPageHead(siteUrl, articlePath, 'uk'),
+      }
+    }
     return {
+      ...(hasLocalizedAlternates.value
+        ? blogLocalizedPageHead(siteUrl, articlePath, seoLocale.value)
+        : blogCanonicalPageHead(siteUrl, articlePath, seoLocale.value)),
       script: [{
         key: 'blog-article',
         type: 'application/ld+json',
         innerHTML: serializeBlogJsonLd(editorialArticleSchema.value),
       }],
-      link: [{ rel: 'canonical', href: articleUrl }],
     }
   }
   return {
+    ...(hasLocalizedAlternates.value
+      ? blogLocalizedPageHead(siteUrl, articlePath, locale.value)
+      : blogCanonicalPageHead(siteUrl, articlePath, locale.value)),
     script: [{
       key: 'blog-article',
       type: 'application/ld+json',
       innerHTML: serializeBlogJsonLd(blogArticleSchema(siteUrl, post.value, locale.value, modifiedAt)),
     }],
     link: [
-      { rel: 'canonical', href: articleUrl },
+      ...(hasLocalizedAlternates.value
+        ? blogLocalizedPageHead(siteUrl, articlePath, locale.value).link
+        : blogCanonicalPageHead(siteUrl, articlePath, locale.value).link),
       {
         rel: 'preload', as: 'image', type: 'image/avif',
         imagesrcset: post.value.coverImageMobileAvifSrcset,
@@ -343,7 +367,7 @@ useHead(() => {
             {{ terms.postBookingCtaText }}
           </p>
           <BaseButton
-            href="/#booking-stepper"
+            :href="localizedSitePath('/#booking-stepper')"
             class="mt-6 w-full sm:w-auto"
             variant="light"
             effect="waves"
@@ -446,7 +470,7 @@ useHead(() => {
             {{ terms.postBookingCtaText }}
           </p>
           <BaseButton
-            href="/#booking-stepper"
+            :href="localizedSitePath('/#booking-stepper')"
             class="mt-6 w-full sm:w-auto"
             variant="light"
             effect="waves"

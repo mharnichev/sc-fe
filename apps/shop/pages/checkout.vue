@@ -1,8 +1,8 @@
 <script setup lang="ts">
 const route = useRoute()
 
-if (route.path === '/checkout') {
-  await navigateTo('/checkout/purchase', { redirectCode: 302, replace: true })
+if (route.path === '/shop/checkout') {
+  await navigateTo('/shop/checkout/purchase', { redirectCode: 302, replace: true })
 }
 </script>
 

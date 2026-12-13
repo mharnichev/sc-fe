@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
-import { blogCanonicalUrl } from '~/utils/blogSeo'
-const { terms } = useBlogLocale()
+import { blogCanonicalUrl, blogLocalizedPageHead } from '~/utils/blogSeo'
+const { locale, terms } = useBlogLocale()
 const { sendFeedback } = useBlogFeedback()
 const { trackBlogEvent } = useBlogAnalytics()
 
@@ -132,14 +132,16 @@ const trackContactClick = (type: string) => {
   })
 }
 
-const canonicalUrl = blogCanonicalUrl(String(useRuntimeConfig().public.siteUrl), '/contacts')
+const siteUrl = String(useRuntimeConfig().public.siteUrl)
+const canonicalUrl = computed(() => blogCanonicalUrl(siteUrl, '/contacts', locale.value))
 
-useHead({ link: [{ rel: 'canonical', href: canonicalUrl }] })
+useHead(() => blogLocalizedPageHead(siteUrl, '/contacts', locale.value))
 useBlogPageLastModified('/contacts')
 
 useSeoMeta({
   title: () => contact.value.seoTitle,
   description: () => contact.value.seoDescription,
+  ogUrl: () => canonicalUrl.value,
 })
 </script>
 

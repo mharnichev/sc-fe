@@ -1,3 +1,4 @@
+import { publicI18n } from '../../i18n.config'
 declare const process: {
   env: Record<string, string | undefined>
 }
@@ -8,15 +9,33 @@ const sharedBrandLogosPath = new URL('../../packages/shared-assets/brand-logos',
 
 export default defineNuxtConfig({
   devtools: { enabled: false },
+  spaLoadingTemplate: './spa-loading-template.html',
   ssr: true,
+  i18n: {
+    ...publicI18n,
+    customRoutes: 'config',
+    pages: {
+      cabinet: false,
+      checkout: false,
+      favorites: false,
+      'general-balance': false,
+      'mock-fiscal-documents/[token]': false,
+      'payment/[id]': false,
+      'tracking/[token]': false,
+      'products/id/[id]': false,
+    },
+  },
   hooks: {
+    'pages:extend'(pages) {
+      for (const page of pages) page.path = '/shop' + page.path
+    },
     'build:manifest'(manifest) {
       for (const asset of Object.values(manifest)) {
         if (asset.resourceType === 'image') asset.prefetch = false
       }
     },
   },
-  modules: ['@nuxtjs/tailwindcss', '@pinia/nuxt'],
+  modules: ['@nuxtjs/tailwindcss', '@pinia/nuxt', '@nuxtjs/i18n'],
   css: [
     '~/assets/css/animations/reveal.css',
     '~/assets/css/main.css',
@@ -54,18 +73,28 @@ export default defineNuxtConfig({
       },
     },
     publicAssets: [
+      { dir: new URL('./public', import.meta.url).pathname, baseURL: '/shop', fallthrough: true },
       {
         dir: sharedBrandLogosPath,
-        baseURL: '/brand-logos',
+        baseURL: '/shop/brand-logos',
         maxAge: 60 * 60 * 24 * 365,
       },
     ],
   },
   routeRules: {
-    '/cabinet/**': { headers: { 'Cache-Control': 'no-store' } },
-    '/payment/**': { headers: { 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } },
-    '/checkout/recover': { headers: { 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } },
-    '/mock-fiscal-documents/**': { headers: { 'Referrer-Policy': 'no-referrer' } },
+    '/shop/cabinet': {
+      ssr: false,
+      prerender: false,
+      headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' },
+    },
+    '/shop/cabinet/**': {
+      ssr: false,
+      prerender: false,
+      headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' },
+    },
+    '/shop/payment/**': { headers: { 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } },
+    '/shop/checkout/recover': { headers: { 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' } },
+    '/shop/mock-fiscal-documents/**': { headers: { 'Referrer-Policy': 'no-referrer' } },
     '/**': {
       headers: {
         'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -87,7 +116,8 @@ export default defineNuxtConfig({
     '@shared-utils': sharedUtilsPath,
   },
   app: {
-    baseURL: process.env.NUXT_APP_BASE_URL || '/shop/',
+    baseURL: '/',
+    buildAssetsDir: '/shop/_nuxt/',
     head: {
       titleTemplate: '%s | Soul Cuts',
       viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',

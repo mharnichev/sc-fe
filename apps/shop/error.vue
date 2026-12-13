@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { setHeader } from 'h3'
 import FeedbackState from '~/components/ui/FeedbackState.vue'
 
 const props = defineProps<{
@@ -6,6 +7,14 @@ const props = defineProps<{
     statusCode?: number
   }
 }>()
+
+if (import.meta.server && props.error.statusCode === 503) {
+  const event = useRequestEvent()
+  if (event) {
+    setHeader(event, 'Cache-Control', 'no-store')
+    setHeader(event, 'Retry-After', 30)
+  }
+}
 
 const { locale } = useShopLocale()
 const shopAsset = useShopAsset()

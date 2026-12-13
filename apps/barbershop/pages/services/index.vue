@@ -2,7 +2,8 @@
 const { locale, terms } = useTerms()
 const domain = useBarbershopDomain()
 const localizedService = useLocalizedService()
-const { data: services } = await useAsyncData('service-catalog', domain.getServiceCatalog)
+const { data: services, error } = await useAsyncData('service-catalog', domain.getServiceCatalog)
+if (error.value) throw createError({ statusCode: 503, statusMessage: 'Service catalog temporarily unavailable' })
 const activeServices = computed(() => indexableServiceCatalog(services.value))
 const pageIntro = computed(() => locale.value === 'en'
   ? 'Current services, prices and appointment duration from the public Soul Cuts catalogue. Open a service to compare the barbers who provide it.'

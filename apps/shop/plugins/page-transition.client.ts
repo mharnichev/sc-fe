@@ -1,7 +1,7 @@
 import type { RouteLocationNormalized } from 'vue-router'
 
 const SHOW_DELAY_MS = 120
-const isCabinetPath = (path: string) => path === '/cabinet' || path.startsWith('/cabinet/')
+const isCabinetPath = (path: string) => path === '/shop/cabinet' || path.startsWith('/shop/cabinet/')
 
 export default defineNuxtPlugin((nuxtApp) => {
   const router = useRouter()

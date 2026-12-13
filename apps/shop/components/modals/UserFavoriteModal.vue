@@ -46,9 +46,9 @@ const isInCart = (productId: number) =>
           <img :src="productImage(product)" :alt="productDisplayName(product)" class="favorite-sidebar__image">
           <div class="favorite-sidebar__body">
             <p class="favorite-sidebar__brand">{{ product.brand.name }}</p>
-            <NuxtLink v-if="!isProductHidden(product)" :to="`/products/${product.slug}`" class="favorite-sidebar__name" @click="hideFavoriteModal">
+            <ShopLink v-if="!isProductHidden(product)" :to="`/products/${product.slug}`" class="favorite-sidebar__name" @click="hideFavoriteModal">
               <BaseHoverUnderlineText>{{ productDisplayName(product) }}</BaseHoverUnderlineText>
-            </NuxtLink>
+            </ShopLink>
             <span v-else class="favorite-sidebar__name favorite-sidebar__name--unavailable" aria-disabled="true">
               {{ productDisplayName(product) }}
             </span>
