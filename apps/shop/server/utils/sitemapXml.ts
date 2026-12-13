@@ -16,25 +16,7 @@ const xmlEscape = (value: string) => value
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&apos;')
 
-const utf8ByteLength = (value: string) => {
-  let bytes = 0
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index)
-    if (code < 0x80) bytes += 1
-    else if (code < 0x800) bytes += 2
-    else if (code >= 0xD800 && code <= 0xDBFF && index + 1 < value.length) {
-      const next = value.charCodeAt(index + 1)
-      if (next >= 0xDC00 && next <= 0xDFFF) index += 1
-      bytes += 4
-    }
-    else bytes += 3
-    if (bytes > 50 * 1024 * 1024) return bytes
-  }
-  return bytes
-}
-
-const imageUrls = (values: string[] | undefined, siteUrl: string) => {
-  const origin = new URL(siteUrl).origin
+const imageUrls = (values: string[] | undefined, origin: string) => {
   const urls = new Set<string>()
   for (const value of values || []) {
     if (typeof value !== 'string' || !value.trim()) continue
@@ -94,7 +76,7 @@ export const sitemapUrlSetXml = (
     if (urls.has(loc)) throw new Error('Duplicate canonical sitemap path')
     urls.add(loc)
     const lastmod = validShopLastmod(entry.lastmod)
-    const images = includeImages ? imageUrls(entry.image_urls, siteUrl) : []
+    const images = includeImages ? imageUrls(entry.image_urls, origin) : []
     locations.push([
       '  <url>',
       `    <loc>${xmlEscape(loc)}</loc>`,
@@ -113,14 +95,34 @@ export const sitemapUrlSetXml = (
     '</urlset>',
     '',
   ].join('\n')
-  if (utf8ByteLength(xml) > 50 * 1024 * 1024) throw new Error('Sitemap XML exceeds the 50 MiB limit')
+  if (new TextEncoder().encode(xml).byteLength > 50 * 1024 * 1024) throw new Error('Sitemap XML exceeds the 50 MiB limit')
   return xml
 }
 
-export const sendSitemapXml = async (event: H3Event, xml: string, maxAge: number | null = 60) => {
-  const etag = await sitemapEtag(xml)
+export interface ProductSitemapDocument {
+  xml: string
+  etag: string
+  version: string
+  lastmod?: string | null
+}
+
+export const productSitemapDocument = async (
+  entries: ShopSitemapEntry[], site: string, base: string, version: string, lastmod?: string | null,
+): Promise<ProductSitemapDocument> => {
+  const xml = sitemapUrlSetXml(entries, site, base, true)
+  return { xml, etag: await sitemapEtag(xml), version, lastmod }
+}
+
+export const sendSitemapXml = async (
+  event: H3Event, document: string | ProductSitemapDocument, maxAge: number | null = 60,
+) => {
+  const xml = typeof document === 'string' ? document : document.xml
+  const etag = typeof document === 'string' ? await sitemapEtag(xml) : document.etag
   setHeader(event, 'Content-Type', 'application/xml; charset=utf-8')
-  setHeader(event, 'Cache-Control', maxAge === null ? 'no-store' : `public, max-age=${maxAge}, stale-while-revalidate=300`)
+  const cacheControl = typeof document === 'string'
+    ? `public, max-age=${maxAge}, stale-while-revalidate=300`
+    : 'public, no-cache'
+  setHeader(event, 'Cache-Control', maxAge === null ? 'no-store' : cacheControl)
   setHeader(event, 'ETag', etag)
   if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), etag)) {
     setResponseStatus(event, 304)
