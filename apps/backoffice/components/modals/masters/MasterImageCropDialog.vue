@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowsPointingOutIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { ArrowsPointingOutIcon } from '@heroicons/vue/24/outline'
 import type { ModalEvents } from '../../../utils/modal-registry'
 
 type CropShape = 'original' | 'square'
@@ -201,15 +201,9 @@ const applyCrop = async () => {
 <template>
   <BaseModal :model-value="modelValue" max-width-class="max-w-xl" :aria-label="`Обрізати ${title.toLowerCase()}`" :close-on-backdrop="!exporting" :close-on-escape="!exporting" @update:model-value="!$event && close()" @after-leave="emit('after-leave')">
     <template #head>
-      <div class="flex items-center justify-between gap-3">
-        <div>
-          <p class="type-eyebrow text-[0.68rem] text-ui-accent">Попередній перегляд</p>
-          <h2 class="mt-0.5 text-lg font-semibold text-ui-primary">Обрізати {{ title.toLowerCase() }}</h2>
-        </div>
-        <BaseButton type="button" :disabled="exporting" class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-ui text-ui-secondary" aria-label="Скасувати обрізання" @click="close">
-          <XMarkIcon class="h-5 w-5" aria-hidden="true" />
-        </BaseButton>
-      </div>
+      <ModalHeading eyebrow="Попередній перегляд" :disabled="exporting" close-label="Скасувати обрізання" @close="close">
+        Обрізати {{ title.toLowerCase() }}
+      </ModalHeading>
     </template>
     <template #body>
       <div class="space-y-4">
@@ -246,10 +240,10 @@ const applyCrop = async () => {
           </label>
         </div>
         <p v-if="error" role="alert" class="rounded-lg bg-[var(--bo-danger-surface)] p-3 text-sm text-[var(--bo-danger-text)]">{{ error }}</p>
-        <div class="flex flex-wrap justify-end gap-2">
+        <footer class="backoffice-modal-actions">
           <BaseButton type="button" :disabled="exporting" class="rounded-lg border border-ui px-4 py-2 text-sm font-medium text-ui-secondary" @click="close">Скасувати</BaseButton>
           <BaseButton type="button" :disabled="!loadedImage || exporting || !frameWidth || !frameHeight" class="rounded-lg bg-ui-accent px-4 py-2 text-sm font-medium text-[var(--bo-on-accent)] disabled:opacity-50" @click="applyCrop">{{ exporting ? 'Обрізання…' : 'Застосувати обрізання' }}</BaseButton>
-        </div>
+        </footer>
       </div>
     </template>
   </BaseModal>

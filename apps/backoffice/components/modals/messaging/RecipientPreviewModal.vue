@@ -30,10 +30,9 @@ onMounted(async () => {
     @after-leave="emit('after-leave')"
   >
     <template #head="{ close }">
-      <div class="flex items-center justify-between gap-4">
-        <h2 class="text-2xl font-semibold text-ui-primary">Попередній список отримувачів</h2>
-        <ModalCloseButton @click="close" />
-      </div>
+      <ModalHeading @close="close">
+        Попередній список отримувачів
+      </ModalHeading>
     </template>
     <template #body>
       <MessagingRecipientPreviewTable :recipients="recipients" :pending="recipientLoading" :error="recipientError" />

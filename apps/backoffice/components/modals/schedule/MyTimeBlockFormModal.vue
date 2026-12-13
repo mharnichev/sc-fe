@@ -97,13 +97,9 @@ watch(
 <template>
   <BaseModal :model-value="modelValue" :close-disabled="saving" @after-leave="emit('after-leave')" max-width-class="max-w-2xl" @update:model-value="emit('update:modelValue', $event)" @close="formError = ''">
     <template #head="{ close: closeModal }">
-      <div class="flex flex-wrap items-start justify-between gap-3 xl:gap-4">
-        <div>
-          <p class="text-xs uppercase tracking-[0.2em] text-cyan-700 xl:text-sm xl:tracking-[0.25em]">Доступність</p>
-          <h2 class="mt-1 text-xl font-semibold text-slate-900 xl:mt-2 xl:text-2xl">Створити блокування</h2>
-        </div>
-        <ModalCloseButton :disabled="saving" @click="closeModal" />
-      </div>
+      <ModalHeading eyebrow="Доступність" :disabled="saving" @close="closeModal">
+        Створити блокування
+      </ModalHeading>
     </template>
 
     <template #body>
@@ -174,7 +170,7 @@ watch(
             <BaseTextarea v-model="form.reason" rows="3" class="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
           </span>
         </label>
-        <div class="backoffice-modal-actions">
+        <footer class="backoffice-modal-actions">
           <BaseButton type="submit" :disabled="saving" class="backoffice-modal-action-button backoffice-modal-action-primary">
             <PlusIcon v-if="!saving" class="h-4 w-4" aria-hidden="true" />
             {{ saving ? 'Створення...' : 'Створити блокування' }}
@@ -183,7 +179,7 @@ watch(
             <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
             Скинути
           </BaseButton>
-        </div>
+        </footer>
       </form>
     </template>
   </BaseModal>

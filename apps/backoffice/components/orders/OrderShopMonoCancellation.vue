@@ -129,15 +129,15 @@ const submit = async () => {
     <p v-if="outcome === 'review'" role="alert">Результат закриття не підтверджено. Потрібна звірка з Mono перед будь-яким повтором.</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <MonoContent compact max-width-class="max-w-md" :dialog-label="label" :busy="busy">
-      <template #head><h2 class="text-lg font-semibold">{{ label }} · #{{ order.id }}</h2></template>
+      <template #head><ModalHeading hide-close>{{ label }} · #{{ order.id }}</ModalHeading></template>
       <template #body>
         <form class="space-y-4" @submit.prevent="submit">
           <p v-if="bankOnly">Буде закрито лише інвойс Mono. Архівне замовлення та його резерв не зміняться.</p>
           <p v-else>Після підтвердження Mono замовлення буде скасовано, а активний резерв знято.</p>
-          <div class="flex flex-wrap justify-end gap-2">
+          <footer class="backoffice-modal-actions">
             <BaseButton type="button" variant="neutral" :disabled="busy" @click="MonoDialog.dismiss()">Закрити</BaseButton>
             <BaseButton type="submit" variant="danger" :loading="busy" :disabled="busy || !action || !!outcome">Підтвердити</BaseButton>
-          </div>
+          </footer>
         </form>
       </template>
     </MonoContent>

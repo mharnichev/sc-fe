@@ -34,13 +34,9 @@ const deleteBlock = async () => {
     @after-leave="emit('after-leave')"
   >
     <template #head="{ close }">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p class="ui-eyebrow text-sm uppercase tracking-[0.25em]">Блокування</p>
-          <h2 class="mt-2 text-2xl font-semibold text-ui-primary">Недоступний час</h2>
-        </div>
-        <ModalCloseButton :disabled="deleting" @click="close" />
-      </div>
+      <ModalHeading eyebrow="Блокування" :disabled="deleting" @close="close">
+        Недоступний час
+      </ModalHeading>
     </template>
     <template #body>
       <div class="space-y-4">
@@ -48,7 +44,7 @@ const deleteBlock = async () => {
           <p class="font-medium text-ui-primary">{{ formatDateTime(block.start_at) }} - {{ formatDateTime(block.end_at) }}</p>
           <p class="mt-1 text-sm text-ui-muted">{{ block.reason || 'Без причини' }}</p>
         </BaseCard>
-        <div class="backoffice-modal-actions">
+        <footer class="backoffice-modal-actions">
           <BaseButton
             type="button"
             variant="danger"
@@ -59,7 +55,7 @@ const deleteBlock = async () => {
             <TrashIcon class="h-4 w-4" aria-hidden="true" />
             {{ deleting ? 'Видалення...' : 'Видалити блокування' }}
           </BaseButton>
-        </div>
+        </footer>
       </div>
     </template>
   </BaseModal>

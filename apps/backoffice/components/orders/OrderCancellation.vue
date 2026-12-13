@@ -164,7 +164,7 @@ const cancel = async () => {
     <p v-if="notice" role="status" class="max-w-xs text-xs text-ui-secondary">{{ notice }}</p>
   </div>
   <CancellationContent compact max-width-class="max-w-md" dialog-label="Скасувати й архівувати замовлення" :busy="command.busy.value">
-    <template #head><h2 class="text-lg font-semibold">Скасувати й архівувати #{{ orderId }}</h2></template>
+    <template #head><ModalHeading hide-close>Скасувати й архівувати #{{ orderId }}</ModalHeading></template>
     <template #body>
       <form class="space-y-4" @submit.prevent="cancel">
         <p class="text-sm">Замовлення зникне з активного списку та залишиться в архіві.</p>
@@ -179,12 +179,12 @@ const cancel = async () => {
         <p v-if="command.error.value" role="alert" class="ui-status-danger rounded-xl p-3 text-sm">
           {{ command.intent.value ? 'Результат не підтверджено. Повторіть той самий запит.' : 'Не вдалося скасувати замовлення. Спробуйте ще раз.' }}
         </p>
-        <div class="flex flex-wrap justify-end gap-2">
+        <footer class="backoffice-modal-actions">
           <BaseButton type="button" variant="neutral" :disabled="command.busy.value" @click="CancellationDialog.dismiss()">Закрити</BaseButton>
           <BaseButton type="submit" variant="danger" :disabled="!canCancel" :loading="command.busy.value">
             {{ command.intent.value ? 'Повторити запит' : 'Підтвердити скасування' }}
           </BaseButton>
-        </div>
+        </footer>
       </form>
     </template>
   </CancellationContent>

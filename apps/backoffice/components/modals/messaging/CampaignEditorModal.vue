@@ -135,15 +135,10 @@ const insertCampaignVariable = (variable: string) => {
     @after-leave="emit('after-leave')"
   >
     <template #head="{ close }">
-      <div class="flex items-center justify-between gap-4">
-        <div>
-          <div class="flex flex-wrap items-center gap-3">
-            <MessagingChannelBadge :channel="campaign.channel" />
-          </div>
-          <h2 class="mt-1 text-2xl font-semibold text-ui-primary">Редагувати повідомлення</h2>
-        </div>
-        <ModalCloseButton :disabled="campaignEditorSaving" @click="close" />
-      </div>
+      <ModalHeading :disabled="campaignEditorSaving" @close="close">
+        Редагувати повідомлення
+        <template #eyebrow><MessagingChannelBadge :channel="campaign.channel" /></template>
+      </ModalHeading>
     </template>
     <template #body="{ close }">
       <div class="grid gap-6 xl:grid-cols-[1fr_360px]">
@@ -237,7 +232,7 @@ const insertCampaignVariable = (variable: string) => {
             </span>
             <BaseInput v-model="campaignEditor.review_link" placeholder="https://..." />
           </label>
-          <div class="flex flex-wrap gap-3">
+          <footer class="backoffice-modal-actions">
             <BaseButton
               variant="success"
               :loading="campaignEditorSaving"
@@ -251,7 +246,7 @@ const insertCampaignVariable = (variable: string) => {
               <XMarkIcon class="h-4 w-4" aria-hidden="true" />
               Скасувати
             </BaseButton>
-          </div>
+          </footer>
         </div>
         <div class="space-y-4">
           <BaseCard variant="subtle" padding="sm" class="flex items-center gap-2 text-sm font-medium text-ui-primary">

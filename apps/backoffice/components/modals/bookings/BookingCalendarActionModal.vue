@@ -278,24 +278,20 @@ const submitLabel = computed(() => {
     @after-leave="emit('after-leave')"
   >
     <template #head>
-      <div class="flex items-start justify-between gap-3">
-        <div class="min-w-0">
-          <p class="text-[11px] font-medium uppercase tracking-[0.16em] text-cyan-700 xl:text-sm xl:tracking-[0.25em]">Календар</p>
-          <h2 class="mt-1 truncate text-xl font-semibold text-slate-900 xl:mt-2 xl:text-2xl">Новий інтервал</h2>
-        </div>
-        <ModalCloseButton :disabled="modalBusy" @click="close" />
-      </div>
-        <BaseSegmentedControl
-          class="mt-2 shrink-0"
-          aria-label="Дія з інтервалом"
-          :model-value="form.action"
-          :options="actionOptions"
-          container-class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 xl:gap-2 xl:rounded-2xl"
-          option-class="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-xs font-medium leading-tight transition xl:min-h-11 xl:gap-2 xl:rounded-xl xl:px-3 xl:py-2 xl:text-sm"
-          active-class="bg-white text-slate-950 shadow-sm"
-          inactive-class="text-slate-600 hover:text-slate-950"
-          @update:model-value="setCalendarAction"
-        />
+      <ModalHeading eyebrow="Календар" :disabled="modalBusy" @close="close">
+        Новий інтервал
+      </ModalHeading>
+      <BaseSegmentedControl
+        class="mt-2 shrink-0"
+        aria-label="Дія з інтервалом"
+        :model-value="form.action"
+        :options="actionOptions"
+        container-class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 xl:gap-2 xl:rounded-2xl"
+        option-class="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-xs font-medium leading-tight transition xl:min-h-11 xl:gap-2 xl:rounded-xl xl:px-3 xl:py-2 xl:text-sm"
+        active-class="bg-white text-slate-950 shadow-sm"
+        inactive-class="text-slate-600 hover:text-slate-950"
+        @update:model-value="setCalendarAction"
+      />
     </template>
 
     <template #body>
@@ -410,7 +406,7 @@ const submitLabel = computed(() => {
           <BaseTextarea v-model="form.note" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3" />
         </label>
 
-        <div class="backoffice-modal-actions pt-3 xl:pt-5">
+        <footer class="backoffice-modal-actions pt-3 xl:pt-5">
           <BaseButton
             type="submit"
             :disabled="pending"
@@ -428,7 +424,7 @@ const submitLabel = computed(() => {
             <XMarkIcon class="h-4 w-4" aria-hidden="true" />
             Скасувати
           </BaseButton>
-        </div>
+        </footer>
         </form>
       </div>
     </template>

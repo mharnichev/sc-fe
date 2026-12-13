@@ -86,10 +86,10 @@ function changeQuantity(event: MouseEvent, offer: PosOffer, quantity: number) {
   </Transition>
   <CartContent dialog-label="Кошик" max-width-class="max-w-lg" compact>
     <template #head>
-      <div class="flex items-center justify-between gap-2">
-        <h2 class="flex items-center gap-2 text-lg font-semibold"><ShoppingBagIcon class="h-5 w-5" aria-hidden="true" />Кошик</h2>
-        <ModalCloseButton @click="CartDialog.dismiss()" />
-      </div>
+      <ModalHeading @close="CartDialog.dismiss()">
+        <template #leading><ShoppingBagIcon class="h-5 w-5" aria-hidden="true" /></template>
+        Кошик
+      </ModalHeading>
     </template>
     <template #body>
       <div class="pos-cart-body space-y-2.5">
@@ -128,10 +128,12 @@ function changeQuantity(event: MouseEvent, offer: PosOffer, quantity: number) {
           </dl>
         </BaseCard>
         <BaseNotice v-if="error" role="alert" tone="danger">{{ error }}</BaseNotice>
-        <BaseButton v-if="error && !quote" variant="neutral" size="lg" :disabled="busy || !editable" @click="emit('retry')"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Повторити розрахунок</BaseButton>
-        <BaseButton variant="primary" size="lg" block :loading="paying" :disabled="!canPay" @click="emit('pay')">
-          Перейти до оплати <ArrowRightIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
-        </BaseButton>
+        <footer class="backoffice-modal-actions">
+          <BaseButton v-if="error && !quote" variant="neutral" size="lg" :disabled="busy || !editable" @click="emit('retry')"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Повторити розрахунок</BaseButton>
+          <BaseButton variant="primary" size="lg" block :loading="paying" :disabled="!canPay" @click="emit('pay')">
+            Перейти до оплати <ArrowRightIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
+          </BaseButton>
+        </footer>
       </div>
     </template>
   </CartContent>

@@ -443,28 +443,21 @@ onBeforeUnmount(() => {
     @update:model-value="handleModalUpdate"
   >
     <template #head="{ close: closeModal }">
-      <div class="flex items-start justify-between gap-3">
-        <div v-if="booking" class="min-w-0">
-          <p class="text-[11px] font-medium uppercase tracking-[0.18em] text-cyan-700 sm:text-sm sm:tracking-[0.25em]">Деталі бронювання</p>
-          <div class="mt-1 flex flex-wrap items-center gap-2 sm:mt-2">
-            <h2 class="min-w-0 truncate text-lg font-semibold text-slate-900 sm:text-2xl">
-              #{{ booking.id }} · {{ customerName(booking) }}
-            </h2>
-            <NuxtLink
-              v-if="customerProfilePath"
-              :to="customerProfilePath"
-              class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 text-slate-600 transition hover:bg-white hover:text-slate-950"
-              aria-label="Відкрити профіль клієнта"
-              title="Відкрити профіль клієнта"
-            >
-              <EyeIcon class="h-4 w-4" aria-hidden="true" />
-            </NuxtLink>
-            <BookingStatusBadge :status="booking.status" />
-          </div>
-        </div>
-        <h2 v-else>Деталі бронювання</h2>
-        <ModalCloseButton :disabled="saving" @click="closeModal" />
-      </div>
+      <ModalHeading :eyebrow="booking ? 'Деталі бронювання' : undefined" :disabled="saving" @close="closeModal">
+        {{ booking ? `#${booking.id} · ${customerName(booking)}` : 'Деталі бронювання' }}
+        <template v-if="booking" #trailing>
+          <NuxtLink
+            v-if="customerProfilePath"
+            :to="customerProfilePath"
+            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 text-slate-600 transition hover:bg-white hover:text-slate-950"
+            aria-label="Відкрити профіль клієнта"
+            title="Відкрити профіль клієнта"
+          >
+            <EyeIcon class="h-4 w-4" aria-hidden="true" />
+          </NuxtLink>
+          <BookingStatusBadge :status="booking.status" />
+        </template>
+      </ModalHeading>
     </template>
 
     <template #body>
@@ -607,7 +600,7 @@ onBeforeUnmount(() => {
                 <p v-if="pricingError" class="text-xs font-medium text-rose-600">{{ pricingError }}</p>
                 <p v-if="isAdmin" class="text-xs text-slate-500">Щоб прибрати застосовану знижку, виберіть «Без акції».</p>
               </div>
-              <div class="booking-edit-actions mt-2 grid grid-cols-2 gap-2">
+              <footer class="backoffice-modal-actions mt-2">
                 <BaseButton type="submit" variant="success" size="sm" :disabled="interactionBusy">
                   <CheckCircleIcon v-if="!pendingPricing" class="h-4 w-4" aria-hidden="true" />
                   {{ pendingPricing ? 'Збереження...' : 'Зберегти' }}
@@ -616,13 +609,13 @@ onBeforeUnmount(() => {
                   <XMarkIcon class="h-4 w-4" aria-hidden="true" />
                   Скасувати
                 </BaseButton>
-              </div>
+              </footer>
             </form>
           </div>
           <form v-if="canEditBooking && serviceEditing" class="booking-tone booking-tone--services col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" @submit.prevent="submitServices">
             <ServiceMultiSelect v-model="serviceForm.service_ids" :services="editableServiceOptions" :disabled="interactionBusy" />
             <p v-if="serviceError || actionError" class="booking-schedule-error mt-2 text-xs" role="alert">{{ serviceError || actionError }}</p>
-            <div class="booking-edit-actions mt-2 grid grid-cols-2 gap-2">
+            <footer class="backoffice-modal-actions mt-2">
               <BaseButton type="submit" variant="success" size="sm" :disabled="interactionBusy">
                 <CheckCircleIcon v-if="!pendingSchedule" class="h-4 w-4" aria-hidden="true" />
                 {{ pendingSchedule ? 'Збереження...' : 'Зберегти' }}
@@ -631,7 +624,7 @@ onBeforeUnmount(() => {
                 <XMarkIcon class="h-4 w-4" aria-hidden="true" />
                 Скасувати
               </BaseButton>
-            </div>
+            </footer>
           </form>
           <div class="booking-tone booking-tone--time col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
             <dt class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
@@ -678,7 +671,7 @@ onBeforeUnmount(() => {
               </label>
             </div>
             <p v-if="scheduleError || actionError" :id="scheduleErrorId" class="booking-schedule-error mt-2 text-xs" role="alert">{{ scheduleError || actionError }}</p>
-            <div class="booking-edit-actions mt-2 grid grid-cols-2 gap-2">
+            <footer class="backoffice-modal-actions mt-2">
               <BaseButton type="submit" variant="success" size="sm" :disabled="interactionBusy">
                 <CheckCircleIcon v-if="!pendingSchedule" class="h-4 w-4" aria-hidden="true" />
                 {{ pendingSchedule ? 'Збереження...' : 'Зберегти' }}
@@ -687,7 +680,7 @@ onBeforeUnmount(() => {
                 <XMarkIcon class="h-4 w-4" aria-hidden="true" />
                 Скасувати
               </BaseButton>
-            </div>
+            </footer>
           </form>
           <div class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
             <dt class="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]">
@@ -739,12 +732,12 @@ onBeforeUnmount(() => {
           <p class="mt-1 text-sm leading-5 text-slate-700 sm:mt-2 sm:leading-6">{{ bookingComment(booking) || 'Без коментаря' }}</p>
         </div>
 
-        <div v-if="orderedAllowedStatuses.length || canDeleteBooking" class="grid grid-cols-2 gap-2 pt-2 sm:gap-3 sm:pt-3">
+        <footer v-if="orderedAllowedStatuses.length || canDeleteBooking" class="backoffice-modal-actions pt-2 sm:pt-3">
           <BaseButton
             v-for="status in orderedAllowedStatuses"
             :key="status"
-            class="backoffice-modal-action-button backoffice-booking-status-action"
-            :class="[statusActionClass(status), status === 'completed' ? 'col-span-2' : '']"
+            class="backoffice-modal-action-button"
+            :class="statusActionClass(status)"
             :disabled="interactionBusy"
             @click="!interactionBusy && emit('updateStatus', status)"
           >
@@ -754,14 +747,14 @@ onBeforeUnmount(() => {
           <BaseButton
             v-if="canDeleteBooking"
             type="button"
-            class="backoffice-modal-action-button backoffice-modal-action-danger-outline backoffice-booking-status-action"
+            class="backoffice-modal-action-button backoffice-modal-action-danger-outline"
             :disabled="interactionBusy"
             @click="confirmDelete"
           >
             <TrashIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
             {{ pendingDelete ? 'Видалення...' : 'Видалити' }}
           </BaseButton>
-        </div>
+        </footer>
       </div>
 
     </template>
@@ -803,7 +796,6 @@ onBeforeUnmount(() => {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
 }
 .booking-schedule-error { color: var(--bo-danger-text); }
-.booking-edit-actions > button { min-width: 0; width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .booking-edit-icon { transition: none; }
 }

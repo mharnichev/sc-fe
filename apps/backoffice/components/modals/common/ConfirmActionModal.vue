@@ -35,13 +35,12 @@ const confirm = () => {
 <template>
   <BaseModal :aria-label="title" :model-value="modelValue" :close-disabled="pending" @after-leave="emit('after-leave')" max-width-class="max-w-lg" @update:model-value="emit('update:modelValue', $event)">
     <template #head="{ close }">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p class="text-sm uppercase tracking-[0.25em]" :class="destructive ? 'text-rose-700' : 'text-cyan-700'">Підтвердження</p>
-          <h2 class="mt-2 text-2xl font-semibold text-slate-900">{{ title }}</h2>
-        </div>
-        <ModalCloseButton :disabled="pending" @click="close" />
-      </div>
+      <ModalHeading :disabled="pending" @close="close">
+        {{ title }}
+        <template #eyebrow>
+          <p class="text-xs font-medium uppercase tracking-wider" :class="destructive ? 'text-[var(--bo-danger-text)]' : 'text-ui-accent'">Підтвердження</p>
+        </template>
+      </ModalHeading>
     </template>
 
     <template #body="{ close }">
@@ -56,7 +55,7 @@ const confirm = () => {
         </dl>
 
         <p v-if="error" role="alert" class="text-sm text-rose-700">{{ error }}</p>
-        <div class="backoffice-modal-actions">
+        <footer class="backoffice-modal-actions">
           <BaseButton type="button" class="backoffice-modal-action-button backoffice-modal-action-neutral" :disabled="pending" @click="close">
             <XMarkIcon class="h-4 w-4" aria-hidden="true" />
             {{ cancelLabel }}
@@ -71,7 +70,7 @@ const confirm = () => {
             <component :is="destructive ? ExclamationTriangleIcon : CheckCircleIcon" v-if="!pending" class="h-4 w-4" aria-hidden="true" />
             {{ pending ? 'Виконується...' : confirmLabel }}
           </BaseButton>
-        </div>
+        </footer>
       </div>
     </template>
   </BaseModal>

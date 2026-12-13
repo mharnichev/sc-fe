@@ -14,10 +14,9 @@ const emit = defineEmits<ModalEvents<'master.preview'>>()
     @after-leave="emit('after-leave')"
   >
     <template #head="{ close }">
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="text-sm font-medium text-ui-primary">{{ alt }}</h2>
-        <ModalCloseButton aria-label="Закрити перегляд" @click="close" />
-      </div>
+      <ModalHeading close-label="Закрити перегляд" @close="close">
+        {{ alt }}
+      </ModalHeading>
     </template>
     <template #body>
       <img :src="url" :alt="alt" class="mx-auto max-h-[75dvh] max-w-full rounded-xl object-contain">

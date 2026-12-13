@@ -502,7 +502,9 @@ const ReviewContent = ReviewDialog.Content
           </section>
           <ReviewContent :identity="sale.access.value ? reviewOrder?.checkout_id : undefined" :dialog-label="reviewCloseMode ? 'Перевірка закриття продажу' : 'Деталі продажу'" @dismiss="closeReview">
             <template #head="{ close }">
-              <div class="flex items-center justify-between gap-2"><h2 ref="reviewHeading" tabindex="-1" class="font-semibold">Продаж #{{ reviewOrder?.order_id }}</h2><ModalCloseButton @click="close" /></div>
+              <ModalHeading @close="close">
+                <span ref="reviewHeading" tabindex="-1">Продаж #{{ reviewOrder?.order_id }}</span>
+              </ModalHeading>
             </template>
             <template #body>
               <div class="space-y-3">

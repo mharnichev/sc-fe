@@ -30,14 +30,9 @@ onMounted(async () => {
     @after-leave="emit('after-leave')"
     @update:model-value="emit('update:modelValue', $event)" max-width-class="max-w-6xl" aria-label="Товари акції">
     <template #head="{ close }">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p class="text-sm uppercase tracking-[0.25em] text-cyan-700">Область застосування</p>
-          <h2 class="mt-2 text-2xl font-semibold text-slate-900">Товари акції</h2>
-          <p class="mt-1 text-sm text-slate-500">{{ name || 'Акція' }}</p>
-        </div>
-        <ModalCloseButton @click="close" />
-      </div>
+      <ModalHeading eyebrow="Область застосування" :subtitle="name || 'Акція'" @close="close">
+        Товари акції
+      </ModalHeading>
     </template>
     <template #body>
       <BaseLoader v-if="productsPending" label="Завантаження товарів…" />

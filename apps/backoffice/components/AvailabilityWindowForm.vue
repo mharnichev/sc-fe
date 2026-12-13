@@ -507,12 +507,12 @@ onBeforeUnmount(() => { disposed = true; invalidate(); document.removeEventListe
           </div>
           </div>
           <div v-if="formError" class="availability-error text-xs" role="alert">{{ formError }} <BaseButton v-if="hasErrors" type="button" class="underline" @click="focusError">Перейти до помилки</BaseButton></div>
-          <div class="backoffice-modal-actions">
+          <footer class="backoffice-modal-actions">
             <BaseButton type="submit" :disabled="!canPick || !drafts.length" :loading="saving" loading-label="Відкриття доступності" class="backoffice-modal-action-button backoffice-modal-action-success">
               <LockOpenIcon class="h-4 w-4" aria-hidden="true" />
               Відкрити {{ drafts.length }} днів
             </BaseButton>
-          </div>
+          </footer>
         </fieldset>
       </form>
 </template>

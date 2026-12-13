@@ -187,13 +187,9 @@ watch(
 <template>
   <BaseModal :model-value="modelValue" :close-disabled="saving" @after-leave="emit('after-leave')" max-width-class="max-w-3xl" @update:model-value="emit('update:modelValue', $event)" @close="formError = ''">
     <template #head="{ close: closeModal }">
-      <div class="flex flex-wrap items-start justify-between gap-3 xl:gap-4">
-        <div>
-          <p class="text-xs uppercase tracking-[0.2em] text-cyan-700 xl:text-sm xl:tracking-[0.25em]">Мої послуги</p>
-          <h2 class="mt-1 text-xl font-semibold text-slate-900 xl:mt-2 xl:text-2xl">{{ editing ? 'Редагувати послугу' : 'Створити послугу' }}</h2>
-        </div>
-        <ModalCloseButton :disabled="saving" @click="closeModal" />
-      </div>
+      <ModalHeading eyebrow="Мої послуги" :disabled="saving" @close="closeModal">
+        {{ editing ? 'Редагувати послугу' : 'Створити послугу' }}
+      </ModalHeading>
     </template>
 
     <template #body>
@@ -306,7 +302,7 @@ watch(
         <p v-if="editing?.base_service" class="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500 xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
           Зміни цієї послуги впливають лише на вашу особисту копію. Базова послуга: {{ serviceName(editing.base_service) }}.
         </p>
-        <div class="backoffice-modal-actions">
+        <footer class="backoffice-modal-actions">
           <BaseButton type="submit" :disabled="saving || !barberId" class="backoffice-modal-action-button backoffice-modal-action-primary">
             <PlusIcon v-if="!editing && !saving" class="h-4 w-4" aria-hidden="true" />
             <PencilSquareIcon v-else-if="editing && !saving" class="h-4 w-4" aria-hidden="true" />
@@ -316,7 +312,7 @@ watch(
             <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
             Скинути
           </BaseButton>
-        </div>
+        </footer>
       </form>
     </template>
   </BaseModal>

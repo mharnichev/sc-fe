@@ -8,10 +8,9 @@ const { locale, copy } = toRefs(props.content)
 <template>
   <BaseModal :model-value="modelValue" @after-leave="emit('after-leave')" @update:model-value="emit('update:modelValue', $event)" :aria-label="copy.title" max-width-class="max-w-lg" layer-class="z-[310]">
     <template #head>
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold">{{ copy.title }}</h2>
-        <BaseButton variant="unstyled" type="button" class="min-h-11 px-2 text-sm" @click="emit('update:modelValue', false)">{{ copy.close }}</BaseButton>
-      </div>
+      <ModalHeading :close-label="copy.close" @close="emit('update:modelValue', false)">
+        {{ copy.title }}
+      </ModalHeading>
     </template>
     <template #body>
       <div :lang="locale" class="space-y-5 text-sm leading-relaxed">

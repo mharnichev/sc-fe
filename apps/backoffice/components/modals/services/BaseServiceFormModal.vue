@@ -160,13 +160,9 @@ watch(
 <template>
   <BaseModal :close-disabled="saving" @after-leave="emit('after-leave')" :model-value="modelValue" max-width-class="max-w-2xl" @update:model-value="emit('update:modelValue', $event)" @close="formError = ''">
     <template #head="{ close: closeModal }">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p class="text-sm uppercase tracking-[0.25em] text-cyan-700">Послуги</p>
-          <h2 class="mt-2 text-2xl font-semibold text-slate-900">{{ editing ? 'Редагувати базову послугу' : 'Створити базову послугу' }}</h2>
-        </div>
-        <ModalCloseButton :disabled="saving" @click="closeModal" />
-      </div>
+      <ModalHeading eyebrow="Послуги" :disabled="saving" @close="closeModal">
+        {{ editing ? 'Редагувати базову послугу' : 'Створити базову послугу' }}
+      </ModalHeading>
     </template>
 
     <template #body>
@@ -266,7 +262,7 @@ watch(
           <BaseInput v-model="seoForm.social_image_url" label="Фото для поширення (необов’язково)" :disabled="seoLoading" />
           <BaseToggle v-model="seoForm.is_indexable" label="Дозволити пошуковим системам індексувати сторінку" :disabled="seoLoading" />
         </section>
-        <div class="backoffice-modal-actions">
+        <footer class="backoffice-modal-actions">
           <BaseButton type="submit" :disabled="saving || seoLoading || Boolean(seoError)" class="backoffice-modal-action-button backoffice-modal-action-primary">
             <CheckIcon v-if="!saving" class="h-4 w-4" aria-hidden="true" />
             {{ saving ? 'Збереження...' : 'Зберегти послугу' }}
@@ -275,7 +271,7 @@ watch(
             <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
             Скинути
           </BaseButton>
-        </div>
+        </footer>
       </form>
     </template>
   </BaseModal>

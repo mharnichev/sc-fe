@@ -21,13 +21,9 @@ const emit = defineEmits<ModalEvents<'master.identity'>>()
     @after-leave="emit('after-leave')"
   >
     <template #head="{ close, titleId }">
-      <div class="flex items-start justify-between gap-4">
-        <div>
-          <p class="ui-eyebrow text-sm uppercase tracking-[0.25em]">Майстер</p>
-          <h2 :id="titleId" class="mt-2 text-2xl font-semibold text-ui-primary">Деталі майстра</h2>
-        </div>
-        <ModalCloseButton @click="close" />
-      </div>
+      <ModalHeading eyebrow="Майстер" :title-id="titleId" @close="close">
+        Деталі майстра
+      </ModalHeading>
     </template>
     <template #body>
       <div class="flex items-center gap-3">

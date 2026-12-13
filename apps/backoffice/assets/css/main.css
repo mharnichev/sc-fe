@@ -1623,13 +1623,13 @@ html[data-backoffice-theme="light"] .backoffice-booking-redirect-label {
 
 .backoffice-modal-actions {
   display: flex;
+  flex-direction: column;
   align-items: stretch;
   justify-content: flex-end;
   gap: 0.5rem;
 }
 
 .backoffice-modal-actions > button {
-  flex: 1;
   min-width: 0;
   text-align: center;
   overflow-wrap: anywhere;
@@ -1737,10 +1737,6 @@ html[data-backoffice-theme="light"] .backoffice-modal-action-danger-outline:hove
   color: var(--interactive-hover-text) !important;
 }
 
-.backoffice-booking-status-action {
-  width: 100% !important;
-}
-
 .backoffice-select-trigger {
   border-color: var(--input-border) !important;
   background:
@@ -1777,8 +1773,8 @@ main :is(section, article, form):has(.dashboard-metric-help__tooltip) {
 }
 
 @media (min-width: 640px) {
-  .backoffice-modal-actions > button {
-    flex: 0 1 auto;
+  .backoffice-modal-actions {
+    flex-flow: row wrap;
   }
 
   .backoffice-modal-action-button {

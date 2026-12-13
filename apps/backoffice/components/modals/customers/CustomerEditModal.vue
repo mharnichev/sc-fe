@@ -95,18 +95,10 @@ watch(
 <template>
   <BaseModal :model-value="modelValue" :close-disabled="saving" @after-leave="emit('after-leave')" max-width-class="max-w-xl" @update:model-value="emit('update:modelValue', $event)" @close="formError = ''">
     <template #head="{ close: closeModal }">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex min-w-0 items-center gap-2.5">
-          <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700">
-            <UserCircleIcon class="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div class="min-w-0">
-            <p class="type-eyebrow text-[0.68rem] text-cyan-700">Клієнти</p>
-            <h2 class="mt-0.5 text-lg font-semibold leading-tight text-slate-900 sm:text-xl">Редагувати клієнта</h2>
-          </div>
-        </div>
-        <ModalCloseButton :disabled="saving" @click="closeModal" />
-      </div>
+      <ModalHeading eyebrow="Клієнти" :disabled="saving" @close="closeModal">
+        Редагувати клієнта
+        <template #leading><UserCircleIcon class="h-6 w-6 shrink-0 text-ui-accent" aria-hidden="true" /></template>
+      </ModalHeading>
     </template>
 
     <template #body>
@@ -147,7 +139,7 @@ watch(
           {{ formError }}
         </p>
 
-        <div class="backoffice-modal-actions">
+        <footer class="backoffice-modal-actions">
           <BaseButton type="submit" :loading="saving" class="backoffice-modal-action-button backoffice-modal-action-primary">
             <PencilSquareIcon v-if="!saving" class="h-4 w-4" aria-hidden="true" />
             {{ saving ? 'Збереження...' : 'Зберегти зміни' }}
@@ -156,7 +148,7 @@ watch(
             <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
             Скинути
           </BaseButton>
-        </div>
+        </footer>
       </form>
     </template>
   </BaseModal>

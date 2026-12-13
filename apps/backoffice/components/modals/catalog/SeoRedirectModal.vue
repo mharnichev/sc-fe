@@ -99,7 +99,9 @@ const saveRedirect = async () => {
     @after-leave="emit('after-leave')"
   >
     <template #head>
-      <h2 class="text-xl font-semibold text-ui-primary">{{ editing ? 'Редагування перенаправлення' : 'Нове перенаправлення' }}</h2>
+      <ModalHeading hide-close>
+        {{ editing ? 'Редагування перенаправлення' : 'Нове перенаправлення' }}
+      </ModalHeading>
     </template>
     <template #body="{ close }">
       <form class="space-y-4" @submit.prevent="saveRedirect">
@@ -124,13 +126,13 @@ const saveRedirect = async () => {
           Джерело автоматичного запису лишається незмінним. Після зміни цілі цей запис стане ручним.
         </p>
         <p v-if="formError" role="alert" class="rounded-xl bg-[var(--bo-danger-surface)] px-3 py-2 text-sm text-[var(--bo-danger-text)]">{{ formError }}</p>
-        <div class="flex justify-end gap-2">
+        <footer class="backoffice-modal-actions">
           <BaseButton type="button" variant="secondary" :disabled="saving" @click="close">Скасувати</BaseButton>
           <BaseButton type="submit" variant="primary" :loading="saving" :disabled="!canSave">
             <template v-if="saving" #loading>Збереження…</template>
             {{ editing ? 'Зберегти' : 'Додати' }}
           </BaseButton>
-        </div>
+        </footer>
       </form>
     </template>
   </BaseModal>

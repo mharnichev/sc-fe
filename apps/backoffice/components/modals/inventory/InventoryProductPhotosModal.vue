@@ -12,7 +12,11 @@ const assetUrl = useAssetUrl()
 
 <template>
   <BaseModal :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)" @after-leave="emit('after-leave')" style="--modal-bg: var(--bo-surface)" max-width-class="max-w-4xl" :aria-label="`Фото: ${product.name}`">
-    <template #head><div class="flex items-center justify-between gap-3"><h2 class="min-w-0 break-words font-semibold">{{ product.name }}</h2><ModalCloseButton @click="emit('update:modelValue', false)" /></div></template>
+    <template #head>
+      <ModalHeading @close="emit('update:modelValue', false)">
+        {{ product.name }}
+      </ModalHeading>
+    </template>
     <template #body>
       <img v-if="photos[photoIndex]" :src="assetUrl(photos[photoIndex])" :alt="`${product.name} — фото ${photoIndex + 1}`" class="h-[50dvh] w-full rounded-xl object-contain">
       <p role="status" class="my-3 text-center text-sm text-ui-secondary">{{ photoIndex + 1 }} / {{ photos.length }} · Натисніть мініатюру для перегляду</p>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ModalEvents } from '../../../utils/modal-registry'
 import { productDisplayImage } from '~/utils/productImages'
-import { MagnifyingGlassIcon, XMarkIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, QrCodeIcon, PhotoIcon } from '@heroicons/vue/24/outline'
+import { MagnifyingGlassIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, QrCodeIcon, PhotoIcon } from '@heroicons/vue/24/outline'
 import type { InventoryProduct } from '~/types/inventory'
 import { inventoryApiErrorMessage } from '~/utils/inventory'
 
@@ -80,10 +80,10 @@ const choose = (product: InventoryProduct) => {
 <template>
   <BaseModal @after-leave="emit('after-leave')" :model-value="modelValue" aria-label="Швидкий пошук товару" max-width-class="max-w-2xl" @close="close">
     <template #head>
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="flex items-center gap-2 text-lg font-semibold"><MagnifyingGlassIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Знайти товар</h2>
-        <BaseButton variant="secondary" class="min-h-11" aria-label="Закрити пошук" @click="close"><XMarkIcon class="h-5 w-5" aria-hidden="true" /></BaseButton>
-      </div>
+      <ModalHeading close-label="Закрити пошук" @close="close">
+        Знайти товар
+        <template #leading><MagnifyingGlassIcon class="h-5 w-5 shrink-0" aria-hidden="true" /></template>
+      </ModalHeading>
     </template>
     <template #body>
       <div class="space-y-4">
