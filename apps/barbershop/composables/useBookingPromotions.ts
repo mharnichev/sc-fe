@@ -1,7 +1,6 @@
 import type { PublicBookingPromotion } from '~/utils/bookingPromotions'
 
 const OFFER_REFRESH_INTERVAL_MS = 5 * 60 * 1000
-let refreshInFlight: Promise<void> | null = null
 
 /** Public offer terms only. Customer eligibility is confirmed by booking quotes. */
 export const useBookingPromotions = () => {
@@ -19,17 +18,11 @@ export const useBookingPromotions = () => {
     },
     {
       default: () => [],
+      dedupe: 'defer',
     },
   )
 
-  const refresh = async () => {
-    if (!refreshInFlight) {
-      refreshInFlight = refreshAsyncData().finally(() => {
-        refreshInFlight = null
-      })
-    }
-    await refreshInFlight
-  }
+  const refresh = () => refreshAsyncData()
 
   if (import.meta.client) {
     const refreshWhenVisible = () => {
