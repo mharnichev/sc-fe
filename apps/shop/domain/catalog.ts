@@ -582,7 +582,7 @@ export const useCatalogDomain = () => {
   const getCatalogPage = async (query: CatalogQuery) => {
     const response = await api<PaginatedResponse<PublicProductDto> & PublicCategoryFilters>(
       '/public/products/catalog',
-      { query },
+      { query: { ...query, view: 'card' } },
     )
 
     return { ...mapProductPage(response, resolveAssetUrl), ...mapCategoryFilters(response) }

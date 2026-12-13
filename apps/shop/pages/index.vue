@@ -17,29 +17,35 @@ const heroHeadingParts = computed(() => terms.value.home.heading.split(terms.val
 const HOME_PAGE_LIMIT = 12
 const POPULAR_PRODUCTS_LIMIT = 24
 
-const { data: popularProductsPage, pending: arePopularProductsLoading } = await useAsyncData(
-  'shop-home-popular-products',
-  () => domain.getProductsPage({
-    limit: POPULAR_PRODUCTS_LIMIT,
-    offset: 0,
-    is_top: true,
-    sort: 'top',
-  }),
-)
-
-const { data: brands, pending: areBrandsLoading } = await useAsyncData(
-  'shop-home-brands',
-  () => domain.getBrands({ hasActiveProducts: true }),
-)
-
-const { data: initialProductsPage, pending: isFirstLoading } = await useAsyncData(
-  'shop-home-goods',
-  () => domain.getProductsPage({
-    limit: HOME_PAGE_LIMIT,
-    offset: 0,
-    in_stock: true,
-  }),
-)
+const [
+  { data: popularProductsPage, pending: arePopularProductsLoading },
+  { data: brands, pending: areBrandsLoading },
+  { data: initialProductsPage, pending: isFirstLoading },
+] = await Promise.all([
+  useAsyncData(
+    'shop-home-popular-products',
+    () => domain.getProductsPage({
+      limit: POPULAR_PRODUCTS_LIMIT,
+      offset: 0,
+      is_top: true,
+      sort: 'top',
+      view: 'card',
+    }),
+  ),
+  useAsyncData(
+    'shop-home-brands',
+    () => domain.getBrands({ hasActiveProducts: true }),
+  ),
+  useAsyncData(
+    'shop-home-goods',
+    () => domain.getProductsPage({
+      limit: HOME_PAGE_LIMIT,
+      offset: 0,
+      in_stock: true,
+      view: 'card',
+    }),
+  ),
+])
 
 const products = ref<ProductDto[]>([])
 const pagination = reactive({ limit: HOME_PAGE_LIMIT, offset: 0, total: 0 })
@@ -66,6 +72,7 @@ const fetchGoods = async () => {
       limit: pagination.limit,
       offset: pagination.offset,
       in_stock: true,
+      view: 'card',
     })
     products.value = [...products.value, ...page.items]
     pagination.offset = products.value.length
