@@ -11,7 +11,7 @@ const vue = await import(pathToFileURL(createRequire(require.resolve('nuxt/packa
 const source = readFileSync(new URL('../components/catalog/CatalogAllGoodsRoute.vue', import.meta.url), 'utf8')
 const script = ts.transpileModule(source.split('<script setup lang="ts">')[1].split('</script>')[0], {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-}).outputText.replace(/^import .*\n/gm, '').replace(/export \{\};?/, '').replaceAll('import.meta.client', 'false').replaceAll('import.meta.server', 'true')
+}).outputText.replace(/^import .*\n/gm, '').replace(/export \{\};?/, '').replaceAll('import.meta.client', 'false').replaceAll('import.meta.server', 'serverRender')
 const localeSource = readFileSync(new URL('../data/locale.ts', import.meta.url), 'utf8')
 const localeModule = ts.transpileModule(localeSource, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
@@ -21,12 +21,16 @@ vm.runInNewContext(localeModule, { exports: localeExports })
 const { shopTerms } = localeExports
 const plain = value => JSON.parse(JSON.stringify(value))
 
-async function harness(t, props = { saleOnly: true }, initialQuery = {}) {
+async function harness(t, props = { saleOnly: true }, initialQuery = {}, serverRender = false) {
   const calls = [], keys = [], stops = [], cleanup = []
   const route = vue.reactive({ path: props.saleOnly ? '/sale' : '/catalog', query: initialQuery, fullPath: '' })
   const locale = vue.ref('en')
   const terms = vue.computed(() => shopTerms[locale.value])
   const domain = {
+    getCatalogListing: async query => {
+      calls.push({ kind: 'listing', query: plain(query) })
+      return { categories: [], brands: [], products: { items: [], total: 0, filters: {}, price: {} } }
+    },
     getCategoryTree: async () => [{ id: 1, name: 'Hair', slug: 'hair', children: [] }],
     getBrands: async () => [{ slug: 'fixture', name: 'Fixture' }],
     getCatalogPage: async query => {
@@ -43,7 +47,8 @@ async function harness(t, props = { saleOnly: true }, initialQuery = {}) {
     await vue.nextTick()
   } }
   router.push = router.replace
-  const context = vm.createContext({ ...vue, setTimeout, clearTimeout, SHOP_CATALOG_PAGE_SIZE: 20,
+  const context = vm.createContext({
+    serverRender, ...vue, setTimeout, clearTimeout, SHOP_CATALOG_PAGE_SIZE: 20,
     defineProps: () => ({ topOnly: false, saleOnly: false, ...props }), withDefaults: value => value,
     useRoute: () => route, useRouter: () => router, useCatalogDomain: () => domain,
     useShopLocale: () => ({ locale, terms }), useCategoryDisplay: () => ({ categoryDisplayName: item => item.name, categoryDisplayDescription: item => item.description || '' }),
@@ -135,4 +140,10 @@ test('catalog metadata describes a category and identifies paginated results in 
   h.locale.value = 'uk'
   assert.equal(h.seo[0](), 'Hair · Сторінка 2')
   assert.match(h.seo[1](), /^Сторінка 2\. .*«Hair»/)
+})
+
+test('SSR keeps the sale filter and hydrates all three keys from one listing', async t => {
+  const h = await harness(t, { saleOnly: true }, { limit: '12' }, true)
+  assert.deepEqual(h.calls, [{ kind: 'listing', query: { limit: 12, offset: 0, has_discount: true } }])
+  assert.deepEqual(h.keys, ['shop-sale-all-goods-products', 'shop-category-tree-all-goods', 'shop-brands-all-goods'])
 })

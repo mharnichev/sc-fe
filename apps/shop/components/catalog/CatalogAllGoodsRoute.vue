@@ -119,11 +119,12 @@ const apiQuery = computed(() => ({
   has_discount: props.saleOnly || readQueryValue(filterQuery.value.has_discount) || undefined,
 }))
 
-// Start the slowest read first when the API connection pool is cold.
+// Keep the same hydration keys. Client-side filter changes only reload the products.
+const listing = import.meta.server ? domain.getCatalogListing(apiQuery.value) : null
 const [{ data: productsPage, pending: productsPending, error: productsError }, { data: categoryTree }, { data: brands }] = await Promise.all([
-  useAsyncData(`${catalogKeyPrefix}-all-goods-products`, () => domain.getCatalogPage(apiQuery.value), { watch: [apiQuery], dedupe: 'cancel' }),
-  useAsyncData('shop-category-tree-all-goods', domain.getCategoryTree),
-  useAsyncData('shop-brands-all-goods', () => domain.getBrands({ hasActiveProducts: true })),
+  useAsyncData(`${catalogKeyPrefix}-all-goods-products`, () => listing ? listing.then(data => data.products) : domain.getCatalogPage(apiQuery.value), { watch: [apiQuery], dedupe: 'cancel' }),
+  useAsyncData('shop-category-tree-all-goods', () => listing ? listing.then(data => data.categories) : domain.getCategoryTree()),
+  useAsyncData('shop-brands-all-goods', () => listing ? listing.then(data => data.brands) : domain.getBrands({ hasActiveProducts: true })),
 ])
 if (import.meta.server && productsError.value) {
   const event = useRequestEvent()
