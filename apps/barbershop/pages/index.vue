@@ -1,3 +1,12 @@
+<script lang="ts">
+import { BotSection, LazyBotSection, LazyReviewsSection, LazyTeamSection, ReviewsSection, TeamSection } from '#components'
+
+// Render these sections in a stable order for SSR styles, keeping the browser chunks lazy.
+const HomeBot = import.meta.server ? BotSection : LazyBotSection
+const HomeTeam = import.meta.server ? TeamSection : LazyTeamSection
+const HomeReviews = import.meta.server ? ReviewsSection : LazyReviewsSection
+</script>
+
 <script setup lang="ts">
 type AssetModule = { default: string }
 
@@ -260,9 +269,9 @@ useSeo(
         >
       </section>
     </ClientOnly>
-    <LazyBotSection />
-    <LazyTeamSection hide-section-label show-description />
-    <LazyReviewsSection />
+    <HomeBot />
+    <HomeTeam hide-section-label show-description />
+    <HomeReviews />
     <div class="bg-stone-100">
       <RecruitmentSection />
     </div>
