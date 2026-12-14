@@ -1,12 +1,12 @@
 // Parallel useAsyncData calls finish in arbitrary order. Serialize their keys
-// consistently so unchanged home HTML keeps its validator.
+// consistently so unchanged public HTML keeps its validator.
 function ordered<T>(record: Record<string, T>) {
   return shallowReactive(Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b))))
 }
 
 export default defineNuxtPlugin((app) => {
   const path = app.ssrContext?.url.split('?')[0]
-  if (path !== '/' && path !== '/en/') return
+  if (!path || !/^\/(?:en\/)?(?:(?:masters|services|locations|barbershop-odesa)(?:\/[^/]+)?)?$/.test(path)) return
 
   app.hook('app:rendered', () => {
     app.payload.data = ordered(app.payload.data)

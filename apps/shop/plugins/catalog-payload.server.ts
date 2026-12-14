@@ -1,3 +1,5 @@
+import { isPrivateShopPath } from '~/utils/shopPaths'
+
 // Parallel useAsyncData calls finish in arbitrary order. Serialize their keys
 // consistently so unchanged catalog HTML keeps its validator.
 function ordered<T>(record: Record<string, T>) {
@@ -6,7 +8,7 @@ function ordered<T>(record: Record<string, T>) {
 
 export default defineNuxtPlugin((app) => {
   const path = app.ssrContext?.url.split('?')[0]
-  if (!path || !/^\/(?:en\/)?shop\/(?:catalog)?$/.test(path)) return
+  if (!path || !/^\/(?:en\/)?shop\//.test(path) || isPrivateShopPath(path)) return
 
   app.hook('app:rendered', () => {
     app.payload.data = ordered(app.payload.data)
