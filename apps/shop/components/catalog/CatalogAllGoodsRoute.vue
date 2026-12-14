@@ -119,10 +119,11 @@ const apiQuery = computed(() => ({
   has_discount: props.saleOnly || readQueryValue(filterQuery.value.has_discount) || undefined,
 }))
 
-const [{ data: categoryTree }, { data: brands }, { data: productsPage, pending: productsPending, error: productsError }] = await Promise.all([
+// Start the slowest read first when the API connection pool is cold.
+const [{ data: productsPage, pending: productsPending, error: productsError }, { data: categoryTree }, { data: brands }] = await Promise.all([
+  useAsyncData(`${catalogKeyPrefix}-all-goods-products`, () => domain.getCatalogPage(apiQuery.value), { watch: [apiQuery], dedupe: 'cancel' }),
   useAsyncData('shop-category-tree-all-goods', domain.getCategoryTree),
   useAsyncData('shop-brands-all-goods', () => domain.getBrands({ hasActiveProducts: true })),
-  useAsyncData(`${catalogKeyPrefix}-all-goods-products`, () => domain.getCatalogPage(apiQuery.value), { watch: [apiQuery], dedupe: 'cancel' }),
 ])
 if (import.meta.server && productsError.value) {
   const event = useRequestEvent()
