@@ -11,6 +11,7 @@ export interface PublicProductSeoRequest {
   revision: string
   htmlKey: string
   sequence: number
+  finishRender?: () => void
 }
 
 declare module 'h3' {
