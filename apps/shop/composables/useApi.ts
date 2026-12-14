@@ -1,3 +1,4 @@
+import { isPublicCatalogRead, readPublicCatalog } from '~/utils/inflightPublicCatalogReads'
 import { safeRequestBody, requestCooldown, sanitizeInput } from '~/utils/inputSafety'
 import type { SessionRequestSnapshot } from '~/types/principalChange'
 import type { ApiErrorEnvelope, ApiFetchFailure, ApiRequestSessionContext, ApiSessionPolicy } from '~/types/apiSessionPolicy'
@@ -17,6 +18,7 @@ interface ApiRequestContextState {
   refreshId?: string
   principalProbe?: boolean
   startedAt?: number
+  sharedCatalogRead?: boolean
 }
 
 const getApiRequestContextState = (options: object) =>
@@ -99,7 +101,7 @@ export const useApi = (settings: ApiSessionPolicy = {}) => {
       const path = String(request).split('?')[0] || ''
       const method = String(options.method || 'GET').toUpperCase()
       // A render gets one budget, including pagination and category lookups.
-      if (import.meta.server && method === 'GET' && /^\/public\/(products|brands|categories|shop-editorial)(?:\/|$)/.test(path)) {
+      if (import.meta.server && !requestState.sharedCatalogRead && method === 'GET' && /^\/public\/(products|brands|categories|shop-editorial)(?:\/|$)/.test(path)) {
         const event = nuxtApp.ssrContext?.event
         if (event) {
           const deadline = event.context.catalogReadSignal ??= AbortSignal.timeout(5000)
@@ -388,6 +390,19 @@ export const useApi = (settings: ApiSessionPolicy = {}) => {
     const requestState = ensureApiRequestContextState(requestOptions)
     requestState.startedAt = Date.now()
     try {
+      if (import.meta.server && typeof request === 'string' && isPublicCatalogRead(request, options)
+        && !auth.isAuthenticated && !auth.customer) {
+        const event = nuxtApp.ssrContext?.event
+        if (event && !event.node.req.headers.cookie && !event.node.req.headers.authorization) {
+          const deadline = event.context.catalogReadSignal ??= AbortSignal.timeout(5000)
+          const signal = options?.signal ? AbortSignal.any([options.signal, deadline]) : deadline
+          const key = JSON.stringify([config.apiBase, event.path.startsWith('/en/'), request, options?.query])
+          requestState.sharedCatalogRead = true
+          return await readPublicCatalog(key, signal, upstream => rawApi<T>(request, {
+            ...requestOptions, retry: 0, signal: upstream,
+          } as ApiOptions))
+        }
+      }
       return await rawApi<T>(request, requestOptions)
     }
     catch (cause) {

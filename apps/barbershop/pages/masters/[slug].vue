@@ -34,6 +34,7 @@ type ApprovedReview = {
 }
 
 type BarberTrust = {
+  degraded: boolean
   reviews: PublicMasterReviewDto[]
   summary: MasterRatingSummaryDto | null
 }
@@ -57,19 +58,17 @@ if (typeof requestedSlug !== 'string' || !requestedSlug) {
   })
 }
 
-const { data: source, error: sourceError } = await useAsyncData(
-  `barber-profile-source-${requestedSlug}`,
-  async () => {
-    const [masters, catalog] = await Promise.all([
-      domain.getMasters(),
-      domain.getServiceCatalog(),
-    ])
+const markNoStore = () => {
+  if (import.meta.server) useResponseHeader('Cache-Control').value = 'no-store'
+}
 
-    return { catalog, masters }
-  },
-)
+// The profile determines its own service prices. Catalog links can resolve
+// alongside the master-specific content without delaying the reviews request.
+const catalogRequest = useAsyncData(`barber-profile-catalog-${requestedSlug}`, domain.getServiceCatalog)
+const mastersData = await useAsyncData(`barber-profile-masters-${requestedSlug}`, domain.getMasters)
 
-if (sourceError.value) {
+if (mastersData.error.value) {
+  markNoStore()
   throw createError({
     statusCode: 503,
     statusMessage: 'Barber profiles temporarily unavailable',
@@ -77,7 +76,7 @@ if (sourceError.value) {
 }
 
 const publicMasters = indexablePublicMasters(
-  (source.value?.masters || []) as PublicMasterDto[],
+  (mastersData.data.value || []) as PublicMasterDto[],
 )
 const master = publicMasters.find(candidate =>
   masterSeoSlug(candidate) === requestedSlug
@@ -92,12 +91,42 @@ if (!master) {
 }
 
 const canonicalPath = masterSeoPath(master)
-const { data: seoOverride, error: seoOverrideError } = await useAsyncData(
-  `master-seo-override-${master.id}`,
-  () => domain.getLocalEditorialSeoOverride('master', master.id),
-)
+const [catalogData, { data: seoOverride, error: seoOverrideError }, { data: trust }] = await Promise.all([
+  catalogRequest,
+  useAsyncData(
+    `master-seo-override-${master.id}`,
+    () => domain.getLocalEditorialSeoOverride('master', master.id),
+  ),
+  useAsyncData<BarberTrust>(
+    `barber-profile-trust-${master.id}`,
+    async () => {
+      const [summary, reviewsResponse] = await Promise.all([
+        domain.getMasterRatingSummary(master.id).catch(() => null),
+        domain.getMasterReviews(master.id, 6).catch(() => null),
+      ])
+
+      return {
+        degraded: !summary || !reviewsResponse,
+        summary,
+        reviews: reviewsResponse?.items || [],
+      }
+    },
+    {
+      default: () => ({
+        degraded: true,
+        summary: null,
+        reviews: [],
+      }),
+    },
+  ),
+])
+
+if (seoOverrideError.value || trust.value?.degraded || catalogData.error.value) {
+  markNoStore()
+}
+
 const publicCatalog = indexableServiceCatalog(
-  (source.value?.catalog || []) as PublicServiceCatalogItemDto[],
+  (catalogData.data.value || []) as PublicServiceCatalogItemDto[],
 )
 const catalogByBaseId = new Map(
   publicCatalog.flatMap((service) => {
@@ -106,29 +135,9 @@ const catalogByBaseId = new Map(
   }),
 )
 
-const { data: trust } = await useAsyncData<BarberTrust>(
-  `barber-profile-trust-${master.id}`,
-  async () => {
-    const [summary, reviewsResponse] = await Promise.all([
-      domain.getMasterRatingSummary(master.id).catch(() => null),
-      domain.getMasterReviews(master.id, 6).catch(() => null),
-    ])
-
-    return {
-      summary,
-      reviews: reviewsResponse?.items || [],
-    }
-  },
-  {
-    default: () => ({
-      summary: null,
-      reviews: [],
-    }),
-  },
-)
-
 const fullName = computed(() => masterFullName(master))
 const photoUrl = assetUrl(master.photo_url || master.avatar_url || '')
+const photoSrcset = masterPhotoSrcset(master)
 const firstVisitOffer = computed(() => firstVisitOffers(offers.value)
   .find(offer => offerAppliesToMasterServices(
     offer,
@@ -592,6 +601,8 @@ useBarberStructuredData(() => ({
           <div class="overflow-hidden bg-neutral-950">
             <img
               :src="photoUrl"
+              :srcset="photoSrcset"
+              :sizes="photoSrcset ? '(min-width: 1240px) 460px, (min-width: 1024px) 38vw, 100vw' : undefined"
               :alt="`${fullName} — Soul Cuts`"
               class="aspect-[4/5] h-full w-full object-cover object-top"
               width="900"

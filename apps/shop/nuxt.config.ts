@@ -66,6 +66,8 @@ export default defineNuxtConfig({
     },
   },
   nitro: {
+    // Resolve SSR route modules at process startup instead of on the first page request.
+    inlineDynamicImports: process.env.NODE_ENV === 'production',
     devProxy: {
       '/api/v1': {
         target: process.env.NUXT_DEV_API_TARGET || 'http://127.0.0.1:8000/api/v1',

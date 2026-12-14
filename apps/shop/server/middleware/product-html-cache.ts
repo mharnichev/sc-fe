@@ -6,6 +6,7 @@ import { nextProductRenderSequence, readProductHtml } from '../utils/productHtml
 // Only identical, anonymous upstream reads may join. The next request after
 // completion must check stock and price again, even if its HTML is cached.
 const loading = new Map<string, Promise<PublicProductDetailDto>>()
+const rendering = new Map<string, Promise<void>>()
 
 function readProduct(apiBase: string, slug: string, signal: AbortSignal) {
   const path = '/public/products/by-slug/' + encodeURIComponent(slug)
@@ -40,8 +41,8 @@ export default defineEventHandler(async (event) => {
   catch {
     return
   }
+  const signal = event.context.catalogReadSignal ??= AbortSignal.timeout(5000)
   try {
-    const signal = event.context.catalogReadSignal ??= AbortSignal.timeout(5000)
     product = await readProduct(config.apiBase, slug, signal)
   }
   catch (error) {
@@ -58,8 +59,29 @@ export default defineEventHandler(async (event) => {
   event.context.publicProductSeo = { slug, product, revision, htmlKey, sequence }
   if (product.slug !== slug || product.is_indexable === false || !product.is_effectively_visible) return
 
-  const cached = readProductHtml(htmlKey, revision)
-  if (!cached) return
+  let cached = readProductHtml(htmlKey, revision)
+  if (!cached) {
+    if (signal.aborted) return
+    // Concurrent misses can share the render, but only through the normal
+    // validated cache. An error, a new price or a different locale never joins.
+    const key = htmlKey + revision
+    const active = rendering.get(key)
+    if (!active) {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      const finish = () => {
+        signal.removeEventListener('abort', finish)
+        if (rendering.get(key) === promise) rendering.delete(key)
+        resolve()
+      }
+      rendering.set(key, promise)
+      event.context.publicProductSeo.finishRender = finish
+      signal.addEventListener('abort', finish, { once: true })
+      return
+    }
+    await active
+    cached = readProductHtml(htmlKey, revision)
+    if (!cached) return
+  }
 
   setHeader(event, 'ETag', cached.revision)
   setHeader(event, 'Content-Type', 'text/html; charset=utf-8')

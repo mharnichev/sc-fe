@@ -93,7 +93,7 @@ const [
   { data: categoryFacets, pending: filtersPending, refresh: refreshCategoryFacets },
   { data: productsPage, pending: productsPending, error: productsError, refresh: refreshProducts },
 ] = await Promise.all([
-  useAsyncData('shop-category-tree-catalog-routes', domain.getCategoryTree),
+  useAsyncData('shop-category-tree-all-goods', domain.getCategoryTree),
   useAsyncData(
     () => `shop-category-facets-${categorySlug.value}`,
     () => domain.getCategoryFilters(categorySlug.value),

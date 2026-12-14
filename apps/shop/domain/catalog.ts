@@ -225,6 +225,12 @@ interface PublicCategoryFilters {
   filters: CategoryFiltersDto['filters']
 }
 
+interface PublicCatalogListing {
+  catalog: PaginatedResponse<PublicProductDto> & PublicCategoryFilters
+  categories: PublicCategoryDto[]
+  brands: PaginatedResponse<PublicBrandDto>
+}
+
 const emptyCategory: CategoryDto = {
   id: 0,
   name: 'Uncategorized',
@@ -718,8 +724,8 @@ export const useCatalogDomain = () => {
     }
   }
 
-  const fetchBrands = async (options: { hasActiveProducts?: boolean } = {}) => {
-    const firstPage = await api<PaginatedResponse<PublicBrandDto>>('/public/brands', {
+  const fetchBrands = async (options: { hasActiveProducts?: boolean } = {}, initial?: PaginatedResponse<PublicBrandDto>) => {
+    const firstPage = initial ?? await api<PaginatedResponse<PublicBrandDto>>('/public/brands', {
       query: {
         page: 1,
         page_size: 100,
@@ -751,6 +757,17 @@ export const useCatalogDomain = () => {
     const references = getGuestReferences()
     const load = options.hasActiveProducts ? references.activeBrands : references.allBrands
     return load(() => fetchBrands(options))
+  }
+
+  const getCatalogListing = async (query: CatalogQuery) => {
+    const { catalog, categories, brands } = await api<PublicCatalogListing>('/public/products/catalog', {
+      query: { ...query, view: 'listing' },
+    })
+    return {
+      products: { ...mapProductPage(catalog, resolveAssetUrl), ...mapCategoryFilters(catalog) },
+      categories: categories.map(mapCategoryTreeNode),
+      brands: await fetchBrands({ hasActiveProducts: true }, brands),
+    }
   }
 
   const getProductReviews = async (productId: number, offset = 0) =>
@@ -830,6 +847,7 @@ export const useCatalogDomain = () => {
     getProducts,
     getProductsPage,
     getCatalogPage,
+    getCatalogListing,
     getProduct,
     resolveShopRedirect,
     getProductRecommendations,

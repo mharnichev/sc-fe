@@ -142,7 +142,7 @@ const immutableAssetHeaders = {
 
 const editorialPageHeaders = {
   ...securityHeaders,
-  'Cache-Control': 'private, no-store',
+  'Cache-Control': 'private, no-cache',
 }
 
 export default defineNuxtConfig({

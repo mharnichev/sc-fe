@@ -230,7 +230,7 @@ export default defineNuxtConfig({
       },
     }]))),
     ...Object.fromEntries(liveEditorialRoutes.map(path => [path, {
-      headers: { ...securityHeaders, 'Cache-Control': 'no-store' },
+      headers: { ...securityHeaders, 'Cache-Control': 'private, no-cache' },
     }])),
     '/booking': {
       headers: {

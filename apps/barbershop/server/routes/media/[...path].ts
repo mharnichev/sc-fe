@@ -1,52 +1,51 @@
-const normalizeUpstreamOrigin = (apiBase: string) => {
-  try {
-    return new URL(apiBase).origin
-  }
-  catch {
-    return 'https://api.soulcuts.com.ua'
-  }
-}
+import { masterPhotoPath } from '../../../utils/masterPhoto'
 
 export default defineEventHandler(async (event) => {
   const method = getMethod(event)
-
   if (method !== 'GET' && method !== 'HEAD') {
-    throw createError({
-      statusCode: 405,
-      statusMessage: 'Method not allowed',
-    })
+    throw createError({ statusCode: 405, statusMessage: 'Method not allowed' })
   }
 
-  const path = event.context.params?.path || ''
-  const pathSegments = Array.isArray(path) ? path : [path]
-  const mediaPath = pathSegments.filter(Boolean).join('/')
-
-  if (!mediaPath || mediaPath.includes('..')) {
-    throw createError({
-      statusCode: 404,
-      statusMessage: 'Media not found',
-    })
+  const url = getRequestURL(event)
+  if (!url.pathname.startsWith('/media/') || url.pathname.includes('..')) {
+    throw createError({ statusCode: 404, statusMessage: 'Media not found' })
   }
 
   const config = useRuntimeConfig()
-  const upstreamUrl = new URL(`/media/${mediaPath}`, normalizeUpstreamOrigin(config.apiUpstreamBase))
-  upstreamUrl.search = getRequestURL(event).search
+  const photo = masterPhotoPath.exec(url.pathname)?.[1]
+  const resize = photo && /^\?width=(160|480|800)$/.test(url.search)
+  const upstream = resize
+    ? new URL(`${config.apiBase.replace(/\/+$/, '')}/public/barber-photos/${photo}`)
+    : new URL(url.pathname, photo ? config.apiBase : config.apiUpstreamBase)
+  upstream.search = url.search
 
-  const response = await $fetch.raw(upstreamUrl.toString(), {
+  const headers = new Headers()
+  if (photo) {
+    for (const key of ['if-none-match', 'if-modified-since']) {
+      const validator = getRequestHeader(event, key)
+      if (validator) headers.set(key, validator)
+    }
+  }
+
+  const response = await $fetch.raw(upstream.href, {
     method,
+    headers,
+    responseType: 'stream',
     ignoreResponseError: true,
     retry: 0,
   })
-
   setResponseStatus(event, response.status)
+  for (const key of ['content-type', 'cache-control', 'etag', 'last-modified']) {
+    const value = response.headers.get(key)
+    if (value) setHeader(event, key, value)
+  }
+  if (photo && !response.headers.has('cache-control')) {
+    // Originals have versioned filenames, but only the variant endpoint checks publication.
+    const cacheable = response.status === 304
+      || (response.ok && response.headers.get('content-type')?.startsWith('image/'))
+    setHeader(event, 'cache-control', cacheable ? 'private, max-age=300, no-transform' : 'no-store')
+  }
 
-  const contentType = response.headers.get('content-type')
-  const cacheControl = response.headers.get('cache-control')
-  const etag = response.headers.get('etag')
-
-  if (contentType) setHeader(event, 'content-type', contentType)
-  if (cacheControl) setHeader(event, 'cache-control', cacheControl)
-  if (etag) setHeader(event, 'etag', etag)
-
+  if (method === 'HEAD' || response.status === 304) return ''
   return response._data
 })

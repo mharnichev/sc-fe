@@ -3,7 +3,7 @@ import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
 import { matchesIfNoneMatch } from '@shared-utils'
 import { shopStaticPageLastmods } from '../../utils/shopSeo'
-import { shopRoutePath } from '../../utils/shopPaths'
+import { isPrivateShopPath, shopRoutePath } from '../../utils/shopPaths'
 
 const compress = promisify(gzip)
 
@@ -17,20 +17,24 @@ export default defineNitroPlugin((nitro) => {
       || typeof response.body !== 'string' || getResponseHeader(event, 'Content-Encoding')) return
     const url = getRequestURL(event)
     const path = shopRoutePath(url.pathname)
-    const listing = path === '/' || path === '/catalog'
+    // Include brand, editorial and category HTML. Never turn API, payload,
+    // error or personal responses into revalidatable public documents.
+    if (!/^\/(?:en\/)?shop\//.test(url.pathname) || isPrivateShopPath(url.pathname)
+      || !String(getResponseHeader(event, 'Content-Type')).startsWith('text/html')) return
+    const listing = !path.startsWith('/products/')
     const info = Object.hasOwn(shopStaticPageLastmods, path)
     const existing = getResponseHeader(event, 'ETag')
-    if (!listing && !info && !event.context.publicProductSeo) return
+    if (!listing && !event.context.publicProductSeo) return
     if (url.host !== new URL(useRuntimeConfig(event).public.siteUrl).host) return
     if (String(getResponseHeader(event, 'Cache-Control')).includes('no-store')) return
 
     const cookie = getRequestHeader(event, 'cookie')
     if (getResponseHeader(event, 'Set-Cookie') || getRequestHeader(event, 'authorization')
-      || (listing && cookie && !/^shop-locale=(uk|en)$/.test(cookie.trim()))) {
+      || (listing && !info && cookie && !/^shop-locale=(uk|en)$/.test(cookie.trim()))) {
       setHeader(event, 'Cache-Control', 'private, no-store')
       return
     }
-    if (!listing && !info && !existing) return
+    if (!listing && !existing) return
 
     const etag = existing || 'W/"' + createHash('sha256').update(response.body).digest('hex') + '"'
     if (typeof etag !== 'string') return

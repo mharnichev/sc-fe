@@ -1,11 +1,6 @@
 <script setup lang="ts">
-import type { MasterDto } from '@shared-types'
+import type { TeamProfile } from '~/composables/useTeamProfiles'
 import FeedbackState from '~/components/ui/FeedbackState.vue'
-type TeamProfile = Pick<MasterDto,
-  'id' | 'name' | 'full_name' | 'first_name_uk' | 'full_name_uk' | 'first_name_en' | 'full_name_en'
-  | 'position_uk' | 'position_en' | 'title_uk' | 'title_en' | 'title'
-  | 'description' | 'description_uk' | 'description_en' | 'bio' | 'bio_uk' | 'bio_en'
-> & { image: string, profilePath: string }
 
 const props = withDefaults(defineProps<{
   bookingTarget?: string
@@ -16,37 +11,7 @@ const props = withDefaults(defineProps<{
 })
 
 const { locale, terms } = useTerms()
-const domain = useBarbershopDomain()
-const assetUrl = useAssetUrl()
-const { data: masters, pending: mastersPending, error: mastersError, refresh: refreshMasters } = await useAsyncData('home-team-public-profiles', async (): Promise<TeamProfile[]> => {
-  const publicMasters = indexablePublicMasters(await domain.getMasters())
-  return publicMasters.map(master => ({
-    id: master.id,
-    name: master.name,
-    full_name: master.full_name,
-    first_name_uk: master.first_name_uk,
-    full_name_uk: master.full_name_uk,
-    first_name_en: master.first_name_en,
-    full_name_en: master.full_name_en,
-    position_uk: master.position_uk,
-    position_en: master.position_en,
-    title_uk: master.title_uk,
-    title_en: master.title_en,
-    title: master.title,
-    description: master.description,
-    description_uk: master.description_uk,
-    description_en: master.description_en,
-    bio: master.bio,
-    bio_uk: master.bio_uk,
-    bio_en: master.bio_en,
-    image: assetUrl(master.photo || master.photo_url),
-    profilePath: masterSeoPath(master),
-  }))
-}, {
-  timeout: 3000,
-  default: () => [],
-})
-
+const { data: masters, pending: mastersPending, error: mastersError, refresh: refreshMasters } = await useTeamProfiles()
 if (import.meta.server && mastersError.value) useResponseHeader('Cache-Control').value = 'no-store'
 
 const activeMemberIndex = ref(0)
@@ -77,6 +42,7 @@ const teamMembers = computed(() =>
       role: masterRole(master),
       description: masterDescription(master),
       image: master.image,
+      srcset: master.srcset,
       imageAlt: masterName(master),
       profilePath: master.profilePath,
     })),
@@ -227,6 +193,8 @@ watch(teamMembers, (members) => {
             >
               <img
                 :src="member.image"
+                :srcset="member.srcset"
+                :sizes="member.srcset ? '100vw' : undefined"
                 :alt="member.imageAlt"
                 class="absolute inset-0 h-full w-full object-cover object-top"
                 loading="lazy"
@@ -334,6 +302,8 @@ watch(teamMembers, (members) => {
             <img
               :key="activeMember.name"
               :src="activeImage"
+              :srcset="activeMember.srcset"
+              :sizes="activeMember.srcset ? '50vw' : undefined"
               :alt="activeMember.imageAlt"
               class="absolute inset-0 h-full w-full object-cover object-[right_top]"
               loading="lazy"
