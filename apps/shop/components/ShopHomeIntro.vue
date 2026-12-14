@@ -3,12 +3,14 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const asset = useShopAsset()
 const poster = asset('videos/soulcuts-poster.webp')
+const posterImage = ref<HTMLImageElement | null>(null)
 const fallback = asset('videos/soulcuts-fallback.mp4')
 const source = ref('')
 const hasPlayed = ref(false)
 let preferredSource = ''
 let motion: MediaQueryList | undefined
 let frame = 0
+let isMounted = false
 
 const updateVideo = () => {
   if (motion?.matches) {
@@ -20,14 +22,18 @@ const updateVideo = () => {
   source.value = preferredSource
 }
 
-onMounted(() => {
+onMounted(async () => {
+  isMounted = true
+  await posterImage.value?.decode().catch(() => {})
+  if (!isMounted) return
+
   motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-  // Two animation frames leave a paint for the server-rendered poster before adding a video URL.
+  // Two animation frames leave a paint for the decoded poster before adding a video URL.
   frame = requestAnimationFrame(() => {
     frame = requestAnimationFrame(() => {
       const mobile = window.matchMedia('(max-width: 767px)').matches
       preferredSource = document.createElement('video').canPlayType('video/webm')
-        ? asset(mobile ? 'videos/soulcuts-mobile-light.webm' : 'videos/soulcuts-desktop-light.webm')
+        ? asset(mobile ? 'videos/soulcuts-mobile-quality.webm' : 'videos/soulcuts-desktop-light.webm')
         : fallback
       motion?.addEventListener('change', updateVideo)
       updateVideo()
@@ -36,6 +42,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  isMounted = false
   cancelAnimationFrame(frame)
   motion?.removeEventListener('change', updateVideo)
 })
@@ -55,6 +62,7 @@ const onVideoError = () => {
 <template>
   <header class="shop-intro">
     <img
+      ref="posterImage"
       :src="poster"
       alt=""
       class="shop-intro__media"

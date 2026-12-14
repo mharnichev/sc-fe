@@ -19,7 +19,7 @@ const handleBookingClick = () => {
 
 const posterUrl = '/videos/hero/soulcuts-poster.webp'
 const heroVideos = {
-  mobile: { src: '/videos/hero/soulcuts-mobile-light.webm', width: 768, height: 432 },
+  mobile: { src: '/videos/hero/soulcuts-mobile-quality.webm', width: 960, height: 540 },
   desktop: { src: '/videos/hero/soulcuts-desktop-light.webm', width: 1280, height: 720 },
 }
 const poster = ref<HTMLImageElement | null>(null)
