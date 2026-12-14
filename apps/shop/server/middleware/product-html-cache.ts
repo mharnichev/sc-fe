@@ -66,7 +66,6 @@ export default defineEventHandler(async (event) => {
   setHeader(event, 'ETag', cached.revision)
   setHeader(event, 'Content-Type', 'text/html; charset=utf-8')
   setHeader(event, 'X-Robots-Tag', cached.robotsTag)
-  setHeader(event, 'Server-Timing', 'product-html-cache;desc="hit"')
   if (cached.lastModified) setHeader(event, 'Last-Modified', cached.lastModified)
   if (cached.contentUpdatedAt) setHeader(event, 'X-Content-Updated-At', cached.contentUpdatedAt)
   if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), cached.revision)) {

@@ -13,7 +13,6 @@ export default defineNitroPlugin((nitro) => {
     if (typeof robotsTag !== 'string') return
     setHeader(event, 'Cache-Control', PRODUCT_HTML_CACHE_CONTROL)
     setHeader(event, 'ETag', revision)
-    setHeader(event, 'Server-Timing', 'product-html-cache;desc="miss"')
     const lastModified = getResponseHeader(event, 'Last-Modified')
     const contentUpdatedAt = getResponseHeader(event, 'X-Content-Updated-At')
     saveProductHtml(htmlKey, {
