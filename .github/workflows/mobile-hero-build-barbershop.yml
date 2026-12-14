@@ -1,0 +1,117 @@
+name: Build public content images
+
+on:
+  push:
+    branches: [codex/mobile-hero-release-ci]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        application: [barbershop]
+    env:
+      SOURCE_SHA: 0e9d3714f8d61be5c107088c6d507b4b9a49cf97
+      IMAGE_REPOSITORY: ghcr.io/mharnichev/sc-fe/admin-rewards-20261030-pr40
+      APPLICATION: ${{ matrix.application }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0e9d3714f8d61be5c107088c6d507b4b9a49cf97
+          persist-credentials: false
+
+      - name: Build exact Linux image
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          image="${IMAGE_REPOSITORY}:content-${APPLICATION}-${SOURCE_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker build --platform linux/amd64 --file "apps/$APPLICATION/Dockerfile" --tag "$image" \
+            --label org.opencontainers.image.source=https://github.com/mharnichev/sc-fe \
+            --label "org.opencontainers.image.revision=$SOURCE_SHA" \
+            --label "io.soulcuts.application=$APPLICATION" .
+          echo "IMAGE_TAG=$image" >> "$GITHUB_ENV"
+
+      - name: Verify the exact image
+        run: |
+          set -euo pipefail
+          container="$(docker run -d --network none -e NUXT_API_BASE=http://127.0.0.1:43199/api/v1 "$IMAGE_TAG")"
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          docker exec -i -e APPLICATION "$container" node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict'
+          import { readFile } from 'node:fs/promises'
+          import { createServer } from 'node:http'
+          import { setTimeout } from 'node:timers/promises'
+
+          const base = 'http://127.0.0.1:3000'
+          const blog = process.env.APPLICATION === 'blog'
+          const editorialFixture = {
+            slug: 'fixture-catalog-guide',
+            modified_at: '2026-11-29T10:00:00Z',
+          }
+          const api = blog ? createServer((request, response) => {
+            const pathname = new URL(request.url, base).pathname
+            const prefix = '/api/v1/public/blog-editorial'
+            response.setHeader('content-type', 'application/json')
+            if (pathname === `${prefix}/sitemap-lastmod`) {
+              response.end(JSON.stringify({ modified_at: editorialFixture.modified_at }))
+            } else if (pathname === `${prefix}/sitemap-entries`) {
+              response.end(JSON.stringify([editorialFixture]))
+            } else {
+              response.writeHead(404).end('{}')
+            }
+          }) : null
+          if (api) await new Promise(resolve => api.listen(43199, '127.0.0.1', resolve))
+          const smokePath = blog ? '/blog/sitemap-manifest.json' : '/robots.txt'
+          let response
+          for (let attempt = 0; attempt < 30; attempt++) {
+            try {
+              response = await fetch(base + smokePath, { signal: AbortSignal.timeout(1000) })
+              break
+            } catch {
+              await setTimeout(250)
+            }
+          }
+          assert.equal(response?.status, 200)
+          if (blog) {
+            const { items } = await response.json()
+            assert.ok(items.some(({ path }) => path === '/blog/sitemap.xml'))
+            const sitemap = await fetch(`${base}/blog/sitemap.xml`, { signal: AbortSignal.timeout(1000) })
+            assert.equal(sitemap.status, 200)
+            const xml = await sitemap.text()
+            assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/blog\/<\/loc>/)
+            assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/blog\/posts\/fixture-catalog-guide<\/loc>/)
+          } else {
+            await readFile('.output/public/videos/hero/soulcuts-mobile-quality.webm')
+            assert.match(await response.text(), /^Sitemap: https:\/\/soulcuts\.com\.ua\/sitemap\.xml$/m)
+            for (const [prefix, lang] of [['', 'uk'], ['/en', 'en']]) {
+              for (const page of ['about', 'blog-faq', 'terms']) {
+                const path = `${prefix}/${page}`
+                const artifact = await readFile(`.output/public${path}/index.html`, 'utf8')
+                const served = await fetch(base + path, { signal: AbortSignal.timeout(1000) })
+                assert.equal(served.status, 200)
+                assert.equal(await served.text(), artifact)
+                assert.match(artifact, new RegExp(`<html\\s+lang="${lang}"`))
+                assert.ok(artifact.includes(`rel="canonical" href="https://soulcuts.com.ua${path}"`))
+              }
+            }
+          }
+          api?.close()
+          JS
+
+      - name: Publish image digest
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE_TAG"
+          image="$(docker inspect --type image --format '{{index .RepoDigests 0}}' "$IMAGE_TAG")"
+          [[ "$image" =~ @sha256:[a-f0-9]{64}$ ]]
+          printf 'Application: %s\n\nSource: \x60%s\x60\n\nImage: \x60%s\x60\n' \
+            "$APPLICATION" "$SOURCE_SHA" "$image" >> "$GITHUB_STEP_SUMMARY"
