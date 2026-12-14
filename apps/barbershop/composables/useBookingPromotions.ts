@@ -21,6 +21,8 @@ export const useBookingPromotions = () => {
     {
       default: () => [],
       dedupe: 'defer',
+      // Nested sections may mount after the first SSR read has already settled.
+      immediate: import.meta.client || !Object.hasOwn(useNuxtApp().payload.data, 'public-booking-promotions'),
     },
   )
 

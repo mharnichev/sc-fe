@@ -425,10 +425,10 @@ const masterPosition = (master?: MasterDto | null) => {
 }
 
 const masterPhoto = (master?: MasterDto | null) =>
-  assetUrl(master?.photo || master?.photo_url) || 'https://placehold.co/640x480'
+  assetUrl(masterPhotoThumbnail(master) || master?.photo || master?.photo_url) || 'https://placehold.co/640x480'
 
 const masterAvatar = (master?: MasterDto | null) =>
-  assetUrl(master?.avatar || master?.avatar_url || master?.photo || master?.photo_url) || 'https://placehold.co/96x96'
+  assetUrl(master?.avatar || master?.avatar_url || masterPhotoThumbnail(master) || master?.photo || master?.photo_url) || 'https://placehold.co/96x96'
 
 const availableMasters = computed(() => {
   const list = publicMasters.value
@@ -2200,6 +2200,7 @@ onBeforeUnmount(() => {
                                 >
                                   <img
                                     :src="masterAvatar(option.master)"
+                                    loading="lazy"
                                     alt=""
                                     class="h-6 w-6 shrink-0 rounded-full object-cover object-top sm:h-7 sm:w-7"
                                     aria-hidden="true"
@@ -2259,7 +2260,7 @@ onBeforeUnmount(() => {
                       :class="selectedMasterId === master.id ? 'bg-white text-neutral-950' : 'text-white/75 hover:text-white'"
                     >
                       <button type="button" class="col-span-2 grid w-full grid-cols-[4rem_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-4 text-left" :aria-pressed="selectedMasterId === master.id" @click="selectMaster(master.id)">
-                      <img :src="masterPhoto(master)" :alt="masterName(master)" class="h-16 w-16 object-cover object-top sm:h-20 sm:w-20">
+                      <img loading="lazy" :src="masterPhoto(master)" :alt="masterName(master)" class="h-16 w-16 object-cover object-top sm:h-20 sm:w-20">
                       <div class="min-w-0 self-center">
                         <span class="block text-[0.6875rem] font-semibold leading-4">{{ masterName(master) }}</span>
                         <span class="mt-0.5 block text-[0.625rem] leading-4 opacity-70">{{ masterPosition(master) }}</span>
@@ -2383,7 +2384,7 @@ onBeforeUnmount(() => {
                             :data-offer-id="slot.offer_id"
                             @click="selectRecoveryAlternative(slot)"
                           >
-                            <img :src="alternativeMasterPhoto(slot)" :alt="slot.master.name" class="h-14 w-14 object-cover object-top">
+                            <img loading="lazy" :src="alternativeMasterPhoto(slot)" :alt="slot.master.name" class="h-14 w-14 object-cover object-top">
                             <span class="min-w-0">
                               <span class="block truncate text-sm font-semibold text-white">{{ slot.master.name }}</span>
                               <span v-if="slot.master.role" class="block truncate text-xs text-white/60">{{ slot.master.role }}</span>

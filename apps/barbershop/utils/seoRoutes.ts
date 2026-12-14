@@ -38,6 +38,7 @@ export type PublicServiceCatalogItemDto = Omit<ServiceCatalogItemDto, 'active_pr
 }
 
 export type PublicMasterDto = Omit<MasterDto, 'services'> & SluggedEntity & {
+  photo_width?: number | null
   created_at?: string
   public_content_updated_at?: string
   updated_at?: string

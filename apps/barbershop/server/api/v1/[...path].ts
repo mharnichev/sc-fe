@@ -20,6 +20,23 @@ const canSetCustomerActivitySession = (path: string) =>
 
 const normalizeUpstreamBase = (value: string) => value.replace(/\/+$/, '')
 
+// Identical anonymous reads can share an in-flight call, never a completed
+// response. Keep request-specific status codes and error headers on each event.
+const pending = new Map<string, ReturnType<typeof fetchPublicRead>>()
+
+function fetchPublicRead(url: string, headers: Headers) {
+  return $fetch.raw(url, { headers, timeout: 2500, ignoreResponseError: true, retry: 0 })
+}
+
+function publicReadResponse(url: URL, headers: Headers) {
+  const key = JSON.stringify([url.href, headers.get('accept'), headers.get('content-type')])
+  const active = pending.get(key)
+  if (active) return active
+  const task = fetchPublicRead(url.href, headers).finally(() => pending.delete(key))
+  pending.set(key, task)
+  return task
+}
+
 export default defineEventHandler(async (event) => {
   const path = event.context.params?.path || ''
   const pathSegments = Array.isArray(path) ? path : [path]
@@ -33,10 +50,13 @@ export default defineEventHandler(async (event) => {
   }
 
   const config = useRuntimeConfig()
-  const upstreamUrl = new URL(`${normalizeUpstreamBase(config.apiUpstreamBase)}/${apiPath}`)
+  const method = getMethod(event)
+  const publicRead = method === 'GET' && (homepageReads.has(apiPath) || publicPageRead.test(apiPath))
+  // Match sitemap reads on the internal API. Token-bearing flows keep their own upstream.
+  const base = publicRead ? config.apiBase : config.apiUpstreamBase
+  const upstreamUrl = new URL(`${normalizeUpstreamBase(base)}/${apiPath}`)
   upstreamUrl.search = getRequestURL(event).search
 
-  const method = getMethod(event)
   const requestHeaders = new Headers()
   const contentType = getHeader(event, 'content-type')
   const accept = getHeader(event, 'accept')
@@ -60,21 +80,19 @@ export default defineEventHandler(async (event) => {
   if (customerActivityToken) requestHeaders.set('x-customer-activity-token', customerActivityToken)
   if (customerActivityCookie) requestHeaders.set('cookie', customerActivityCookie)
 
-  const publicRead = method === 'GET' && (homepageReads.has(apiPath) || publicPageRead.test(apiPath))
-  const response = await $fetch.raw(upstreamUrl.toString(), {
-    method,
-    body: method === 'GET' || method === 'HEAD' ? undefined : await readRawBody(event),
-    headers: requestHeaders,
-    // Bound the upstream request itself. A Nuxt data timeout alone cannot cancel a local Nitro fetch.
-    timeout: publicRead ? 2500 : undefined,
-    ignoreResponseError: true,
-    retry: 0,
-  }).catch((error: unknown) => {
-    if (!publicRead) throw error
-    setHeader(event, 'cache-control', 'no-store')
-    setHeader(event, 'retry-after', 30)
-    throw createError({ statusCode: 503, statusMessage: 'Public data temporarily unavailable', cause: error })
-  })
+  const response = publicRead
+    ? await publicReadResponse(upstreamUrl, requestHeaders).catch((error: unknown) => {
+        setHeader(event, 'cache-control', 'no-store')
+        setHeader(event, 'retry-after', 30)
+        throw createError({ statusCode: 503, statusMessage: 'Public data temporarily unavailable', cause: error })
+      })
+    : await $fetch.raw(upstreamUrl.toString(), {
+        method,
+        body: method === 'GET' || method === 'HEAD' ? undefined : await readRawBody(event),
+        headers: requestHeaders,
+        ignoreResponseError: true,
+        retry: 0,
+      })
 
   setResponseStatus(event, response.status)
 

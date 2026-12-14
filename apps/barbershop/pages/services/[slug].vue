@@ -86,7 +86,7 @@ const publicMaster = (master: PublicMasterDto): PublicMasterDto => ({
 
 const [
   { data: serviceCatalog, error: serviceCatalogError },
-  { data: masters },
+  { data: masters, error: mastersError },
 ] = await Promise.all([
   useAsyncData(
     'service-detail-catalog',
@@ -95,14 +95,7 @@ const [
   ),
   useAsyncData(
     'service-detail-masters',
-    async () => {
-      try {
-        return (await domain.getMasters() as PublicMasterDto[]).map(publicMaster)
-      }
-      catch {
-        return []
-      }
-    },
+    async () => (await domain.getMasters()).map(publicMaster),
     { default: () => [] },
   ),
 ])
@@ -136,6 +129,9 @@ const { data: seoOverride, error: seoOverrideError } = await useAsyncData(
   `service-seo-override-${baseServiceId}`,
   () => domain.getLocalEditorialSeoOverride('base_service', baseServiceId),
 )
+if (import.meta.server && (mastersError.value || seoOverrideError.value)) {
+  useResponseHeader('Cache-Control').value = 'no-store'
+}
 const firstVisitOffer = computed(() => firstVisitOffers(offers.value)
   .find(offer => offer.applies_to_all_masters && offerAppliesToService(offer, serviceStableId(service))) || null)
 const serviceName = computed(() => localizedService.serviceName(service))

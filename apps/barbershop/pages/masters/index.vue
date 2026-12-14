@@ -1,20 +1,15 @@
 <script setup lang="ts">
 import { unlocalizedPath } from '~/utils/localeRoutes'
 const { locale, terms } = useTerms()
-const domain = useBarbershopDomain()
 const { masterFullName } = useMasterDisplay()
 const { reviewToken, clearPrivateReview } = useReviewPrivacy()
-const { data: masters, error } = await useAsyncData(
-  'masters-index-public-profiles',
-  domain.getMasters,
-  { default: () => [] },
-)
+const { data: masters, error } = await useTeamProfiles()
 if (error.value) throw createError({ statusCode: 503, statusMessage: 'Barber profiles temporarily unavailable' })
 const profileLinks = computed(() =>
-  indexablePublicMasters(masters.value).map(master => ({
+  masters.value.map(master => ({
     id: master.id,
     name: masterFullName(master),
-    path: masterSeoPath(master),
+    path: master.profilePath,
   })),
 )
 const pageCopy = computed(() => locale.value === 'en'
