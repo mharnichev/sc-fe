@@ -58,7 +58,6 @@ export default defineEventHandler(async (event) => {
   }
   setHeader(event, 'Cache-Control', 'public, no-cache')
   setHeader(event, 'ETag', page.etag)
-  setHeader(event, 'Server-Timing', 'shop-static;desc="hit"')
   if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), page.etag)) {
     setResponseStatus(event, 304)
     return ''
