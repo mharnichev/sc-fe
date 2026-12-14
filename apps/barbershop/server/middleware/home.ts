@@ -1,4 +1,3 @@
-import { matchesIfNoneMatch } from '@shared-utils'
 import { homeSnapshots, pendingHomes } from '../plugins/home'
 
 export default defineEventHandler(async (event) => {
@@ -16,11 +15,5 @@ export default defineEventHandler(async (event) => {
     setHeader(event, 'Cache-Control', 'no-store')
     return event.method === 'HEAD' ? '' : page.html
   }
-  setHeader(event, 'Cache-Control', 'public, no-cache')
-  setHeader(event, 'ETag', page.etag)
-  if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), page.etag)) {
-    setResponseStatus(event, 304)
-    return ''
-  }
-  return event.method === 'HEAD' ? '' : page.html
+  return page.html
 })

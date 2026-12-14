@@ -11,7 +11,6 @@ export interface CachedProductHtml {
 const MAX_ENTRIES = 64
 const MAX_BODY_BYTES = 192 * 1024
 export const PRODUCT_HTML_CACHE_TTL_MS = 5 * 60 * 1000
-export const PRODUCT_HTML_CACHE_CONTROL = 'private, no-store, no-transform'
 const cache = new Map<string, CachedProductHtml>()
 let sequence = 0
 

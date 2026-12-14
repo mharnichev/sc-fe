@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto'
-import { getRequestHeader, getRequestURL, setHeader, setResponseStatus } from 'h3'
-import { matchesIfNoneMatch } from '@shared-utils'
+import { getRequestHeader, getRequestURL, setHeader } from 'h3'
 import type { PublicProductDetailDto } from '../../domain/catalog'
-import { nextProductRenderSequence, PRODUCT_HTML_CACHE_CONTROL, readProductHtml } from '../utils/productHtmlCache'
+import { nextProductRenderSequence, readProductHtml } from '../utils/productHtmlCache'
 
 // Only identical, anonymous upstream reads may join. The next request after
 // completion must check stock and price again, even if its HTML is cached.
@@ -20,9 +19,9 @@ function readProduct(apiBase: string, slug: string, signal: AbortSignal) {
 }
 
 export default defineEventHandler(async (event) => {
-  if (event.method !== 'GET' || getRequestHeader(event, 'authorization')) return
+  if ((event.method !== 'GET' && event.method !== 'HEAD') || getRequestHeader(event, 'authorization')) return
   const cookie = getRequestHeader(event, 'cookie')
-  if (cookie && cookie.trim() !== 'shop-locale=uk') return
+  if (cookie && !/^shop-locale=(uk|en)$/.test(cookie.trim())) return
 
   const config = useRuntimeConfig(event)
   const url = getRequestURL(event)
@@ -62,15 +61,10 @@ export default defineEventHandler(async (event) => {
   const cached = readProductHtml(htmlKey, revision)
   if (!cached) return
 
-  setHeader(event, 'Cache-Control', PRODUCT_HTML_CACHE_CONTROL)
   setHeader(event, 'ETag', cached.revision)
   setHeader(event, 'Content-Type', 'text/html; charset=utf-8')
   setHeader(event, 'X-Robots-Tag', cached.robotsTag)
   if (cached.lastModified) setHeader(event, 'Last-Modified', cached.lastModified)
   if (cached.contentUpdatedAt) setHeader(event, 'X-Content-Updated-At', cached.contentUpdatedAt)
-  if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), cached.revision)) {
-    setResponseStatus(event, 304)
-    return ''
-  }
   return cached.body
 })

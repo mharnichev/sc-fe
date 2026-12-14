@@ -1,5 +1,5 @@
 import { getResponseHeader, getResponseStatus, setHeader } from 'h3'
-import { PRODUCT_HTML_CACHE_CONTROL, saveProductHtml } from '../utils/productHtmlCache'
+import { saveProductHtml } from '../utils/productHtmlCache'
 
 export default defineNitroPlugin((nitro) => {
   nitro.hooks.hook('render:response', (response, { event }) => {
@@ -11,7 +11,6 @@ export default defineNitroPlugin((nitro) => {
     const { htmlKey, revision, sequence } = snapshot
     const robotsTag = getResponseHeader(event, 'X-Robots-Tag')
     if (typeof robotsTag !== 'string') return
-    setHeader(event, 'Cache-Control', PRODUCT_HTML_CACHE_CONTROL)
     setHeader(event, 'ETag', revision)
     const lastModified = getResponseHeader(event, 'Last-Modified')
     const contentUpdatedAt = getResponseHeader(event, 'X-Content-Updated-At')

@@ -1,4 +1,3 @@
-import { matchesIfNoneMatch } from '@shared-utils'
 import { createHash } from 'node:crypto'
 import { shopStaticPageLastmods } from '../../utils/shopSeo'
 
@@ -56,11 +55,6 @@ export default defineEventHandler(async (event) => {
     const value = page.headers.get(name)
     if (value) setHeader(event, name, value)
   }
-  setHeader(event, 'Cache-Control', 'public, no-cache')
   setHeader(event, 'ETag', page.etag)
-  if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), page.etag)) {
-    setResponseStatus(event, 304)
-    return ''
-  }
   return event.method === 'HEAD' ? '' : page.body
 })

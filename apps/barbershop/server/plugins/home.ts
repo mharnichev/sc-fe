@@ -1,12 +1,18 @@
 import { createHash } from 'node:crypto'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
+import { matchesIfNoneMatch } from '@shared-utils'
 
 interface HomeSnapshot {
   html: string
+  gzip?: Promise<Uint8Array>
   etag: string
   expiresAt: number
 }
 
 const refreshMs = 30_000
+const compress = promisify(gzip)
+const revision = (html: string) => 'W/"' + createHash('sha256').update(html).digest('hex') + '"'
 export const pendingHomes = new Map<string, Promise<HomeSnapshot | undefined>>()
 export const homeSnapshots = new Map<string, HomeSnapshot>()
 
@@ -16,6 +22,35 @@ export default defineNitroPlugin((nitro) => {
   const shutdown = new AbortController()
 
   // Render only known, anonymous documents. Never promote a visitor's SSR response.
+  // The same validator applies on a cold render, a forced refresh and a snapshot hit.
+  nitro.hooks.hook('beforeResponse', async (event, response) => {
+    if ((event.path !== '/' && event.path !== '/en/') || (event.method !== 'GET' && event.method !== 'HEAD')
+      || getResponseStatus(event) !== 200 || typeof response.body !== 'string'
+      || getRequestURL(event).host !== site.host || getRequestHeader(event, 'authorization')
+      || getResponseHeader(event, 'Set-Cookie') || getResponseHeader(event, 'Content-Encoding')
+      || String(getResponseHeader(event, 'Cache-Control')).includes('no-store')) return
+
+    const html = response.body
+    const page = homeSnapshots.get(event.path)
+    const snapshot = page?.html === html ? page : undefined
+    const etag = snapshot?.etag ?? revision(html)
+    setHeader(event, 'ETag', etag)
+    setHeader(event, 'Cache-Control', 'public, no-cache, no-transform')
+    appendResponseHeader(event, 'Vary', 'Accept-Encoding')
+    if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), etag)) {
+      setResponseStatus(event, 304)
+      response.body = ''
+      return
+    }
+    if (acceptsGzip(getRequestHeader(event, 'accept-encoding'))) {
+      if (event.method !== 'HEAD') {
+        response.body = await (snapshot ? (snapshot.gzip ??= compress(html)) : compress(html))
+      }
+      setHeader(event, 'Content-Encoding', 'gzip')
+    }
+    if (event.method === 'HEAD') response.body = ''
+  })
+
   async function render(path: string) {
     try {
       const result = await nitro.localFetch(path, {
@@ -28,7 +63,7 @@ export default defineNitroPlugin((nitro) => {
         return
       }
       const html = await result.text()
-      const etag = 'W/"' + createHash('sha256').update(html).digest('hex') + '"'
+      const etag = result.headers.get('etag') ?? revision(html)
       const snapshot = { html, etag, expiresAt: Date.now() + 2 * refreshMs }
       if (result.headers.get('cache-control')?.includes('no-store')) return { ...snapshot, expiresAt: 0 }
       homeSnapshots.set(path, snapshot)
@@ -53,3 +88,10 @@ export default defineNitroPlugin((nitro) => {
     clearTimeout(timer)
   })
 })
+
+function acceptsGzip(header = '') {
+  return header.split(',').some((value) => {
+    const [encoding, quality] = value.trim().toLowerCase().split(/\s*;\s*q\s*=\s*/)
+    return encoding === 'gzip' && (quality === undefined || Number(quality) > 0)
+  })
+}
