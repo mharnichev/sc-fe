@@ -11,7 +11,6 @@ import {
   serviceSeoPath,
   serviceSeoSlug,
   type PublicMasterDto,
-  type PublicServiceCatalogItemDto,
   type PublicServiceDto,
 } from '~/utils/seoRoutes'
 
@@ -84,26 +83,21 @@ const publicMaster = (master: PublicMasterDto): PublicMasterDto => ({
   services: (master.services || []).map(service => publicService(service as PublicServiceDto)),
 })
 
-const [
-  { data: serviceCatalog, error: serviceCatalogError },
-  { data: masters, error: mastersError },
-] = await Promise.all([
-  useAsyncData(
-    'service-detail-catalog',
-    async () => await domain.getServiceCatalog() as PublicServiceCatalogItemDto[],
-    { default: () => [] },
-  ),
-  useAsyncData(
-    'service-detail-masters',
-    async () => (await domain.getMasters()).map(publicMaster),
-    { default: () => [] },
-  ),
-])
+const mastersRequest = useAsyncData(
+  'service-detail-masters',
+  async () => (await domain.getMasters()).map(publicMaster),
+  { default: () => [] },
+)
+const { data: serviceCatalog, error: serviceCatalogError } = await useAsyncData(
+  'service-detail-catalog',
+  domain.getServiceCatalog,
+  { default: () => [] },
+)
 
 if (serviceCatalogError.value) {
   throw createError({
-    statusCode: 502,
-    statusMessage: 'Service catalog unavailable',
+    statusCode: 503,
+    statusMessage: 'Service catalog temporarily unavailable',
   })
 }
 
@@ -129,6 +123,7 @@ const { data: seoOverride, error: seoOverrideError } = await useAsyncData(
   `service-seo-override-${baseServiceId}`,
   () => domain.getLocalEditorialSeoOverride('base_service', baseServiceId),
 )
+const { data: masters, error: mastersError } = await mastersRequest
 if (import.meta.server && (mastersError.value || seoOverrideError.value)) {
   useResponseHeader('Cache-Control').value = 'no-store'
 }

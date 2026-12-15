@@ -71,6 +71,7 @@ export const useSeo = (
   }
 
   useHead(() => ({
+    titleTemplate: normalizeShopSeoTitle(toValue(title)).length > 57 ? '%s' : '%s | Soul Cuts',
     link: [
       ...(canonical.value ? [{ rel: 'canonical' as const, href: canonical.value }] : []),
       ...alternateLinks.value,

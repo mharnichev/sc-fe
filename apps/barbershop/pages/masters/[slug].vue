@@ -501,11 +501,11 @@ const defaultPageTitle = computed(() =>
 )
 
 const defaultPageDescription = computed(() => {
-  const serviceNames = services.value.slice(0, 4).map(service => service.name).join(', ')
+  const serviceNames = services.value.slice(0, 3).map(service => service.name).join(', ')
 
   return locale.value === 'en'
-    ? `${fullName.value}, ${pageLabels.value.metaLead}. Available services: ${serviceNames}. See current prices, duration and online booking.`
-    : `${fullName.value} — ${pageLabels.value.metaLead}. Доступні послуги: ${serviceNames}. Актуальні ціни, тривалість та онлайн-запис.`
+    ? `${fullName.value}, ${pageLabels.value.metaLead}. ${serviceNames}. Prices, duration and online booking.`
+    : `${fullName.value} — ${pageLabels.value.metaLead}. ${serviceNames}. Ціни, тривалість і онлайн-запис.`
 })
 const pageTitle = computed(() => {
   const override = locale.value === 'en' ? seoOverride.value?.seo_title_en : seoOverride.value?.seo_title_uk

@@ -24,15 +24,16 @@ const normalizeUpstreamBase = (value: string) => value.replace(/\/+$/, '')
 // response. Keep request-specific status codes and error headers on each event.
 const pending = new Map<string, ReturnType<typeof fetchPublicRead>>()
 
-function fetchPublicRead(url: string, headers: Headers) {
-  return $fetch.raw(url, { headers, timeout: 2500, ignoreResponseError: true, retry: 0 })
+function fetchPublicRead(url: URL, headers: Headers) {
+  const timeout = url.pathname.endsWith('/public/service-catalog') ? 5000 : 2500
+  return $fetch.raw(url.href, { headers, timeout, ignoreResponseError: true, retry: 0 })
 }
 
 function publicReadResponse(url: URL, headers: Headers) {
   const key = JSON.stringify([url.href, headers.get('accept'), headers.get('content-type')])
   const active = pending.get(key)
   if (active) return active
-  const task = fetchPublicRead(url.href, headers).finally(() => pending.delete(key))
+  const task = fetchPublicRead(url, headers).finally(() => pending.delete(key))
   pending.set(key, task)
   return task
 }
