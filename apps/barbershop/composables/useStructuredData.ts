@@ -152,7 +152,7 @@ export const useLocalBusinessStructuredData = (location?: MaybeRefOrGetter<Local
   } else {
     useJsonLd('local-business-schema', () => ({
       '@context': 'https://schema.org',
-      '@type': 'HairSalon',
+      '@type': ['HairSalon', 'Organization'],
       '@id': `${siteUrl}/#local-business`,
       name: terms.value.common.brand,
       url: siteUrl,

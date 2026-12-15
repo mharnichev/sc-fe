@@ -51,7 +51,7 @@ test('product variants use page-local ProductGroup definitions without fabricate
   const schema = productPage.slice(productPage.indexOf('const variants ='), productPage.indexOf('</script>'))
   assert.match(schema, /'@type': 'ProductGroup'/)
   assert.match(schema, /productGroupID: item\.merchant_group_id/)
-  assert.match(schema, /hasVariant: variants\.map/)
+  assert.match(schema, /hasVariant: variants\.map[^?]+\? productSchema : \{\s+url: [^\n]+,\s+\}\)/)
   assert.match(schema, /url: absoluteUrl\('\/products\/'/)
   assert.doesNotMatch(schema, /isVariantOf|groupId|price: 0|price: '0'/)
   assert.match(schema, /price: actualPrice/)

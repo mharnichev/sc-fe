@@ -5,7 +5,7 @@ export const normalizeShopSeoTitle = (value: string): string => value
   .replace(/\s*[|—–-]\s*Soul Cuts\s*$/iu, '')
   .trim()
 
-export const shopSeoDescriptionExcerpt = (value: string, maximumLength = 170): string => {
+export const shopSeoDescriptionExcerpt = (value: string, maximumLength = 155): string => {
   const text = value.replace(/\s+/gu, ' ').trim()
   if (text.length <= maximumLength) return text
 

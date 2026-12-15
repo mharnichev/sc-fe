@@ -58,6 +58,7 @@ export const useSeo = (
   })
 
   useHead({
+    titleTemplate: title => title && !/soul\s*cuts/i.test(title) ? `${title} | Soul Cuts Barbershop Odesa` : title ?? null,
     link: [
       {
         key: 'canonical',

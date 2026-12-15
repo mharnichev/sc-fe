@@ -692,8 +692,8 @@ useHead(() => {
     name: productGroupName((locale.value === 'en' ? variants[0]?.name_en : variants[0]?.name) || seoName.value),
     variesBy: ['https://schema.org/size'],
     brand: item.brand.name ? { '@type': 'Brand', name: item.brand.name } : undefined,
+    // Other volumes have their own canonical pages. Only this page defines a full Product.
     hasVariant: variants.map(variant => variant.id === item.id ? productSchema : {
-      '@type': 'Product',
       url: absoluteUrl('/products/' + encodeURIComponent(variant.slug)),
     }),
   } : null
