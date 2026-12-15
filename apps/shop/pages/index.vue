@@ -88,10 +88,11 @@ const fetchGoods = async () => {
   }
 }
 
-useSeo(
+const canonical = useSeo(
   () => terms.value.seo.homeTitle,
   () => terms.value.seo.homeDescription,
 )
+useCatalogItemList(products, canonical)
 </script>
 
 <template>

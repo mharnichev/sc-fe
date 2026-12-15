@@ -5,6 +5,11 @@ useSeo(
   () => terms.value.seo.blogFaqTitle,
   () => terms.value.seo.blogFaqDescription,
 )
+
+useFaqStructuredData(() => terms.value.pages.blogFaq.faqs.map(({ q, a }) => ({
+  question: q,
+  answer: a,
+})))
 </script>
 
 <template>
