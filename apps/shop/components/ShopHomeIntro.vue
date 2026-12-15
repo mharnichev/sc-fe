@@ -33,7 +33,7 @@ onMounted(async () => {
     frame = requestAnimationFrame(() => {
       const mobile = window.matchMedia('(max-width: 767px)').matches
       preferredSource = document.createElement('video').canPlayType('video/webm')
-        ? asset(mobile ? 'videos/soulcuts-mobile-quality.webm' : 'videos/soulcuts-desktop-light.webm')
+        ? asset(mobile ? 'videos/soulcuts-mobile-720.webm' : 'videos/soulcuts-desktop-light.webm')
         : fallback
       motion?.addEventListener('change', updateVideo)
       updateVideo()
