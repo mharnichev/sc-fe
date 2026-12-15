@@ -9,6 +9,7 @@ test('home requests in-stock goods on initial load and load more', async () => {
   const script = source.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)[1]
   const calls = []
   const page = { items: [{ id: 1 }], total: 3 }
+  let listing
   let pageMeta
   const context = {
     useRequestEvent: () => undefined,
@@ -23,13 +24,16 @@ test('home requests in-stock goods on initial load and load more', async () => {
     reactive: value => value,
     computed: getter => ({ get value() { return getter() } }),
     watch: (data, callback) => callback(data.value),
-    useSeo: () => {},
+    useSeo: () => ({ value: 'https://soulcuts.com.ua/shop/' }),
+    useCatalogItemList: (entries, canonical) => { listing = { entries, canonical } },
   }
   const compiled = ts.transpileModule(script.replace(/^import .*$/gm, ''), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   }).outputText.replace(/export \{\};?/, '')
   await vm.runInNewContext(`(async () => { ${compiled}; await fetchGoods() })()`, context)
   assert.equal(typeof pageMeta.middleware, 'function')
+  assert.equal(listing.canonical.value, 'https://soulcuts.com.ua/shop/')
+  assert.equal(listing.entries.value.length, 2)
   const goodsCalls = calls.filter(query => !query.is_top)
   assert.equal(goodsCalls.length, 2)
   assert.equal(goodsCalls[0].in_stock, true)

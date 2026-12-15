@@ -50,7 +50,7 @@ test('product variants use page-local ProductGroup definitions without fabricate
   assert.equal(metadata.productGroupName('Depot No. 407'), 'Depot No. 407')
   const schema = productPage.slice(productPage.indexOf('const variants ='), productPage.indexOf('</script>'))
   assert.match(schema, /'@type': 'ProductGroup'/)
-  assert.match(schema, /productGroupID: item\.variant_group_key/)
+  assert.match(schema, /productGroupID: item\.merchant_group_id/)
   assert.match(schema, /hasVariant: variants\.map/)
   assert.match(schema, /url: absoluteUrl\('\/products\/'/)
   assert.doesNotMatch(schema, /isVariantOf|groupId|price: 0|price: '0'/)
@@ -59,4 +59,14 @@ test('product variants use page-local ProductGroup definitions without fabricate
   assert.match(schema, /offers: offer/)
   assert.match(schema, /productEligible = Boolean\(offer \|\| aggregateRating\)/)
   assert.match(productPage, /shortProductDescription\.value\s*\|\|\s*plainProductDescription\.value/)
+})
+
+test('merchant IDs preserve short codes and distinguish long keys sharing a prefix', async () => {
+  const key = 'a'.repeat(64)
+  const id = await metadata.merchantGroupId(key)
+  assert.match(id, /^g-[a-f0-9]{48}$/)
+  assert.equal(id, await metadata.merchantGroupId(key))
+  assert.notEqual(id, await metadata.merchantGroupId(key.slice(1) + 'b'))
+  assert.equal(await metadata.merchantGroupId(key.slice(0, 50)), key.slice(0, 50))
+  assert.equal(await metadata.merchantGroupId(null), null)
 })
