@@ -25,7 +25,9 @@ export default defineNitroPlugin((nitro) => {
       || getRequestHeader(event, 'authorization')) return
     const url = getRequestURL(event)
     const policy = getResponseHeader(event, 'Cache-Control')
-    const home = event.path === '/' || event.path === '/en/'
+    const page = homeSnapshots.get(url.pathname)
+    const snapshot = page?.html === response.body ? page : undefined
+    const home = snapshot || event.path === '/' || event.path === '/en/'
     if (url.host !== site.host || (!home && policy !== 'public, no-cache' && policy !== 'private, no-cache')
       || String(policy).includes('no-store')) return
     const html = response.body
@@ -33,8 +35,6 @@ export default defineNitroPlugin((nitro) => {
     if (!String(getResponseHeader(event, 'Content-Type')).startsWith('text/html')) return
     const asset = Buffer.isBuffer(html) && getResponseHeader(event, 'ETag')
     const staticTag = typeof asset === 'string' ? asset : undefined
-    const page = home ? homeSnapshots.get(event.path) : undefined
-    const snapshot = page?.html === html ? page : undefined
     const etag = snapshot?.etag ?? (staticTag ? 'W/' + staticTag : 'W/"' + createHash('sha256').update(html).digest('hex') + '"')
     setHeader(event, 'ETag', etag)
     setHeader(event, 'Cache-Control', policy === 'private, no-cache' ? 'private, no-cache, no-transform' : 'public, no-cache, no-transform')

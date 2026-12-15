@@ -52,6 +52,14 @@ export const parseSeoBookingQuery = (query: Record<string, unknown>): SeoBooking
   return serviceSlug || masterId ? { serviceSlug, masterId, serviceId } : null
 }
 
+// Booking selections are applied by the client. Never cache arbitrary query strings.
+export const homeSnapshotPath = (url: URL) => {
+  if (url.pathname !== '/' && url.pathname !== '/en/') return
+  if (!url.search) return url.pathname
+  const intent = parseSeoBookingQuery(Object.fromEntries(url.searchParams))
+  if (intent && seoBookingPath(intent) === `/${url.search}#booking`) return url.pathname
+}
+
 export const resolveSeoBookingSelection = (
   intent: SeoBookingIntent,
   catalog: readonly SeoBookingCatalogService[],
