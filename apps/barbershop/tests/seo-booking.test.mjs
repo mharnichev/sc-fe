@@ -6,6 +6,7 @@ import { stripTypeScriptTypes } from 'node:module'
 const source = await readFile(new URL('../utils/seoBooking.ts', import.meta.url), 'utf8')
 const compiled = stripTypeScriptTypes(source)
 const {
+  homeSnapshotPath,
   seoBookingPath,
   parseSeoBookingQuery,
   resolveSeoBookingSelection,
@@ -91,3 +92,12 @@ test('URL intent is scoped to normal homepage booking, excluding drawer, repeat,
   assert.equal(isSeoBookingContext({ ...initial, hasCampaignOffer: true }), false)
 })
 
+
+test('only canonical booking links share the anonymous home snapshot for their language', () => {
+  const snapshot = path => homeSnapshotPath(new URL(path, 'https://example.test'))
+  assert.equal(snapshot('/?service=haircut-7&master=6'), '/')
+  assert.equal(snapshot('/en/?master=6&service_id=7'), '/en/')
+  for (const path of ['/?master=1&master=2', '/?master=0', '/?service=a&token=x', '/?repeat=1', '/en/services?master=6']) {
+    assert.equal(snapshot(path), undefined)
+  }
+})

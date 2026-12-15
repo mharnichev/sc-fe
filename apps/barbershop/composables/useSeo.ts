@@ -50,7 +50,7 @@ export const useSeo = (
     ogUrl: pageUrl,
     ogImage: imageUrl,
     ogImageAlt: () => toValue(options.imageAlt) || socialTitle(),
-    ogLocale: () => locale.value === 'uk' ? 'uk_UA' : 'en_US',
+    ogLocale: () => locale.value === 'uk' ? 'uk_UA' : 'en_GB',
     twitterCard: 'summary_large_image',
     twitterTitle: socialTitle,
     twitterDescription: socialDescription,

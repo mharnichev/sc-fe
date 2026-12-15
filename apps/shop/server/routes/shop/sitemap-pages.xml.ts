@@ -1,3 +1,4 @@
+import type { H3Event } from 'h3'
 import { shopPublicPaths, shopStaticPageLastmod } from '../../../utils/shopSeo'
 import type { ShopSitemapEntry } from '../../utils/sitemapXml'
 import { loadShopEditorialSitemap } from '../../utils/shopEditorial'
@@ -5,15 +6,16 @@ import { sendSitemapXml, sitemapUrlSetXml } from '../../utils/sitemapXml'
 
 const SHOP_SITEMAP_URL_LIMIT = 10_000
 
-export default defineEventHandler(async (event) => {
+export const serveShopSitemapPages = async (event: H3Event, locale: 'uk' | 'en' = 'uk') => {
   const { public: { siteUrl, searchIndexingEnabled } } = useRuntimeConfig(event)
   const site = new URL(siteUrl)
   if (getRequestURL(event).host !== site.host) throw createError({ statusCode: 404 })
-  if (searchIndexingEnabled !== true) return sendSitemapXml(event, sitemapUrlSetXml([], siteUrl, '/shop/'), null)
+  const base = locale === 'en' ? '/en/shop/' : '/shop/'
+  if (searchIndexingEnabled !== true) return sendSitemapXml(event, sitemapUrlSetXml([], siteUrl, base), null)
 
   let editorialEntries: ShopSitemapEntry[]
   try {
-    editorialEntries = await loadShopEditorialSitemap(event)
+    editorialEntries = await loadShopEditorialSitemap(event, locale)
   }
   catch (error) {
     console.error('[shop-sitemap-pages] Unable to read Shop editorial sitemap entries', error)
@@ -32,6 +34,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 503, statusMessage: 'Shop pages sitemap URL limit exceeded' })
   }
 
-  const xml = sitemapUrlSetXml([...staticEntries, ...editorialEntries], siteUrl, '/shop/')
+  const xml = sitemapUrlSetXml([...staticEntries, ...editorialEntries], siteUrl, base)
   return sendSitemapXml(event, xml)
-})
+}
+
+export default defineEventHandler(event => serveShopSitemapPages(event, 'uk'))

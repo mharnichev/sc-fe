@@ -74,39 +74,15 @@ export const categoryPathForNode = (
   category: Pick<CategoryTreeNodeDto, 'slug'>,
 ) => categoryPathBySlug(nodes, category.slug)
 
-const legacyCategoryDestination = (
+export const categoryDestination = (
   nodes: CategoryTreeNodeDto[],
-  category: CategoryTreeNodeDto,
+  category: Pick<CategoryTreeNodeDto, 'slug'>,
 ) => {
   const path = categoryPathForNode(nodes, category)
-  if (!path.length) {
-    return { path: '/catalog', query: { category: category.slug } }
-  }
-
-  return {
-    path: category.children.length ? categoryLandingPath(path) : categoryGoodsPath(path),
-  }
+  return { path: path.at(-1)?.children.length ? categoryLandingPath(path) : categoryGoodsPath(path) }
 }
 
 export const categoryGoodsDestination = (
   nodes: CategoryTreeNodeDto[],
   category: Pick<CategoryTreeNodeDto, 'slug'>,
-) => {
-  const path = categoryPathForNode(nodes, category)
-  if (!path.length) {
-    return { path: '/catalog', query: { category: category.slug } }
-  }
-
-  return { path: categoryGoodsPath(path) }
-}
-
-export function categoryDestination(slug: string, type?: string): string
-export function categoryDestination(nodes: CategoryTreeNodeDto[], category: CategoryTreeNodeDto): ReturnType<typeof legacyCategoryDestination>
-export function categoryDestination(target: string | CategoryTreeNodeDto[], categoryOrType?: string | CategoryTreeNodeDto) {
-  if (typeof target === 'string') {
-    const type = typeof categoryOrType === 'string' ? categoryOrType : undefined
-    return `/catalog?category=${encodeURIComponent(target)}${type ? `&type=${encodeURIComponent(type)}` : ''}`
-  }
-  if (typeof categoryOrType === 'object') return legacyCategoryDestination(target, categoryOrType)
-  throw new Error('Category is required')
-}
+) => ({ path: categoryGoodsPath(categoryPathForNode(nodes, category)) })

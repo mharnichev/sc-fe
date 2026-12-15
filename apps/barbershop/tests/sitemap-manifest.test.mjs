@@ -3,8 +3,8 @@ import test from 'node:test'
 import { buildSitemapIndexXml, sitemapSectionSources } from '../server/utils/sitemapManifest.ts'
 
 const origin = 'https://soulcuts.com.ua'
-const blog = { items: [{ path: '/blog/sitemap.xml' }] }
-const shop = { items: [{ path: '/shop/sitemap-pages.xml' }] }
+const blog = { items: [{ path: '/blog/sitemap.xml' }, { path: '/en/blog/sitemap.xml' }] }
+const shop = { items: [{ path: '/shop/sitemap-pages.xml' }, { path: '/en/shop/sitemap-pages.xml' }] }
 const buildIndex = (blogManifest, shopManifest, extra = []) => buildSitemapIndexXml(origin, [
   { section: 'blog', manifest: blogManifest },
   { section: 'shop', manifest: shopManifest },
@@ -20,6 +20,8 @@ test('the root index reflects the current leaf manifests and preserves known XML
   }, [{ section: 'another-section', manifest: { items: [{ path: '/another-section/sitemap.xml' }] } }])
 
   assert.match(before, /\/blog\/sitemap\.xml<\/loc>/)
+  assert.match(before, /\/en\/blog\/sitemap\.xml<\/loc>/)
+  assert.match(before, /\/en\/shop\/sitemap-pages\.xml<\/loc>/)
   assert.doesNotMatch(updated, /\/blog\/sitemap\.xml<\/loc>/)
   assert.match(updated, /\/blog\/sitemap-guides\.xml<\/loc><lastmod>2026-12-10<\/lastmod>/)
   assert.match(updated, /\/shop\/sitemap-products-2\.xml<\/loc><lastmod>2026-12-10T10:00:00\.000Z<\/lastmod>/)
@@ -29,7 +31,7 @@ test('the root index reflects the current leaf manifests and preserves known XML
 })
 
 test('section manifests cannot register duplicate, external, cross-section or root paths', () => {
-  for (const path of ['//example.com/shop/sitemap-pages.xml', '/blog/sitemap.xml', '/sitemap.xml']) {
+  for (const path of ['//example.com/shop/sitemap-pages.xml', '/blog/sitemap.xml', '/en/blog/sitemap.xml', '/sitemap.xml']) {
     assert.throws(() => buildIndex(blog, { items: [{ path }] }), /Invalid sitemap section leaf path/)
   }
   assert.throws(() => buildIndex(blog, { items: [...shop.items, ...shop.items] }), /Duplicate sitemap index leaf/)

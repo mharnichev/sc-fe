@@ -3,6 +3,7 @@ import { toValue } from 'vue'
 import { getRequestURL, setHeader } from 'h3'
 import { shopHttpLastModified, shopIndexableUrl, shopPublicPaths, validShopLastmod } from '~/utils/shopSeo'
 import { shopPath, shopRoutePath } from '~/utils/shopPaths'
+import { normalizeShopSeoTitle, shopSocialImage } from '~/utils/seoMetadata'
 
 export const useSeo = (
   title: MaybeRefOrGetter<string>,
@@ -17,6 +18,7 @@ export const useSeo = (
   const route = useRoute()
   const config = useRuntimeConfig()
   const { locale } = useShopLocale()
+  const defaultSocialImage = shopSocialImage(config.public.siteUrl)
   const canonical = computed(() => {
     if (!indexable()) return null
     const explicit = canonicalUrl ? toValue(canonicalUrl) : null
@@ -75,15 +77,19 @@ export const useSeo = (
     ],
   }))
   useSeoMeta({
-    title,
+    title: () => normalizeShopSeoTitle(toValue(title)),
     description,
     ogSiteName: 'Soul Cuts',
     ogType: 'website',
     ogLocale: () => locale.value === 'en' ? 'en_GB' : 'uk_UA',
-    ogTitle: title,
+    ogTitle: () => normalizeShopSeoTitle(toValue(title)),
     ogDescription: description,
     ogUrl: () => canonical.value ?? undefined,
+    ogImage: defaultSocialImage,
+    twitterCard: 'summary_large_image',
+    twitterImage: defaultSocialImage,
     ...extras,
     robots: () => robots.value,
   })
+  return canonical
 }

@@ -8,6 +8,8 @@ const headerTheme = ref<HeaderTheme>('dark')
 const shouldRenderDesktopNav = ref(false)
 const { locale, localeOptions, setLocale, localePath, terms } = useTerms()
 const route = useRoute()
+const mounted = ref(false)
+const languageTarget = computed(() => mounted.value ? route.fullPath : route.path)
 let desktopNavMediaQuery: MediaQueryList | null = null
 let desktopMenuCloseTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -204,6 +206,7 @@ const requestHeaderThemeUpdate = () => {
 }
 
 onMounted(() => {
+  mounted.value = true
   if (import.meta.client) {
     desktopNavMediaQuery = window.matchMedia(DESKTOP_NAV_QUERY)
     shouldRenderDesktopNav.value = desktopNavMediaQuery.matches
@@ -238,7 +241,7 @@ onBeforeUnmount(() => {
       <NuxtLink
         v-for="option in localeOptions"
         :key="option.code"
-        :to="localePath(route.fullPath, option.code)"
+        :to="localePath(languageTarget, option.code)"
         :hreflang="option.code"
         class="rounded-full px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] transition-all duration-200"
         :class="locale === option.code ? 'bg-white text-neutral-950' : 'text-white/50 hover:text-white'"

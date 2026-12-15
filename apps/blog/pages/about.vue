@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
-import { blogCanonicalUrl, blogLocalizedPageHead } from '~/utils/blogSeo'
+import { blogCanonicalUrl, blogLocalizedPageHead, blogPageMeta } from '~/utils/blogSeo'
 import communityImage from '~/assets/images/posts/barbering-museum-cover-1600.jpg'
 import cultureAwardImage from '~/assets/images/about-community-award.webp'
 import cultureSigningImage from '~/assets/images/about-community-signing.webp'
@@ -23,13 +23,11 @@ const trackCta = (destination: 'posts' | 'booking') => {
 }
 
 useSeoMeta({
-  title: () => about.value.seoTitle,
-  description: () => about.value.seoDescription,
-  ogTitle: () => about.value.seoTitle,
-  ogDescription: () => about.value.seoDescription,
+  ...blogPageMeta(() => about.value.seoTitle, () => about.value.seoDescription),
   ogType: 'website',
   ogUrl: () => pageUrl.value,
   ogImage: () => socialImageUrl.value,
+  twitterImage: () => socialImageUrl.value,
   twitterCard: 'summary_large_image',
 })
 

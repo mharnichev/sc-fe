@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
-import { blogCanonicalUrl, blogLocalizedPageHead } from '~/utils/blogSeo'
+import { blogCanonicalUrl, blogLocalizedPageHead, blogPageMeta } from '~/utils/blogSeo'
 import FeedbackState from '~/components/ui/FeedbackState.vue'
 import { getLocalizedPosts } from '~/data/posts'
 import { useBlogEditorialContent } from '~/composables/useBlogEditorialContent'
@@ -52,8 +52,7 @@ if (listLastmod.value) {
 }
 
 useSeoMeta({
-  title: () => terms.value.allPosts,
-  description: () => terms.value.postsDescription,
+  ...blogPageMeta(() => terms.value.allPosts, () => terms.value.postsDescription),
   ogUrl: () => canonicalUrl.value,
 })
 </script>

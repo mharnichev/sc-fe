@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
-import { blogCanonicalUrl, blogLocalizedPageHead } from '~/utils/blogSeo'
+import { blogCanonicalUrl, blogLocalizedPageHead, blogPageMeta } from '~/utils/blogSeo'
 import { formatPostDate, formatReadMinutes, getFeaturedPost, getLatestPosts } from '~/data/posts'
 
 const { locale, localizedPath, terms } = useBlogLocale()
@@ -23,8 +23,7 @@ useHead(() => blogLocalizedPageHead(siteUrl, '/', locale.value))
 useBlogPageLastModified('/')
 
 useSeoMeta({
-  title: () => terms.value.homeTitle,
-  description: () => terms.value.homeDescription,
+  ...blogPageMeta(() => terms.value.homeTitle, () => terms.value.homeDescription),
   ogUrl: () => canonicalUrl.value,
 })
 

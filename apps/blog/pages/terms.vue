@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
-import { blogCanonicalUrl, blogLocalizedPageHead } from '~/utils/blogSeo'
+import { blogCanonicalUrl, blogLocalizedPageHead, blogPageMeta } from '~/utils/blogSeo'
 import termsMarkdown from '~/data/terms-and-conditions.md?raw'
 
 const { locale } = useBlogLocale()
@@ -66,7 +66,8 @@ const renderMarkdown = (markdown: string) => {
     if (headingLevel !== undefined && headingText !== undefined) {
       flushParagraph()
       closeList()
-      output.push(`<h${headingLevel}>${renderInline(headingText)}</h${headingLevel}>`)
+      const level = headingLevel + 1
+      output.push(`<h${level}>${renderInline(headingText)}</h${level}>`)
       return
     }
 
@@ -110,10 +111,7 @@ const pageUrl = computed(() => blogCanonicalUrl(siteUrl, '/terms', locale.value)
 useBlogPageLastModified('/terms')
 
 useSeoMeta({
-  title: () => pageText.value.title,
-  description: () => pageText.value.description,
-  ogTitle: () => pageText.value.title,
-  ogDescription: () => pageText.value.description,
+  ...blogPageMeta(() => pageText.value.title, () => pageText.value.description),
   ogUrl: () => pageUrl.value,
 })
 
@@ -140,7 +138,7 @@ useHead(() => blogLocalizedPageHead(siteUrl, '/terms', locale.value))
   max-width: 56rem;
 }
 
-.legal-copy :deep(h1) {
+.legal-copy :deep(h2) {
   margin-top: 0;
   scroll-margin-top: 7rem;
   padding-top: 0;
@@ -150,7 +148,7 @@ useHead(() => blogLocalizedPageHead(siteUrl, '/terms', locale.value))
   letter-spacing: -0.035em;
 }
 
-.legal-copy :deep(h2) {
+.legal-copy :deep(h3) {
   margin-top: 3rem;
   font-size: clamp(1.35rem, 2.5vw, 1.8rem);
   font-weight: 700;

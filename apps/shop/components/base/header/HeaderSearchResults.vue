@@ -34,7 +34,7 @@ const hasResults = computed(() =>
 )
 
 const categoryLink = (category: ProductSearchResponseDto['categories'][number]) =>
-  categoryDestination(category.slug)
+  categoryDestination(props.categoryTree ?? [], category)
 
 const selectProductResult = (event: MouseEvent) => {
   const target = event.target as HTMLElement

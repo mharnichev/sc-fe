@@ -1,5 +1,6 @@
 import { localizedPublicPath } from '~/utils/localeRoutes'
 import { toValue, type MaybeRefOrGetter } from 'vue'
+import businessLogo from '~/assets/images/main/sc-logo-light.webp'
 import defaultBusinessImage from '~/assets/images/main/sc-open-img.webp'
 
 type JsonLdValue = Record<string, unknown> | Record<string, unknown>[]
@@ -115,7 +116,7 @@ export const useLocalBusinessStructuredData = (location?: MaybeRefOrGetter<Local
         name: current.name,
         url,
         image,
-        logo: absoluteUrl(defaultBusinessImage),
+        logo: absoluteUrl(businessLogo),
         description: current.description,
         telephone: current.phone,
         currenciesAccepted: 'UAH',
@@ -148,65 +149,58 @@ export const useLocalBusinessStructuredData = (location?: MaybeRefOrGetter<Local
         },
       }
     })
-    return
-  }
-
-  useJsonLd('local-business-schema', () => ({
-    '@context': 'https://schema.org',
-    '@type': 'HairSalon',
-    '@id': `${siteUrl}/#local-business`,
-    name: terms.value.common.brand,
-    url: siteUrl,
-    image: absoluteUrl(defaultBusinessImage),
-    logo: absoluteUrl(defaultBusinessImage),
-    description: terms.value.seo.homeDescription,
-    telephone: terms.value.home.contact.phone,
-    currenciesAccepted: 'UAH',
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: terms.value.home.contact.address.replace(/^\s*📍\s*/, '').trim(),
-      addressLocality: 'Одеса',
-      addressRegion: 'Одеська область',
-      addressCountry: 'UA',
-    },
-    areaServed: [
-      {
-        '@type': 'City',
-        name: 'Одеса',
-        sameAs: 'https://www.wikidata.org/wiki/Q1874',
+  } else {
+    useJsonLd('local-business-schema', () => ({
+      '@context': 'https://schema.org',
+      '@type': 'HairSalon',
+      '@id': `${siteUrl}/#local-business`,
+      name: terms.value.common.brand,
+      url: siteUrl,
+      image: absoluteUrl(defaultBusinessImage),
+      logo: absoluteUrl(businessLogo),
+      description: terms.value.seo.homeDescription,
+      telephone: terms.value.home.contact.phone,
+      currenciesAccepted: 'UAH',
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: terms.value.home.contact.address.replace(/^\s*📍\s*/, '').trim(),
+        addressLocality: 'Одеса',
+        addressRegion: 'Одеська область',
+        addressCountry: 'UA',
       },
-      {
-        '@type': 'AdministrativeArea',
-        name: 'Одеська область',
-      },
-    ],
-    openingHoursSpecification: [
-      {
+      areaServed: [
+        { '@type': 'City', name: 'Одеса', sameAs: 'https://www.wikidata.org/wiki/Q1874' },
+        { '@type': 'AdministrativeArea', name: 'Одеська область' },
+      ],
+      openingHoursSpecification: [{
         '@type': 'OpeningHoursSpecification',
         dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
         opens: '09:30',
         closes: '20:00',
+      }],
+      hasMap: terms.value.home.contact.mapUrl,
+      sameAs: [
+        'https://t.me/SoulcutsBot',
+        'https://www.youtube.com/@idemnabukvy/featured',
+        terms.value.home.contact.mapUrl,
+      ],
+      contactPoint: {
+        '@type': 'ContactPoint',
+        telephone: terms.value.home.contact.phone,
+        contactType: 'booking',
+        areaServed: 'UA',
+        availableLanguage: ['uk', 'en'],
       },
-    ],
-    hasMap: terms.value.home.contact.mapUrl,
-    sameAs: [
-      'https://t.me/SoulcutsBot',
-      'https://www.youtube.com/@idemnabukvy/featured',
-      terms.value.home.contact.mapUrl,
-    ],
-    contactPoint: {
-      '@type': 'ContactPoint',
-      telephone: terms.value.home.contact.phone,
-      contactType: 'booking',
-      areaServed: 'UA',
-      availableLanguage: ['uk', 'en'],
-    },
-    potentialAction: {
-      '@type': 'ReserveAction',
-      target: absoluteUrl('/#booking'),
-      name: terms.value.common.bookAppointment,
-    },
-  }))
+      potentialAction: {
+        '@type': 'ReserveAction',
+        target: absoluteUrl('/#booking'),
+        name: terms.value.common.bookAppointment,
+      },
+      hasOfferCatalog: {
+        '@id': `${absoluteUrl('/services')}#service-catalog`,
+      },
+    }))
+  }
 
   useJsonLd('website-schema', () => ({
     '@context': 'https://schema.org',
@@ -214,7 +208,7 @@ export const useLocalBusinessStructuredData = (location?: MaybeRefOrGetter<Local
     '@id': `${siteUrl}/#website`,
     name: terms.value.common.brand,
     url: siteUrl,
-    inLanguage: ['uk-UA', 'en-US'],
+    inLanguage: ['uk-UA', 'en-GB'],
     publisher: {
       '@id': `${siteUrl}/#local-business`,
     },
@@ -233,28 +227,23 @@ export const useServiceCatalogStructuredData = (
     '@id': `${absoluteUrl('/services')}#service-catalog`,
     name: terms.value.seo.servicesTitle,
     url: absoluteUrl('/services'),
-    provider: {
-      '@id': `${siteUrl}/#local-business`,
-    },
     itemListElement: toValue(items).map((item, index) => ({
-      '@type': 'Offer',
+      '@type': 'ListItem',
       position: index + 1,
-      priceCurrency: 'UAH',
-      price: item.price == null ? undefined : String(item.price),
-      availability: 'https://schema.org/InStock',
-      itemOffered: {
-        '@type': 'Service',
-        name: item.name,
-        description: item.description || undefined,
-        provider: {
-          '@id': `${siteUrl}/#local-business`,
+      item: {
+        '@type': 'Offer',
+        priceCurrency: 'UAH',
+        price: item.price == null ? undefined : String(item.price),
+        availability: 'https://schema.org/InStock',
+        seller: { '@id': `${siteUrl}/#local-business` },
+        itemOffered: {
+          '@type': 'Service',
+          name: item.name,
+          description: item.description || undefined,
+          provider: { '@id': `${siteUrl}/#local-business` },
+          areaServed: { '@type': 'City', name: 'Одеса' },
+          serviceType: item.name,
         },
-        areaServed: {
-          '@type': 'City',
-          name: 'Одеса',
-        },
-        serviceType: item.name,
-        duration: item.durationMinutes ? `PT${item.durationMinutes}M` : undefined,
       },
     })),
   }))
@@ -276,7 +265,6 @@ export const useServiceStructuredData = (
       name: service.name,
       description: service.description,
       url,
-      duration: service.durationMinutes ? `PT${service.durationMinutes}M` : undefined,
       provider: {
         '@id': `${siteUrl}/#local-business`,
       },
@@ -299,7 +287,6 @@ export const useServiceStructuredData = (
           itemOffered: {
             '@type': 'Service',
             name: offer.name || service.name,
-            duration: offer.durationMinutes ? `PT${offer.durationMinutes}M` : undefined,
             provider: {
               '@id': `${siteUrl}/#local-business`,
             },
@@ -322,12 +309,6 @@ export const useBarberStructuredData = (
   useJsonLd('barber-profile-schema', () => {
     const barber = toValue(value)
     const url = absoluteUrl(barber.path)
-    const ratingValue = barber.rating?.ratingValue
-    const reviewCount = barber.rating?.reviewCount
-    const hasRating = typeof ratingValue === 'number'
-      && ratingValue > 0
-      && typeof reviewCount === 'number'
-      && reviewCount > 0
 
     return {
       '@context': 'https://schema.org',
@@ -353,37 +334,10 @@ export const useBarberStructuredData = (
           itemOffered: {
             '@type': 'Service',
             name: service.name,
-            duration: service.durationMinutes ? `PT${service.durationMinutes}M` : undefined,
             provider: {
               '@id': `${siteUrl}/#local-business`,
             },
           },
-        })),
-      aggregateRating: hasRating
-        ? {
-            '@type': 'AggregateRating',
-            ratingValue,
-            reviewCount,
-            bestRating: 5,
-            worstRating: 1,
-          }
-        : undefined,
-      review: (barber.reviews || [])
-        .filter(review => review.body && review.rating > 0)
-        .map(review => ({
-          '@type': 'Review',
-          author: {
-            '@type': 'Person',
-            name: review.authorName,
-          },
-          reviewRating: {
-            '@type': 'Rating',
-            ratingValue: review.rating,
-            bestRating: 5,
-            worstRating: 1,
-          },
-          reviewBody: review.body,
-          datePublished: review.datePublished || undefined,
         })),
       potentialAction: {
         '@type': 'ReserveAction',
@@ -467,7 +421,7 @@ export const useWebPageStructuredData = (
       name: toValue(title),
       description: toValue(description),
       dateModified: toValue(dateModified),
-      inLanguage: locale.value === 'uk' ? 'uk-UA' : 'en-US',
+      inLanguage: locale.value === 'uk' ? 'uk-UA' : 'en-GB',
       isPartOf: {
         '@id': `${siteUrl}/#website`,
       },

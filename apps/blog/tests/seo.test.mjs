@@ -89,7 +89,10 @@ const pageHead = async (page, {
         return targetLocale === 'en' ? `/en${sectionPath}` : sectionPath
       },
       localizedSitePath: path => language.value === 'en' ? `/en${path}` : path,
-      terms: { value: { contacts: {} } },
+      terms: { value: {
+        homeTitle: 'Journal', homeDescription: 'Journal articles',
+        contacts: { seoTitle: 'Contacts', seoDescription: 'Contact Soul Cuts' },
+      } },
     }),
     useBlogAnalytics: () => ({ trackBlogEvent: () => {} }),
     useBlogFeedback: () => ({ sendFeedback: () => {} }),
@@ -111,8 +114,9 @@ const pageHead = async (page, {
   source = source.replace(/^import .*$/gm, '')
   const names = Object.keys(mocks)
   const compiled = stripTypeScriptTypes(`const { ${names.join(', ')} } = mocks\n${source}`)
-  await new Function('mocks', `return (async () => { ${compiled} })()`)(mocks)
+  const setup = await new Function('mocks', `return (async () => { ${compiled}; return { renderedTerms: typeof renderedTerms === 'undefined' ? null : renderedTerms.value } })()`)(mocks)
   return {
+    renderedTerms: setup.renderedTerms,
     language,
     heads: () => heads.map(head => typeof head === 'function' ? head() : head),
     meta: () => Object.fromEntries(Object.entries(seoMetas.at(-1)).map(([key, value]) => [key, typeof value === 'function' ? value() : value])),
@@ -123,6 +127,18 @@ const pageHead = async (page, {
     navigateCalls,
   }
 }
+
+test('terms article keeps the document title appearance while exposing one page H1', async () => {
+  const actual = await pageHead('terms.vue')
+  const termsSource = await read('../pages/terms.vue')
+  const markdown = await read('../data/terms-and-conditions.md')
+  const pageH1Count = (termsSource.match(/<h1\b/g) || []).length
+  assert.equal(pageH1Count, 1)
+  assert.equal(actual.renderedTerms.match(/<h1\b/g)?.length || 0, 0)
+  assert.match(actual.renderedTerms, /<h2>/)
+  assert.match(termsSource, /\.legal-copy :deep\(h2\)/)
+  assert.match(markdown, /^# Soul Cuts/m)
+})
 
 for (const [page, path] of [['index.vue', '/'], ['posts/index.vue', '/posts'], ['contacts.vue', '/contacts']]) {
   test(`${page} registers exactly one clean /blog canonical from root or blog site configs`, async () => {
@@ -140,6 +156,33 @@ test('canonical helpers remove query/fragment/trailing slash and reject unsafe b
   for (const invalid of ['javascript:alert(1)', 'https://user:secret@example.com/blog', 'https://example.com/blog?tracking=1', 'https://example.com/private']) {
     assert.throws(() => seo.blogCanonicalUrl(invalid, '/', 'uk'), /Invalid blog site URL/)
   }
+})
+
+test('social metadata helpers keep title and description lengths bounded', () => {
+  const meta = seo.blogPageMeta(() => ' A title with   extra spaces ', () => 'A useful description '.repeat(15))
+  assert.equal(meta.title(), 'A title with extra spaces')
+  assert.equal(meta.twitterTitle(), meta.ogTitle())
+  assert.equal(meta.ogDescription(), meta.description())
+  assert.ok(meta.description().length <= 160)
+  assert.ok(meta.description().endsWith('…'))
+})
+
+test('blog app has absolute Open Graph and X fallback metadata', async () => {
+  const config = await read('../nuxt.config.ts')
+  assert.match(config, /property: 'og:image', content: socialImageUrl/)
+  assert.match(config, /name: 'twitter:card', content: 'summary_large_image'/)
+  assert.match(config, /name: 'twitter:image', content: socialImageUrl/)
+  assert.match(config, /property: 'og:description', content: defaultSocialDescription/)
+  await readFile(new URL('../public/blog/og-default.webp', import.meta.url))
+})
+
+test('dateModified is emitted only for a valid later revision that is not in the future', () => {
+  const now = Date.parse('2026-12-15T00:00:00Z')
+  assert.equal(seo.validArticleModifiedAt('2026-12-10T12:00:00Z', '2026-12-11T08:15:00Z', now), '2026-12-11T08:15:00Z')
+  assert.equal(seo.validArticleModifiedAt('2026-12-10T12:00:00Z', '2026-12-10T12:00:00Z', now), undefined)
+  assert.equal(seo.validArticleModifiedAt('2026-12-10T12:00:00Z', '2026-12-09T12:00:00Z', now), undefined)
+  assert.equal(seo.validArticleModifiedAt('2026-12-10T12:00:00Z', '2026-12-16T12:00:00Z', now), undefined)
+  assert.equal(seo.validArticleModifiedAt('invalid', '2026-12-11T08:15:00Z', now), undefined)
 })
 
 test('locale paths keep the blog root slash and localize the main-site booking anchor', async () => {
@@ -285,6 +328,30 @@ test('CMS articles render localized SEO metadata and BlogPosting dates from modi
   assert.equal(actual.lastModified(), new Date(editorialPost.modified_at).toUTCString())
   assert.equal(article['@type'], 'BlogPosting')
   assert.equal(article.dateModified, editorialPost.modified_at)
+})
+
+test('CMS articles omit dateModified when its timestamp is not an accurate later revision', async () => {
+  const editorialPost = {
+    id: 21,
+    slug: 'unchanged-editorial-story',
+    title: 'Editorial title',
+    summary: 'Article summary',
+    body: 'Article body.',
+    seo_title: 'Search title',
+    seo_description: 'Search description',
+    cover_url: null,
+    cover_alt: null,
+    published_at: '2026-12-10T12:00:00Z',
+    modified_at: '2026-12-16T12:00:00Z',
+    is_noindex: false,
+  }
+  const actual = await pageHead('posts/[slug].vue', { slug: editorialPost.slug, editorialPost })
+  const articleScript = actual.heads().flatMap(head => head.script || []).find(script => script.key === 'blog-article')
+  const article = JSON.parse(articleScript.innerHTML)
+
+  assert.equal(actual.meta().articleModifiedTime, undefined)
+  assert.equal('dateModified' in article, false)
+  assert.equal(actual.lastModified(), new Date(editorialPost.published_at).toUTCString())
 })
 
 test('English CMS articles announce reciprocal routes only when the translation flag is true', async () => {

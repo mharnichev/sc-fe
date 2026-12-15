@@ -1,13 +1,16 @@
+import { homeSnapshotPath } from '../../utils/seoBooking'
 import { homeSnapshots, pendingHomes } from '../plugins/home'
 
 export default defineEventHandler(async (event) => {
   if (event.method !== 'GET' && event.method !== 'HEAD') return
-  if (event.path !== '/' && event.path !== '/en/') return
+  const url = getRequestURL(event)
+  const path = homeSnapshotPath(url)
+  if (!path) return
   if (getRequestHeader(event, 'authorization') || getRequestHeader(event, 'cache-control')?.includes('no-cache')) return
-  if (getRequestURL(event).host !== new URL(useRuntimeConfig(event).public.siteUrl).host) return
+  if (url.host !== new URL(useRuntimeConfig(event).public.siteUrl).host) return
 
-  const cached = homeSnapshots.get(event.path)
-  const page = cached && cached.expiresAt > Date.now() ? cached : await pendingHomes.get(event.path)
+  const cached = homeSnapshots.get(path)
+  const page = cached && cached.expiresAt > Date.now() ? cached : await pendingHomes.get(path)
   if (!page) return
 
   setHeader(event, 'Content-Type', 'text/html; charset=utf-8')

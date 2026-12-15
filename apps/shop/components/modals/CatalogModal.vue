@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { BrandDto } from '@shared-types'
 import { isMonochromeBrandLogo, localBrandLogoUrl, resolveApiAssetUrl } from '@shared-utils'
-import { categoryDestination } from '~/utils/category-routing'
 import { shopBrandPagePath } from '~/utils/shopEditorial'
 
 type CatalogNavLink = {
@@ -48,14 +47,12 @@ const TYPE_MS = 95
 const ERASE_MS = 45
 const PAUSE_MS = 1200
 const BRAND_SEARCH_DEBOUNCE_MS = 250
-const categoryLinks: CatalogNavLink[] = [
-  { slug: 'kosmetika-dlia-borodi', uk: 'ДЛЯ БОРОДИ', en: 'FOR BEARD', to: '' },
-  { slug: 'kosmetika-dlia-volossia', uk: 'ДЛЯ ВОЛОССЯ', en: 'FOR HAIR', to: '' },
-  { slug: 'kosmetika-dlia-tila', uk: 'ДЛЯ ТІЛА', en: 'FOR BODY', to: '' },
-  { slug: 'profesiini-grebeni-ta-shchitki', uk: 'ГРЕБЕНІ ТА ЩІТКИ', en: 'COMBS AND BRUSHES', to: '' },
+const { links } = useFeaturedCategories()
+const categoryLinks = computed<CatalogNavLink[]>(() => [
+  ...links.value,
   { uk: 'БРЕНДИ', en: 'BRANDS', to: '', kind: 'brands' },
   { uk: 'Спеціальна пропозиція', en: 'Special offer', to: '/sale' },
-]
+])
 
 const panelKey = computed(() => showBrands.value ? 'brands' : 'root')
 const transitionName = computed(() => `catalog-sidebar-${direction.value}`)
@@ -366,7 +363,7 @@ const hideCatalogModal = () => {
                     v-else
                     class="catalog-sidebar__item"
                     :class="{ 'catalog-sidebar__item--sale': link.to === '/sale' }"
-                    :to="link.slug ? categoryDestination(link.slug) : link.to"
+                    :to="link.to"
                     @click="hideCatalogModal"
                   >
                     <span>{{ link[locale] }}</span>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { blogArticleSchema, blogCanonicalPageHead, blogCanonicalUrl, blogImageUrl, blogLocalizedPageHead, serializeBlogJsonLd } from '~/utils/blogSeo'
+import { blogArticleSchema, blogCanonicalPageHead, blogCanonicalUrl, blogImageUrl, blogLocalizedPageHead, blogPageMeta, serializeBlogJsonLd, validArticleModifiedAt } from '~/utils/blogSeo'
 import { formatPostDate, getPostBySlug, getRelatedPosts, loadBlogPostImage, localizePost, type BlogPost, type BlogPostImageKey } from '~/data/posts'
 import { blogLastModifiedHeader } from '~/data/pageMetadata'
 import { blogPostLastmod } from '~/data/postMetadata'
@@ -99,14 +99,16 @@ const lastmod = rawPost
   ? blogPostLastmod(rawPost)
   : editorialPost.value?.modified_at.slice(0, 10) || null
 const modifiedAt = rawPost
-  ? lastmod === rawPost.modifiedAt ? lastmod : undefined
-  : editorialPost.value?.modified_at
+  ? validArticleModifiedAt(rawPost.publishedAt, rawPost.modifiedAt)
+  : editorialPost.value
+    ? validArticleModifiedAt(editorialPost.value.published_at, editorialPost.value.modified_at)
+    : undefined
 
 if (lastmod) {
   const lastModified = useResponseHeader('Last-Modified')
   lastModified.value = rawPost
     ? blogLastModifiedHeader(lastmod)
-    : new Date(editorialPost.value!.modified_at).toUTCString()
+    : new Date(modifiedAt || editorialPost.value!.published_at).toUTCString()
 }
 
 if (isNoindex.value) {
@@ -143,7 +145,7 @@ const editorialArticleSchema = computed(() => {
     description: editorial.seo_description || editorial.summary || editorial.title,
     ...(editorialCoverUrl.value ? { image: [editorialCoverUrl.value] } : {}),
     datePublished: editorial.published_at,
-    dateModified: editorial.modified_at,
+    ...(modifiedAt ? { dateModified: modifiedAt } : {}),
     author: { '@type': 'Organization', name: 'Soul Cuts', url: publisherUrl },
     publisher: { '@type': 'Organization', name: 'Soul Cuts', url: publisherUrl },
     inLanguage: seoLocale.value === 'uk' ? 'uk-UA' : 'en-GB',
@@ -252,12 +254,10 @@ const handlePostBookingClick = () => {
 }
 
 useSeoMeta({
-  title: () => pageTitle.value,
-  description: () => pageDescription.value,
+  ...blogPageMeta(() => pageTitle.value, () => pageDescription.value),
   robots: () => isNoindex.value ? 'noindex, nofollow, noarchive, nosnippet' : 'index, follow',
-  ogTitle: () => pageTitle.value,
-  ogDescription: () => pageDescription.value,
-  ogImage: () => rawPost ? blogImageUrl(siteUrl, post.value.coverImage) : editorialCoverUrl.value || undefined,
+  ogImage: () => rawPost ? blogImageUrl(siteUrl, post.value.coverImage) : editorialCoverUrl.value || blogImageUrl(siteUrl, 'og-default.webp'),
+  twitterImage: () => rawPost ? blogImageUrl(siteUrl, post.value.coverImage) : editorialCoverUrl.value || blogImageUrl(siteUrl, 'og-default.webp'),
   ogType: 'article',
   ogUrl: () => articleUrl.value,
   ogLocale: () => seoLocale.value === 'uk' ? 'uk_UA' : 'en_GB',

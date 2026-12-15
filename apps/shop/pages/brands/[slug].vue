@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { setResponseStatus } from 'h3'
+import { shopSeoDescriptionExcerpt } from '~/utils/seoMetadata'
 import { shopPath } from '~/utils/shopPaths'
 import { isShopBrandSlug, shopEditorialCopyLength, shopEditorialErrorStatus } from '~/utils/shopEditorial'
 
@@ -62,9 +63,9 @@ const seoTitle = computed(() => {
 const seoDescription = computed(() => {
   const saved = locale.value === 'uk' ? brand.value?.seo_description_uk : brand.value?.seo_description_en
   if (saved?.trim()) return saved.trim()
-  return locale.value === 'uk'
+  return shopSeoDescriptionExcerpt(locale.value === 'uk'
     ? brand.value?.description_uk?.trim() || brand.value?.description?.trim() || brand.value?.history_uk?.trim() || ''
-    : brand.value?.description_en?.trim() || brand.value?.history_en?.trim() || ''
+    : brand.value?.description_en?.trim() || brand.value?.history_en?.trim() || '')
 })
 const hasEnglishCopy = computed(() => shopEditorialCopyLength([
   brand.value?.description_en,
@@ -76,7 +77,7 @@ const canonicalUrl = computed(() => brand.value
   ? new URL(shopPath(`/brands/${brand.value.slug}`, locale.value), config.public.siteUrl).href
   : null)
 
-useSeo(
+const listingUrl = useSeo(
   () => seoTitle.value,
   () => seoDescription.value,
   {},
@@ -86,6 +87,8 @@ useSeo(
   true,
   () => hasEnglishCopy.value,
 )
+
+useCatalogItemList(products, listingUrl)
 
 const copy = computed(() => locale.value === 'uk' ? {
   back: 'Усі бренди',

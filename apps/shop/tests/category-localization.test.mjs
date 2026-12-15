@@ -31,7 +31,9 @@ test('nested and flat category mappings retain English labels and original path 
   const flat = mapping.mapFlatCategoriesToTree([{ ...root, children: undefined }, { ...root.children[0], parent_id: 1, children: undefined }])
   assert.equal(flat[0].children[0].name_en, 'Body care')
   assert.deepEqual(routing.categoryPathBySegments([tree], ['cosmetics', 'body', 'hygiene']).map(category => category.slug), ['cosmetics', 'body', 'hygiene'])
-  assert.equal(routing.categoryDestination('body', 'hygiene'), '/catalog?category=body&type=hygiene')
+  assert.equal(routing.categoryDestination([tree], { slug: 'body' }).path, '/cosmetics/body')
+  assert.equal(routing.categoryDestination([tree], { slug: 'hygiene' }).path, '/cosmetics/body/hygiene/goods/')
+  assert.equal(routing.categoryGoodsDestination([tree], { slug: 'body' }).path, '/cosmetics/body/goods/')
 })
 
 test('breadcrumb chains, headings and nested child labels react UK → EN → UK without refetch', () => {
