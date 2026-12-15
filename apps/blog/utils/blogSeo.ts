@@ -1,6 +1,38 @@
 import type { LocalizedBlogPost } from '../data/posts'
 import type { LocaleCode } from '../data/locale'
 
+const excerpt = (value: string, limit: number) => {
+  const text = value.trim().replace(/\s+/g, ' ')
+  if (text.length <= limit) return text
+  const head = text.slice(0, limit - 1)
+  const boundary = head.lastIndexOf(' ')
+  return (boundary > 0 ? head.slice(0, boundary) : head) + '…'
+}
+
+export const blogMetaDescription = (description: string) => excerpt(description, 160)
+
+export const blogPageMeta = (title: () => string, description: () => string) => {
+  const socialTitle = () => excerpt(title(), 70)
+  const summary = () => blogMetaDescription(description())
+  return {
+    title: () => excerpt(title(), 60),
+    description: summary,
+    ogTitle: socialTitle,
+    ogDescription: summary,
+    twitterTitle: socialTitle,
+    twitterDescription: summary,
+  }
+}
+
+export const validArticleModifiedAt = (publishedAt: string, modifiedAt?: string, now = Date.now()) => {
+  if (!modifiedAt) return undefined
+  const publishedTimestamp = Date.parse(publishedAt)
+  const modifiedTimestamp = Date.parse(modifiedAt)
+  if (!Number.isFinite(publishedTimestamp) || !Number.isFinite(modifiedTimestamp)) return undefined
+  if (modifiedTimestamp <= publishedTimestamp || modifiedTimestamp > now) return undefined
+  return modifiedAt
+}
+
 // Production serves the journal at /blog, even when the shared site URL is an origin.
 export const blogBaseUrl = (siteUrl: string) => {
   const configured = new URL(siteUrl)

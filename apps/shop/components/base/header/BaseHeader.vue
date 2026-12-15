@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { shopRoutePath } from '~/utils/shopPaths'
 import type { CategoryTreeNodeDto } from '@shared-types'
-import { categoryDestination } from '~/utils/category-routing'
+import { categoryDestination, categoryGoodsDestination } from '~/utils/category-routing'
 const shopAsset = useShopAsset()
 
 const { categoryDisplayName } = useCategoryDisplay()
@@ -14,13 +14,6 @@ const ALWAYS_SHOW_TOP = 120
 const SCROLL_DELTA = 6
 const MENU_OPEN_DELAY = 160
 const MENU_CLOSE_DELAY = 180
-const HEADER_CATEGORY_LINKS = [
-  { slug: 'kosmetika-dlia-borodi', uk: 'ДЛЯ БОРОДИ', en: 'FOR BEARD' },
-  { slug: 'kosmetika-dlia-volossia', uk: 'ДЛЯ ВОЛОССЯ', en: 'FOR HAIR' },
-  { slug: 'kosmetika-dlia-tila', uk: 'ДЛЯ ТІЛА', en: 'FOR BODY' },
-  { slug: 'profesiini-grebeni-ta-shchitki', uk: 'ГРЕБЕНІ ТА ЩІТКИ', en: 'COMBS AND BRUSHES' },
-] as const
-
 const cart = useCartStore()
 const favorites = useFavoritesStore()
 const auth = useCustomerAuthStore()
@@ -34,7 +27,7 @@ const shopHeader = ref<HTMLElement | null>(null)
 const desktopSearch = ref<{ closeSearch: () => void } | null>(null)
 const mobileSearchButton = ref<HTMLButtonElement | null>(null)
 const mobileSearchPanel = ref<HTMLElement | null>(null)
-const categoryTree = ref<CategoryTreeNodeDto[]>([])
+const { categoryTree, links } = useFeaturedCategories()
 const activeCategory = ref<CategoryTreeNodeDto | null>(null)
 const activeMenuKey = ref<string | null>(null)
 const activeMenuAnchor = shallowRef<HTMLElement | null>(null)
@@ -78,7 +71,7 @@ const findCategory = (nodes: CategoryTreeNodeDto[], slug: string): CategoryTreeN
   }
   return null
 }
-const headerCategoryLinks = computed(() => HEADER_CATEGORY_LINKS.map(link => ({
+const headerCategoryLinks = computed(() => links.value.map(link => ({
   ...link,
   category: findCategory(categoryTree.value, link.slug),
 })))
@@ -266,8 +259,8 @@ const openMobileSearch = () => {
 }
 
 const categoryLink = (category: CategoryTreeNodeDto) => activeCategory.value
-  ? categoryDestination(activeCategory.value.slug, category.slug)
-  : categoryDestination(category.slug)
+  ? { ...categoryGoodsDestination(categoryTree.value, activeCategory.value), query: { type: category.slug } }
+  : categoryDestination(categoryTree.value, category)
 
 const openBasket = () => {
   closeOverlays()
@@ -469,7 +462,7 @@ onBeforeUnmount(() => {
           <ShopLink
             v-for="link in headerCategoryLinks"
             :key="link.slug"
-            :to="categoryDestination(link.slug)"
+            :to="link.to"
             :class="['shop-header__popular-btn', { 'shop-header__popular-btn--active': isPopularCategoryActive(link.slug) }]"
             :data-category-slug="link.slug"
             :aria-expanded="link.category?.children.length ? activeMenuKey === popularMenuKey(link.category) : undefined"

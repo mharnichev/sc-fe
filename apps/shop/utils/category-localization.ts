@@ -42,3 +42,21 @@ export const localizedCategoryDescription = (
   const description = language === 'en' ? category.description_en?.trim() : undefined
   return description || category.description?.trim() || categoryIntros.get(category.slug ?? '')?.[language] || ''
 }
+
+export const categorySeoDescription = (category: {
+  slug?: string
+  name: string
+  name_en?: string | null
+  description?: string | null
+  description_en?: string | null
+}, locale: string): string => {
+  const authored = locale === 'en'
+    ? category.description_en?.trim() || categoryIntros.get(category.slug ?? '')?.en || ''
+    : localizedCategoryDescription(category, locale)
+  if (authored) return authored
+  const name = localizedCategoryName(category, locale).trim()
+  if (!name) return ''
+  return locale === 'en'
+    ? `Browse ${name} in the Soul Cuts grooming catalog and compare products before choosing.`
+    : ''
+}

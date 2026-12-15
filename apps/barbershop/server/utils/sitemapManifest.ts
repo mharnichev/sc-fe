@@ -78,7 +78,7 @@ export const buildSitemapIndexXml = (siteUrl: string, sections: SectionManifest[
   const entries = [
     ...sitemapLeaves(barbershopSitemapManifest, barbershopLeaf),
     ...sections.flatMap(({ section, manifest }) =>
-      sitemapLeaves(manifest, new RegExp(`^/${section}/sitemap(?:-${sitemapSlug})?\\.xml$`)),
+      sitemapLeaves(manifest, new RegExp(`^(?:/en)?/${section}/sitemap(?:-${sitemapSlug})?\\.xml$`)),
     ),
   ]
   if (entries.length > 50_000) throw new Error('Sitemap index URL limit exceeded')

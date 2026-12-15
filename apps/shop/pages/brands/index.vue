@@ -98,7 +98,9 @@ const markLogoFailed = (id: number) => {
   failedLogos.value = new Set(failedLogos.value).add(id)
 }
 
-useSeo(() => terms.value.seo.brandsTitle, () => copy.value.description)
+const listingUrl = useSeo(() => terms.value.seo.brandsTitle, () => copy.value.description)
+const linkedBrands = computed(() => groups.value.flatMap(group => group.items.filter(brand => shopBrandPagePath(brand))))
+useCatalogItemList(linkedBrands, listingUrl, 'brands')
 </script>
 
 <template>

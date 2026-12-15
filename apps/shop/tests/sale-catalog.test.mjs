@@ -51,6 +51,7 @@ async function harness(t, props = { saleOnly: true }, initialQuery = {}, serverR
     serverRender, ...vue, setTimeout, clearTimeout, SHOP_CATALOG_PAGE_SIZE: 20,
     defineProps: () => ({ topOnly: false, saleOnly: false, ...props }), withDefaults: value => value,
     useRoute: () => route, useRouter: () => router, useCatalogDomain: () => domain,
+    useCatalogItemList: () => {},
     useShopLocale: () => ({ locale, terms }), useCategoryDisplay: () => ({ categoryDisplayName: item => item.name, categoryDisplayDescription: item => item.description || '' }),
     useRuntimeConfig: () => ({ public: { apiBase: '/api/v1' } }), useRequestURL: () => ({ origin: 'http://shop.test' }),
     useShopAsset: () => value => value, useId: () => 'catalog-test', categoryPathBySlug: (nodes, slug) => nodes.filter(node => node.slug === slug), localBrandLogoUrl: () => '', resolveApiAssetUrl: value => value || '', isMonochromeBrandLogo: () => false,

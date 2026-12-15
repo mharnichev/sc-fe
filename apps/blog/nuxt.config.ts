@@ -2,12 +2,15 @@ import { utimes } from 'node:fs/promises'
 import { blogLastModifiedHeader, getBlogSitemapPageMetadata } from './data/pageMetadata'
 import { postMetadata, blogPostLastmod, isIndexableBlogPost } from './data/postMetadata'
 import { publicI18n } from '../../i18n.config'
+import { blogMetaDescription } from './utils/blogSeo'
 
 declare const process: {
   env: Record<string, string | undefined>
 }
 
 const siteUrl = process.env.NUXT_PUBLIC_BLOG_SITE_URL || process.env.NUXT_PUBLIC_SITE_URL || 'https://soulcuts.com.ua/blog'
+const socialImageUrl = new URL('/blog/og-default.webp', siteUrl).toString()
+const defaultSocialDescription = blogMetaDescription('Stories about barbering, community, and Ukrainian culture from Soul Cuts.')
 const isProduction = process.env.NODE_ENV === 'production'
 const developmentApiBase = 'http://localhost:8000/api/v1'
 const productionApiBase = 'https://api.soulcuts.com.ua/api/v1'
@@ -258,6 +261,15 @@ export default defineNuxtConfig({
       titleTemplate: '%s | Soulcuts Journal',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+        { property: 'og:site_name', content: 'Soulcuts Journal' },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:title', content: 'Soulcuts Journal' },
+        { property: 'og:description', content: defaultSocialDescription },
+        { property: 'og:image', content: socialImageUrl },
+        { name: 'twitter:card', content: 'summary_large_image' },
+        { name: 'twitter:title', content: 'Soulcuts Journal' },
+        { name: 'twitter:description', content: defaultSocialDescription },
+        { name: 'twitter:image', content: socialImageUrl },
       ],
     },
   },

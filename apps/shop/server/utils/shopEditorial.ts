@@ -24,7 +24,7 @@ export const validateShopEditorialSitemap = (response: ShopEditorialSitemapRespo
   })
 }
 
-export const loadShopEditorialSitemap = async (event: H3Event): Promise<ShopSitemapEntry[]> => {
+export const loadShopEditorialSitemap = async (event: H3Event, locale: 'uk' | 'en' = 'uk'): Promise<ShopSitemapEntry[]> => {
   const { apiBase } = useRuntimeConfig(event)
   const upstreamBase = String(apiBase || '').replace(/\/+$/, '')
   if (!upstreamBase) throw new Error('Missing Shop editorial sitemap upstream')
@@ -32,6 +32,7 @@ export const loadShopEditorialSitemap = async (event: H3Event): Promise<ShopSite
   const response = await $fetch<ShopEditorialSitemapResponse>(`${upstreamBase}/public/shop-editorial/sitemap`, {
     retry: 0,
     timeout: SHOP_EDITORIAL_SITEMAP_TIMEOUT_MS,
+    query: locale === 'en' ? { locale } : undefined,
   })
   return validateShopEditorialSitemap(response)
 }

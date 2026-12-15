@@ -5,6 +5,7 @@ import test from 'node:test'
 
 const toDataUrl = source => `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString('base64')}`
 const sitemapEtagUrl = toDataUrl(await readFile(new URL('../../../packages/shared-utils/src/sitemapEtag.ts', import.meta.url), 'utf8'))
+const blogSeoUrl = toDataUrl(await readFile(new URL('../utils/blogSeo.ts', import.meta.url), 'utf8'))
 const metadataSource = await readFile(new URL('../data/postMetadata.ts', import.meta.url), 'utf8')
 const metadata = await import(toDataUrl(metadataSource))
 globalThis.__blogSitemapMetadataMocks = {
@@ -47,6 +48,7 @@ const routeSource = `const { defineEventHandler, useRuntimeConfig, setHeader, ge
   .replace("import { blogPostLastmod, isIndexableBlogPost, postMetadata } from '../../../data/postMetadata'", 'const { blogPostLastmod, isIndexableBlogPost, postMetadata } = globalThis.__blogSitemapRuntimeMocks')
   .replace("import { getBlogSitemapPageMetadata } from '../../../data/pageMetadata'", 'const { getBlogSitemapPageMetadata } = globalThis.__blogSitemapRuntimeMocks')
   .replace("import { listIndexableEditorialPosts } from '../../utils/blogEditorialSitemap'", '')
+  .replace("import { blogCanonicalUrl } from '../../../utils/blogSeo'", `import { blogCanonicalUrl } from '${blogSeoUrl}'`)
   .replace("import { matchesIfNoneMatch, sitemapEtag } from '@shared-utils'", `import { matchesIfNoneMatch, sitemapEtag } from '${sitemapEtagUrl}'`)}`
 const { blogSitemapXml, default: handleBlogSitemap } = await import(toDataUrl(routeSource))
 
@@ -88,6 +90,15 @@ test('blog sitemap includes published public posts and excludes private, future,
   assert.doesNotMatch(xml, /private-story|future-story|bad\/slug|newsletter\/unsubscribe/)
   assert.equal((xml.match(/<loc>/g) || []).length, 9)
   assert.equal((xml.match(/<lastmod>/g) || []).length, 9)
+})
+
+test('English blog sitemap uses /en canonicals and excludes untranslated or noindex editorial posts', () => {
+  const xml = blogSitemapXml('https://soulcuts.com.ua/blog', Date.parse('2026-10-17'), [
+    { slug: 'english-story', modified_at: '2026-10-16T00:00:00Z' },
+  ], 'en')
+  assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/en\/blog\/posts\/history-of-idem-na-bukvy<\/loc>/)
+  assert.match(xml, /<loc>https:\/\/soulcuts\.com\.ua\/en\/blog\/posts\/english-story<\/loc>/)
+  assert.doesNotMatch(xml, /https:\/\/soulcuts\.com\.ua\/blog\//)
 })
 
 test('blog sitemap uses a weak ETag for 304 responses and returns changed XML with the old tag', async () => {
@@ -160,7 +171,10 @@ const { default: blogSitemapManifestHandler } = await import(toDataUrl(sitemapMa
 test('blog sitemap manifest lists local sitemap leaves with the latest known editorial date', async () => {
   manifestHeaders.clear()
   assert.deepEqual(await blogSitemapManifestHandler({}), {
-    items: [{ path: '/blog/sitemap.xml', lastmod: '2026-10-19' }],
+    items: [
+      { path: '/blog/sitemap.xml', lastmod: '2026-10-19' },
+      { path: '/en/blog/sitemap.xml', lastmod: '2026-10-19' },
+    ],
   })
   assert.deepEqual(Object.fromEntries(manifestHeaders), {
     'content-type': 'application/json; charset=utf-8',
@@ -172,6 +186,7 @@ test('blog sitemap manifest lists local sitemap leaves with the latest known edi
 test('blog sitemap manifest lastmod follows newer CMS editorial dates', () => {
   assert.deepEqual(sitemapManifestData.getBlogSitemapManifestItems('2026-12-11T08:15:00Z'), [
     { path: '/blog/sitemap.xml', lastmod: '2026-12-11T08:15:00.000Z' },
+    { path: '/en/blog/sitemap.xml', lastmod: '2026-12-11T08:15:00.000Z' },
   ])
 })
 

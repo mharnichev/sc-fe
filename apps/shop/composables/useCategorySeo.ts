@@ -2,7 +2,7 @@ import type { CategoryTreeNodeDto } from '@shared-types'
 import type { MaybeRefOrGetter } from 'vue'
 import { toValue } from 'vue'
 import { categoryLandingPath } from '~/utils/category-routing'
-import { localizedCategoryDescription, localizedCategoryName } from '~/utils/category-localization'
+import { categorySeoDescription, localizedCategoryName } from '~/utils/category-localization'
 import { SHOP_CATALOG_PAGE_SIZE } from '~/utils/shopSeo'
 import { shopPath } from '~/utils/shopPaths'
 
@@ -65,14 +65,13 @@ export const useCategorySeo = (
   const description = computed(() => {
     if (!category.value) return terms.value.seo.catalogDescription
     if (locale.value === 'en') {
-      return category.value.description_en?.trim()
-        || (!category.value.description?.trim() ? localizedCategoryDescription(category.value, 'en') : '')
+      return categorySeoDescription(category.value, 'en')
     }
     return category.value.seo_description?.trim()
-      || localizedCategoryDescription(category.value, 'uk')
+      || categorySeoDescription(category.value, 'uk')
       || terms.value.seo.catalogDescription
   })
-  useSeo(
+  const canonicalUrlForList = useSeo(
     () => title.value,
     () => description.value,
     {},
@@ -106,4 +105,5 @@ export const useCategorySeo = (
       }).replace(/</g, '\\u003c'),
     }] : [],
   }))
+  return canonicalUrlForList
 }

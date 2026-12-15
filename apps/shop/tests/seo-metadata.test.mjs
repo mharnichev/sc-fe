@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readFile } from 'node:fs/promises'
+import ts from 'typescript-test-api'
+
+const importSource = source => import(`data:text/javascript;base64,${Buffer.from(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64')}`)
+const localization = await importSource(await readFile(new URL('../utils/category-localization.ts', import.meta.url), 'utf8'))
+const metadata = await importSource(await readFile(new URL('../utils/seoMetadata.ts', import.meta.url), 'utf8'))
+const shopPaths = await readFile(new URL('../utils/shopPaths.ts', import.meta.url), 'utf8')
+const itemListSource = (await readFile(new URL('../utils/catalogItemList.ts', import.meta.url), 'utf8'))
+  .replace("import { shopPath } from './shopPaths'", '')
+const itemList = await importSource(`${shopPaths}\n${itemListSource}`)
+const productPage = await readFile(new URL('../pages/products/[slug].vue', import.meta.url), 'utf8')
+
+test('English category metadata uses authored translations or a localized safe fallback', () => {
+  assert.equal(localization.categorySeoDescription({ slug: 'unknown', name: 'Гігієна', name_en: 'Hygiene', description: 'Український опис' }, 'en'),
+    'Browse Hygiene in the Soul Cuts grooming catalog and compare products before choosing.')
+  assert.equal(localization.categorySeoDescription({ slug: 'kosmetika-dlia-volossia-shampun', name: 'Шампуні', name_en: 'Shampoo', description: '' }, 'en'),
+    'Browse shampoos for everyday washing and dry hair, and choose one for your hair type.')
+  assert.equal(localization.categorySeoDescription({ slug: 'unknown', name: 'Щітки', name_en: 'Brushes', description_en: 'Brushes for daily grooming.' }, 'en'),
+    'Brushes for daily grooming.')
+})
+
+test('SEO titles remove duplicate store branding and descriptions end on whole words', () => {
+  assert.equal(metadata.normalizeShopSeoTitle('  Beard Oil | Soul Cuts  '), 'Beard Oil')
+  assert.equal(metadata.normalizeShopSeoTitle('Beard Oil'), 'Beard Oil')
+  assert.equal(metadata.shopSeoDescriptionExcerpt('A short description'), 'A short description')
+  const excerpt = metadata.shopSeoDescriptionExcerpt('A useful short product description that should be used before a very long product description.', 52)
+  assert.equal(excerpt, 'A useful short product description that should be…')
+  assert.ok(excerpt.length <= 52)
+})
+
+test('catalog ItemList contains only indexable products with localized names and URLs', () => {
+  const schema = itemList.catalogItemListSchema([
+    { name: 'Олія для бороди', name_en: 'Beard Oil', slug: 'beard-oil' },
+    { name: 'Помада', name_en: '', slug: 'pomade' },
+    { name: 'Спрей', name_en: 'Spray', slug: 'spray', is_indexable: false },
+  ], 'en', 'https://shop.example')
+  assert.equal(schema.numberOfItems, 1)
+  assert.equal(schema.itemListElement[0].name, 'Beard Oil')
+  assert.equal(schema.itemListElement[0].url, 'https://shop.example/en/shop/products/beard-oil')
+  assert.equal(schema.itemListElement[0].position, 1)
+  assert.equal(itemList.catalogItemListSchema([{ name: 'Олія', slug: 'oliya' }], 'uk', 'https://shop.example').itemListElement[0].url,
+    'https://shop.example/shop/products/oliya')
+})
+
+test('product variants use page-local ProductGroup definitions without fabricated prices', () => {
+  assert.equal(metadata.productGroupName('American Crew 250мл'), 'American Crew')
+  assert.equal(metadata.productGroupName('American Crew 450 ml'), 'American Crew')
+  assert.equal(metadata.productGroupName('Depot No. 407'), 'Depot No. 407')
+  const schema = productPage.slice(productPage.indexOf('const variants ='), productPage.indexOf('</script>'))
+  assert.match(schema, /'@type': 'ProductGroup'/)
+  assert.match(schema, /productGroupID: item\.variant_group_key/)
+  assert.match(schema, /hasVariant: variants\.map/)
+  assert.match(schema, /url: absoluteUrl\('\/products\/'/)
+  assert.doesNotMatch(schema, /isVariantOf|groupId|price: 0|price: '0'/)
+  assert.match(schema, /price: actualPrice/)
+  assert.match(schema, /actualPrice > 0/)
+  assert.match(schema, /offers: offer/)
+  assert.match(schema, /productEligible = Boolean\(offer \|\| aggregateRating\)/)
+  assert.match(productPage, /shortProductDescription\.value\s*\|\|\s*plainProductDescription\.value/)
+})

@@ -3,7 +3,7 @@ import type { LocationQueryRaw } from 'vue-router'
 import type { CategoryFilterGroupDto } from '@shared-types'
 import { isMonochromeBrandLogo, localBrandLogoUrl, resolveApiAssetUrl } from '@shared-utils'
 import { SHOP_CATALOG_PAGE_SIZE } from '~/utils/shopSeo'
-import { categoryPathBySlug } from '~/utils/category-routing'
+import { categoryGoodsPath, categoryLandingPath, categoryPathBySlug } from '~/utils/category-routing'
 import FeedbackState from '~/components/ui/FeedbackState.vue'
 
 const { categoryDisplayName, categoryDisplayDescription } = useCategoryDisplay()
@@ -273,12 +273,13 @@ const selectedFilterCount = computed(() => types.value.length + selectedBrands.v
   + Number(Boolean(query.value)) + Number(Boolean(category.value)) + Number(Boolean(priceMin.value || priceMax.value)))
 
 const filterDestination = (query: LocationQueryRaw) => {
-  if (!props.categorySlug) return { path: route.path, query }
-
+  if (props.saleOnly || props.topOnly) return { path: route.path, query }
   const { category: selected, ...filters } = query
-  if (selected === props.categorySlug) return { path: route.path, query: filters }
-
-  return { path: localizedPath('/catalog'), query }
+  const path = categoryPathBySlug(categoryNodes.value, typeof selected === 'string' ? selected : '')
+  if (!path.length) return { path: localizedPath('/catalog'), query: filters }
+  const listing = Object.values(filters).some(value => value != null && value !== '')
+  const target = listing || !path.at(-1)?.children.length ? categoryGoodsPath(path) : categoryLandingPath(path)
+  return { path: localizedPath(target), query: filters }
 }
 
 const updateQuery = (patch: Record<string, string | string[] | undefined>) => {
@@ -338,7 +339,9 @@ const scheduleApplyState = () => {
   applyTimer = setTimeout(() => void updateQuery({}), 250)
 }
 const pageRoute = (page: number) => ({
-  path: route.path,
+  path: page > 1 && props.categorySlug && categoryPath.value.length
+    ? localizedPath(categoryGoodsPath(categoryPath.value))
+    : route.path,
   query: { ...route.query, offset: page > 1 ? String((page - 1) * limit.value) : undefined },
 })
 let paginationHref: string | undefined
@@ -375,37 +378,37 @@ onBeforeUnmount(() => {
 
 const seoPage = computed(() => Math.floor(offset.value / limit.value) + 1)
 
-if (props.categorySlug) {
-  useCategorySeo(categoryPath, () => route.path, () => Boolean(
-    categoryNode.value
-    && !productsError.value
-    && total.value > 0
-    && (!route.path.replace(/\/+$/, '').endsWith('/goods') || !categoryNode.value.children.length)
-    && (!offset.value || offset.value < total.value),
-  ))
-}
-else useSeo(
-  () => {
-    const savedTitle = locale.value === 'en' ? '' : categoryNode.value?.seo_title?.trim()
-    const title = props.saleOnly ? saleTitle.value : props.topOnly ? terms.value.seo.topTitle
-      : categoryNode.value ? savedTitle || categoryTitle.value : selectedBrand.value?.name || terms.value.seo.catalogTitle
-    return seoPage.value > 1 ? `${title} · ${terms.value.cabinet.pageLabel} ${seoPage.value}` : title
-  },
-  () => {
-    const { seo, home, cabinet } = terms.value
-    const savedDescription = locale.value === 'en' ? '' : categoryNode.value?.seo_description?.trim()
-    const description = props.saleOnly ? saleDescription.value : props.topOnly ? home.popularDescription
-      : categoryNode.value ? savedDescription || categoryDescription.value : selectedBrandDescription.value || seo.catalogDescription
-    return seoPage.value > 1 ? `${cabinet.pageLabel} ${seoPage.value}. ${description}` : description
-  },
-  {},
-  () => !productsError.value
-    && (!category.value || Boolean(categoryNode.value && categoryNode.value.is_indexable !== false))
-    && (!offset.value || offset.value < total.value),
-  undefined,
-  () => categoryNode.value?.content_updated_at,
-  false,
-)
+const listingUrl = props.categorySlug
+  ? useCategorySeo(categoryPath, () => route.path, () => Boolean(
+      categoryNode.value
+      && !productsError.value
+      && total.value > 0
+      && (!route.path.replace(/\/+$/, '').endsWith('/goods') || !categoryNode.value.children.length)
+      && (!offset.value || offset.value < total.value),
+    ))
+  : useSeo(
+    () => {
+      const savedTitle = locale.value === 'en' ? '' : categoryNode.value?.seo_title?.trim()
+      const title = props.saleOnly ? saleTitle.value : props.topOnly ? terms.value.seo.topTitle
+        : categoryNode.value ? savedTitle || categoryTitle.value : selectedBrand.value?.name || terms.value.seo.catalogTitle
+      return seoPage.value > 1 ? `${title} · ${terms.value.cabinet.pageLabel} ${seoPage.value}` : title
+    },
+    () => {
+      const { seo, home, cabinet } = terms.value
+      const savedDescription = locale.value === 'en' ? '' : categoryNode.value?.seo_description?.trim()
+      const description = props.saleOnly ? saleDescription.value : props.topOnly ? home.popularDescription
+        : categoryNode.value ? savedDescription || categoryDescription.value : selectedBrandDescription.value || seo.catalogDescription
+      return seoPage.value > 1 ? `${cabinet.pageLabel} ${seoPage.value}. ${description}` : description
+    },
+    {},
+    () => !productsError.value
+      && (!category.value || Boolean(categoryNode.value && categoryNode.value.is_indexable !== false))
+      && (!offset.value || offset.value < total.value),
+    undefined,
+    () => categoryNode.value?.content_updated_at,
+    false,
+  )
+useCatalogItemList(products, listingUrl)
 </script>
 
 <template>

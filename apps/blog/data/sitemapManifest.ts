@@ -8,9 +8,12 @@ export interface BlogSitemapManifestItem {
 
 export const blogSitemapLeaves: BlogSitemapManifestItem[] = [
   { path: '/blog/sitemap.xml' },
+  { path: '/en/blog/sitemap.xml' },
 ]
 
-export const getBlogSitemapManifestItems = (editorialModifiedAt: string | null = null): BlogSitemapManifestItem[] => {
+export const getBlogSitemapManifestItems = (
+  editorialModifiedAt: string | null,
+): BlogSitemapManifestItem[] => {
   const editorialTimestamp = editorialModifiedAt ? Date.parse(editorialModifiedAt) : NaN
   const articleDates = [
     ...getBlogSitemapPageMetadata().map(page => page.lastmod),
@@ -22,6 +25,5 @@ export const getBlogSitemapManifestItems = (editorialModifiedAt: string | null =
     .filter((lastmod): lastmod is string => Boolean(lastmod))
     .sort()
   const lastmod = articleDates.at(-1)
-
   return blogSitemapLeaves.map(leaf => lastmod ? { ...leaf, lastmod } : leaf)
 }

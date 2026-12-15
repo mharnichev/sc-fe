@@ -12,6 +12,7 @@ import { catalogCharacteristicKind, localizedMetadataLabel, localizedPackageSize
 import { shopBrandPagePath } from '~/utils/shopEditorial'
 import { isSameShopRoute, shopRedirectRoutePath, shopRedirectSourcePath } from '~/utils/shopRedirect'
 import { shopPath, shopRoutePath } from '~/utils/shopPaths'
+import { productGroupName, shopSeoDescriptionExcerpt, shopSocialImage } from '~/utils/seoMetadata'
 const { runtimeMessage } = useShopRuntimeDisplay()
 
 const { categoryDisplayName } = useCategoryDisplay()
@@ -21,6 +22,7 @@ const { productDisplayName, productDisplayType, productDisplayContent } = usePro
 const route = useRoute()
 const nuxtApp = useNuxtApp()
 const config = useRuntimeConfig()
+const defaultSocialImage = shopSocialImage(config.public.siteUrl)
 const event = useRequestEvent()
 const requestUrl = useRequestURL()
 const domain = useCatalogDomain()
@@ -612,20 +614,11 @@ const seoImages = computed(() => (visibleProduct.value?.images ?? []).flatMap(({
     return []
   }
 }))
-const seoDescriptionExcerpt = computed(() => {
-  const description = plainProductDescription.value
-  if (description.length <= 170) return description
-
-  const excerpt = description.slice(0, 170)
-  const lastSpace = excerpt.lastIndexOf(' ')
-  return `${lastSpace > 0 ? excerpt.slice(0, lastSpace) : excerpt}…`
-})
 const seoDescription = computed(() => {
   const item = visibleProduct.value
   if (!item) return terms.value.seo.productFallbackDescription
-  return (locale.value === 'en' ? '' : htmlToText(item.seo_description))
-    || shortProductDescription.value
-    || seoDescriptionExcerpt.value
+  const authored = locale.value === 'uk' && htmlToText(item.seo_description)
+  return authored || shopSeoDescriptionExcerpt(shortProductDescription.value || plainProductDescription.value)
     || (seoName.value ? terms.value.seo.productDescription(seoName.value) : terms.value.seo.productFallbackDescription)
 })
 
@@ -633,8 +626,9 @@ useSeo(
   () => (locale.value === 'en' ? '' : htmlToText(visibleProduct.value?.seo_title)) || seoName.value || terms.value.seo.productFallbackTitle,
   () => seoDescription.value,
   {
-    ogImage: () => seoImages.value[0],
-    twitterCard: () => seoImages.value.length ? 'summary_large_image' : 'summary',
+    ogImage: () => seoImages.value[0] || defaultSocialImage,
+    twitterImage: () => seoImages.value[0] || defaultSocialImage,
+    twitterCard: 'summary_large_image',
   },
   () => Boolean(indexableProduct.value),
   undefined,
@@ -659,12 +653,25 @@ useHead(() => {
       name: crumb.name,
       item: crumb.to ? absoluteUrl(crumb.to) : url,
     }))
-  const variants = item.volume_variants.filter(variant => item.volume_variant_cards.some(card => card.id === variant.id && card.is_indexable !== false))
+  const variants = item.volume_variants.filter(variant => variant.id === item.id
+    || item.volume_variant_cards.some(card => card.id === variant.id && card.is_indexable !== false
+      && (locale.value !== 'en' || variant.name_en?.trim())))
     .sort((a, b) => a.volume_ml - b.volume_ml || a.id - b.id)
-  const groupId = item.variant_group_key && variants.length > 1
-    ? new URL(shopPath('/', locale.value), config.public.siteUrl).href + '#product-group-' + encodeURIComponent(item.variant_group_key)
-    : null
   const currentVariant = variants.find(variant => variant.id === item.id)
+  const actualPrice = Number(item.price)
+  const offer = item.price.trim() && Number.isFinite(actualPrice) && actualPrice > 0 ? {
+    '@type': 'Offer',
+    url,
+    priceCurrency: 'UAH',
+    price: actualPrice,
+    availability: `https://schema.org/${offerAvailability.value}`,
+  } : undefined
+  const aggregateRating = rating > 0 && rating <= 5 && reviewsCount.value > 0 ? {
+    '@type': 'AggregateRating',
+    ratingValue: rating,
+    reviewCount: reviewsCount.value,
+  } : undefined
+  const productEligible = Boolean(offer || aggregateRating)
   const productSchema = {
     '@type': 'Product',
     '@id': url + '#product',
@@ -674,37 +681,26 @@ useHead(() => {
     sku: item.sku || undefined,
     gtin: item.gtin || undefined,
     size: currentVariant ? `${currentVariant.volume_ml} ml` : undefined,
-    isVariantOf: groupId ? { '@id': groupId } : undefined,
     image: seoImages.value.length ? seoImages.value : undefined,
     brand: item.brand.name ? { '@type': 'Brand', name: item.brand.name } : undefined,
-    aggregateRating: rating > 0 && rating <= 5 && reviewsCount.value > 0 ? {
-      '@type': 'AggregateRating',
-      ratingValue: rating,
-      reviewCount: reviewsCount.value,
-    } : undefined,
-    offers: item.price.trim() && Number.isFinite(Number(item.price)) && Number(item.price) > 0 ? {
-      '@type': 'Offer',
-      url,
-      priceCurrency: 'UAH',
-      price: item.price,
-      availability: `https://schema.org/${offerAvailability.value}`,
-    } : undefined,
+    aggregateRating,
+    offers: offer,
   }
+  const variantGroup = productEligible && currentVariant && item.variant_group_key && variants.length > 1 ? {
+    '@type': 'ProductGroup',
+    productGroupID: item.variant_group_key,
+    name: productGroupName((locale.value === 'en' ? variants[0]?.name_en : variants[0]?.name) || seoName.value),
+    variesBy: ['https://schema.org/size'],
+    brand: item.brand.name ? { '@type': 'Brand', name: item.brand.name } : undefined,
+    hasVariant: variants.map(variant => variant.id === item.id ? productSchema : {
+      '@type': 'Product',
+      url: absoluteUrl('/products/' + encodeURIComponent(variant.slug)),
+    }),
+  } : null
   const data = {
     '@context': 'https://schema.org',
     '@graph': [
-      productSchema,
-      ...(groupId ? [{
-        '@type': 'ProductGroup',
-        '@id': groupId,
-        productGroupID: item.variant_group_key,
-        name: (locale.value === 'en' ? variants[0]?.name_en : null) || variants[0]?.name || seoName.value,
-        variesBy: ['https://schema.org/size'],
-        hasVariant: variants.map(variant => variant.id === item.id ? { '@id': productSchema['@id'] } : {
-          '@type': 'Product',
-          url: absoluteUrl('/products/' + encodeURIComponent(variant.slug)),
-        }),
-      }] : []),
+      ...(productEligible ? [variantGroup || productSchema] : []),
       { '@type': 'BreadcrumbList', itemListElement: breadcrumbList },
     ],
   }
