@@ -18,6 +18,7 @@ import type {
   ProductReviewListDto,
   ProductSearchResponseDto,
 } from '@shared-types'
+import { merchantGroupId } from '~/utils/seoMetadata'
 import { getPublicSiteRedirectLocation, resolveApiAssetUrl } from '@shared-utils'
 
 type CatalogQueryValue = string | number | boolean | null | undefined
@@ -611,7 +612,7 @@ export const useCatalogDomain = () => {
       ...mapProduct(product, resolveAssetUrl),
       offer_availability: product.offer_availability,
       gtin: product.gtin,
-      variant_group_key: product.variant_group_key,
+      merchant_group_id: await merchantGroupId(product.variant_group_key),
       volume_variant_cards: (product.volume_variant_cards ?? []).map(variant => mapProduct(variant, resolveAssetUrl)),
     }
   }

@@ -686,9 +686,9 @@ useHead(() => {
     aggregateRating,
     offers: offer,
   }
-  const variantGroup = productEligible && currentVariant && item.variant_group_key && variants.length > 1 ? {
+  const variantGroup = productEligible && currentVariant && item.merchant_group_id && variants.length > 1 ? {
     '@type': 'ProductGroup',
-    productGroupID: item.variant_group_key,
+    productGroupID: item.merchant_group_id,
     name: productGroupName((locale.value === 'en' ? variants[0]?.name_en : variants[0]?.name) || seoName.value),
     variesBy: ['https://schema.org/size'],
     brand: item.brand.name ? { '@type': 'Brand', name: item.brand.name } : undefined,
