@@ -43,7 +43,7 @@ jobs:
           set -euo pipefail
           cid="$(docker run -d --network none "$IMAGE_TAG")"
           trap 'docker rm -f "$cid" >/dev/null' EXIT
-          docker exec "$cid" node --input-type=module -e '
+          docker exec "$cid" bun -e '
             for (let attempt = 0; attempt < 40; attempt++) {
               try {
                 const response = await fetch("http://127.0.0.1:3000/login", { signal: AbortSignal.timeout(1000) });
