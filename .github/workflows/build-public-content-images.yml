@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           container="$(docker run -d --network none -e NUXT_API_BASE=http://127.0.0.1:43199/api/v1 "$IMAGE_TAG")"
           trap 'docker rm -f "$container" >/dev/null' EXIT
-          docker exec -i -e APPLICATION "$container" node --input-type=module - <<'JS'
+          docker exec -i -e APPLICATION "$container" bun run - <<'JS'
           import assert from 'node:assert/strict'
           import { readFile } from 'node:fs/promises'
           import { createServer } from 'node:http'
