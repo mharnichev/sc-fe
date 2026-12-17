@@ -71,9 +71,13 @@ export const useCategorySeo = (
       || categorySeoDescription(category.value, 'uk')
       || terms.value.seo.catalogDescription
   })
+  const pageLabel = computed(() => {
+    const page = Number(route.query.offset) / SHOP_CATALOG_PAGE_SIZE + 1
+    return validPagination.value && page > 1 ? `${terms.value.cabinet.pageLabel} ${page}` : ''
+  })
   const canonicalUrlForList = useSeo(
-    () => title.value,
-    () => description.value,
+    () => pageLabel.value ? `${title.value} · ${pageLabel.value}` : title.value,
+    () => pageLabel.value ? `${pageLabel.value}. ${description.value}` : description.value,
     {},
     () => isIndexable.value,
     () => canonical.value,
