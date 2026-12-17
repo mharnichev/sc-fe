@@ -4,11 +4,16 @@ WORKDIR /repo
 
 RUN npm install --global pnpm@9.12.3
 
-COPY i18n.config.ts package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json golar.config.ts ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/shared-types/package.json ./packages/shared-types/
+COPY packages/shared-utils/package.json ./packages/shared-utils/
+COPY apps/shop/package.json ./apps/shop/
+RUN pnpm install --frozen-lockfile
+
+COPY i18n.config.ts tsconfig.base.json golar.config.ts ./
 COPY packages ./packages
 COPY apps/shop ./apps/shop
 
-RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @apps/shop lint
 RUN pnpm --filter @apps/shop build
 

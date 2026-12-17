@@ -4,11 +4,16 @@ WORKDIR /repo
 
 RUN npm install --global pnpm@9.12.3
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/shared-types/package.json ./packages/shared-types/
+COPY packages/shared-utils/package.json ./packages/shared-utils/
+COPY apps/backoffice/package.json ./apps/backoffice/
+RUN pnpm install --frozen-lockfile
+
+COPY tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/backoffice ./apps/backoffice
 
-RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @apps/backoffice build
 
 FROM oven/bun:alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS runtime
