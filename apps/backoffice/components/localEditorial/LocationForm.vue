@@ -24,7 +24,7 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
-const emptyHours = (): LocalLocationHours[] => [{ day_of_week: [1, 2, 3, 4, 5, 6, 7], opens: '09:30', closes: '20:00' }]
+const emptyHours = (): LocalLocationHours[] => [{ day_of_week: [1, 2, 3, 4, 5, 6, 7], opens: '09:30', closes: '21:00' }]
 const emptyForm = (): LocalEditorialLocationCreatePayload => ({
   slug: '',
   name_uk: '',

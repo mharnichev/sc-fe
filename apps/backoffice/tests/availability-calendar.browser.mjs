@@ -39,7 +39,7 @@ test('isolated availability modal: mobile/desktop layout, per-day times, retry a
       Object.assign(globalThis, {
         useBackofficeApi: () => api, useAuthStore: () => auth,
         useAssetUrl: () => value => value, useBaseToastNotification: () => ({ warning() {} }),
-        useBookingCalendar: () => ({ workdayStart: '09:30', workdayEnd: '20:00' }),
+        useBookingCalendar: () => ({ workdayStart: '09:30', workdayEnd: '21:00' }),
         useBookingFormatting,
         onBeforeRouteLeave: () => {},
       });

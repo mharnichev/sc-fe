@@ -308,7 +308,7 @@ export const blogTerms = {
       email: 'Soulcutsplace@gmail.com',
       hoursLabel: 'Графік',
       hours: [
-        ['Пн-Нд', '09:30 - 20:00'],
+        ['Пн-Нд', '09:30 - 21:00'],
       ],
       mapLabel: 'Відкрити на мапі',
       formEyebrow: 'Зворотний звʼязок',
@@ -486,7 +486,7 @@ export const blogTerms = {
       email: 'Soulcutsplace@gmail.com',
       hoursLabel: 'Hours',
       hours: [
-        ['Mon-Sun', '09:30 - 20:00'],
+        ['Mon-Sun', '09:30 - 21:00'],
       ],
       mapLabel: 'Open in maps',
       formEyebrow: 'Get in touch',

@@ -24,7 +24,7 @@ const footerLinks = computed(() => [
 ])
 
 const hours = computed(() => [
-  [terms.value.footer.tueSun, '09:30-20:00'],
+  [terms.value.footer.tueSun, '09:30-21:00'],
   [terms.value.footer.onlineOrders, '24/7'],
 ])
 </script>

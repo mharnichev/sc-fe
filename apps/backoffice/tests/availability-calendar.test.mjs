@@ -40,7 +40,7 @@ function fixture(options = {}) {
     defineEmits: () => (...args) => { events.push(args); if (args[0] === 'complete') props.active = false },
     useBackofficeApi: () => api, useAuthStore: () => auth,
     useId: () => 'test', useAssetUrl: () => value => value, useBaseToastNotification: () => ({ warning() {} }),
-    useBookingCalendar: () => ({ workdayStart: '09:30', workdayEnd: '20:00' }),
+    useBookingCalendar: () => ({ workdayStart: '09:30', workdayEnd: '21:00' }),
     useBookingFormatting: () => formatting,
     onMounted() {}, onBeforeUnmount: callback => unmount.push(callback),
     onBeforeRouteLeave: callback => leave.push(callback),
@@ -174,9 +174,10 @@ test('changing a failed interval invalidates its retry evidence', async () => {
 test('slot time initializes the selected day, invalid slot time falls back to workday', async () => {
   for (const [start, end, expectedStart, expectedEnd] of [
     ['11:30', '12:00', '11:30', '12:00'],
-    ['12:00', '11:30', '09:30', '20:00'],
-    ['00:00', '23:59', '09:30', '20:00'],
-    ['bad', '12:00', '09:30', '20:00'],
+    ['20:30', '21:00', '20:30', '21:00'],
+    ['12:00', '11:30', '09:30', '21:00'],
+    ['00:00', '23:59', '09:30', '21:00'],
+    ['bad', '12:00', '09:30', '21:00'],
   ]) {
     const f = fixture({ props: { initialStartTime: start, initialEndTime: end } })
     try {
@@ -187,6 +188,7 @@ test('slot time initializes the selected day, invalid slot time falls back to wo
       assert.equal(f.drafts.value[0].end, expectedEnd)
       await f.submit()
       assert.equal(f.calls[0].start_at, `2026-10-26T${expectedStart}:00+02:00`)
+      assert.equal(f.calls[0].end_at, `2026-10-26T${expectedEnd}:00+02:00`)
     } finally { f.stop() }
   }
 })
@@ -225,7 +227,7 @@ test('invalid dates, horizon, malformed times, and removed masters cannot submit
     for (const date of ['2026-10-24', '2026-12-26']) f.toggleDate(date)
     assert.equal(f.drafts.value.length, 0)
     f.toggleDate('2026-10-26')
-    for (const [start, end] of [['9:30', '20:00'], ['09:29', '20:00'], ['10:00', '10:00'], ['10:00', '20:01']]) {
+    for (const [start, end] of [['9:30', '21:00'], ['09:29', '21:00'], ['10:00', '10:00'], ['10:00', '21:01']]) {
       Object.assign(f.drafts.value[0], { start, end })
       await f.submit()
       assert.ok(f.formError.value)
@@ -248,7 +250,7 @@ test('double submit and failed reconciliation cannot send duplicate or unchecked
     assert.equal(f.calls.length, 1)
   } finally { f.stop() }
   const blocked = fixture({ api: { adminGetAvailability: async () => { throw new Error('offline') } } })
-  try { await blocked.ready; blocked.drafts.value = [{ date: '2026-10-26', start: '09:30', end: '20:00', error: '' }]; await blocked.submit(); assert.equal(blocked.calls.length, 0); assert.equal(blocked.drafts.value.length, 1) }
+  try { await blocked.ready; blocked.drafts.value = [{ date: '2026-10-26', start: '09:30', end: '21:00', error: '' }]; await blocked.submit(); assert.equal(blocked.calls.length, 0); assert.equal(blocked.drafts.value.length, 1) }
   finally { blocked.stop() }
 })
 
@@ -299,7 +301,7 @@ test('real formatting sends Kyiv DST-correct timestamps', async () => {
   assert.equal(toKyivIso('2026-10-25', '09:30'), '2026-10-25T07:30:00.000Z')
 })
 
-const existingWindow = (id, end = '2026-10-26T20:00:00+02:00') => ({ id, master_id: 7, start_at: '2026-10-26T09:30:00+02:00', end_at: end })
+const existingWindow = (id, end = '2026-10-26T21:00:00+02:00') => ({ id, master_id: 7, start_at: '2026-10-26T09:30:00+02:00', end_at: end })
 for (const complete of [true, false]) {
   test(`redirected calendar uses canonical window ID with ${complete ? 'complete' : 'incomplete'} owner metadata`, async () => {
     const deleted = [], requested = []
