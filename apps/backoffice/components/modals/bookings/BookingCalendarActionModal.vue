@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowPathIcon, CalendarDaysIcon, ChatBubbleLeftEllipsisIcon, ClockIcon, LockOpenIcon, NoSymbolIcon, PlusIcon, ReceiptPercentIcon, ScissorsIcon, UserIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { SessionPrincipalContextChangedError } from '@shared-utils'
 import type { CalendarActionType } from '~/composables/useBookingCalendar'
 import type { CustomerSummary, ManualBookingPayload } from '~/composables/useBackofficeApi'
 import type { BookingCalendarActionInput, ModalEvents } from '../../../utils/modal-registry'
@@ -132,9 +133,11 @@ const validate = () => {
   return ''
 }
 
+const responseStatus = (cause: unknown) =>
+  (cause as { response?: { status?: number } } | null)?.response?.status
+
 const isMissingCreateEndpoint = (cause: unknown) => {
-  if (typeof cause !== 'object' || !cause || !('response' in cause)) return false
-  const status = (cause as { response?: { status?: number } }).response?.status
+  const status = responseStatus(cause)
   return status === 404 || status === 405
 }
 
@@ -153,9 +156,11 @@ const createManualBooking = async (start_at: string, end_at: string, serviceIds:
     end_at,
     status: 'confirmed',
   }
+  if (!isAdmin.value) return api.createMyManualBooking(body)
+
   const duration = Number(form.duration_minutes)
   try {
-    return await (isAdmin.value ? api.adminCreateBooking(body) : api.createMyManualBooking(body))
+    return await api.adminCreateBooking(body)
   } catch (cause) {
     if (!isMissingCreateEndpoint(cause)) throw cause
     return api.createPublicBooking({
@@ -205,6 +210,14 @@ const submit = async () => {
       emit('resolve', { action })
     }
   } catch (cause) {
+    if (action === 'booking' && !isAdmin.value) {
+      if (cause instanceof SessionPrincipalContextChangedError || apiErrorMessage(cause, '') === 'principal_context_changed') {
+        return toast.error('Сеанс змінився. Перевірте обліковий запис і календар перед повторним збереженням.')
+      }
+      if (responseStatus(cause) === 409) return toast.error('Не вдалося зберегти запис. Перевірте доступність вибраного часу.')
+      if (cause instanceof Error && cause.message === 'Сесію оновлено. Повторіть операцію.') return toast.error(cause.message)
+      if (isMissingCreateEndpoint(cause)) return toast.error('Ручне бронювання зараз недоступне. Спробуйте пізніше.')
+    }
     toast.error(apiErrorMessage(cause, action === 'booking' ? 'Не вдалося створити бронювання.' : 'Не вдалося створити блокування часу.'))
   } finally {
     pending.value = false
