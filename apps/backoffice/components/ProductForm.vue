@@ -267,6 +267,16 @@ const requestSubmit = async () => {
   })) return
   submit()
 }
+
+const englishSeoStatus = computed(() => {
+  if (!form.is_active || !form.is_indexable) return 'Індексацію вимкнено для цього товару'
+  const hasText = (value?: string | null) => Boolean(value?.replace(/<[^>]*>|&nbsp;|&#160;/gi, ' ').trim())
+  const missing = []
+  if (!form.name_en?.trim()) missing.push('назву')
+  if (hasText(form.short_description) && !hasText(form.short_description_en)) missing.push('короткий опис')
+  if (hasText(form.description) && !hasText(form.description_en)) missing.push('опис')
+  return missing.length ? `Для індексації англійською додайте ${missing.join(', ')}` : 'Переклад для індексації заповнено'
+})
 </script>
 
 <template>
@@ -316,7 +326,9 @@ const requestSubmit = async () => {
         <BaseTextarea label="Склад" :textarea-class="compactControlClass" v-model="form.ingredients" rows="3" />
         <BaseTextarea label="Спосіб застосування" :textarea-class="compactControlClass" v-model="form.usage" rows="3" />
         <details class="rounded-xl border border-ui px-3 py-2.5">
-          <summary class="cursor-pointer text-sm font-medium text-ui-primary">Англійська версія</summary>
+          <summary class="cursor-pointer text-sm font-medium text-ui-primary">Англійська версія
+            <span class="block text-xs font-normal text-ui-muted">{{ englishSeoStatus }}</span>
+          </summary>
           <div class="mt-3 space-y-3">
             <BaseInput label="Назва англійською" :input-class="compactControlClass" v-model="form.name_en" minlength="2" maxlength="255" />
             <BaseInput label="Тип товару англійською" :input-class="compactControlClass" v-model="form.product_type_en" maxlength="255" />

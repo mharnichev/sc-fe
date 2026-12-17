@@ -342,7 +342,7 @@ test('CMS articles omit dateModified when its timestamp is not an accurate later
     cover_url: null,
     cover_alt: null,
     published_at: '2026-12-10T12:00:00Z',
-    modified_at: '2026-12-16T12:00:00Z',
+    modified_at: new Date(Date.now() + 86_400_000).toISOString(),
     is_noindex: false,
   }
   const actual = await pageHead('posts/[slug].vue', { slug: editorialPost.slug, editorialPost })

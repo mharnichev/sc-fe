@@ -85,9 +85,9 @@ test('public category intro is localized, with authored API descriptions taking 
   const { categoryDisplayDescription } = useCategoryDisplay()
   const category = { slug: 'kosmetika-dlia-volossia-shampun', description: '  ' }
   locale.value = 'uk'
-  assert.match(categoryDisplayDescription(category), /^Шампуні/)
+  assert.match(categoryDisplayDescription(category), /^Оберіть шампунь/)
   locale.value = 'en'
-  assert.match(categoryDisplayDescription(category), /^Browse shampoos/)
+  assert.match(categoryDisplayDescription(category), /^Compare everyday shampoos/)
   assert.equal(categoryDisplayDescription({ ...category, description_en: 'Authored English intro' }), 'Authored English intro')
   assert.equal(categoryDisplayDescription({ ...category, description: 'Опис із каталогу' }), 'Опис із каталогу')
   assert.equal(categoryDisplayDescription({ slug: 'unknown' }), '')

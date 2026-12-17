@@ -12,7 +12,7 @@ import { catalogCharacteristicKind, localizedMetadataLabel, localizedPackageSize
 import { shopBrandPagePath } from '~/utils/shopEditorial'
 import { isSameShopRoute, shopRedirectRoutePath, shopRedirectSourcePath } from '~/utils/shopRedirect'
 import { shopPath, shopRoutePath } from '~/utils/shopPaths'
-import { productGroupName, shopSeoDescriptionExcerpt, shopSocialImage } from '~/utils/seoMetadata'
+import { productGroupName, productSeoTitle, shopSeoDescriptionExcerpt, shopSocialImage } from '~/utils/seoMetadata'
 const { runtimeMessage } = useShopRuntimeDisplay()
 
 const { categoryDisplayName } = useCategoryDisplay()
@@ -623,7 +623,7 @@ const seoDescription = computed(() => {
 })
 
 useSeo(
-  () => (locale.value === 'en' ? '' : htmlToText(visibleProduct.value?.seo_title)) || seoName.value || terms.value.seo.productFallbackTitle,
+  () => (locale.value === 'en' ? '' : htmlToText(visibleProduct.value?.seo_title)) || productSeoTitle(seoName.value) || terms.value.seo.productFallbackTitle,
   () => seoDescription.value,
   {
     ogImage: () => seoImages.value[0] || defaultSocialImage,

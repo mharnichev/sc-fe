@@ -16,7 +16,7 @@ test('English category metadata uses authored translations or a localized safe f
   assert.equal(localization.categorySeoDescription({ slug: 'unknown', name: 'Гігієна', name_en: 'Hygiene', description: 'Український опис' }, 'en'),
     'Browse Hygiene in the Soul Cuts grooming catalog and compare products before choosing.')
   assert.equal(localization.categorySeoDescription({ slug: 'kosmetika-dlia-volossia-shampun', name: 'Шампуні', name_en: 'Shampoo', description: '' }, 'en'),
-    'Browse shampoos for everyday washing and dry hair, and choose one for your hair type.')
+    'Compare everyday shampoos with formulas for dry hair or deep cleansing after styling. Choose a bottle size that fits your routine.')
   assert.equal(localization.categorySeoDescription({ slug: 'unknown', name: 'Щітки', name_en: 'Brushes', description_en: 'Brushes for daily grooming.' }, 'en'),
     'Brushes for daily grooming.')
 })
@@ -69,4 +69,15 @@ test('merchant IDs preserve short codes and distinguish long keys sharing a pref
   assert.notEqual(id, await metadata.merchantGroupId(key.slice(1) + 'b'))
   assert.equal(await metadata.merchantGroupId(key.slice(0, 50)), key.slice(0, 50))
   assert.equal(await metadata.merchantGroupId(null), null)
+})
+
+test('product metadata keeps the size, scent and edition distinct and leaves unknown names alone', () => {
+  const title = metadata.productSeoTitle
+  assert.equal(title('Strengthening Anti-Hairloss Shampoo — Depot No.105 Invigorating Shampoo 250 ml'),
+    'Depot No. 105 Invigorating Shampoo 250 ml')
+  assert.equal(title('Moisturizing Beard Shampoo "Elegant Sage" — Depot No. 501 Moisturizing & Clarifying Beard Shampoo 250 ml'),
+    'Depot No. 501 Beard Shampoo Elegant Sage 250 ml')
+  assert.equal(title('Matte Styling Pomade — Uppercut Matte Pomade Ltd Edition – Blacklight 100 g'),
+    'Uppercut Matte Pomade Blacklight Limited Edition 100 g')
+  assert.equal(title('New formula — Serum 500 ml'), 'New formula — Serum 500 ml')
 })
