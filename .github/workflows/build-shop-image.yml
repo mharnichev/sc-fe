@@ -76,9 +76,11 @@ jobs:
           cid="$(docker create --network none "$IMAGE_TAG")"
           trap 'docker rm -f "$cid" >/dev/null' EXIT
           docker cp "$cid:/app/.output" .output
-          # Split independent cases within the payment spec across both workers.
-          pnpm exec playwright test --config playwright.online-payment-mock.config.ts --retries=0 --fully-parallel --workers=2
-          pnpm exec playwright test --config playwright.volume-slider-mock.config.ts --retries=0
+          # Keep failure screenshots on every run. Record full traces on a manual rerun.
+          trace=off
+          if (( GITHUB_RUN_ATTEMPT > 1 )); then trace=retain-on-failure; fi
+          pnpm exec playwright test --config playwright.online-payment-mock.config.ts --retries=0 --fully-parallel --workers=2 --trace="$trace"
+          pnpm exec playwright test --config playwright.volume-slider-mock.config.ts --retries=0 --workers=2
 
       - name: Upload exact-image browser diagnostics
         if: failure()
