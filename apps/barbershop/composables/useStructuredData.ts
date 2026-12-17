@@ -176,7 +176,7 @@ export const useLocalBusinessStructuredData = (location?: MaybeRefOrGetter<Local
         '@type': 'OpeningHoursSpecification',
         dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
         opens: '09:30',
-        closes: '20:00',
+        closes: '21:00',
       }],
       hasMap: terms.value.home.contact.mapUrl,
       sameAs: [

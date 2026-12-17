@@ -22,7 +22,7 @@ export const bookingActionErrorMessage = (cause: unknown, fallback: string) => {
     return 'Цей запис пов’язаний з акцією. Замість видалення скасуйте його, щоб зберегти історію.'
   }
   if (detail === 'Slot is in the past') return 'Новий час початку вже минув. Виберіть майбутній час.'
-  if (detail === 'Booking must be within working hours 09:30-20:00 Europe/Kyiv') return 'Час послуги має бути в межах 09:30–20:00 за Києвом.'
+  if (detail === 'Booking must be within working hours 09:30-21:00 Europe/Kyiv') return 'Час послуги має бути в межах 09:30–21:00 за Києвом.'
   if (detail === 'Master does not provide this service') return 'Ця послуга недоступна для майстра запису. Виберіть іншу.'
   if (detail === 'Service not found') return 'Послуга більше недоступна. Оновіть список послуг і виберіть іншу.'
   if (detail === "Booking slot is outside master's open availability") return 'Тривалість послуг виходить за відкриту доступність майстра. Змініть послуги або відкрийте потрібний час.'

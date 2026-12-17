@@ -68,3 +68,14 @@ test('location page schema includes a local organization and the matching websit
   assert.equal(schemas[1]['@type'], 'WebSite')
   assert.equal(schemas[1].publisher['@id'], `${siteUrl}/#local-business`)
 })
+
+test('default salon schema publishes daily Kyiv opening hours', async () => {
+  const { api, capture } = await createHarness()
+  api.useLocalBusinessStructuredData()
+  assert.deepEqual(capture()[0].openingHoursSpecification, [{
+    '@type': 'OpeningHoursSpecification',
+    dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+    opens: '09:30',
+    closes: '21:00',
+  }])
+})

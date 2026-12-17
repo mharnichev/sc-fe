@@ -70,10 +70,10 @@ export const calendarViewLabels: Record<CalendarViewMode, string> = {
 }
 
 const workdayStart = '09:30'
-const workdayEnd = '20:00'
+const workdayEnd = '21:00'
 const slotMinutes = 30
 const workdayStartMinutes = 9 * 60 + 30
-const workdayEndMinutes = 20 * 60
+const workdayEndMinutes = 21 * 60
 
 const pad = (value: number) => String(value).padStart(2, '0')
 

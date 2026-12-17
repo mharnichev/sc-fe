@@ -318,11 +318,11 @@ test('time-block month calendar confirms working-time deletion in the app modal'
   assert.doesNotMatch(confirmationHandler, /\bconfirm\(/)
 })
 
-test('backoffice calendar covers the 09:30-20:00 Kyiv workday', () => {
+test('backoffice calendar covers the 09:30-21:00 Kyiv workday', () => {
   assert.match(calendarSource, /const workdayStart = '09:30'/)
-  assert.match(calendarSource, /const workdayEnd = '20:00'/)
+  assert.match(calendarSource, /const workdayEnd = '21:00'/)
   assert.match(calendarSource, /const workdayStartMinutes = 9 \* 60 \+ 30/)
-  assert.match(calendarSource, /const workdayEndMinutes = 20 \* 60/)
+  assert.match(calendarSource, /const workdayEndMinutes = 21 \* 60/)
 })
 
 test('redirected booking ownership follows the source master', () => {

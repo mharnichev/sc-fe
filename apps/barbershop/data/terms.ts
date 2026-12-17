@@ -293,7 +293,7 @@ export const termsDictionary = {
               },
               {
                 question: 'Який у вас графік роботи?',
-                answer: ['Працюємо щодня з 09:30 до 20:00.'],
+                answer: ['Працюємо щодня з 09:30 до 21:00.'],
                 note: 'Графік роботи не завжди дорівнює доступності конкретного майстра, тому перевіряйте вільні слоти під час запису.',
               },
               {
@@ -413,7 +413,7 @@ export const termsDictionary = {
         phone: '+380636995730',
         email: 'Soulcutsplace@gmail.com',
         hours: [
-          ['Пн-Нд', '09:30 - 20:00'],
+          ['Пн-Нд', '09:30 - 21:00'],
         ],
       },
     },
@@ -433,7 +433,7 @@ export const termsDictionary = {
         phoneLabel: 'Телефон:',
         phone: '+380636995730',
         hoursLabel: 'Графік:',
-        hours: 'Щодня 09:30-20:00',
+        hours: 'Щодня 09:30-21:00',
         emailLabel: 'Email:',
         email: 'Soulcutsplace@gmail.com',
         placeholders: {
@@ -761,7 +761,7 @@ export const termsDictionary = {
               },
               {
                 question: 'What are your opening hours?',
-                answer: ['We are open daily from 09:30 to 20:00.'],
+                answer: ['We are open daily from 09:30 to 21:00.'],
                 note: 'Opening hours do not always equal a specific barberʼs availability, so check open slots during booking.',
               },
               {
@@ -881,7 +881,7 @@ export const termsDictionary = {
         phone: '+380636995730',
         email: 'Soulcutsplace@gmail.com',
         hours: [
-          ['Mon-Sun', '09:30 - 20:00'],
+          ['Mon-Sun', '09:30 - 21:00'],
         ],
       },
     },
@@ -901,7 +901,7 @@ export const termsDictionary = {
         phoneLabel: 'Phone:',
         phone: '+380636995730',
         hoursLabel: 'Hours:',
-        hours: 'Daily 09:30-20:00',
+        hours: 'Daily 09:30-21:00',
         emailLabel: 'Email:',
         email: 'Soulcutsplace@gmail.com',
         placeholders: {
