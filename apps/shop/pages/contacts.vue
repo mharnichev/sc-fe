@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CONTACT_EMAIL, KANATNA_MAP_URL } from '@shared-utils'
 import { shopStaticPageLastmod } from '~/utils/shopSeo'
 
 const { runtimeMessage } = useShopRuntimeDisplay()
@@ -9,9 +10,9 @@ const form = reactive({ name: '', email: '', text: '' })
 const state = reactive({ loading: false, done: false, error: '' })
 
 const contacts = computed(() => [
-  { icon: 'pin', label: terms.value.footer.location, href: 'https://maps.app.goo.gl/h9AqbjAoWUksTRw96', external: true },
+  { icon: 'pin', label: terms.value.footer.location, href: KANATNA_MAP_URL, external: true },
   { icon: 'phone', label: '+380 63 699 57 30', href: 'tel:+380636995730' },
-  { icon: 'email', label: 'Soulcutsplace@gmail.com', href: 'mailto:Soulcutsplace@gmail.com' },
+  { icon: 'email', label: CONTACT_EMAIL, href: '' },
   { icon: 'clock', label: terms.value.contacts.schedule, href: '' },
 ])
 
@@ -58,18 +59,22 @@ useSeo(
           <p>{{ terms.contacts.ourContactsText }}</p>
         </div>
         <div class="contact-page__list">
-          <component
-            :is="item.href ? 'a' : 'div'"
-            v-for="item in contacts"
-            :key="item.label"
-            class="contact-page__row"
-            :href="item.href || undefined"
-            :target="item.external ? '_blank' : undefined"
-            :rel="item.external ? 'noopener noreferrer' : undefined"
-          >
-            <BaseIcon :name="item.icon" size="xxs" />
-            <span>{{ item.label }}</span>
-          </component>
+          <template v-for="item in contacts" :key="item.icon">
+            <PublicEmail v-if="item.icon === 'email'" :address="item.label" class="contact-page__row">
+              <template #icon><BaseIcon name="email" size="xxs" /></template>
+            </PublicEmail>
+            <component
+              v-else
+              :is="item.href ? 'a' : 'div'"
+              class="contact-page__row"
+              :href="item.href || undefined"
+              :target="item.external ? '_blank' : undefined"
+              :rel="item.external ? 'noopener noreferrer' : undefined"
+            >
+              <BaseIcon :name="item.icon" size="xxs" />
+              <span>{{ item.label }}</span>
+            </component>
+          </template>
         </div>
       </article>
 

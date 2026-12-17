@@ -2,14 +2,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import ts from 'typescript-test-api'
+import { sharedUrl } from './helpers/shared-utils.mjs'
 
 const compile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
-const sharedUtilsUrl = new URL('../../../packages/shared-utils/src/', import.meta.url)
-const sharedSource = (await readFile(new URL('index.ts', sharedUtilsUrl), 'utf8'))
-  .replace("'./sessionTransitionGate'", JSON.stringify(new URL('sessionTransitionGate.ts', sharedUtilsUrl).href))
-  .replace("'./publicSiteRedirect'", JSON.stringify(new URL('publicSiteRedirect.ts', sharedUtilsUrl).href))
-  .replace("'./sitemapEtag'", JSON.stringify(new URL('sitemapEtag.ts', sharedUtilsUrl).href))
-const sharedUrl = `data:text/javascript;base64,${Buffer.from(compile(sharedSource)).toString('base64')}`
 const source = (await readFile(new URL('../composables/useAssetUrl.ts', import.meta.url), 'utf8'))
   .replace("'../../../packages/shared-utils/src/index'", JSON.stringify(sharedUrl))
   .replace('import.meta.client', 'true')

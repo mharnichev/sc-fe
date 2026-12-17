@@ -330,7 +330,8 @@ test('CMS articles render localized SEO metadata and BlogPosting dates from modi
   assert.equal(article.dateModified, editorialPost.modified_at)
 })
 
-test('CMS articles omit dateModified when its timestamp is not an accurate later revision', async () => {
+test('CMS articles omit dateModified when its timestamp is in the future', async (t) => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-12-15T00:00:00Z'))
   const editorialPost = {
     id: 21,
     slug: 'unchanged-editorial-story',

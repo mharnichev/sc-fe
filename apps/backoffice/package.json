@@ -19,13 +19,13 @@
     "@nuxtjs/tailwindcss": "^6.12.1",
     "@pinia/nuxt": "^0.11.3",
     "@sentry/vue": "10.76.2",
-    "@shared-types": "workspace:*",
-    "@shared-utils": "workspace:*",
+    "@soulcuts/shared-types": "workspace:*",
+    "@soulcuts/shared-utils": "workspace:*",
     "@zxing/library": "^0.21.3",
-    "nuxt": "~4.6.4",
+    "nuxt": "~4.7.1",
     "pinia": "^3.0.4",
     "vue-sonner": "^2.0.9",
-    "zxing-wasm": "3.1.6"
+    "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

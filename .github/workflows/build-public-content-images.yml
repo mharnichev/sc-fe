@@ -19,21 +19,18 @@ jobs:
       IMAGE_REPOSITORY: ghcr.io/mharnichev/sc-fe/admin-rewards-20261030-pr40
       APPLICATION: ${{ matrix.application }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Set unique image tag
+        run: echo "IMAGE_TAG=${IMAGE_REPOSITORY}:content-${APPLICATION}-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
       - name: Build exact Linux image
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          image="${IMAGE_REPOSITORY}:content-${APPLICATION}-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          docker build --platform linux/amd64 --file "apps/$APPLICATION/Dockerfile" --tag "$image" \
-            --label org.opencontainers.image.source=https://github.com/mharnichev/sc-fe \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "io.soulcuts.application=$APPLICATION" .
-          echo "IMAGE_TAG=$image" >> "$GITHUB_ENV"
+        uses: ./.github/actions/build-image
+        with:
+          app: ${{ matrix.application }}
+          tag: ${{ env.IMAGE_TAG }}
 
       - name: Verify the exact image
         run: |

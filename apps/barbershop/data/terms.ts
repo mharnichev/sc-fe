@@ -1,3 +1,5 @@
+import { KANATNA_MAP_URL } from '@shared-utils'
+
 export type LocaleCode = 'uk' | 'en'
 
 export const localeOptions: Array<{ code: LocaleCode, label: string }> = [
@@ -406,7 +408,7 @@ export const termsDictionary = {
         button: 'Почати запис',
       },
       contact: {
-        mapUrl: 'https://maps.app.goo.gl/h9AqbjAoWUksTRw96',
+        mapUrl: KANATNA_MAP_URL,
         address: '📍вулиця Канатна, 6, Одеса',
         phone: '+380636995730',
         email: 'Soulcutsplace@gmail.com',
@@ -874,7 +876,7 @@ export const termsDictionary = {
         button: 'Start booking',
       },
       contact: {
-        mapUrl: 'https://maps.app.goo.gl/h9AqbjAoWUksTRw96',
+        mapUrl: KANATNA_MAP_URL,
         address: '📍 Kanatna St, 6, Odesa',
         phone: '+380636995730',
         email: 'Soulcutsplace@gmail.com',

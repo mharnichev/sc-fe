@@ -30,6 +30,7 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({
 }[character] || character))
 
 const renderInline = (value: string) => escapeHtml(value)
+  .replace(/\*\*([^*\s@]+)@([^*\s@]+)\*\*/g, '<strong>$1<wbr>@<wbr>$2</strong>')
   .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
   .replace(/\[(.+?)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
 

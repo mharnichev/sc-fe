@@ -1,7 +1,7 @@
 {
   "name": "barbershop-monorepo",
   "private": true,
-  "packageManager": "pnpm@9.12.3",
+  "packageManager": "pnpm@10.34.10",
   "scripts": {
     "dev:barbershop": "pnpm --filter @apps/barbershop dev",
     "dev:barbershop:network": "pnpm --filter @apps/barbershop dev:network",
@@ -17,7 +17,7 @@
     "golar": "^0.1.11",
     "jiti": "2.7.0",
     "typescript": "7.0.2",
-    "vite": "^7.3.8",
+    "vite": "^8.4.4",
     "vite-svg-loader": "^5.1.3"
   }
 }

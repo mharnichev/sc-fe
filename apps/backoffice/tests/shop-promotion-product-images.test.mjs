@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import ts from 'typescript-test-api'
+import { sharedUrl } from './helpers/shared-utils.mjs'
 
 const compile = source => ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
@@ -9,12 +10,7 @@ const compile = source => ts.transpileModule(source, {
 const moduleUrl = source => `data:text/javascript;base64,${Buffer.from(compile(source)).toString('base64')}`
 const read = path => readFile(new URL(path, import.meta.url), 'utf8')
 const { productDisplayImage } = await import(moduleUrl(await read('../utils/productImages.ts')))
-const sharedUtilsUrl = new URL('../../../packages/shared-utils/src/', import.meta.url)
-const sharedSource = (await readFile(new URL('index.ts', sharedUtilsUrl), 'utf8'))
-  .replace("'./sessionTransitionGate'", JSON.stringify(new URL('sessionTransitionGate.ts', sharedUtilsUrl).href))
-  .replace("'./publicSiteRedirect'", JSON.stringify(new URL('publicSiteRedirect.ts', sharedUtilsUrl).href))
-  .replace("'./sitemapEtag'", JSON.stringify(new URL('sitemapEtag.ts', sharedUtilsUrl).href))
-const { resolveApiAssetUrl } = await import(moduleUrl(sharedSource))
+const { resolveApiAssetUrl } = await import(sharedUrl)
 const formSource = await read('../components/modals/promotions/ShopPromotionFormModal.vue')
 const optionsSource = formSource.slice(formSource.indexOf('const productOptions ='), formSource.indexOf('const categoryOptions ='))
 const mapOptions = products => new Function('products', 'computed', 'assetUrl', 'productDisplayImage', `${compile(optionsSource)}; return productOptions;`)(

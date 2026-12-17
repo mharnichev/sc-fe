@@ -32,7 +32,6 @@ export default defineNitroPlugin((nitro) => {
     const staticTag = typeof asset === 'string' ? asset : undefined
     const etag = staticTag ? 'W/' + staticTag : 'W/"' + createHash('sha256').update(html).digest('hex') + '"'
     setHeader(event, 'ETag', etag)
-    setHeader(event, 'Cache-Control', policy === 'private, no-cache' ? 'private, no-cache, no-transform' : 'public, no-cache, no-transform')
     appendResponseHeader(event, 'Vary', 'Accept-Encoding')
     if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), etag)) {
       setResponseStatus(event, 304)

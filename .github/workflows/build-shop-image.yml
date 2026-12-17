@@ -31,29 +31,25 @@ jobs:
       IMAGE_REPOSITORY: ghcr.io/mharnichev/sc-fe/shop-residual-20261101
     steps:
       - name: Checkout exact source
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Set unique image tag
+        run: echo "IMAGE_TAG=${IMAGE_REPOSITORY}:residual-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
       - name: Build Linux Shop
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          echo "IMAGE_TAG=${IMAGE_REPOSITORY}:residual-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
-          docker build --platform linux/amd64 \
-            --label "org.opencontainers.image.source=https://github.com/mharnichev/sc-fe" \
-            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
-            --file apps/shop/Dockerfile \
-            --tag "${IMAGE_REPOSITORY}:residual-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" .
-
-      - uses: pnpm/action-setup@v4
+        uses: ./.github/actions/build-image
         with:
-          version: 9.12.3
+          app: shop
+          tag: ${{ env.IMAGE_TAG }}
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Set up pinned Node runtime for regression tests
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
+          cache: pnpm
 
       - name: Install frozen test dependencies and matching browsers
         run: |
@@ -64,12 +60,7 @@ jobs:
         working-directory: apps/shop
         run: |
           node --test --test-concurrency=2 tests/*.test.mjs
-          node --test tests/ui-residuals-mounted.browser.mjs
-          node --test tests/home-journal-mounted.browser.mjs
-          node --test tests/shop-hover-mounted.browser.mjs
-          node --test tests/shop-badges-navbar.browser.mjs
-          node --test tests/description-accordion.browser.mjs
-          node --test tests/support-launcher.browser.mjs
+          node --test --test-concurrency=2 tests/*.browser.mjs
 
       - name: Verify mocked payment and Sale flows against the exact built artifact
         working-directory: apps/shop
@@ -83,7 +74,7 @@ jobs:
 
       - name: Upload exact-image browser diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shop-browser-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: apps/shop/test-results/

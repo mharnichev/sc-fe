@@ -38,7 +38,6 @@ const slotUnavailableMessage = computed(() => locale.value === 'en'
   : 'Цей час уже недоступний. Будь ласка, оберіть інший вільний час.')
 
 const phoneHref = computed(() => `tel:${terms.value.pages.contacts.phone.replace(/[^\d+]/g, '')}`)
-const emailHref = computed(() => `mailto:${terms.value.pages.contacts.email}`)
 
 const minScheduledAt = ref<string>()
 const maxScheduledAt = ref<string>()
@@ -356,9 +355,9 @@ const submit = async () => {
           <p><strong class="text-stone-900">{{ terms.pages.contacts.hoursLabel }}</strong> {{ terms.pages.contacts.hours }}</p>
           <p v-if="terms.pages.contacts.email">
             <strong class="text-stone-900">{{ terms.pages.contacts.emailLabel }}</strong>
-            <a :href="emailHref" class="transition hover:text-stone-900" @click="trackContactClick('email', 'contacts_page')">
-              <BaseHoverUnderlineText>{{ terms.pages.contacts.email }}</BaseHoverUnderlineText>
-            </a>
+            <PublicEmail :address="terms.pages.contacts.email" v-slot="{ mailbox, domain }" class="transition hover:text-stone-900" @click="trackContactClick('email', 'contacts_page')">
+              <BaseHoverUnderlineText>{{ mailbox }}<wbr>@<wbr>{{ domain }}</BaseHoverUnderlineText>
+            </PublicEmail>
           </p>
         </div>
       </div>

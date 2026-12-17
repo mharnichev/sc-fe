@@ -1,20 +1,18 @@
 <script setup lang="ts">
+import { CONTACT_EMAIL, KANATNA_MAP_URL } from '@shared-utils'
+
 const { terms, locale, localizedPath } = useShopLocale()
 const currentYear = new Date().getFullYear()
 
 const contacts = computed(() => [
   {
     label: terms.value.footer.location,
-    href: 'https://maps.app.goo.gl/h9AqbjAoWUksTRw96',
+    href: KANATNA_MAP_URL,
     external: true,
   },
   {
     label: '+380 63 699 57 30',
     href: 'tel:+380636995730',
-  },
-  {
-    label: 'Soulcutsplace@gmail.com',
-    href: 'mailto:Soulcutsplace@gmail.com',
   },
 ])
 
@@ -47,6 +45,11 @@ const hours = computed(() => [
               >
                 <BaseHoverUnderlineText>{{ item.label }}</BaseHoverUnderlineText>
               </a>
+            </p>
+            <p>
+              <PublicEmail v-slot="{ mailbox, domain }" :address="CONTACT_EMAIL" class="shop-footer__link">
+                <BaseHoverUnderlineText>{{ mailbox }}<wbr>@<wbr>{{ domain }}</BaseHoverUnderlineText>
+              </PublicEmail>
             </p>
             <p v-for="link in footerLinks" :key="link.to">
               <NuxtLink :to="link.to" :external="link.external" :trailing-slash="link.external ? 'append' : undefined" class="shop-footer__link">

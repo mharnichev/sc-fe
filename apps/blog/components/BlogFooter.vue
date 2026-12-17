@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { KANATNA_MAP_URL } from '@shared-utils'
+
 const { localizedPath, localizedSitePath, terms } = useBlogLocale()
 const currentYear = new Date().getFullYear()
 const footerEmail = ref('')
@@ -112,7 +114,7 @@ onMounted(() => {
             <p>
               <a
                 class="underline decoration-white/20 underline-offset-4 transition hover:text-white hover:decoration-white"
-                href="https://maps.google.com/?q=Soulcuts"
+                :href="KANATNA_MAP_URL"
                 target="_blank"
                 rel="noopener noreferrer"
                 @click="handleFooterContactClick('map')"
