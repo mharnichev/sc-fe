@@ -40,6 +40,10 @@ jobs:
         run: |
           pnpm --filter @apps/${{ matrix.app }} lint
           pnpm --filter @apps/${{ matrix.app }} test
+      - uses: ./.github/actions/playwright-cache
+        with:
+          app: ${{ matrix.app }}
+
       - name: Install browsers for exact-image verification
         run: |
           browsers=(chromium)
