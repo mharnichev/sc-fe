@@ -61,7 +61,7 @@ const fontFiles = await readdir(fontDir)
 test('journal mounted layout renders snapshot images and localized root-blog links on desktop/mobile only at home', { timeout: 60000 }, async t => {
   const browser = await chromium.launch({ headless: true })
   t.after(() => browser.close())
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+  const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 1440, height: 1000 } })
   const errors = [], unexpected = []
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/*', async route => {

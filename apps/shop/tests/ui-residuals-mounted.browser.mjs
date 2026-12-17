@@ -78,7 +78,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     const usesMacWebKit = name === 'webkit' && process.platform === 'darwin'
     const browser = await engine.launch({ headless: true })
     t.after(() => browser.close())
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } })
     await context.route('**/*', mockRequests)
     const page = await context.newPage()
     page.setDefaultTimeout(10000)
@@ -382,7 +382,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     await page.screenshot({ path: `/tmp/shop-photo-dots-${name}-desktop.png` })
     assert.deepEqual(errors, [])
 
-    const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+    const touch = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
     await touch.route('**/*', mockRequests)
     const mobile = await touch.newPage()
     await mobile.setContent(fixture)
