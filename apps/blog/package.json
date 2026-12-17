@@ -11,6 +11,6 @@
   "dependencies": {
     "@nuxtjs/i18n": "10.8.0",
     "@nuxtjs/tailwindcss": "^6.12.1",
-    "nuxt": "~4.6.4"
+    "nuxt": "~4.7.1"
   }
 }

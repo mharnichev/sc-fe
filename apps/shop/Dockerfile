@@ -2,7 +2,7 @@ FROM node:26-alpine AS build
 
 WORKDIR /repo
 
-RUN npm install --global pnpm@9.12.3
+RUN npm install --global pnpm@10.34.10
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared-types/package.json ./packages/shared-types/

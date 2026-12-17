@@ -43,6 +43,7 @@ const normalizeApiBase = (value: string) => {
 
 const apiBase = normalizeApiBase(process.env.NUXT_PUBLIC_API_BASE || defaultApiBase)
 const sharedBrandLogosPath = new URL('../../packages/shared-assets/brand-logos', import.meta.url).pathname
+const sharedTypesPath = new URL('../../packages/shared-types/src/index.ts', import.meta.url).pathname
 const sharedUtilsPath = new URL('../../packages/shared-utils/src/index.ts', import.meta.url).pathname
 
 const originFromUrl = (value: string) => {
@@ -275,7 +276,7 @@ export default defineNuxtConfig({
     dirs: ['composables', 'domain'],
   },
   alias: {
-    '@shared-types': '../../packages/shared-types/src',
+    '@shared-types': sharedTypesPath,
     '@shared-utils': sharedUtilsPath,
   },
   app: {
