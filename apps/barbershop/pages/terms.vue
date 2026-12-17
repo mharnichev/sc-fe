@@ -7,12 +7,12 @@ const pageText = computed(() => locale.value === 'en'
   ? {
       eyebrow: 'Legal',
       title: 'Terms of Use and Online Booking',
-      description: 'Soul Cuts website, online booking, services, newsletter and personal data processing terms.',
+      description: 'Read the Soul Cuts barbershop rules for booking or changing an appointment in Odesa and learn how we handle your contact details.',
     }
   : {
       eyebrow: 'Правова інформація',
       title: 'Умови користування та онлайн-запису',
-      description: 'Умови використання сайту Soul Cuts, онлайн-запису, послуг, розсилки та обробки персональних даних.',
+      description: 'Як записатися до барбера в Одесі, змінити час візиту та керувати підпискою на розсилку. Умови користування сайтом і обробки даних Soul Cuts.',
     },
 )
 

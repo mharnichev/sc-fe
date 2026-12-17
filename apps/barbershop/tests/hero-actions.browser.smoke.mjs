@@ -37,6 +37,10 @@ const providerFixture = `
   window.dispatchEvent(new CustomEvent('dobrodesk:ready', { detail: { integrationId } }));
 `
 
+const heroWebm = width => width < 768
+  ? '/videos/hero/soulcuts-mobile-720.webm'
+  : '/videos/hero/soulcuts-desktop-light.webm'
+
 const openPage = async (browser, { width, height, locale, offer, fallback }) => {
   const context = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' })
   const supportRequests = []
@@ -61,7 +65,7 @@ const openPage = async (browser, { width, height, locale, offer, fallback }) => 
     }
     if (url.origin !== site.origin) return route.abort()
     if (url.pathname === '/api/v1/public/booking-promotions') return route.fulfill({ json: offer ? [promotion] : [] })
-    if (fallback && url.pathname.endsWith('-light.webm')) return route.abort()
+    if (fallback && url.pathname === heroWebm(width)) return route.abort()
     return route.continue()
   })
   const page = await context.newPage()
@@ -170,7 +174,7 @@ try {
       file: new URL(element.currentSrc || location.href, location.href).pathname,
       playing: !element.paused && element.currentTime > 0 && !element.classList.contains('opacity-0'),
     })).catch(() => ({ file: '', playing: false })), { timeout: 15_000 }).toEqual({
-      file: fallback ? '/videos/hero/soulcuts-fallback.mp4' : `/videos/hero/soulcuts-${width < 768 ? 'mobile' : 'desktop'}-light.webm`,
+      file: fallback ? '/videos/hero/soulcuts-fallback.mp4' : heroWebm(width),
       playing: true,
     })
     const videoBox = await video.boundingBox()

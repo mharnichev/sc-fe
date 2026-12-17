@@ -17,7 +17,7 @@ type LocalizedGuide = { uk: ServiceGuide, en: ServiceGuide }
 const guides: Record<number, LocalizedGuide> = {
   "7": {
     "uk": {
-      "intro": "Чоловіча стрижка для підтримання звичної форми або зміни зачіски. Ножиці та машинка допомагають узгодити довжину й переходи між зонами.",
+      "intro": "Чоловіча стрижка ножицями й машинкою. Барбер підбере довжину та переходи під вашу зачіску.",
       "choice": "Оберіть цю послугу для fade, складніших переходів або роботи ножицями. Проста стрижка під насадки — окрема послуга; якщо потрібно також оформити бороду, зручніше обрати комплекс.",
       "preparation": "Скажіть, що не влаштовує в поточній зачісці, як часто стрижетеся та чи укладаєте волосся вдома. Референс або фото попередньої вдалої стрижки допоможе пояснити побажання.",
       "result": "Узгодьте довжину, переходи та час, який готові витрачати на укладку. Розкажіть про особливості шкіри й ділянки, які потребують обережності. Попросіть показати, як відтворити укладку вдома.",
@@ -41,7 +41,7 @@ const guides: Record<number, LocalizedGuide> = {
       ]
     },
     "en": {
-      "intro": "A men’s haircut to maintain a familiar shape or change your hairstyle, using scissors and clippers to coordinate length and transitions.",
+      "intro": "Refresh your cut or try a new style. Your barber will shape the length and blend the sides with scissors and clippers.",
       "choice": "Choose this service for a fade, more detailed transitions or scissor work. A simple cut with guards is a separate service. Choose a combined appointment if your beard also needs shaping.",
       "preparation": "Explain what does not work about your current haircut, how often you have it cut and whether you style it at home. A reference or a photo of a previous cut can help describe your preferences.",
       "result": "Agree on length, transitions and how much time you want to spend styling. Mention skin concerns or areas that need care, and ask how to recreate the style at home.",
@@ -241,7 +241,7 @@ const guides: Record<number, LocalizedGuide> = {
   },
   "1": {
     "uk": {
-      "intro": "Традиційне гоління шаветом для тих, хто хоче прибрати волосся, а не зберегти довжину бороди. Потрібну зону та обсяг роботи узгодьте з барбером.",
+      "intro": "Гладке гоління шаветом в Одесі. Перед голінням барбер узгодить з вами зону та контури.",
       "choice": "Оберіть гоління, якщо хочете прибрати волосся; для збереження бороди й корекції її форми потрібна стрижка бороди. Уточніть потрібну зону до вибору часу.",
       "preparation": "При записі повідомте, що саме потрібно поголити: обличчя, голову чи контури. Глеб підтвердив, що виконує ці варіанти; засоби для його процедури є на місці.",
       "result": "Погодьте зону й спосіб роботи з вибраним барбером. Повідомте про подразнення, родинки та інші особливості шкіри, які важливо врахувати. Обсяг і можливість гоління голови уточнюйте саме у свого майстра.",
@@ -260,7 +260,7 @@ const guides: Record<number, LocalizedGuide> = {
       ]
     },
     "en": {
-      "intro": "A traditional shavette shave removes hair rather than preserving beard length. Agree on the area and scope with your barber.",
+      "intro": "Get a close shavette shave in Odesa. Choose the area and outline with your barber before the shave.",
       "choice": "Choose shaving to remove hair; choose Beard trim to keep and shape the beard. Confirm the area before choosing an appointment time.",
       "preparation": "Say whether you need your face, head or outlines shaved. Hlib confirmed that he offers these options and has the products for his procedure on site.",
       "result": "Agree on the area and method with your chosen barber. Mention irritation, moles or other skin features they should take into account. Confirm head shaving and its scope with your barber.",
@@ -388,7 +388,7 @@ const guides: Record<number, LocalizedGuide> = {
       ]
     },
     "en": {
-      "intro": "A separate hair styling appointment before an event: washing, blow-drying, a comb and products selected for your hair type.",
+      "intro": "Get your hair ready for an event with a wash, blow-dry and styling products suited to your hair type.",
       "choice": "Choose styling when the length does not need changing and you want your hair prepared for a wedding, meeting or other event. Book a haircut if the shape also needs work.",
       "preparation": "Say when you need to be ready and show the look you want. Arrange an early visit in advance; appointments outside published hours are not guaranteed.",
       "result": "Hlib recommends styling shortly before the event. Discuss the product and result, and check appointment availability with your chosen barber.",

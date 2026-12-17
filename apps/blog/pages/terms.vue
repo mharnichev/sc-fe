@@ -9,12 +9,12 @@ const pageText = computed(() => locale.value === 'en'
   ? {
       eyebrow: 'Legal',
       title: 'Terms of Use and Online Booking',
-      description: 'Soul Cuts website, online booking, services, newsletter and personal data processing terms.',
+      description: 'Learn how Soulcuts Journal handles personal data when you visit the blog, subscribe to updates or use the Soul Cuts booking service.',
     }
   : {
       eyebrow: 'Правова інформація',
       title: 'Умови користування та онлайн-запису',
-      description: 'Умови використання сайту Soul Cuts, онлайн-запису, послуг, розсилки та обробки персональних даних.',
+      description: 'Умови користування Soulcuts Journal. Дізнайтеся, як ми обробляємо ваші дані під час читання блогу, підписки на розсилку й онлайн-запису.',
     },
 )
 

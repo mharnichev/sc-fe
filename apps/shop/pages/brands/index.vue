@@ -44,11 +44,11 @@ const { data: brands, pending, error, refresh } = await useAsyncData(
   () => domain.getBrands({ hasActiveProducts: true }),
 )
 const copy = computed(() => locale.value === 'uk' ? {
-  description: 'Бренди розташовані за алфавітом. Виберіть назву, щоб переглянути товари цього бренду.',
+  description: 'Знайдіть улюбленого виробника чоловічої косметики за алфавітом. Відкрийте сторінку бренду, щоб порівняти його засоби для догляду й укладання.',
   alphabet: 'Бренди за алфавітом',
   noLogo: 'Логотип незабаром',
 } : {
-  description: 'Browse grooming brands by name and select one to see its products.',
+  description: 'Find a men’s grooming brand in the A–Z directory. Open its collection to compare hair, beard and shaving products from the same maker.',
   alphabet: 'Brands alphabetically',
   noLogo: 'Logo coming soon',
 })

@@ -15,7 +15,7 @@ export const termsDictionary = {
       aboutTitle: 'Про Soul Cuts - барбершоп в Одесі',
       aboutDescription: 'Про Soul Cuts: барбершоп в Одесі, команда барберів, чоловічі стрижки, борода, гоління та філософія студії.',
       contactsTitle: 'Контакти барбершопу Soul Cuts в Одесі',
-      contactsDescription: 'Адреса, телефон, графік роботи та онлайн-запис у барбершоп Soul Cuts в Одесі на вулиці Канатній, 6.',
+      contactsDescription: 'Знайдіть Soul Cuts на карті Одеси за адресою вул. Канатна, 6. Перевірте години роботи, зателефонуйте або запишіться до барбера онлайн.',
       mastersTitle: 'Барбери Soul Cuts в Одесі',
       mastersDescription: 'Майстри барбершопу Soul Cuts в Одесі: чоловічі стрижки, fade, борода, гоління та консультація перед записом.',
       servicesTitle: 'Послуги барбершопу в Одесі',
