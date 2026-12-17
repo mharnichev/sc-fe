@@ -54,6 +54,10 @@ jobs:
       - name: Install Shop and root tooling
         run: pnpm --filter @apps/shop... --filter . install --frozen-lockfile
 
+      - uses: ./.github/actions/playwright-cache
+        with:
+          app: shop
+
       - name: Run unit tests while installing headless browsers
         working-directory: apps/shop
         shell: bash
