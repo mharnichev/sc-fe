@@ -14,8 +14,11 @@ export const serveShopSitemapPages = async (event: H3Event, locale: 'uk' | 'en' 
   if (searchIndexingEnabled !== true) return sendSitemapXml(event, sitemapUrlSetXml([], siteUrl, base), null)
 
   let editorialEntries: ShopSitemapEntry[]
+  let hasTopProducts: boolean
   try {
-    editorialEntries = await loadShopEditorialSitemap(event, locale)
+    const sitemap = await loadShopEditorialSitemap(event, locale)
+    editorialEntries = sitemap.entries
+    hasTopProducts = sitemap.hasTopProducts
   }
   catch (error) {
     console.error('[shop-sitemap-pages] Unable to read Shop editorial sitemap entries', error)
@@ -24,7 +27,7 @@ export const serveShopSitemapPages = async (event: H3Event, locale: 'uk' | 'en' 
     throw createError({ statusCode: 503, statusMessage: 'Shop editorial sitemap temporarily unavailable' })
   }
 
-  const staticEntries = shopPublicPaths.map(url_path => ({
+  const staticEntries = shopPublicPaths.filter(path => path !== '/top' || hasTopProducts).map(url_path => ({
     url_path,
     lastmod: shopStaticPageLastmod(url_path),
   }))
