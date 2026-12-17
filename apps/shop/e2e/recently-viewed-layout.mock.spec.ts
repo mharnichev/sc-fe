@@ -1,3 +1,4 @@
+import { capturePreviews } from './preview.mjs'
 import { expect, test, type Page } from '@playwright/test'
 
 const products = Array.from({ length: 8 }, (_, index) => ({
@@ -81,7 +82,7 @@ for (const [locale, width] of [['uk', 320], ['en', 1440]] as const) {
     await expect(page.getByText(locale === 'uk' ? 'Остаточна сума підтверджується під час створення замовлення.' : 'The final total is confirmed when your order is placed.', { exact: true })).toBeVisible()
     const proceed = page.getByRole('link', { name: locale === 'uk' ? 'Перейти до оформлення' : 'Proceed to checkout', exact: true })
     await expect(proceed).toHaveAttribute('href', '/shop/checkout/purchase')
-    if (!process.env.CI) await page.screenshot({ path: `/tmp/shop-release-${locale}-${width}.png`, animations: 'disabled' })
+    if (capturePreviews) await page.screenshot({ path: `/tmp/shop-release-${locale}-${width}.png`, animations: 'disabled' })
     expect(writes).toEqual([])
   })
 }
@@ -144,17 +145,17 @@ for (const width of [320, 390, 768, 1440]) {
       const [rating, favorite] = await Promise.all([tile.locator('.catalog-product-tile__rating').boundingBox(), tile.locator('.catalog-product-tile__favorite').boundingBox()])
       expect(rating && favorite && (rating.y + rating.height <= favorite.y || favorite.y + favorite.height <= rating.y || rating.x + rating.width <= favorite.x || favorite.x + favorite.width <= rating.x)).toBe(true)
     }
-    if (!process.env.CI) await page.screenshot({ path: `output/recently-viewed-preview/${width}-start.png`, animations: 'disabled' })
+    if (capturePreviews) await page.screenshot({ path: `output/recently-viewed-preview/${width}-start.png`, animations: 'disabled' })
     await expect(page.locator('vite-error-overlay')).toHaveCount(0)
     await expect(page.locator('vite-plugin-checker-error-overlay')).toHaveCount(0)
-    if (!process.env.CI) await recent.screenshot({ path: `output/recently-viewed-preview/${width}-block.png`, animations: 'disabled' })
+    if (capturePreviews) await recent.screenshot({ path: `output/recently-viewed-preview/${width}-block.png`, animations: 'disabled' })
     expect(await viewport.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true)
     await viewport.evaluate(element => { element.scrollLeft = element.scrollWidth })
     await expect.poll(() => viewport.evaluate(element => element.scrollWidth - element.clientWidth - element.scrollLeft)).toBeLessThanOrEqual(2)
     const [last, view] = await Promise.all([recent.locator('.recently-viewed-products__item').last().boundingBox(), viewport.boundingBox()])
     expect(last!.x + last!.width).toBeLessThanOrEqual(view!.x + view!.width + 2)
     if (width >= 568) await expect(recent.getByRole('button', { name: 'Наступні переглянуті товари', exact: true })).toBeDisabled()
-    if (!process.env.CI) await page.screenshot({ path: `output/recently-viewed-preview/${width}-end.png`, animations: 'disabled' })
+    if (capturePreviews) await page.screenshot({ path: `output/recently-viewed-preview/${width}-end.png`, animations: 'disabled' })
     expect(writes).toEqual([])
   })
 }
