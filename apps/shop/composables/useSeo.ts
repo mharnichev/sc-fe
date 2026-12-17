@@ -9,7 +9,7 @@ export const useSeo = (
   title: MaybeRefOrGetter<string>,
   description: MaybeRefOrGetter<string>,
   extras: Parameters<typeof useSeoMeta>[0] = {},
-  indexable: () => boolean = () => true,
+  indexable: () => boolean | 'noindex, follow' = () => true,
   canonicalUrl?: MaybeRefOrGetter<string | null | undefined>,
   lastModified?: MaybeRefOrGetter<string | null | undefined>,
   emitHttpLastModified = true,
@@ -20,7 +20,7 @@ export const useSeo = (
   const { locale } = useShopLocale()
   const defaultSocialImage = shopSocialImage(config.public.siteUrl)
   const canonical = computed(() => {
-    if (!indexable()) return null
+    if (indexable() !== true) return null
     const explicit = canonicalUrl ? toValue(canonicalUrl) : null
     if (explicit) return new URL(explicit, config.public.siteUrl).href
 
@@ -49,7 +49,7 @@ export const useSeo = (
     ]
   })
   const robots = computed(() => {
-    if (!canonical.value) return 'noindex, nofollow'
+    if (!canonical.value) return indexable() === 'noindex, follow' ? 'noindex, follow' : 'noindex, nofollow'
     if (config.public.searchIndexingEnabled !== true) return 'noindex, follow'
   })
 

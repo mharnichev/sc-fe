@@ -68,6 +68,7 @@ export interface ShopEditorialSitemapItem {
 }
 
 export interface ShopEditorialSitemapResponse {
+  has_top_products: boolean
   items: ShopEditorialSitemapItem[]
 }
 

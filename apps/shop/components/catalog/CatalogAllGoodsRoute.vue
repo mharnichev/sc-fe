@@ -401,7 +401,9 @@ const listingUrl = props.categorySlug
       return seoPage.value > 1 ? `${cabinet.pageLabel} ${seoPage.value}. ${description}` : description
     },
     {},
-    () => !productsError.value
+    () => props.topOnly && !productsError.value && total.value === 0
+      ? 'noindex, follow'
+      : !productsError.value
       && (!category.value || Boolean(categoryNode.value && categoryNode.value.is_indexable !== false))
       && (!offset.value || offset.value < total.value),
     undefined,
