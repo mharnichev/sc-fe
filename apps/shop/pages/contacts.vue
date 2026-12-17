@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { KANATNA_MAP_URL } from '@shared-utils'
 import { shopStaticPageLastmod } from '~/utils/shopSeo'
 
 const { runtimeMessage } = useShopRuntimeDisplay()
@@ -9,7 +10,7 @@ const form = reactive({ name: '', email: '', text: '' })
 const state = reactive({ loading: false, done: false, error: '' })
 
 const contacts = computed(() => [
-  { icon: 'pin', label: terms.value.footer.location, href: 'https://maps.app.goo.gl/h9AqbjAoWUksTRw96', external: true },
+  { icon: 'pin', label: terms.value.footer.location, href: KANATNA_MAP_URL, external: true },
   { icon: 'phone', label: '+380 63 699 57 30', href: 'tel:+380636995730' },
   { icon: 'email', label: 'Soulcutsplace@gmail.com', href: 'mailto:Soulcutsplace@gmail.com' },
   { icon: 'clock', label: terms.value.contacts.schedule, href: '' },

@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { KANATNA_MAP_URL } from '@shared-utils'
+
 const { terms, locale, localizedPath } = useShopLocale()
 const currentYear = new Date().getFullYear()
 
 const contacts = computed(() => [
   {
     label: terms.value.footer.location,
-    href: 'https://maps.app.goo.gl/h9AqbjAoWUksTRw96',
+    href: KANATNA_MAP_URL,
     external: true,
   },
   {

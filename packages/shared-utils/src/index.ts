@@ -1,3 +1,5 @@
+export { KANATNA_MAP_URL } from './locations'
+
 export {
   getPublicSiteRedirectLocation,
   isPublicSiteRedirectPath,

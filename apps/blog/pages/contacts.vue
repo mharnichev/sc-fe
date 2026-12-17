@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { KANATNA_MAP_URL } from '@shared-utils'
 import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
 import { blogCanonicalUrl, blogLocalizedPageHead, blogPageMeta } from '~/utils/blogSeo'
 const { locale, terms } = useBlogLocale()
 const { sendFeedback } = useBlogFeedback()
 const { trackBlogEvent } = useBlogAnalytics()
 
-const MAP_URL = 'https://maps.app.goo.gl/h9AqbjAoWUksTRw96'
 const FIELD_LIMITS = {
   name: 120,
   email: 254,
@@ -163,7 +163,7 @@ useSeoMeta({
               <p class="type-eyebrow text-xs text-white/40">{{ contact.addressLabel }}</p>
               <p class="mt-3 text-base leading-7 text-white">{{ contact.address }}</p>
               <a
-                :href="MAP_URL"
+                :href="KANATNA_MAP_URL"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="mt-4 inline-block text-sm font-semibold uppercase text-white/60 underline decoration-white/20 underline-offset-4 transition hover:text-white hover:decoration-white"
