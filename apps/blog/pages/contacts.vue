@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PublicEmail from '../../../packages/shared-ui/components/PublicEmail.vue'
 import { KANATNA_MAP_URL } from '@shared-utils'
 import { useBlogPageLastModified } from '~/composables/useBlogPageLastModified'
 import { blogCanonicalUrl, blogLocalizedPageHead, blogPageMeta } from '~/utils/blogSeo'
@@ -27,7 +28,6 @@ const state = reactive({
 
 const contact = computed(() => terms.value.contacts)
 const phoneHref = computed(() => `tel:${contact.value.phone.replace(/[^\d+]/g, '')}`)
-const emailHref = computed(() => `mailto:${contact.value.email}`)
 
 const constrainInput = (value: string, maxLength: number, multiline = false) => {
   const normalized = value
@@ -182,9 +182,7 @@ useSeoMeta({
 
             <div class="bg-neutral-950 p-5 sm:p-6">
               <p class="type-eyebrow text-xs text-white/40">{{ contact.emailLabel }}</p>
-              <a :href="emailHref" class="mt-3 block break-all text-sm font-semibold text-white transition hover:text-lime-300" @click="trackContactClick('email')">
-                {{ contact.email }}
-              </a>
+              <PublicEmail :address="contact.email" class="mt-3 block break-all text-sm font-semibold text-white transition hover:text-lime-300" @click="trackContactClick('email')" />
             </div>
 
             <div class="bg-neutral-950 p-5 sm:p-6">

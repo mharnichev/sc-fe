@@ -2,7 +2,6 @@
 const { terms } = useTerms()
 const copy = computed(() => terms.value.home.recruitment)
 const contact = computed(() => terms.value.home.contact)
-const emailHref = computed(() => `mailto:${contact.value.email}?subject=${encodeURIComponent(copy.value.emailSubject)}`)
 const phoneHref = computed(() => `tel:${contact.value.phone.replace(/[^\d+]/g, '')}`)
 
 useSeo(
@@ -28,7 +27,7 @@ useSeo(
           <h2 id="careers-contact" class="section-title text-2xl font-semibold md:text-3xl">{{ copy.contactTitle }}</h2>
           <p class="mt-4 max-w-prose leading-7 text-neutral-300">{{ copy.contactText }}</p>
           <div class="mt-5 flex flex-wrap gap-x-6 gap-y-3 font-semibold">
-            <a :href="emailHref" class="underline underline-offset-4">{{ contact.email }}</a>
+            <PublicEmail :address="contact.email" :subject="copy.emailSubject" class="underline underline-offset-4" />
             <a :href="phoneHref" class="underline underline-offset-4">{{ contact.phone }}</a>
           </div>
         </section>

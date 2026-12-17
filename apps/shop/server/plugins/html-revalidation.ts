@@ -39,8 +39,7 @@ export default defineNitroPlugin((nitro) => {
     const etag = existing || 'W/"' + createHash('sha256').update(response.body).digest('hex') + '"'
     if (typeof etag !== 'string') return
     setHeader(event, 'ETag', etag)
-    // Keep Cloudflare from rewriting the validated HTML. Compress it here instead.
-    setHeader(event, 'Cache-Control', info ? 'public, no-cache, no-transform' : 'private, no-cache, no-transform')
+    setHeader(event, 'Cache-Control', info ? 'public, no-cache' : 'private, no-cache')
     appendResponseHeader(event, 'Vary', 'Accept-Encoding')
     if (matchesIfNoneMatch(getRequestHeader(event, 'if-none-match'), etag)) {
       setResponseStatus(event, 304)

@@ -1,4 +1,4 @@
-export { KANATNA_MAP_URL } from './locations'
+export { CONTACT_EMAIL, KANATNA_MAP_URL } from './locations'
 
 export {
   getPublicSiteRedirectLocation,

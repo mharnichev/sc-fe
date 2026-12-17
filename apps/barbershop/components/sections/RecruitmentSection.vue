@@ -124,10 +124,9 @@ onBeforeUnmount(() => {
         <p class="max-w-xl text-sm leading-6 text-neutral-700">{{ copy.contactIntro }}</p>
         <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
           <a :href="`tel:${contact.phone}`" class="underline underline-offset-4">{{ contact.phone }}</a>
-          <a
-            :href="`mailto:${contact.email}?subject=${encodeURIComponent(copy.emailSubject)}`"
-            class="break-all underline underline-offset-4"
-          >{{ contact.email }}</a>
+          <PublicEmail
+            :address="contact.email" :subject="copy.emailSubject"
+            class="break-all underline underline-offset-4" />
         </div>
         <FeedbackForm :mail-subject="copy.emailSubject" />
       </div>
