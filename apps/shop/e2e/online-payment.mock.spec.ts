@@ -1,3 +1,4 @@
+import { capturePreviews } from './preview.mjs'
 import { expect, test, type BrowserContext, type Route } from '@playwright/test'
 test.beforeEach(async ({ context }) => {
   await context.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort('blockedbyclient'))
@@ -457,7 +458,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 608, height: 900
     expect(rect!.x + rect!.width).toBeCloseTo(viewport.width, 0)
     expect(rect!.height).toBe(viewport.height)
     expect(rect!.width).toBe(608)
-    if (!process.env.CI) await page.screenshot({ path: `/tmp/sc-pos-20261106/widget-fe-evidence/widget-${viewport.width}x${viewport.height}.png` })
+    if (capturePreviews) await page.screenshot({ path: `/tmp/sc-pos-20261106/widget-fe-evidence/widget-${viewport.width}x${viewport.height}.png` })
     await page.keyboard.press('Escape')
     await expect(frame).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Перейти до оплати', exact: true })).toBeFocused()
