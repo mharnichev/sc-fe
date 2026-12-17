@@ -66,7 +66,6 @@ const componentProps = () => {
   if (props.to) {
     return {
       to: isDisabled.value ? undefined : props.to,
-      href: undefined,
       role: isDisabled.value ? 'link' : attrs.role,
       target: props.target,
       rel: props.rel,
