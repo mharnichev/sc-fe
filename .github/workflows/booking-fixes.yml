@@ -40,8 +40,6 @@ jobs:
         run: |
           pnpm --filter @apps/${{ matrix.app }} lint
           pnpm --filter @apps/${{ matrix.app }} test
-      - name: Production build
-        run: pnpm --filter @apps/${{ matrix.app }} build
       - name: Install browser
         run: pnpm --filter @apps/backoffice exec playwright install --with-deps chromium
       - name: Install WebKit for exact-image mobile verification
@@ -50,19 +48,17 @@ jobs:
       - name: Set immutable candidate tag
         run: echo "IMAGE_TAG=${IMAGE_REPOSITORY}:booking-${APPLICATION}-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
       - name: Build immutable release image
-        run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          docker build --platform linux/amd64 \
-            --label org.opencontainers.image.source=https://github.com/mharnichev/sc-fe \
-            --label org.opencontainers.image.revision=${GITHUB_SHA} \
-            --label io.soulcuts.application=${APPLICATION} \
-            --file apps/${{ matrix.app }}/Dockerfile --tag "$IMAGE_TAG" .
+        uses: ./.github/actions/build-image
+        with:
+          app: ${{ matrix.app }}
+          tag: ${{ env.IMAGE_TAG }}
+
       - name: Extract exact image artifact for browser verification
         run: |
           set -euo pipefail
           cid="$(docker create --network none "$IMAGE_TAG")"
           trap 'docker rm -f "$cid" >/dev/null' EXIT
-          mv apps/${{ matrix.app }}/.output apps/${{ matrix.app }}/.output-source-check
+          test ! -e apps/${{ matrix.app }}/.output
           docker cp "$cid:/app/.output" apps/${{ matrix.app }}/.output
       - name: Real browser against exact image artifact with isolated API fixtures
         env:

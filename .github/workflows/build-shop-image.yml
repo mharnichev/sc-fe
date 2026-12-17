@@ -36,16 +36,13 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Set unique image tag
+        run: echo "IMAGE_TAG=${IMAGE_REPOSITORY}:residual-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
       - name: Build Linux Shop
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          echo "IMAGE_TAG=${IMAGE_REPOSITORY}:residual-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
-          docker build --platform linux/amd64 \
-            --label "org.opencontainers.image.source=https://github.com/mharnichev/sc-fe" \
-            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
-            --file apps/shop/Dockerfile \
-            --tag "${IMAGE_REPOSITORY}:residual-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" .
+        uses: ./.github/actions/build-image
+        with:
+          app: shop
+          tag: ${{ env.IMAGE_TAG }}
 
       - uses: pnpm/action-setup@v4
         with:
@@ -54,6 +51,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '26'
+          cache: pnpm
 
       - name: Install frozen test dependencies and matching browsers
         run: |

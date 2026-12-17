@@ -31,12 +31,10 @@ jobs:
         run: echo "IMAGE_TAG=${IMAGE_REPOSITORY}:rewards-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
 
       - name: Build Linux backoffice
-        run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          docker build --platform linux/amd64 \
-            --label "org.opencontainers.image.source=https://github.com/mharnichev/sc-fe" \
-            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
-            --file apps/backoffice/Dockerfile --tag "$IMAGE_TAG" .
+        uses: ./.github/actions/build-image
+        with:
+          app: backoffice
+          tag: ${{ env.IMAGE_TAG }}
 
       - name: Smoke final image without external network
         run: |
