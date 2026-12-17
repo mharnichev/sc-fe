@@ -334,14 +334,14 @@ for (const authenticated of [false, true]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(page.getByRole('heading', { level: 1, name: 'Рахунок готовий до оплати' })).toBeInViewport()
     await expect(page.getByRole('button', { name: 'Перейти до оплати', exact: true })).toBeInViewport()
-    await page.screenshot({ path: testInfo.outputPath(`checkout-existing-${width}.png`) })
+    if (capturePreviews) await page.screenshot({ path: testInfo.outputPath(`checkout-existing-${width}.png`) })
     phase = 'creation_unknown'
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'Перевіряємо, чи створено рахунок' })).toBeInViewport()
     await expect(page.getByRole('button', { name: 'Оновити статус оплати' })).toBeInViewport()
     await expect(page.getByRole('button', { name: 'Перейти до оплати', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Зв’язатися з нами' })).toBeInViewport()
-    await page.screenshot({ path: testInfo.outputPath(`checkout-unknown-${width}.png`) })
+    if (capturePreviews) await page.screenshot({ path: testInfo.outputPath(`checkout-unknown-${width}.png`) })
     phase = 'waiting'
   }
   await page.goto('/shop/payment/987')
@@ -447,7 +447,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 608, height: 900
     await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer')
     const entering = await frame.boundingBox()
     expect(entering!.width).toBeCloseTo(576, 3); expect(entering!.height).toBeCloseTo(576, 3)
-    await page.waitForTimeout(750)
+    await page.waitForFunction(() => document.querySelector('.mono-payment-modal:not(.base-modal-enter-active)'))
     const box = await frame.boundingBox()
     expect(box!.width).toBe(576); expect(box!.height).toBe(576)
     console.log('Widget geometry', JSON.stringify({ viewport, iframe: box }))
@@ -953,7 +953,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 1000
     await page.goto('/shop/payment/987')
     await expect(page.getByRole('heading', { name: 'Рахунок не створено' })).toBeInViewport()
     await expect(page.getByRole('link', { name: 'Зв’язатися з нами' })).toBeVisible()
-    await page.screenshot({ path: testInfo.outputPath(`payment-failed-${viewport.width}.png`) })
+    if (capturePreviews) await page.screenshot({ path: testInfo.outputPath(`payment-failed-${viewport.width}.png`) })
     phase = 'creation_unknown'
     const refresh = page.getByRole('button', { name: 'Оновити статус оплати' })
     await refresh.click()
@@ -961,6 +961,6 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 1000
     await expect(page.getByRole('button', { name: 'Перейти до оплати' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Перейти до оплати' })).toHaveCount(0)
     await expect(refresh).toBeInViewport()
-    await page.screenshot({ path: testInfo.outputPath(`payment-unknown-${viewport.width}.png`) })
+    if (capturePreviews) await page.screenshot({ path: testInfo.outputPath(`payment-unknown-${viewport.width}.png`) })
   })
 }

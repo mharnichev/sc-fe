@@ -73,6 +73,9 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     const body = tile.locator('.catalog-product-tile__body')
     const name = tile.locator('.catalog-product-tile__name')
     const sku = tile.locator('.catalog-product-tile__sku')
+    const waitForSkuHeight = height => expect.poll(
+      () => sku.evaluate(el => el.getBoundingClientRect().height), { intervals: [16, 32] },
+    ).toBe(height)
     const metrics = () => page.evaluate(() => {
       const rect = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height } }
       return { tile: rect('.catalog-product-tile'), body: rect('.catalog-product-tile__body'), name: rect('.catalog-product-tile__name'), price: rect('.catalog-product-tile__prices'), line: parseFloat(getComputedStyle(document.querySelector('.catalog-product-tile__name')).lineHeight) }
@@ -96,7 +99,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     assert.equal(await sku.evaluate(el => getComputedStyle(el).transitionDelay), '0.08s, 0s, 0s')
     assert.equal(await sku.locator('.catalog-product-tile__sku-text').evaluate(el => getComputedStyle(el).transitionDelay), '0.08s')
     await expect(sku).toHaveCSS('opacity', '1')
-    await page.waitForTimeout(350)
+    await waitForSkuHeight(20)
     await assertZeroRowPadding()
     const skuHeight = await sku.evaluate(el => el.getBoundingClientRect().height)
     assert.equal(skuHeight, 20, 'visible SKU owns one line and 8px bottom spacing in normal flow')
@@ -129,7 +132,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     }
     await assertNoSkuOverlap()
     await page.mouse.move(1000, 10)
-    await page.waitForTimeout(350)
+    await waitForSkuHeight(0)
     await tile.hover()
     await page.waitForTimeout(120)
     await assertNoSkuOverlap()
@@ -145,6 +148,11 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
       }
       element.addEventListener('transitionstart', hold)
     })
+    const waitForPausedSku = () => expect.poll(
+      () => sku.evaluate(element => element.getAnimations().some(animation =>
+        animation.transitionProperty === 'max-height' && animation.playState === 'paused')),
+      { intervals: [16, 32] },
+    ).toBe(true)
     const resumeSkuTransition = () => sku.evaluate(async element => {
       const transition = element.getAnimations().find(animation => animation.transitionProperty === 'max-height' && animation.playState === 'paused')
       if (!transition) throw new Error('Expected the SKU height transition to be paused')
@@ -154,7 +162,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     for (const width of [220, 300, 450]) {
       for (const hasVolume of [true, false]) {
         await page.mouse.move(1000, 10)
-        await page.waitForTimeout(350)
+        await waitForSkuHeight(0)
         await page.evaluate(({ width, hasVolume }) => {
           state.width = width
           state.product.sku = 'SKU-42-' + 'EXTENDED'.repeat(15)
@@ -166,7 +174,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         await assertZeroRowPadding()
         await holdSkuTransition()
         await tile.hover()
-        await expect.poll(() => sku.evaluate(element => element.getAnimations().some(animation => animation.playState === 'paused'))).toBe(true)
+        await waitForPausedSku()
         const openingHeight = await sku.evaluate(el => el.getBoundingClientRect().height)
         assert.ok(openingHeight > 0 && openingHeight < 20, `opening animation is in progress at ${width}px, volume ${hasVolume}`)
         await assertNoSkuOverlap()
@@ -175,7 +183,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
         await assertNoSkuOverlap()
         await holdSkuTransition()
         await page.mouse.move(1000, 10)
-        await expect.poll(() => sku.evaluate(element => element.getAnimations().some(animation => animation.playState === 'paused'))).toBe(true)
+        await waitForPausedSku()
         const closingHeight = await sku.evaluate(el => el.getBoundingClientRect().height)
         assert.ok(closingHeight > 0 && closingHeight < 20, `closing animation is in progress at ${width}px, volume ${hasVolume}`)
         await assertNoSkuOverlap()
