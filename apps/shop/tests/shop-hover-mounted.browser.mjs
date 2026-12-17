@@ -55,7 +55,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     const browser = await engine.launch({ headless: true, timeout: 30000 })
     t.after(() => browser.close())
     const mount = async touch => {
-      const context = await browser.newContext({ viewport: { width: touch ? 390 : 1280, height: 900 }, hasTouch: touch, isMobile: touch })
+      const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: touch ? 390 : 1280, height: 900 }, hasTouch: touch, isMobile: touch })
       await context.route('**/*', route => route.request().url() === 'http://shop.test/mock.png'
         ? route.fulfill({ contentType: 'image/png', body: image }) : route.abort())
       const page = await context.newPage()

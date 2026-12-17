@@ -457,7 +457,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 608, height: 900
     expect(rect!.x + rect!.width).toBeCloseTo(viewport.width, 0)
     expect(rect!.height).toBe(viewport.height)
     expect(rect!.width).toBe(608)
-    await page.screenshot({ path: `/tmp/sc-pos-20261106/widget-fe-evidence/widget-${viewport.width}x${viewport.height}.png` })
+    if (!process.env.CI) await page.screenshot({ path: `/tmp/sc-pos-20261106/widget-fe-evidence/widget-${viewport.width}x${viewport.height}.png` })
     await page.keyboard.press('Escape')
     await expect(frame).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Перейти до оплати', exact: true })).toBeFocused()

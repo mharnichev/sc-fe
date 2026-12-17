@@ -55,7 +55,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
   test(`${name}: rendered description lines, resize, fonts, toggles and teardown`, { timeout: 60000 }, async t => {
     const browser = await engine.launch({ headless: true, timeout: 15000 })
     t.after(() => browser.close())
-    const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+    const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 900 } })
     page.setDefaultTimeout(5000)
     const errors = []
     page.on('pageerror', error => errors.push(error.message))

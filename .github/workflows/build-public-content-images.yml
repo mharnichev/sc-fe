@@ -2,6 +2,13 @@ name: Build public content images
 
 on:
   workflow_dispatch:
+    inputs:
+      application:
+        description: Build both when shared dependencies or cross-app assets change
+        type: choice
+        required: true
+        default: both
+        options: [both, barbershop, blog]
 
 permissions:
   contents: read
@@ -14,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        application: [barbershop, blog]
+        application: ${{ fromJSON(inputs.application == 'blog' && '["blog"]' || inputs.application == 'barbershop' && '["barbershop"]' || '["barbershop","blog"]') }}
     env:
       IMAGE_REPOSITORY: ghcr.io/mharnichev/sc-fe/admin-rewards-20261030-pr40
       APPLICATION: ${{ matrix.application }}

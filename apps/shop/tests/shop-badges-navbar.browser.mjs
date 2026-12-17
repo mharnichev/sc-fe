@@ -57,7 +57,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
   test(`${name}: scoped TOP material and account states preserve navbar behavior`, { timeout: 60000 }, async t => {
     const browser = await engine.launch({ headless: true })
     t.after(() => browser.close())
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true })
     await context.route('**/*', route => route.abort())
     const page = await context.newPage()
     const errors = []

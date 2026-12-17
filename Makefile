@@ -13,3 +13,7 @@ up:
 
 down:
 	docker compose down
+
+.PHONY: release-plan
+release-plan:
+	bash scripts/plan-frontend-builds.sh

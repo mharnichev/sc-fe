@@ -7,6 +7,7 @@ export default defineConfig({
   timeout: 45000,
   reporter: 'list',
   use: {
+    serviceWorkers: 'block',
     baseURL: 'http://127.0.0.1:6097/shop/',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

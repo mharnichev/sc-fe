@@ -173,7 +173,7 @@ for (const locale of ['uk', 'en'] as const) {
     expect(calls.length).toBeGreaterThan(5)
     for (const call of calls) expect(call.query.has_discount, JSON.stringify(call)).toBe('true')
     expect(writes).toEqual([])
-    await page.screenshot({ path: `/tmp/sc-fe-sale-ui-${locale}-1440-20261101.png`, animations: 'disabled' })
+    if (!process.env.CI) await page.screenshot({ path: `/tmp/sc-fe-sale-ui-${locale}-1440-20261101.png`, animations: 'disabled' })
   })
 
   test(`mobile catalog ends with the red Sale entry (${locale})`, async ({ page }) => {
@@ -184,7 +184,7 @@ for (const locale of ['uk', 'en'] as const) {
     await expect(lastEntry).toHaveText(locale === 'uk' ? 'Спеціальна пропозиція' : 'Special offer')
     await expect(lastEntry).toHaveAttribute('href', locale === 'en' ? '/en/shop/sale' : '/shop/sale')
     await expect(lastEntry).toHaveCSS('color', 'rgb(194, 65, 12)')
-    await page.screenshot({ path: `/tmp/sc-fe-sale-ui-${locale}-390-menu-20261101.png`, animations: 'disabled' })
+    if (!process.env.CI) await page.screenshot({ path: `/tmp/sc-fe-sale-ui-${locale}-390-menu-20261101.png`, animations: 'disabled' })
     await lastEntry.click()
     await expect(page).toHaveURL(locale === 'en' ? /\/en\/shop\/sale$/ : /\/shop\/sale$/)
     await expect(page.getByRole('heading', { level: 1, name: locale === 'uk' ? 'Знижки на чоловічу косметику' : 'Men’s Grooming Sale', exact: true })).toBeVisible()
@@ -212,7 +212,7 @@ test('desktop search panel supports keyboard entry, escape, reopening and base-p
   // Verify the input's delayed blur handler does not dismiss a focused result.
   await page.waitForTimeout(200)
   await expect(firstResult).toBeVisible()
-  await page.screenshot({ path: '/tmp/sc-fe-sale-ui-search-1440-20261101.png', animations: 'disabled' })
+  if (!process.env.CI) await page.screenshot({ path: '/tmp/sc-fe-sale-ui-search-1440-20261101.png', animations: 'disabled' })
   await firstResult.press('Escape')
   await expect(panel).toHaveCount(0)
   await expect(input).toBeFocused()
@@ -239,7 +239,7 @@ test('mobile inline search retains focus containment and Escape close', async ({
   await expect(input).toBeFocused()
   await input.fill('fixture pomade')
   await expect(dialog.locator('.catalog-product-tile')).toHaveCount(6)
-  await page.screenshot({ path: '/tmp/sc-fe-sale-ui-search-390-20261101.png', animations: 'disabled' })
+  if (!process.env.CI) await page.screenshot({ path: '/tmp/sc-fe-sale-ui-search-390-20261101.png', animations: 'disabled' })
   await input.press('Escape')
   await expect(dialog).toHaveCount(0)
   expect(writes).toEqual([])

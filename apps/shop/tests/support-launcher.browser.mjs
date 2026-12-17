@@ -63,7 +63,7 @@ for (const [engineName, engine] of [['chromium', chromium], ['webkit', webkit]])
     test(`${engineName} ${width}: real support launcher visibility, activation, fallback and geometry`, { timeout: 60000 }, async t => {
       const browser = await engine.launch({ headless: true, timeout: 15000 })
       t.after(() => browser.close())
-      const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: width === 390, isMobile: width === 390 })
+      const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height: 900 }, hasTouch: width === 390, isMobile: width === 390 })
       const requests = [], errors = []
       await context.route('**/*', route => {
         const requestUrl = new URL(route.request().url())
