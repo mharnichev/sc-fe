@@ -156,3 +156,82 @@ test('session change fences an in-flight batch before its next mutation', async 
     expect(writes).toHaveLength(1)
   } finally { release() }
 })
+
+for (const scenario of ['master', 'admin', '409', '404', '405', '401', 'occupied']) {
+  test(`manual booking save on mobile: ${scenario}`, async ({ page }) => {
+    const admin = scenario === 'admin'
+    await page.setViewportSize({ width: 390, height: 844 })
+    await fixture(page, admin)
+    const posts: string[] = []
+    const saved: unknown[] = []
+    let checks = 0
+    let renewals = 0
+    await page.route('**/api/v1/**', async route => {
+      const request = route.request()
+      const path = new URL(request.url()).pathname
+      if (path.endsWith('/auth/me')) checks++
+      if (path.endsWith('/auth/session/renew')) {
+        if (posts.length) renewals++
+        const now = await page.evaluate(() => Date.now())
+        return route.fulfill({ json: {
+          session_generation: 'f'.repeat(32), server_time: new Date(now).toISOString(),
+          access_expires_at: new Date(now + 240000).toISOString(),
+          idle_expires_at: new Date(now + 3600000).toISOString(),
+          absolute_expires_at: new Date(now + 86400000).toISOString(),
+        } })
+      }
+      if (request.method() === 'POST' && path.endsWith('/bookings')) {
+        posts.push(path)
+        expect(request.headers()['x-expected-principal']).toBe('admin:13')
+        const data = request.postDataJSON()
+        expect(data.customer_name).toBe('Тест Клієнт')
+        expect(data.service_ids).toEqual([8])
+        if (scenario === 'occupied') return route.fulfill({ status: 409, json: { detail: 'slot_busy' } })
+        if (scenario === '401') return route.fulfill({ status: 401, json: { detail: { code: 'access_token_expired' } } })
+        if (Number(scenario)) return route.fulfill({ status: Number(scenario), json: { detail: scenario === '409' ? 'principal_context_changed' : 'Not Found' } })
+        saved.push({ ...data, id: 91, master_id: 13, status: 'confirmed' })
+        return route.fulfill({ status: 201, json: saved[0] })
+      }
+      if (path.endsWith('/services')) return route.fulfill({ json: [{ id: 8, name: 'Стрижка', title_uk: 'Стрижка', duration_minutes: 30, price: 200 }] })
+      if (path.endsWith('/availability')) return route.fulfill({ json: [{ id: 1, master_id: 13, start_at: '2026-10-25T07:30:00Z', end_at: '2026-10-25T18:00:00Z' }] })
+      if (path.endsWith('/calendar') || path.endsWith('/calendar/bookings')) return route.fulfill({ json: saved })
+      return route.fallback()
+    })
+    await page.goto('/bookings')
+    if (admin) {
+      await page.getByRole('button', { name: /^Фільтри/ }).first().click()
+      await page.locator('.base-select__trigger').filter({ hasText: 'Усі майстри' }).click()
+      await page.getByRole('option').filter({ hasText: 'Тест Майстер' }).click()
+      await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
+    }
+    await page.locator('button[data-slot-id*="2026-10-25"]:enabled').first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('radio', { name: 'Ручне бронювання', exact: true }).click()
+    await dialog.locator('[data-multiselect-trigger]').click()
+    await dialog.getByRole('checkbox', { name: /Стрижка/ }).click()
+    await dialog.getByRole('button', { name: 'Закрити список', exact: true }).click()
+    const name = dialog.getByLabel('Ім’я клієнта')
+    await name.fill('Тест Клієнт')
+    await dialog.locator('input[type=tel]').fill('0671234567')
+    const before = checks
+    await dialog.getByRole('button', { name: 'Створити бронювання' }).click()
+    if (Number(scenario) || scenario === 'occupied') {
+      if (scenario === '409') {
+        await expect(page.getByText(/Сеанс змінився/).first()).toBeVisible()
+        await expect.poll(() => checks).toBeGreaterThan(before)
+        await expect(dialog).toHaveCount(0)
+      } else {
+        if (scenario === '401') {
+          await expect.poll(() => renewals).toBe(1)
+          await expect(page.getByText(/Сесію оновлено/).first()).toBeVisible()
+        } else if (scenario === 'occupied') await expect(page.getByText(/Перевірте доступність/).first()).toBeVisible()
+        else await expect(page.getByText(/Ручне бронювання зараз недоступне/).first()).toBeVisible()
+        await expect(name).toHaveValue('Тест Клієнт')
+      }
+    } else {
+      await expect(dialog).toHaveCount(0)
+      await expect(page.getByText('Тест Клієнт').first()).toBeVisible()
+    }
+    expect(posts).toEqual([admin ? '/api/v1/backoffice/bookings' : '/api/v1/backoffice/masters/me/bookings'])
+  })
+}
