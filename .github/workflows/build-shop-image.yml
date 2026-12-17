@@ -76,7 +76,8 @@ jobs:
           cid="$(docker create --network none "$IMAGE_TAG")"
           trap 'docker rm -f "$cid" >/dev/null' EXIT
           docker cp "$cid:/app/.output" .output
-          pnpm exec playwright test --config playwright.online-payment-mock.config.ts --retries=0
+          # Split independent cases within the payment spec across both workers.
+          pnpm exec playwright test --config playwright.online-payment-mock.config.ts --retries=0 --fully-parallel --workers=2
           pnpm exec playwright test --config playwright.volume-slider-mock.config.ts --retries=0
 
       - name: Upload exact-image browser diagnostics
