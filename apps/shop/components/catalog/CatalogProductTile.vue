@@ -82,9 +82,9 @@ onBeforeUnmount(() => {
 const images = computed(() => {
   const available = props.product.images.flatMap(image => {
     const src = image.image || image.image_url
-    return src ? [{ src, alt: image.alt || productDisplayName(props.product) }] : []
+    return src ? [{ src, srcset: image.srcset, alt: image.alt || productDisplayName(props.product) }] : []
   })
-  return available.length ? available : [{ src: 'https://placehold.co/640x640?text=Product', alt: productDisplayName(props.product) }]
+  return available.length ? available : [{ src: 'https://placehold.co/640x640?text=Product', srcset: null, alt: productDisplayName(props.product) }]
 })
 const activeImage = ref(0)
 const previewReady = ref(false)
@@ -216,6 +216,8 @@ const toggleCart = async () => {
                   'catalog-product-tile__image--unavailable': isUnavailable,
                 }"
                 :src="previewSource(image.src)"
+                :srcset="failedImages.includes(image.src) ? undefined : image.srcset"
+                :sizes="image.srcset ? '(min-width: 1241px) 25vw, (min-width: 568px) 33vw, 50vw' : undefined"
                 @error="imageFailed"
                 :alt="image.alt"
                 width="240"

@@ -45,6 +45,7 @@ export interface ProductImageDto {
   id?: number
   image: string
   image_url?: string | null
+  srcset?: string | null
   alt: string | null
   sort_order: number
 }
@@ -357,6 +358,7 @@ export interface MasterDto {
   photo_url?: string | null
   avatar?: string | UploadAssetDto | null
   avatar_url?: string | null
+  avatar_thumbnail_url?: string | null
   status?: string
   is_active?: boolean
   showOnMasterBlock?: boolean

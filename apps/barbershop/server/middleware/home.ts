@@ -1,5 +1,5 @@
 import { homeSnapshotPath } from '../../utils/seoBooking'
-import { homeSnapshots, pendingHomes } from '../plugins/home'
+import { homeSnapshots, pendingHomes, readMediaRevision } from '../plugins/home'
 
 export default defineEventHandler(async (event) => {
   if (event.method !== 'GET' && event.method !== 'HEAD') return
@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
 
   const cached = homeSnapshots.get(path)
   const page = cached && cached.expiresAt > Date.now() ? cached : await pendingHomes.get(path)
-  if (!page) return
+  if (!page?.mediaRevision || page.mediaRevision !== await readMediaRevision(useRuntimeConfig(event).apiBase)) return
 
   setHeader(event, 'Content-Type', 'text/html; charset=utf-8')
   if (!page.expiresAt) {

@@ -33,6 +33,11 @@ type PublicProductImage = string | {
   alt?: string | null
   sort_order?: number | null
 }
+interface PublicImageCandidates {
+  widths: number[]
+  original_width: number | null
+  version: number
+}
 type PublicProductParameters =
   | Record<string, string | number | null | undefined>
   | Array<{ name?: string | null, value?: string | number | null }>
@@ -86,6 +91,7 @@ interface PublicProductVolumeVariantDto {
 interface PublicProductDto {
   content_updated_at?: string | null
   image_alts?: Record<string, string>
+  image_candidates?: Record<string, PublicImageCandidates>
   description_en?: string | null
   short_description_en?: string | null
   ingredients_en?: string | null
@@ -350,6 +356,20 @@ const mapBrand = (brand?: PublicBrandDto | null): BrandDto => {
 const imageUrlFromPublicImage = (image: PublicProductImage) =>
   typeof image === 'string' ? image : image.image ?? image.image_url ?? ''
 
+const productImageSrcset = (
+  source: string,
+  product: PublicProductDto,
+  resolveAssetUrl: (url: string) => string,
+) => {
+  const candidates = product.image_candidates?.[source]
+  if (!candidates) return null
+  const base = source.replace(/^\/media\//, `/media/display/v${candidates.version}/`)
+  const sources = candidates.widths.map(width =>
+    `${resolveAssetUrl(`${base}/${width}.webp`)} ${width}w`)
+  if (candidates.original_width) sources.push(`${resolveAssetUrl(source)} ${candidates.original_width}w`)
+  return sources.join(', ') || null
+}
+
 const mapProductImages = (product: PublicProductDto, resolveAssetUrl: (url: string) => string): ProductImageDto[] => {
   if (product.images?.length) {
     const mappedImages: ProductImageDto[] = []
@@ -362,6 +382,7 @@ const mapProductImages = (product: PublicProductDto, resolveAssetUrl: (url: stri
         id: typeof image === 'string' ? undefined : image.id,
         image: url,
         image_url: url,
+        srcset: productImageSrcset(source, product, resolveAssetUrl),
         alt: (typeof image === 'string' ? product.image_alts?.[source] : image.alt) ?? null,
         sort_order: typeof image === 'string' ? index : image.sort_order ?? index,
       })
@@ -381,6 +402,7 @@ const mapProductImages = (product: PublicProductDto, resolveAssetUrl: (url: stri
     return {
       image: url,
       image_url: url,
+      srcset: productImageSrcset(image, product, resolveAssetUrl),
       alt: null,
       sort_order: index,
     }

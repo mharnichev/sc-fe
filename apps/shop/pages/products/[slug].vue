@@ -741,6 +741,8 @@ useHead(() => {
                   >
                     <img
                       :src="item.image.image"
+                      :srcset="item.image.srcset"
+                      :sizes="item.image.srcset ? (item.imageIndex === 0 ? '(min-width: 1024px) 50vw, 100vw' : '(min-width: 1024px) 25vw, 100vw') : undefined"
                       :alt="item.image.alt || productDisplayName(product)"
                       class="product-gallery__image"
                       :fetchpriority="item.imageIndex === 0 ? 'high' : undefined"
@@ -1143,7 +1145,13 @@ useHead(() => {
             :aria-current="image.image === selectedModalImage ? 'true' : undefined"
             @click="selectImage(image.image)"
           >
-            <img :src="image.image" :alt="image.alt || productDisplayName(product)">
+            <img
+              :src="image.image"
+              :srcset="image.srcset"
+              :sizes="image.srcset ? '64px' : undefined"
+              :alt="image.alt || productDisplayName(product)"
+              loading="lazy"
+            >
           </BaseButton>
         </div>
 
