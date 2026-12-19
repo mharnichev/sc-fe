@@ -19,6 +19,9 @@ import type { Master } from '~/composables/useBackofficeApi'
 import {
   dashboardActionNextSteps,
   dashboardActionLabels,
+  DEFAULT_DASHBOARD_PRESET,
+  addDashboardDays,
+  dashboardRangeDays,
   dashboardDateRangeError,
   dashboardMetricComparison,
   dashboardSignalTriggerExplanation,
@@ -26,7 +29,6 @@ import {
   formatDashboardMinutesAsHours,
   formatDashboardRate,
   hasDashboardMetric,
-  resolveDashboardPreset,
   resolveDashboardRange,
   type AdminDashboardPreset,
 } from '~/utils/adminDashboard'
@@ -61,12 +63,6 @@ const bookingSourceLabels: Record<DashboardCreatedBooking['source'], string> = {
   unknown: 'Невідомо',
 }
 
-const presetOptions: Array<{ value: Exclude<AdminDashboardPreset, 'custom'>, label: string }> = [
-  { value: 'today', label: 'Сьогодні' },
-  { value: '7d', label: '7 днів' },
-  { value: '30d', label: '30 днів' },
-  { value: 'mtd', label: 'Від початку місяця' },
-]
 const today = todayInput()
 const initialRange = resolveDashboardRange({
   preset: route.query.preset,
@@ -96,7 +92,7 @@ const openFilters = () => {
   draftComparison.value = applied.compareToPrevious
 }
 const activeFilterCount = computed(() => [
-  appliedFilters.value.preset !== '30d',
+  appliedFilters.value.preset !== DEFAULT_DASHBOARD_PRESET,
   !appliedFilters.value.compareToPrevious,
   appliedFilters.value.masterId,
 ].filter(Boolean).length)
@@ -143,17 +139,6 @@ const applyRange = async () => {
   } finally {
     if (version === requestVersion) filtersNavigating.value = false
   }
-}
-
-const selectPreset = (preset: Exclude<AdminDashboardPreset, 'custom'>) => {
-  const range = resolveDashboardPreset(preset, today)
-  selectedPreset.value = preset
-  customDateFrom.value = range.dateFrom
-  customDateTo.value = range.dateTo
-}
-
-const selectCustom = () => {
-  selectedPreset.value = 'custom'
 }
 
 const { data: mastersData, pending: mastersPending } = await useAsyncData(
@@ -252,21 +237,15 @@ const periodFormatter = new Intl.DateTimeFormat('uk-UA', {
   month: 'short',
   year: 'numeric',
 })
-const formatInputDate = (value: string) => {
-  const [year, month, day] = value.split('-').map(Number)
-  if (year === undefined || month === undefined || day === undefined) return value
-  return periodFormatter.format(new Date(Date.UTC(year, month - 1, day, 12)))
-}
-const periodLabel = computed(() =>
-  appliedDateFrom.value === appliedDateTo.value
-    ? formatInputDate(appliedDateFrom.value)
-    : `${formatInputDate(appliedDateFrom.value)} — ${formatInputDate(appliedDateTo.value)}`,
-)
-const comparisonPeriodLabel = computed(() =>
-  dashboard.value?.period.previous
-    ? `${formatInputDate(dashboard.value.period.previous.date_from)} — ${formatInputDate(dashboard.value.period.previous.date_to)}`
-    : '',
-)
+const formatPeriod = (from: string, to: string) =>
+  periodFormatter.formatRange(new Date(from + 'T12:00:00Z'), new Date(to + 'T12:00:00Z'))
+
+const comparisonPeriodLabel = computed(() => {
+  if (!draftComparison.value || rangeError.value) return ''
+  const days = dashboardRangeDays(customDateFrom.value, customDateTo.value)
+  if (!days) return ''
+  return formatPeriod(addDashboardDays(customDateFrom.value, -days), addDashboardDays(customDateFrom.value, -1))
+})
 
 const formatNumberMetric = (value: number | null | undefined) =>
   hasDashboardMetric(value) ? Number(value).toLocaleString('uk-UA', { maximumFractionDigits: 1 }) : 'Недоступно'
@@ -373,9 +352,11 @@ const visibleCreatedBookings = computed(() => {
         Оновити
       </BaseButton>
 
-      <div class="min-w-0 self-center md:col-span-2 md:self-auto">
+      <div class="dashboard-filters min-w-0 self-center md:col-span-2 md:self-auto">
         <BaseFilterPanel
-          fields-class="!block"
+          padding="sm"
+          layout-class="dashboard-filter-layout"
+          fields-class="dashboard-filter-fields"
           :active-count="activeFilterCount"
           mobile-title="Період аналізу"
           :loading="dashboardBusy || mastersPending"
@@ -386,67 +367,46 @@ const visibleCreatedBookings = computed(() => {
           @open="openFilters"
           @apply="applyRange"
         >
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 class="flex items-center gap-2 text-base font-semibold text-slate-900">
-                <CalendarDaysIcon class="h-5 w-5 text-cyan-700" aria-hidden="true" />
-                Період аналізу
-              </h2>
-              <p class="mt-1 text-sm text-slate-500">{{ periodLabel }} · часовий пояс Europe/Kyiv</p>
-              <p v-if="comparisonPeriodLabel" class="mt-1 text-xs text-slate-400">Порівняння: {{ comparisonPeriodLabel }}</p>
-            </div>
-          </div>
+          <BaseFilterPeriod
+            v-model:preset="selectedPreset"
+            v-model:date-from="customDateFrom"
+            v-model:date-to="customDateTo"
+            :today="today"
+          />
 
-          <fieldset class="mt-4 min-w-0">
-            <legend class="base-field__label mb-2 inline-flex items-center gap-2"><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" />Швидкий вибір періоду</legend>
-            <div class="flex flex-wrap gap-2">
-              <BaseButton
-                v-for="option in presetOptions"
-                :key="option.value"
-                type="button"
-                :variant="selectedPreset === option.value ? 'primary' : 'neutral'"
-                size="sm"
-                class="self-start"
-                :aria-pressed="selectedPreset === option.value"
-                @click="selectPreset(option.value)"
-              >
-                {{ option.label }}
-              </BaseButton>
-              <BaseButton
-                type="button"
-                :variant="selectedPreset === 'custom' ? 'primary' : 'neutral'"
-                size="sm"
-                class="self-start"
-                :aria-pressed="selectedPreset === 'custom'"
-                @click="selectCustom"
-              >
-                Власний період
-              </BaseButton>
-            </div>
-          </fieldset>
+          <MasterSelect
+            v-model="draftMasterId"
+            label="Майстер"
+            :masters="masters"
+            all-label="Усі майстри"
+            value-type="number"
+            compact
+          >
+            <template #icon><UserGroupIcon class="h-4 w-4" aria-hidden="true" /></template>
+          </MasterSelect>
 
-          <div v-if="selectedPreset === 'custom'" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,14rem)_minmax(0,14rem)_auto] lg:items-end">
+          <template #summary>
             <BaseDateRange
+              v-if="selectedPreset === 'custom'"
               v-model:date-from="customDateFrom"
               v-model:date-to="customDateTo"
               from-label="Дата від"
               to-label="Дата до"
-              class="sm:col-span-2 lg:col-span-2"
+              class="mb-3"
             />
-          </div>
-          <div class="mt-4 max-w-sm">
-            <MasterSelect
-              v-model="draftMasterId"
-              label="Майстер"
-              :masters="masters"
-              all-label="Усі майстри"
-              value-type="number"
-              compact
-            />
-          </div>
-          <p v-if="rangeError" class="mt-3 text-sm text-rose-600" role="alert">{{ rangeError }}</p>
-
-          <BaseToggle v-model="draftComparison" label="Попередній рівний період" />
+            <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3 border-t border-ui pt-3 text-sm">
+              <p v-if="rangeError" class="text-ui-danger" role="alert">{{ rangeError }}</p>
+              <p v-else class="flex flex-wrap items-center gap-2 text-ui-secondary" aria-live="polite">
+                <ClockIcon class="h-4 w-4" aria-hidden="true" />
+                {{ formatPeriod(customDateFrom, customDateTo) }}
+                <span class="text-xs text-ui-muted">за Києвом</span>
+              </p>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <BaseToggle v-model="draftComparison" label="Порівняти з попереднім періодом" />
+                <span v-if="comparisonPeriodLabel" class="text-xs text-ui-secondary">{{ comparisonPeriodLabel }}</span>
+              </div>
+            </div>
+          </template>
         </BaseFilterPanel>
       </div>
     </div>
@@ -993,6 +953,23 @@ const visibleCreatedBookings = computed(() => {
 </template>
 
 <style scoped>
+@media (min-width: 768px) {
+  .dashboard-filters { container-type: inline-size; }
+  .dashboard-filters :deep(.dashboard-filter-layout) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  .dashboard-filters :deep(.dashboard-filter-fields) { display: contents; }
+  .dashboard-filters fieldset.min-w-0 { grid-column: 1 / -1; }
+
+}
+@container (min-width: 61rem) {
+  .dashboard-filters :deep(.dashboard-filter-layout) {
+    grid-template-columns: minmax(33rem, 1.8fr) minmax(14rem, 1fr) auto;
+  }
+  .dashboard-filters fieldset.min-w-0 { grid-column: auto; }
+}
+
 .dashboard-overview :deep(section.border),
 .dashboard-overview :deep(article.border) {
   border-color: var(--border);

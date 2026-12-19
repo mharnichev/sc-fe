@@ -214,6 +214,7 @@ test('real browser: archive filters, duplication and archived campaign-reference
   await page.goto('/customers/segments')
   await page.getByRole('button',{name:/^Статус сегмента/}).click()
   await page.getByRole('option',{name:'Архівні',exact:true}).click()
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect(page.getByRole('link',{name,exact:true})).toBeVisible()
   await page.getByRole('link',{name,exact:true}).click()
   await expect(page.getByRole('link',{name:'Редагувати',exact:true})).toHaveCount(0)

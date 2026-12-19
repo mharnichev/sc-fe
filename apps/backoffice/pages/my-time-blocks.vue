@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarDaysIcon, ChartBarSquareIcon, ChatBubbleLeftRightIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, LockOpenIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { CalendarDaysIcon, ChartBarSquareIcon, ChatBubbleLeftRightIcon, ChevronDownIcon, LockOpenIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import { initials } from '@shared-utils'
 import type { Booking, Master, MasterAvailabilityWindow, TimeBlock } from '~/composables/useBackofficeApi'
 import { intersectRanges, mergeRanges, minutesInRanges, rangesFromItems, subtractRanges, timestamp, type TimeRange } from '~/utils/scheduleIntervals'
@@ -34,28 +34,20 @@ const deletingBlockIds = ref<number[]>([])
 const selectedScheduleItem = ref<SelectedScheduleItem | null>(null)
 
 const pad = (value: number) => String(value).padStart(2, '0')
-const dateInput = (year: number, monthIndex: number, day: number) => `${year}-${pad(monthIndex + 1)}-${pad(day)}`
 const monthStart = computed(() => `${anchorDate.value.slice(0, 7)}-01`)
 const monthEnd = computed(() => {
   const [year = NaN, month = NaN] = monthStart.value.split('-').map(Number)
   return `${year}-${pad(month)}-${pad(new Date(Date.UTC(year, month, 0, 12)).getUTCDate())}`
 })
-const monthFormatter = new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric' })
 const weekdayFormatter = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', timeZone: 'Europe/Kyiv' })
 const selectedDayFormatter = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' })
-const monthLabel = computed(() => {
-  const [year = NaN, month = NaN] = monthStart.value.split('-').map(Number)
-  return monthFormatter.format(new Date(Date.UTC(year, month - 1, 1, 12)))
-})
 const monthRangeLabel = computed(() => `${monthStart.value} — ${monthEnd.value}`)
 const activeFilterCount = computed(() => monthStart.value === `${todayInput().slice(0, 7)}-01` ? 0 : 1)
-const addMonthsInput = (date: string, offset: number) => {
-  const [year = NaN, month = NaN] = date.split('-').map(Number)
-  const next = new Date(Date.UTC(year, month - 1 + offset, 1, 12))
-  return dateInput(next.getUTCFullYear(), next.getUTCMonth(), 1)
+const draftMonth = ref(monthStart.value.slice(0, 7))
+const applyFilters = () => {
+  if (draftMonth.value === monthStart.value.slice(0, 7)) void refresh()
+  else anchorDate.value = draftMonth.value + '-01'
 }
-const moveMonth = (offset: -1 | 1) => { anchorDate.value = addMonthsInput(monthStart.value, offset) }
-const goToCurrentMonth = () => { anchorDate.value = `${todayInput().slice(0, 7)}-01` }
 
 const { data: publicMasters } = useAsyncData('sidebar-public-masters', () => api.getPublicMasters())
 const selfMaster = computed<Master | null>(() =>
@@ -278,23 +270,16 @@ const blockDeleteMessage = (summary: BlockDaySummary) => {
       :active-count="activeFilterCount"
       mobile-title="Фільтри мого графіка"
       card-class="relative z-30"
-      fields-class="!block"
+      fields-class="filter-columns-fluid"
       actions-class="justify-stretch xl:justify-end"
       :loading="pending"
       :show-clear="false"
       aria-label="Фільтри мого графіка"
-      @apply="refresh"
+      :apply-disabled="!draftMonth"
+      @open="draftMonth = monthStart.slice(0, 7)"
+      @apply="applyFilters"
     >
-      <div class="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_auto_2.25rem] items-center gap-1.5 md:flex md:w-auto md:gap-2">
-          <BaseButton type="button" variant="icon" class="h-9 w-9" aria-label="Попередній місяць" title="Попередній місяць" @click="moveMonth(-1)"><ChevronLeftIcon class="h-5 w-5" aria-hidden="true" /></BaseButton>
-          <p class="min-w-0 text-center text-base font-semibold capitalize text-ui-primary md:min-w-48 md:text-left md:text-lg">{{ monthLabel }}</p>
-          <BaseButton type="button" variant="neutral" size="sm" @click="goToCurrentMonth">Цей місяць</BaseButton>
-          <BaseButton type="button" variant="icon" class="h-9 w-9" aria-label="Наступний місяць" title="Наступний місяць" @click="moveMonth(1)"><ChevronRightIcon class="h-5 w-5" aria-hidden="true" /></BaseButton>
-      </div>
-
-      <template #actions>
-        <BaseButton type="submit" variant="primary" class="w-full sm:w-auto" :loading="pending">Оновити</BaseButton>
-      </template>
+      <BaseCalendar v-model="draftMonth" mode="month" label="Місяць" placeholder="Оберіть місяць" />
 
       <template #summary>
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-ui-subtle px-3 py-2 text-xs text-ui-secondary md:px-4 md:py-3 md:text-sm"><p class="font-medium text-ui-primary">{{ monthRangeLabel }}</p><p>У графіку {{ formatHours(scheduledMinutes) }} · Доступно {{ formatHours(capacityMinutes) }} · Заброньовано {{ formatHours(bookedMinutes) }}</p></div>

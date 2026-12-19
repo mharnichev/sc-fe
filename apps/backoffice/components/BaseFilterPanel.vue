@@ -110,14 +110,14 @@ const handleClear = () => {
 </script>
 
 <template>
-  <BaseFilterFields class="base-filter-panel__host">
+  <BaseFilterFields class="base-filter-panel__host w-full min-w-0">
     <BaseButton
       v-if="!desktop"
       aria-haspopup="dialog"
       type="button"
       variant="neutral"
       size="sm"
-      class="base-filter-panel__mobile-trigger w-full justify-between sm:w-auto sm:gap-3"
+      class="base-filter-panel__mobile-trigger w-full justify-center gap-3"
       :class="hasActiveFilters ? 'base-filter-panel__mobile-trigger--active' : ''"
       :disabled="unavailable"
       :loading="loading"
@@ -157,13 +157,13 @@ const handleClear = () => {
         </div>
       </template>
       <template #body>
-        <form :id="formId" class="base-filter-panel relative" :class="[rootClass, { 'base-filter-panel--modal': !desktop }]" :aria-label="ariaLabel"
+        <form :id="formId" class="base-filter-panel relative w-full min-w-0" :class="[rootClass, { 'base-filter-panel--modal': !desktop }]" :aria-label="ariaLabel"
           :aria-busy="loading || undefined" :aria-disabled="disabled || undefined"
           data-testid="base-filter-panel" @submit.prevent="handleSubmit">
           <div v-if="!desktop" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
             <fieldset :disabled="unavailable" class="min-w-0">
               <div class="base-filter-panel__fields grid min-w-0 gap-3">
-                <slot :loading="loading" :disabled="unavailable" />
+                <slot :loading="loading" :disabled="unavailable" :apply="handleSubmit" />
               </div>
               <div v-if="$slots.summary" class="mt-3"><slot name="summary" :loading="loading" :disabled="unavailable" /></div>
               <div v-if="$slots.after" class="mt-3"><slot name="after" :loading="loading" :disabled="unavailable" /></div>
@@ -179,7 +179,7 @@ const handleClear = () => {
                   class="base-filter-panel__fields grid min-w-0 gap-4 md:grid-cols-2"
                   :class="fieldsClass"
                 >
-                  <slot :loading="loading" :disabled="unavailable" />
+                  <slot :loading="loading" :disabled="unavailable" :apply="handleSubmit" />
                 </div>
 
                 <BaseFilterActions v-bind="actionProps" :class="actionsClass" @clear="handleClear">
@@ -209,6 +209,16 @@ const handleClear = () => {
 </template>
 
 <style scoped>
+.base-filter-panel__card { width: 100%; min-width: 0; }
+@media (max-width: 767px) {
+  .base-filter-panel__host { container-type: inline-size; }
+  .base-filter-panel__fields { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 15rem) {
+  .base-filter-panel__mobile-trigger { padding-inline: .5rem; }
+  .base-filter-panel__mobile-status { display: none; }
+}
+
 @media (min-width: 768px) {
   .base-filter-panel__fields.filter-columns-fluid {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));

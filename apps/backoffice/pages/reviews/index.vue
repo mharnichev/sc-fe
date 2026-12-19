@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_DASHBOARD_PRESET, resolveDashboardPreset } from '~/utils/adminDashboard'
 import { initials as reviewMasterInitials } from '@shared-utils'
 import { ArrowPathIcon, CheckIcon, EyeIcon } from '@heroicons/vue/24/outline'
 import type { Master } from '~/composables/useBackofficeApi'
@@ -46,17 +47,17 @@ const filters = reactive<ReviewFilters>({
     ? routeRequestState as ReviewFilters['request_state']
     : '',
 })
+const defaultPeriod = resolveDashboardPreset(DEFAULT_DASHBOARD_PRESET, useBookingFormatting().todayInput())
 const metricDraft = reactive({
-  date_from: '',
-  date_to: '',
+  date_from: defaultPeriod.dateFrom,
+  date_to: defaultPeriod.dateTo,
   master_id: null as number | null,
 })
 const appliedMetricFilters = ref({ ...metricDraft })
 const metricPeriodError = ref('')
 const metricFilterCount = computed(() => [
-  metricDraft.date_from,
-  metricDraft.date_to,
-  metricDraft.master_id,
+  appliedMetricFilters.value.date_from !== defaultPeriod.dateFrom || appliedMetricFilters.value.date_to !== defaultPeriod.dateTo,
+  appliedMetricFilters.value.master_id,
 ].filter(Boolean).length)
 const listFilterCount = computed(() => [
   filters.moderation_status,
@@ -261,11 +262,14 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
         :active-count="metricFilterCount"
         mobile-title="Фільтри метрик відгуків"
         mobile-trigger-label="Метрики"
-        :show-clear="false"
+        clear-keeps-open
+        @open="Object.assign(metricDraft, appliedMetricFilters); metricPeriodError = ''"
+        @clear="Object.assign(metricDraft, { date_from: '', date_to: '', master_id: null }); metricPeriodError = ''"
         apply-label="Застосувати до метрик"
         fields-class="md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
         @apply="applyMetricPeriod"
       >
+        <BaseFilterPeriod class="col-span-full" v-model:date-from="metricDraft.date_from" v-model:date-to="metricDraft.date_to" />
         <BaseDateRange
           v-model:date-from="metricDraft.date_from"
           v-model:date-to="metricDraft.date_to"
@@ -323,7 +327,7 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
         :active-count="listFilterCount"
         mobile-title="Фільтри списку відгуків"
         aria-label="Фільтри списку відгуків"
-        fields-class="md:grid-cols-2 xl:grid-cols-4"
+        fields-class="md:grid-cols-2 2xl:grid-cols-4"
         @apply="applyFilters"
         @clear="clearListFilters"
       >
@@ -338,12 +342,13 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
         />
         <BaseSelect v-model="filters.rating" :options="ratingOptions" aria-label="Оцінка відгуку" />
         <BaseSelect v-model="filters.request_state" :options="requestStateOptions" aria-label="Стан запиту відгуку" />
+        <BaseFilterPeriod class="col-span-full" v-model:date-from="filters.submitted_from" v-model:date-to="filters.submitted_to" />
         <BaseDateRange
           v-model:date-from="filters.submitted_from"
           v-model:date-to="filters.submitted_to"
           from-label="Дата подання від"
           to-label="Дата подання до"
-          class="md:col-span-2"
+          class="col-span-full"
         />
       </BaseFilterPanel>
 

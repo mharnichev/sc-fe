@@ -171,7 +171,7 @@ test('paid and handed-over order is archived once while retaining payment and di
   await expect(orderLink(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Архів', exact: true }).click()
   await page.getByRole('searchbox', { name: 'Пошук замовлень' }).fill('321')
-  await page.getByRole('button', { name: 'Знайти', exact: true }).click()
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect.poll(() => listReads.at(-1)).toEqual({ archive: 'archived', search: '321' })
   expect(new URL(page.url()).searchParams.has('q')).toBe(false)
   await orderLink(page).click()

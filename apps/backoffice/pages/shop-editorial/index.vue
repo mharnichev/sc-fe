@@ -61,29 +61,17 @@ const queryFor = (values: { search?: string, kind?: ShopEditorialKind | '', stat
   if (values.page && values.page > 1) query.page = String(values.page)
   return query
 }
-const applyFilters = async () => {
-  search.value = searchInput.value.trim()
-  page.value = 1
-  await router.push({ query: queryFor({ search: search.value, kind: kind.value, status: status.value }) })
+const kindDraft = ref(kind.value)
+const statusDraft = ref(status.value)
+const resetDraft = () => {
+  searchInput.value = search.value
+  kindDraft.value = kind.value
+  statusDraft.value = status.value
 }
-const clearFilters = async () => {
-  searchInput.value = ''
-  search.value = ''
-  kind.value = ''
-  status.value = ''
-  page.value = 1
-  await router.push({ query: queryFor({}) })
-}
-const setKind = async (value: string | number | boolean | null) => {
-  kind.value = validKind(String(value || ''))
-  page.value = 1
-  await router.push({ query: queryFor({ search: search.value, kind: kind.value, status: status.value }) })
-}
-const setStatus = async (value: string | number | boolean | null) => {
-  status.value = validStatus(String(value || ''))
-  page.value = 1
-  await router.push({ query: queryFor({ search: search.value, kind: kind.value, status: status.value }) })
-}
+watch([kind, status, search], resetDraft)
+const applyFilters = () => router.push({
+  query: queryFor({ search: searchInput.value.trim(), kind: kindDraft.value, status: statusDraft.value }),
+})
 const goToPage = (value: number) => router.push({ query: queryFor({ search: search.value, kind: kind.value, status: status.value, page: value }) })
 const rangeLabel = computed(() => {
   const total = data.value?.total || 0
@@ -102,41 +90,6 @@ const rangeLabel = computed(() => {
         <h1 class="mt-1 text-2xl font-semibold text-ui-primary xl:text-3xl">Редакційні сторінки магазину</h1>
         <p class="mt-1 max-w-2xl text-sm leading-6 text-ui-secondary">Добірки за фільтрами та сезонні кампанії з власними URL, строками й налаштуваннями індексації.</p>
       </div>
-      <NuxtLink
-        :to="{ path: '/shop-editorial/new', query: { return_to: route.fullPath } }"
-        class="base-button base-button--primary min-h-11 gap-1.5 px-3 py-0.5 text-xs"
-      >
-        <PlusIcon class="h-4 w-4" aria-hidden="true" />
-        Створити сторінку
-      </NuxtLink>
-    </header>
-
-    <form class="flex flex-wrap items-end gap-3" @submit.prevent="applyFilters">
-      <BaseInput v-model="searchInput" label="Пошук" type="search" placeholder="Заголовок або URL" class="w-full sm:max-w-sm" />
-      <BaseSelect
-        :model-value="kind"
-        label="Тип"
-        :options="[
-          { value: '', label: 'Усі типи' },
-          { value: 'facet', label: 'Добірки' },
-          { value: 'campaign', label: 'Кампанії' },
-        ]"
-        class="w-full sm:max-w-52"
-        @update:model-value="setKind"
-      />
-      <BaseSelect
-        :model-value="status"
-        label="Стан публікації"
-        :options="[
-          { value: '', label: 'Усі стани' },
-          { value: 'draft', label: 'Чернетки' },
-          { value: 'published', label: 'Опубліковані' },
-        ]"
-        class="w-full sm:max-w-52"
-        @update:model-value="setStatus"
-      />
-      <BaseButton type="submit" variant="secondary" class="min-h-11 px-4">Застосувати</BaseButton>
-      <BaseButton type="button" variant="neutral" class="min-h-11 px-4" :disabled="!search && !kind && !status" @click="clearFilters">Очистити</BaseButton>
       <BaseButton
         type="button"
         variant="neutral"
@@ -148,7 +101,42 @@ const rangeLabel = computed(() => {
       >
         <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
       </BaseButton>
-    </form>
+      <NuxtLink
+        :to="{ path: '/shop-editorial/new', query: { return_to: route.fullPath } }"
+        class="base-button base-button--primary min-h-11 gap-1.5 px-3 py-0.5 text-xs"
+      >
+        <PlusIcon class="h-4 w-4" aria-hidden="true" />
+        Створити сторінку
+      </NuxtLink>
+    </header>
+
+    <BaseFilterPanel
+      aria-label="Фільтри сторінок" mobile-title="Фільтри сторінок" fields-class="filter-columns-fluid"
+      :loading="pending" :active="!!(search || kind || status)"
+      @open="resetDraft"
+      @apply="applyFilters"
+      @clear="searchInput = ''; kindDraft = ''; statusDraft = ''"
+    >
+      <BaseInput v-model="searchInput" label="Пошук" type="search" placeholder="Заголовок або URL" />
+      <BaseSelect
+        v-model="kindDraft"
+        label="Тип"
+        :options="[
+          { value: '', label: 'Усі типи' },
+          { value: 'facet', label: 'Добірки' },
+          { value: 'campaign', label: 'Кампанії' },
+        ]"
+      />
+      <BaseSelect
+        v-model="statusDraft"
+        label="Стан публікації"
+        :options="[
+          { value: '', label: 'Усі стани' },
+          { value: 'draft', label: 'Чернетки' },
+          { value: 'published', label: 'Опубліковані' },
+        ]"
+      />
+    </BaseFilterPanel>
 
     <p v-if="error" class="ui-status-danger rounded-xl px-3 py-2 text-sm" role="alert">
       Не вдалося завантажити сторінки. Перевірте з’єднання та спробуйте ще раз.

@@ -223,13 +223,14 @@ const runCampaignAction = async (campaign: MessagingCampaign, action: 'archived'
         :loading="campaignsPending"
         :active-count="activeCampaignFilterCount"
         mobile-title="Фільтри кампаній"
-        fields-class="md:grid-cols-3 xl:grid-cols-6"
+        fields-class="md:grid-cols-2 xl:grid-cols-3"
         @apply="applyCampaignFilters"
         @clear="clearCampaignFilters"
       >
         <BaseSelect v-model="campaignFilters.status" :options="campaignStatusOptions" aria-label="Статус кампанії" menu-class="z-[220]" />
         <BaseSelect v-model="campaignFilters.type" :options="campaignTypeOptions" aria-label="Тип кампанії" menu-class="z-[220]" />
         <BaseSelect v-model="campaignFilters.channel" :options="campaignChannelOptions" aria-label="Канал кампанії" menu-class="z-[220]" />
+        <BaseFilterPeriod class="col-span-full" v-model:date-from="campaignFilters.date_from" v-model:date-to="campaignFilters.date_to" />
         <BaseDateRange
           v-model:date-from="campaignFilters.date_from"
           v-model:date-to="campaignFilters.date_to"

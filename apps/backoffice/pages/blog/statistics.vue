@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_DASHBOARD_PRESET, resolveDashboardPreset } from '~/utils/adminDashboard'
 import {
   ArrowPathIcon,
   CalendarDaysIcon,
@@ -18,17 +19,18 @@ definePageMeta({
 })
 
 const api = useBackofficeApi()
-const { addDaysInput, apiErrorMessage, formatDate, formatDateTime, todayInput } = useBookingFormatting()
+const { addDaysInput, apiErrorMessage, formatDate, formatDateTime, toKyivIso } = useBookingFormatting()
 
-const periodEndInput = ref(todayInput())
-const periodStartInput = ref(addDaysInput(periodEndInput.value, -30))
+const defaultPeriod = resolveDashboardPreset(DEFAULT_DASHBOARD_PRESET, useBookingFormatting().todayInput())
+const periodEndInput = ref(defaultPeriod.dateTo)
+const periodStartInput = ref(defaultPeriod.dateFrom)
 const activeFilterCount = computed(() => [
-  periodStartInput.value !== addDaysInput(todayInput(), -30) ? periodStartInput.value : '',
-  periodEndInput.value !== todayInput() ? periodEndInput.value : '',
+  periodStartInput.value !== defaultPeriod.dateFrom ? periodStartInput.value : '',
+  periodEndInput.value !== defaultPeriod.dateTo ? periodEndInput.value : '',
 ].filter(Boolean).length)
 
-const toPeriodStartIso = (value: string) => new Date(`${value}T00:00:00`).toISOString()
-const toPeriodEndIso = (value: string) => new Date(`${value}T23:59:59.999`).toISOString()
+const toPeriodStartIso = (value: string) => toKyivIso(value, '00:00')
+const toPeriodEndIso = (value: string) => new Date(Date.parse(toKyivIso(addDaysInput(value, 1), '00:00')) - 1).toISOString()
 
 const periodStartIso = computed(() => toPeriodStartIso(periodStartInput.value))
 const periodEndIso = computed(() => toPeriodEndIso(periodEndInput.value))
@@ -113,6 +115,12 @@ const eventCount = (type: BlogSubscriptionEventType) =>
   statistics.value?.events.find(item => item.event_type === type)?.count || 0
 
 const refreshAll = () => refresh()
+const periodDraft = reactive({ start: periodStartInput.value, end: periodEndInput.value })
+const applyPeriod = () => {
+  if (periodDraft.start === periodStartInput.value && periodDraft.end === periodEndInput.value) return refreshAll()
+  periodStartInput.value = periodDraft.start
+  periodEndInput.value = periodDraft.end
+}
 </script>
 
 <template>
@@ -137,23 +145,26 @@ const refreshAll = () => refresh()
     </div>
 
     <BaseFilterPanel
-      fields-class="!block"
+      fields-class="!grid-cols-1"
       :active-count="activeFilterCount"
       mobile-title="Період статистики підписок"
       :loading="pending"
       :show-clear="false"
       aria-label="Період статистики підписок"
-      @apply="refreshAll"
+      :apply-disabled="!periodDraft.start || !periodDraft.end || periodDraft.start > periodDraft.end"
+      @open="periodDraft.start = periodStartInput; periodDraft.end = periodEndInput"
+      @apply="applyPeriod"
     >
+      <BaseFilterPeriod class="col-span-full" v-model:date-from="periodDraft.start" v-model:date-to="periodDraft.end" />
       <BaseDateRange
-        v-model:date-from="periodStartInput"
-        v-model:date-to="periodEndInput"
+        v-model:date-from="periodDraft.start"
+        v-model:date-to="periodDraft.end"
         from-label="Початок періоду"
         to-label="Кінець періоду"
         field-class="grid gap-1.5 text-sm font-medium text-slate-700"
         input-class="min-h-11 rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900"
       />
-      <template #actions>
+      <template #summary>
         <div class="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
           <span class="block text-xs uppercase tracking-[0.16em] text-slate-400">Поточний період</span>
           <span class="mt-1 block font-medium text-slate-900">{{ formatDate(statistics?.period_start) }} - {{ formatDate(statistics?.period_end) }}</span>

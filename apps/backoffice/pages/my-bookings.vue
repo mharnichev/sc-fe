@@ -26,20 +26,25 @@ const {
 
 const filters = reactive({
   date_from: todayInput(),
-  date_to: addDaysInput(todayInput(), 14),
+  date_to: addDaysInput(todayInput(), 13),
   status: '',
 })
+const draft = reactive({ ...filters })
 const activeFilterCount = computed(() => [
   filters.date_from !== todayInput() ? filters.date_from : '',
-  filters.date_to !== addDaysInput(todayInput(), 14) ? filters.date_to : '',
+  filters.date_to !== addDaysInput(todayInput(), 13) ? filters.date_to : '',
   filters.status,
 ].filter(Boolean).length)
+
+// The calendar shows inclusive dates. The API uses a half-open Kyiv interval.
+const startIso = computed(() => filters.date_from ? toKyivIso(filters.date_from, '00:00') : undefined)
+const endIso = computed(() => filters.date_to ? toKyivIso(addDaysInput(filters.date_to, 1), '00:00') : undefined)
 
 const { data, pending, error, refresh } = await useAsyncData(
   'my-bookings',
   () => api.getMyBookings({
-    date_from: filters.date_from,
-    date_to: filters.date_to,
+    date_from: startIso.value,
+    date_to: endIso.value,
     status: filters.status as BookingStatus | '',
   }),
 )
@@ -55,8 +60,8 @@ const replaceBooking = (booking: Booking) => {
   if (!data.value) return
   const previous = normalizeItems(data.value)
   const inFilters = (!filters.status || booking.status === filters.status)
-    && (!filters.date_from || Date.parse(bookingEnd(booking)) > Date.parse(toKyivIso(filters.date_from, '00:00')))
-    && (!filters.date_to || Date.parse(bookingStart(booking)) < Date.parse(toKyivIso(filters.date_to, '00:00')))
+    && (!startIso.value || Date.parse(bookingEnd(booking)) > Date.parse(startIso.value))
+    && (!endIso.value || Date.parse(bookingStart(booking)) < Date.parse(endIso.value))
   const items = previous.flatMap(item => item.id === booking.id ? (inFilters ? [booking] : []) : [item])
   if (Array.isArray(data.value)) data.value = items
   else data.value = {
@@ -88,14 +93,14 @@ const bookingSecondaryLabel = (booking: Booking) =>
     .join(' · ')
 
 const applyFilters = async () => {
+  Object.assign(filters, draft)
   await refresh()
 }
 
-const clearFilters = async () => {
-  filters.date_from = todayInput()
-  filters.date_to = addDaysInput(todayInput(), 14)
-  filters.status = ''
-  await refresh()
+const clearFilters = () => {
+  draft.date_from = todayInput()
+  draft.date_to = addDaysInput(todayInput(), 13)
+  draft.status = ''
 }
 
 </script>
@@ -114,18 +119,20 @@ const clearFilters = async () => {
       mobile-title="Фільтри моїх бронювань"
       padding="sm"
       fields-class="md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+      @open="Object.assign(draft, filters)"
       @apply="applyFilters"
       @clear="clearFilters"
     >
+      <BaseFilterPeriod class="col-span-full" v-model:date-from="draft.date_from" v-model:date-to="draft.date_to" />
       <BaseDateRange
-        v-model:date-from="filters.date_from"
-        v-model:date-to="filters.date_to"
+        v-model:date-from="draft.date_from"
+        v-model:date-to="draft.date_to"
         from-label="Від"
         to-label="До"
         field-class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm"
         input-class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3"
       />
-      <BaseSelect v-model="filters.status" :options="statusOptions" label="Статус" aria-label="Статус бронювання" />
+      <BaseSelect v-model="draft.status" :options="statusOptions" label="Статус" aria-label="Статус бронювання" />
     </BaseFilterPanel>
 
     <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600 xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">

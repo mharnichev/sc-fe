@@ -285,6 +285,13 @@ test('dashboard presets are inclusive and calendar-safe', () => {
   )
 })
 
+test('dashboard defaults to month-to-date and respects explicit periods', () => {
+  assert.deepEqual(dashboard.resolveDashboardRange({}, '2026-07-23'),
+    { preset: 'mtd', dateFrom: '2026-07-01', dateTo: '2026-07-23' })
+  assert.deepEqual(dashboard.resolveDashboardRange({ preset: '30d' }, '2026-07-23'),
+    { preset: '30d', dateFrom: '2026-06-24', dateTo: '2026-07-23' })
+})
+
 test('custom dashboard ranges reject invalid and reversed dates', () => {
   assert.deepEqual(
     dashboard.resolveDashboardRange({
@@ -300,7 +307,7 @@ test('custom dashboard ranges reject invalid and reversed dates', () => {
       dateFrom: '2026-07-31',
       dateTo: '2026-07-01',
     }, '2026-07-23'),
-    { preset: '30d', dateFrom: '2026-06-24', dateTo: '2026-07-23' },
+    { preset: 'mtd', dateFrom: '2026-07-01', dateTo: '2026-07-23' },
   )
   assert.equal(dashboard.isDashboardDateInput('2026-02-30'), false)
   assert.equal(

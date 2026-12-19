@@ -80,7 +80,9 @@ test('master schedule filters use the shared mobile filter modal', async () => {
   assert.match(source, /<BaseFilterPanel[\s\S]*mobile-title="Фільтри мого графіка"/)
   assert.match(source, /:active-count="activeFilterCount"/)
   assert.match(source, /aria-label="Фільтри мого графіка"/)
-  assert.match(source, /<template #actions>[\s\S]*<BaseButton type="submit"[\s\S]*Оновити/)
+  assert.match(source, /@apply="applyFilters"/)
+  assert.match(source, /<BaseCalendar v-model="draftMonth" mode="month"/)
+  assert.doesNotMatch(source, /<template #actions>/)
   assert.doesNotMatch(source, /<BaseCard as="section" padding="sm" class="relative z-30">/)
 })
 

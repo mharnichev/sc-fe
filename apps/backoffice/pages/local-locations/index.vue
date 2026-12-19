@@ -11,6 +11,7 @@ definePageMeta({
 
 const api = useBackofficeApi()
 const query = ref('')
+const draft = ref(query.value)
 const { data, pending, error, refresh } = await useAsyncData(
   'backoffice-local-editorial-locations',
   () => api.adminGetLocalEditorialLocations(),
@@ -51,7 +52,15 @@ const { apiErrorMessage } = useBookingFormatting()
       </NuxtLink>
     </div>
 
-    <BaseInput v-model="query" label="Пошук сторінок" placeholder="Назва, місто, адреса або URL-ідентифікатор" />
+    <BaseFilterPanel
+      aria-label="Фільтри локацій" mobile-title="Фільтри локацій" fields-class="filter-columns-fluid"
+      :loading="pending" :active="!!query"
+      @open="draft = query"
+      @apply="query = draft"
+      @clear="draft = ''"
+    >
+      <BaseInput v-model="draft" label="Пошук сторінок" placeholder="Назва, місто, адреса або URL-ідентифікатор" />
+    </BaseFilterPanel>
 
     <BaseCard as="section" padding="sm" class="space-y-3">
       <p v-if="error" class="ui-status-danger rounded-xl px-3 py-2 text-sm" role="alert">

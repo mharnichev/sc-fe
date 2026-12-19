@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowPathIcon, EyeIcon, PlayIcon, UserIcon, FunnelIcon, CheckCircleIcon, ExclamationTriangleIcon, ClockIcon, ChartBarIcon } from '@heroicons/vue/24/outline'
+import { ArrowPathIcon, EyeIcon, PlayIcon, UserIcon, CheckCircleIcon, ExclamationTriangleIcon, ClockIcon, ChartBarIcon } from '@heroicons/vue/24/outline'
 import type { Customer } from '~/composables/useBackofficeApi'
 import type { MessagingCampaign } from '~/types/messaging'
 import type { CampaignReadiness, CampaignOfferAnalytics, CampaignQueueProgress } from '~/types/newMaster'
@@ -57,9 +57,15 @@ const actionPending = ref(false)
 const actionError = ref('')
 const analytics = ref<CampaignOfferAnalytics | null>(null)
 const analyticsError = ref('')
-const filterRunId = ref(0)
-const periodFrom = ref('')
-const periodTo = ref('')
+const analyticsLoading = ref(false)
+const emptyPeriod = { runId: 0, from: '', to: '' }
+const appliedPeriod = ref({ ...emptyPeriod })
+const periodDraft = ref({ ...emptyPeriod })
+const invalidPeriod = computed(() => {
+  const { from, to } = periodDraft.value
+  return Boolean((from && !kyivLocalToIso(from)) || (to && !kyivLocalToIso(to)) || (from && to && from >= to))
+})
+let analyticsRequest = 0
 const launchKey = ref('')
 const launchFingerprint = ref('')
 const launchConditionsFingerprint = computed(() => newMasterLaunchFingerprint(props.campaign))
@@ -239,19 +245,29 @@ const inspectRun = async (id: number, page = 1) => {
 }
 const loadAnalytics = async () => {
   if (!canViewMessagingAnalytics.value) return
+  const request = ++analyticsRequest
+  analyticsLoading.value = true
   analyticsError.value = ''
-  const from = periodFrom.value ? kyivLocalToIso(periodFrom.value) : null
-  const to = periodTo.value ? kyivLocalToIso(periodTo.value) : null
-  if ((periodFrom.value && !from) || (periodTo.value && !to) || (from && to && from >= to)) { analyticsError.value = 'Вкажіть коректний період: початок раніше кінця.'; return }
+  const { runId, from, to } = appliedPeriod.value
   try {
-    analytics.value = await api.getCampaignOfferAnalytics({
+    const result = await api.getCampaignOfferAnalytics({
       campaign_id: Number(props.campaign.id),
-      ...(filterRunId.value ? { run_id: filterRunId.value } : {}),
-      ...(periodFrom.value && kyivLocalToIso(periodFrom.value) ? { date_from: kyivLocalToIso(periodFrom.value)! } : {}),
-      ...(periodTo.value && kyivLocalToIso(periodTo.value) ? { date_to: kyivLocalToIso(periodTo.value)! } : {}),
+      ...(runId ? { run_id: runId } : {}),
+      ...(from ? { date_from: kyivLocalToIso(from)! } : {}),
+      ...(to ? { date_to: kyivLocalToIso(to)! } : {}),
     })
+    if (request === analyticsRequest) analytics.value = result
+  } catch (cause) {
+    if (request === analyticsRequest) analyticsError.value = apiErrorMessage(cause, 'Не вдалося завантажити аналітику.')
+  } finally {
+    if (request === analyticsRequest) analyticsLoading.value = false
   }
-  catch (cause) { analyticsError.value = apiErrorMessage(cause, 'Не вдалося завантажити аналітику.') }
+}
+const applyPeriod = () => {
+  if (invalidPeriod.value) return
+  appliedPeriod.value = { ...periodDraft.value }
+  analytics.value = null
+  return loadAnalytics()
 }
 const testLaunchContext = computed(() => [
   { label: 'Тестовий отримувач', value: testCustomer.value ? `${testCustomer.value.name || 'Клієнт'} · #${testCustomer.value.id} · ${testCustomer.value.phone || 'без телефону'}` : '—' },
@@ -400,8 +416,23 @@ onMounted(() => { launchKey.value = sessionStorage.getItem(launchStorageKey.valu
 
     <BaseCard v-if="canViewMessagingAnalytics" id="campaign-analytics" as="section" class="space-y-4" data-testid="campaign-analytics">
       <div><h2 class="flex items-center gap-2 text-xl font-semibold text-ui-primary"><ChartBarIcon class="h-5 w-5 text-ui-accent" aria-hidden="true" />Результати пропозиції</h2><p class="mt-1 text-sm text-ui-muted">Відстежуйте доставку, бронювання і використання знижки.</p></div>
-      <div class="grid gap-3 sm:grid-cols-3"><BaseSelect :model-value="filterRunId" label="Запуск" :options="[{ value: 0, label: 'Усі запуски' }, ...runs.map(item => ({ value: item.id, label: `#${item.id}` }))]" @update:model-value="filterRunId = Number($event)" /><BaseCalendar v-model="periodFrom" mode="datetime" label="Від (Europe/Kyiv)" /><BaseCalendar v-model="periodTo" mode="datetime" label="До, виключно (Europe/Kyiv)" /></div>
-      <div class="flex flex-wrap items-center gap-3"><BaseButton type="button" variant="neutral" :disabled="!!(periodFrom && !kyivLocalToIso(periodFrom)) || !!(periodTo && !kyivLocalToIso(periodTo))" @click="loadAnalytics"><FunnelIcon class="h-4 w-4" aria-hidden="true" />Застосувати фільтри</BaseButton><p class="text-xs text-ui-muted">Період відбирає запуски за фіксацією аудиторії; їхні результати можуть зростати пізніше.</p></div>
+      <BaseFilterPanel
+        aria-label="Фільтри запусків" mobile-title="Фільтри запусків" fields-class="filter-columns-fluid"
+        :loading="analyticsLoading" :apply-disabled="invalidPeriod" clear-keeps-open
+        :active="Boolean(appliedPeriod.runId || appliedPeriod.from || appliedPeriod.to)"
+        @open="periodDraft = { ...appliedPeriod }" @clear="periodDraft = { ...emptyPeriod }" @apply="applyPeriod"
+      >
+        <BaseFilterPeriod class="col-span-full" v-model:date-from="periodDraft.from" v-model:date-to="periodDraft.to" exclusive-date-time />
+        <BaseSelect :model-value="periodDraft.runId" label="Запуск"
+          :options="[{ value: 0, label: 'Усі запуски' }, ...runs.map(item => ({ value: item.id, label: '#' + item.id }))]"
+          @update:model-value="periodDraft.runId = Number($event)" />
+        <BaseCalendar v-model="periodDraft.from" mode="datetime" label="Від (Europe/Kyiv)" />
+        <BaseCalendar v-model="periodDraft.to" mode="datetime" label="До, виключно (Europe/Kyiv)" />
+        <template #after>
+          <p v-if="invalidPeriod" role="alert" class="text-sm text-ui-danger">Вкажіть коректний період. Початок має бути раніше кінця.</p>
+          <p class="text-xs text-ui-muted">Період відбирає запуски за фіксацією аудиторії. Їхні результати можуть зростати пізніше.</p>
+        </template>
+      </BaseFilterPanel>
       <p v-if="analyticsError" role="alert" class="text-sm text-red-500">{{ analyticsError }}</p>
       <template v-if="analytics"><div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><div class="rounded-xl bg-ui-subtle p-4"><span class="text-sm text-ui-muted">Доставлено</span><strong class="mt-1 block text-2xl text-ui-primary">{{ analytics.delivered }}</strong></div><div class="rounded-xl bg-ui-subtle p-4"><span class="text-sm text-ui-muted">Створено бронювань</span><strong class="mt-1 block text-2xl text-ui-primary">{{ analytics.bookings_created }}</strong></div><div class="rounded-xl bg-ui-subtle p-4"><span class="text-sm text-ui-muted">Завершено візитів зі знижкою</span><strong class="mt-1 block text-2xl text-ui-primary">{{ analytics.completed_visits }}</strong></div><div class="rounded-xl bg-ui-subtle p-4"><span class="text-sm text-ui-muted">Загальна знижка</span><strong class="mt-1 block text-2xl text-ui-primary">{{ money(analytics.total_discount_amount) }}</strong></div></div>
         <div class="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3"><p>Доступні до зв’язку: <strong>{{ analytics.communication_eligible_recipients }}</strong></p><p>Прийнято провайдером: <strong>{{ analytics.provider_accepted }}</strong></p><p>Унікальні клієнти, що скористалися: <strong>{{ analytics.unique_customers_redeemed }}</strong></p><p>Конверсія у бронювання: <strong>{{ analytics.booking_conversion_percent == null ? '—' : `${analytics.booking_conversion_percent}%` }}</strong></p><p>Конверсія у використання: <strong>{{ analytics.redemption_conversion_percent == null ? '—' : `${analytics.redemption_conversion_percent}%` }}</strong></p><p>Виручка завершених візитів: <strong>{{ money(analytics.observed_completed_revenue) }}</strong></p></div>

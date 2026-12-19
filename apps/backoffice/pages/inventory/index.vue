@@ -60,8 +60,11 @@ const page = computed(() => {
   const candidate = Number(route.query.page || 1)
   return Number.isInteger(candidate) && candidate > 0 ? candidate : 1
 })
-const search = ref(typeof route.query.search === 'string' ? route.query.search : '')
-const stockFilter = ref(typeof route.query.stock === 'string' ? route.query.stock : '')
+const search = computed(() => typeof route.query.search === 'string' ? route.query.search : '')
+const stockFilter = computed(() => typeof route.query.stock === 'string' ? route.query.stock : '')
+const draft = ref({ search: search.value, stock: stockFilter.value })
+const resetDraft = () => { draft.value = { search: search.value, stock: stockFilter.value } }
+watch([search, stockFilter], resetDraft)
 const stockOptions = [
   { value: '', label: 'Усі товари на сторінці' },
   { value: 'available', label: 'Є у вільному залишку' },
@@ -121,36 +124,10 @@ const updateQuery = async (changes: Record<string, string | undefined>) => {
   Object.entries(query).forEach(([key, value]) => { if (!value) delete query[key] })
   await router.replace({ query })
 }
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-const cancelScheduledSearch = () => {
-  clearTimeout(searchTimer)
-  searchTimer = undefined
-}
-const applyFilters = () => {
-  cancelScheduledSearch()
-  return updateQuery({ search: search.value.trim() || undefined, stock: stockFilter.value || undefined, page: undefined })
-}
-const searchAsYouType = (value: string | number | null) => {
-  search.value = String(value ?? '')
-  cancelScheduledSearch()
-  searchTimer = setTimeout(() => { void applyFilters() }, 300)
-}
-const clearSearch = async () => {
-  search.value = ''
-  await applyFilters()
-}
-onBeforeUnmount(cancelScheduledSearch)
-onBeforeRouteLeave(cancelScheduledSearch)
-const scanBarcode = async (barcode: string) => {
-  search.value = barcode
-  await applyFilters()
-}
-watch(() => route.query.search, () => {
-  cancelScheduledSearch()
-  search.value = typeof route.query.search === 'string' ? route.query.search : ''
-})
-watch(() => route.query.stock, () => {
-  stockFilter.value = typeof route.query.stock === 'string' ? route.query.stock : ''
+const applyFilters = () => updateQuery({
+  search: draft.value.search.trim() || undefined,
+  stock: draft.value.stock || undefined,
+  page: undefined,
 })
 const changePage = (next: number) => updateQuery({ page: String(next) })
 const retry = async () => { await Promise.all([refresh(), refreshProcurement()]) }
@@ -211,21 +188,23 @@ const stockTone = (available: number, reserved: number, toOrder: number): 'dange
       </div>
     </section>
 
-    <form class="grid gap-4 rounded-[1.5rem] bg-ui-surface p-4 md:grid-cols-[minmax(0,1fr)_18rem] md:items-end" @submit.prevent="applyFilters">
+    <BaseFilterPanel
+      aria-label="Фільтри складу" mobile-title="Фільтри складу" fields-class="filter-columns-fluid"
+      :loading="pending" :active="!!(search || stockFilter)" v-slot="{ apply }"
+      @open="resetDraft"
+      @apply="applyFilters"
+      @clear="draft = { search: '', stock: '' }"
+    >
       <BaseFindGoodField
-        :model-value="search"
-        searchbox
-        label="Пошук на складі"
-        hint="Пошук застосовується автоматично серед усіх товарів."
-        placeholder="Назва, SKU або штрихкод"
-        :show-clear="!!search"
-        @update:model-value="searchAsYouType"
-        @submit="applyFilters"
-        @clear="clearSearch"
-        @scan="scanBarcode"
+        v-model="draft.search" searchbox label="Пошук на складі"
+        placeholder="Назва, SKU або штрихкод" :show-clear="!!draft.search"
+        @clear="draft.search = ''" @scan="draft.search = $event"
+        @submit="apply"
       />
-      <BaseSelect v-model="stockFilter" :options="stockOptions" label="Залишок" hint="Застосовується автоматично до товарів на поточній сторінці." aria-description="Фільтрує товари на цій сторінці." @update:model-value="applyFilters"><template #icon><FunnelIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template></BaseSelect>
-    </form>
+      <BaseSelect v-model="draft.stock" :options="stockOptions" label="Залишок" hint="Фільтрує товари на поточній сторінці.">
+        <template #icon><FunnelIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+      </BaseSelect>
+    </BaseFilterPanel>
 
     <p v-if="error || procurementError" class="ui-status-danger rounded-2xl px-4 py-3 text-sm" role="alert">
       {{ inventoryApiErrorMessage(error || procurementError, 'Не вдалося завантажити дані складу.') }}

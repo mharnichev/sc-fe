@@ -9,6 +9,25 @@ const modal = await readFile(new URL('../components/BaseModal.vue', import.meta.
 const buttonTags = [...(source + actions).matchAll(/<BaseButton\b[\s\S]*?>/g)].map(match => match[0])
 const appRoot = new URL('..', import.meta.url)
 const migratedFilterFiles = [
+  '../components/master-rewards/RewardPeriodFilter.vue',
+  '../components/master-rewards/Workspace.vue',
+  '../components/messaging/SendLogsTable.vue',
+  '../components/messaging/NewMasterCampaignReview.vue',
+  '../components/pos/PosSaleHistory.vue',
+  '../pages/admin/product-sales.vue',
+  '../pages/blog/posts/index.vue',
+  '../pages/catalog-attributes.vue',
+  '../pages/customers/segments/index.vue',
+  '../pages/general-balance.vue',
+  '../pages/inventory/index.vue',
+  '../pages/inventory/movements.vue',
+  '../pages/local-locations/index.vue',
+  '../pages/messaging/offer-analytics.vue',
+  '../pages/my-time-blocks.vue',
+  '../pages/orders/index.vue',
+  '../pages/redirects.vue',
+  '../pages/shop-editorial/index.vue',
+  '../pages/shop-promotions.vue',
   '../pages/products/index.vue',
   '../pages/brands/index.vue',
   '../pages/categories/index.vue',
@@ -80,7 +99,7 @@ test('BaseFilterPanel guards actions and preserves clear and mobile layout optio
 })
 
 test('BaseFilterPanel exposes its presentation slots and responsive layout hooks', () => {
-  assert.match(source, /<slot :loading="loading" :disabled="unavailable" \/>/)
+  assert.match(source, /<slot :loading="loading" :disabled="unavailable" :apply="handleSubmit" \/>/)
   assert.match(source, /name="actions"/)
   assert.match(source, /name="summary"/)
   assert.match(source, /name="after"/)

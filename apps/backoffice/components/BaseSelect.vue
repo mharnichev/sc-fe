@@ -10,7 +10,7 @@ export interface BaseSelectOption<TMeta = unknown> {
 
 <script setup lang="ts" generic="TOption extends BaseSelectOption = BaseSelectOption">
 import { CheckIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
-import { useId, useTemplateRef } from 'vue'
+import { inject, useId, useTemplateRef } from 'vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -59,7 +59,9 @@ const passthroughAttrs = computed(() => {
   return rest
 })
 const attrsClass = computed(() => attrs.class)
-const hasField = computed(() => Boolean(props.label || props.hint || props.error))
+const inFilterPanel = inject('backofficeFilterPanel', false)
+const fieldLabel = computed(() => props.label || (inFilterPanel ? props.ariaLabel : undefined))
+const hasField = computed(() => Boolean(fieldLabel.value || props.hint || props.error))
 const currentValue = computed(() => props.modelValue ?? props.value ?? '')
 const generatedId = useId()
 const fieldId = computed(() => props.id || props.name || `base-select-${generatedId}`)
@@ -291,7 +293,7 @@ onBeforeUnmount(() => {
 
   <BaseField
     v-else
-    :label="label"
+    :label="fieldLabel"
     :hint="hint"
     :error="error"
     :id="fieldId"

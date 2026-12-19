@@ -14,6 +14,7 @@ const page = ref(1)
 const searchInput = ref('')
 const search = ref('')
 const statusFilter = ref<BlogEditorialStatus | ''>('')
+const statusDraft = ref(statusFilter.value)
 const pageSize = 30
 const { data, pending, error, refresh } = await useAsyncData(
   'blog-editorial-posts',
@@ -26,6 +27,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil((data.value?.total || 0)
 const errorText = computed(() => error.value ? 'Не вдалося завантажити матеріали. Перевірте з’єднання та спробуйте ще раз.' : '')
 const submitSearch = () => {
   page.value = 1
+  statusFilter.value = statusDraft.value
   search.value = searchInput.value.trim()
 }
 const formatDate = (value: string | null) => value
@@ -44,37 +46,6 @@ const statusClass = (status: BlogEditorialStatus) => status === 'published'
         <h1 class="text-2xl font-semibold text-slate-900 sm:text-3xl">Матеріали блогу</h1>
         <p class="mt-1 text-sm text-slate-500">Створюйте, редагуйте та публікуйте статті.</p>
       </div>
-      <NuxtLink
-        to="/blog/posts/new"
-        class="inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-900 px-4 text-sm font-medium text-white transition hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
-      >
-        <PlusIcon class="h-4 w-4" aria-hidden="true" />
-        Нова стаття
-      </NuxtLink>
-    </header>
-
-    <form class="flex flex-wrap items-end gap-3" @submit.prevent="submitSearch">
-      <BaseInput
-        v-model="searchInput"
-        label="Пошук"
-        type="search"
-        placeholder="Назва або URL"
-        class="w-full sm:max-w-sm"
-      />
-      <BaseSelect
-        v-model="statusFilter"
-        label="Статус"
-        :options="[
-          { value: '', label: 'Усі матеріали' },
-          { value: 'draft', label: 'Чернетки' },
-          { value: 'published', label: 'Опубліковані' },
-        ]"
-        class="w-full sm:max-w-52"
-        @update:model-value="page = 1"
-      />
-      <BaseButton type="submit" variant="secondary" class="min-h-11 px-4">
-        Шукати
-      </BaseButton>
       <BaseButton
         type="button"
         variant="secondary"
@@ -86,7 +57,38 @@ const statusClass = (status: BlogEditorialStatus) => status === 'published'
       >
         <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
       </BaseButton>
-    </form>
+      <NuxtLink
+        to="/blog/posts/new"
+        class="inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-900 px-4 text-sm font-medium text-white transition hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
+      >
+        <PlusIcon class="h-4 w-4" aria-hidden="true" />
+        Нова стаття
+      </NuxtLink>
+    </header>
+
+    <BaseFilterPanel
+      aria-label="Фільтри матеріалів" mobile-title="Фільтри матеріалів" fields-class="filter-columns-fluid"
+      :loading="pending" :active="!!(search || statusFilter)"
+      @open="searchInput = search; statusDraft = statusFilter"
+      @apply="submitSearch"
+      @clear="searchInput = ''; statusDraft = ''"
+    >
+      <BaseInput
+        v-model="searchInput"
+        label="Пошук"
+        type="search"
+        placeholder="Назва або URL"
+      />
+      <BaseSelect
+        v-model="statusDraft"
+        label="Статус"
+        :options="[
+          { value: '', label: 'Усі матеріали' },
+          { value: 'draft', label: 'Чернетки' },
+          { value: 'published', label: 'Опубліковані' },
+        ]"
+      />
+    </BaseFilterPanel>
 
     <p v-if="errorText" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
       {{ errorText }}

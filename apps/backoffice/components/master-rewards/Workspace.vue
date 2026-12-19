@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
-import { GiftIcon, FunnelIcon, PlusIcon, ArrowPathIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
+import { GiftIcon, CalendarDaysIcon, PlusIcon, ArrowPathIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
 import RewardPeriodFilter from './RewardPeriodFilter.vue'
 import MasterSales from './MasterSales.vue'
 import RewardEntries from './RewardEntries.vue'
@@ -65,7 +64,7 @@ watch([() => auth.user?.id, permitted], () => {
   candidates.value = []; candidateId.value = ''; beneficiaryId.value = ''; entryReason.value = ''; orderInput.value = ''; candidateError.value = ''; notice.value = ''; policyReason.value = ''; rateDraft.value = ''; masterId.value = ''; paidFrom.value = ''; paidTo.value = ''; reviewEntry.value = null
   candidateGeneration++; page.value = 1; historyPage.value = 1; void load()
 }, { immediate: true, flush: 'sync' })
-const applyRange = (value: { from: string, to: string }) => { range.value = value; page.value = 1; FiltersDialog.dismiss(); void load() }
+const applyRange = (value: { from: string, to: string }) => { range.value = value; page.value = 1; void load() }
 const changeMaster = () => { page.value = 1; historyPage.value = 1; void load() }
 const run = async (body: Parameters<typeof command.execute>[0]) => {
   notice.value = ''
@@ -132,41 +131,36 @@ const review = (reason: string) => {
   return run({ kind: 'review', method: 'POST', path: `/entries/${e.id}/review`, body: { expected_revision: e.revision, needs_review: !e.needs_review, reason: reason.trim() } })
 }
 const recover = async () => { if (await command.execute(undefined, true)) { notice.value = 'Результат збереженої операції підтверджено.'; reviewEntry.value = null; preview.value = null; await load() } }
-const FiltersDialog = useCommerceDialog('rewards.filters')
-const FiltersContent = FiltersDialog.Content
+const historyDraft = reactive({ from: '', to: '' })
+const resetHistory = () => Object.assign(historyDraft, { from: paidFrom.value, to: paidTo.value })
+watch([paidFrom, paidTo], resetHistory)
+const applyHistory = () => {
+  paidFrom.value = historyDraft.from
+  paidTo.value = historyDraft.to
+  historyPage.value = 1
+  void load()
+}
 </script>
 <template>
-  <div class="rewards-workspace mx-auto max-w-6xl space-y-4" data-private="true" data-sentry-mask>
-    <header class="flex flex-wrap items-center justify-between gap-3"><div><h1 class="flex items-center gap-2 text-2xl font-semibold"><GiftIcon class="h-6 w-6" aria-hidden="true" />{{ admin ? 'Винагороди майстрів' : 'Мої продажі та винагорода' }}</h1><p v-if="admin" class="mt-2 text-sm text-ui-secondary">Внутрішній ручний облік продажів товарів. Гроші передаються поза системою.</p></div></header>
+  <div class="rewards-workspace w-full min-w-0 space-y-4" data-private="true" data-sentry-mask>
+    <header class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2">
+      <h1 class="flex min-w-0 items-center gap-2 text-2xl font-semibold">
+        <GiftIcon class="h-6 w-6 shrink-0" aria-hidden="true" />
+        {{ admin ? 'Винагороди майстрів' : 'Мої продажі та винагорода' }}
+      </h1>
+      <BaseButton v-if="admin && permitted" variant="neutral" size="sm" class="min-h-11 shrink-0" :disabled="loading || previewBusy || command.busy.value" @click="load">
+        <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />Оновити
+      </BaseButton>
+      <p v-if="admin" class="col-span-2 text-sm text-ui-secondary">Внутрішній ручний облік продажів товарів. Гроші передаються поза системою.</p>
+    </header>
     <p v-if="!permitted" role="alert" class="rounded-xl bg-amber-50 p-4 text-amber-900">Немає доступу. Керування доступне лише активному адміністратору з правами superuser.</p>
     <template v-else>
       <div v-if="command.saved.value" role="status" class="space-y-3 rounded-xl bg-amber-50 p-4 text-amber-900"><p>Результат команди «{{ command.saved.value.kind }}» не підтверджено. Нові дії заблоковано. Відновлення перевірить збережений результат або повторить той самий запит без зміни складу та суми.</p><BaseButton variant="primary" size="lg" :loading="command.busy.value" @click="recover">Відновити збережену операцію</BaseButton></div>
       <p v-if="command.error.value" role="alert" class="break-words text-sm text-ui-danger">{{ command.error.value }}</p>
       <p v-if="error" role="alert" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{{ error }}</p>
       <p v-if="notice" role="status" class="text-sm text-ui-secondary">{{ notice }}</p>
-      <div v-if="admin" class="grid grid-cols-2 items-center gap-2 md:gap-3">
-        <BaseButton variant="neutral" size="sm" class="h-11 w-full min-w-0 px-2 md:w-auto md:justify-self-end" :disabled="loading || previewBusy || command.busy.value" @click="load"><ArrowPathIcon class="h-4 w-4" aria-hidden="true" />Оновити</BaseButton>
-        <RewardPeriodFilter standard class="min-w-0 md:col-span-2 [&_.base-filter-panel__mobile-trigger]:!h-11 [&_.base-filter-panel__mobile-trigger]:!w-full [&_.base-filter-panel__mobile-trigger]:!px-2 [&_.base-filter-panel__mobile-status]:hidden" :loading="loading" :from="range.from" :to="range.to" :disabled="locked || previewBusy" @apply="applyRange" />
-      </div>
-      <template v-else>
-        <BaseCard padding="sm" class="space-y-2">
-          <h2 class="hidden items-center gap-2 text-sm font-semibold md:flex"><FunnelIcon class="h-4 w-4" aria-hidden="true" />Фільтри</h2>
-          <RewardPeriodFilter class="!hidden md:!flex" compact :from="range.from" :to="range.to" :disabled="locked" @apply="applyRange" />
-          <div class="flex flex-wrap items-center justify-between gap-2 md:hidden">
-            <span class="text-sm text-ui-secondary">{{ rewardDate(range.from) }} – {{ rewardDate(range.to) }}</span>
-            <BaseButton variant="neutral" size="sm" class="min-h-11" @click="FiltersDialog.show('period')"><FunnelIcon class="h-4 w-4" aria-hidden="true" />Фільтри</BaseButton>
-          </div>
-        </BaseCard>
-        <FiltersContent max-width-class="max-w-md !h-auto" dialog-label="Фільтри">
-          <template #head="{ close }">
-            <ModalHeading @close="close">Фільтри</ModalHeading>
-          </template>
-          <template #body>
-            <RewardPeriodFilter :from="range.from" :to="range.to" :disabled="locked" @apply="applyRange" />
-          </template>
-        </FiltersContent>
-        <MasterSales :entries="entries" :summary="summaries[0]" :loading="loading" />
-      </template>
+      <RewardPeriodFilter :loading="loading" :from="range.from" :to="range.to" :disabled="locked" @apply="applyRange" />
+      <MasterSales v-if="!admin" :entries="entries" :summary="summaries[0]" :loading="loading" />
       <section v-if="admin" class="rounded-2xl border border-ui p-4">
         <h2 class="font-semibold">Ставка для нових ручних нарахувань</h2><p class="mt-2 text-sm">{{ policy?.rate_bps == null ? 'Ставка не задана' : `Поточна ставка: ${rewardPercent(policy.rate_bps)}` }}</p>
         <details class="mt-2"><summary class="min-h-11 cursor-pointer py-3 text-sm font-medium">Задати або змінити ставку</summary><form class="mt-2 space-y-3" @submit.prevent="savePolicy"><p class="text-sm text-ui-secondary">Застосовується лише до нових ручних нарахувань. Історія не перераховується; старі замовлення автоматично не нараховуються.</p><BaseCheckbox v-model="unsetRate" :disabled="locked">Прибрати ставку для майбутніх нарахувань</BaseCheckbox><BaseInput v-if="!unsetRate" v-model="rateDraft" label="Ставка, % (0–100)" inputmode="decimal" placeholder="Вкажіть явно" :disabled="locked" /><BaseInput v-model="policyReason" label="Підстава зміни ставки" required maxlength="1000" :disabled="locked" /><BaseButton type="submit" variant="primary" size="lg" :disabled="locked || !policy || !policyReason.trim() || (!unsetRate && parseRewardRate(rateDraft) == null)">Зберегти ставку</BaseButton></form></details>
@@ -198,7 +192,22 @@ const FiltersContent = FiltersDialog.Content
         <span class="text-sm">{{ page }} / {{ Math.ceil(total / 20) }}</span>
         <BaseButton variant="neutral" :disabled="locked || page * 20 >= total" @click="page++; load()">Далі</BaseButton>
       </div>
-      <section class="space-y-3"><details v-if="admin" class="rounded-2xl border border-ui p-4"><summary class="min-h-8 cursor-pointer text-sm font-medium">Окремий фільтр за датами передачі</summary><form class="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]" @submit.prevent="historyPage = 1; load()"><BaseInput v-model="paidFrom" type="date" label="Передачі з" :disabled="locked" /><BaseInput v-model="paidTo" type="date" label="Передачі до" :disabled="locked" /><BaseButton type="submit" variant="neutral" size="lg" :disabled="locked || (!!paidFrom && !!paidTo && paidFrom > paidTo)">Застосувати до історії</BaseButton></form></details><RewardSettlementHistory v-if="admin" :settlements="historyViews" />
+      <section class="space-y-3">
+        <BaseFilterPanel
+          v-if="admin" aria-label="Дати передачі" mobile-title="Дати передачі" mobile-trigger-label="Дати передачі"
+          :loading="loading" :disabled="locked" :active="!!(paidFrom || paidTo)"
+          :apply-disabled="!!historyDraft.from && !!historyDraft.to && historyDraft.from > historyDraft.to"
+          @open="resetHistory" @apply="applyHistory" @clear="historyDraft.from = ''; historyDraft.to = ''"
+        >
+          <BaseFilterPeriod class="col-span-full" v-model:date-from="historyDraft.from" v-model:date-to="historyDraft.to" />
+          <BaseInput v-model="historyDraft.from" type="date" label="Передачі з">
+            <template #icon><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" /></template>
+          </BaseInput>
+          <BaseInput v-model="historyDraft.to" type="date" label="Передачі до">
+            <template #icon><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" /></template>
+          </BaseInput>
+        </BaseFilterPanel>
+        <RewardSettlementHistory v-if="admin" :settlements="historyViews" />
         <div v-else class="space-y-3">
           <h2 id="reward-transfers" class="text-lg font-semibold">Передані винагороди</h2>
           <BaseTable caption="Передані винагороди" dense min-width="0" wrapper-class="!rounded-2xl [&_.base-table__mobile-hint]:!hidden">

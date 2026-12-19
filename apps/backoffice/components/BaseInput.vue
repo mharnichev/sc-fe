@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { inject, useId } from 'vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -53,7 +53,9 @@ const passthroughAttrs = computed(() => {
 })
 const attrsClass = computed(() => attrs.class)
 const inputRef = ref<HTMLInputElement | null>(null)
-const hasField = computed(() => Boolean(props.label || props.hint || props.error))
+const inFilterPanel = inject('backofficeFilterPanel', false)
+const fieldLabel = computed(() => props.label || (inFilterPanel && typeof attrs['aria-label'] === 'string' ? attrs['aria-label'] : undefined))
+const hasField = computed(() => Boolean(fieldLabel.value || props.hint || props.error))
 const generatedId = useId()
 
 const fieldId = computed(() => props.id || (typeof props.name === 'string' ? props.name : undefined) || (hasField.value ? `base-input-${generatedId}` : undefined))
@@ -97,7 +99,7 @@ defineExpose({
   <BaseField
     v-if="hasField || $slots.icon || $slots.label"
     :id="fieldId"
-    :label="label"
+    :label="fieldLabel"
     :hint="hint"
     :error="error"
     :hint-id="hintId"

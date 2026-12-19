@@ -88,7 +88,7 @@ const deleteTemplate = async (template: MessageTemplate) => {
       :loading="pending"
       :active-count="activeFilterCount"
       mobile-title="Фільтри шаблонів"
-      fields-class="md:grid-cols-2 xl:grid-cols-4"
+      fields-class="md:grid-cols-2 2xl:grid-cols-4"
       @apply="applyFilters"
       @clear="clearFilters"
     >

@@ -191,6 +191,15 @@ const dashboardFixture = {
 const responseFor = (url: URL, method: string): unknown => {
   const path = url.pathname.replace(/.*\/api\/v1/, '')
   if (path === '/backoffice/auth/me') return adminUser
+  if ([
+    '/backoffice/blog-editorial/posts', '/backoffice/shop-editorial/pages', '/backoffice/seo/redirects',
+    '/backoffice/orders', '/backoffice/segments', '/backoffice/inventory/stock', '/backoffice/pos/sales',
+    '/backoffice/inventory/products/42/movements',
+  ].includes(path)) return pageFixture(url, [], 0)
+  if (path === '/backoffice/products/42') return { id: 42, name: 'Тестовий товар', images: [] }
+  if (path === '/backoffice/messaging/campaign-offer-analytics') {
+    return { total_discount_amount: 0, observed_completed_revenue: 0 }
+  }
 
   if (path === '/backoffice/reviews/metrics') return reviewMetricsFixture
   if (path === '/backoffice/reviews/masters/statistics') return []
@@ -468,6 +477,18 @@ const selectOption = async (page: Page, panel: ReturnType<Page['locator']>, labe
 }
 
 const migratedRoutes = [
+  '/orders',
+  '/blog/posts',
+  '/shop-editorial',
+  '/redirects',
+  '/customers/segments',
+  '/local-locations',
+  '/catalog-attributes',
+  '/messaging/offer-analytics',
+  '/inventory',
+  '/inventory/movements?product_id=42',
+  '/admin/product-sales',
+  '/shop-promotions',
   '/products',
   '/brands',
   '/categories',
@@ -519,10 +540,39 @@ test.describe('migrated filter panels', () => {
       await test.step(route, async () => {
         errors.length = 0
         await page.goto(route)
-        await expect(page).toHaveURL(new RegExp(`${route.replaceAll('/', '\\/')}(?:\\?.*)?$`))
+        await expect(page).toHaveURL(url => url.pathname === route.split('?')[0])
         await expect(page.getByTestId('base-filter-panel').first()).toBeVisible()
         await page.waitForTimeout(75)
         expect(errors, `Browser errors on ${route}`).toEqual([])
+      })
+    }
+  })
+
+  test('full width filter forms and triggers fill their layout slot', async ({ page }) => {
+    test.setTimeout(150_000)
+    for (const route of migratedRoutes) {
+      await test.step(route, async () => {
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await page.goto(route)
+        const panel = page.getByTestId('base-filter-panel').first()
+        await expect(panel).toBeVisible()
+        const fillsHost = (element: HTMLElement | SVGElement) =>
+          Math.abs(element.getBoundingClientRect().width - element.closest('.base-filter-panel__host')!.getBoundingClientRect().width) < 2
+        expect(await panel.evaluate(fillsHost)).toBe(true)
+        for (const width of [700, 390]) {
+          await page.setViewportSize({ width, height: 844 })
+          const trigger = page.getByTestId('base-filter-trigger').first()
+          await expect(trigger).toBeVisible()
+          expect(await trigger.evaluate(fillsHost)).toBe(true)
+          if (width === 390) {
+            await trigger.click()
+            const dialog = page.getByRole('dialog')
+            await expect(dialog.getByTestId('base-filter-panel')).toBeVisible()
+            await expect(dialog.getByRole('button', { name: route === '/reviews' ? 'Застосувати до метрик' : 'Застосувати', exact: true })).toBeVisible()
+            await dialog.getByRole('button', { name: 'Закрити фільтри' }).click()
+            await expect(dialog).toBeHidden()
+          }
+        }
       })
     }
   })
@@ -765,7 +815,7 @@ test('reviews: list filter Apply and Clear reset pagination and query parameters
   const requests: Request[] = []
   await installBackend(page, requests)
   await page.goto('/reviews')
-  const listPanel = page.getByTestId('base-filter-panel').filter({ has: page.getByRole('button', { name: 'Очистити', exact: true }) })
+  const listPanel = page.getByRole('form', { name: 'Фільтри списку відгуків' })
   await expect(listPanel.getByRole('button', { name: 'Застосувати', exact: true })).toBeEnabled()
   await expect.poll(() => apiRequests(requests, '/backoffice/reviews').length).toBeGreaterThanOrEqual(1)
 
@@ -1063,4 +1113,48 @@ test('created bookings support legacy API, newest first, paging and the applied 
   await expect(section.getByText('Усього записів: 0')).toBeVisible()
   await expect(section.getByText('За вибраний період записів не створено')).toBeVisible()
   expect(queries.at(-1)?.get('master_id')).toBe('7')
+})
+
+test('report periods start this month in Kyiv and presets wait for Apply', async ({ page }) => {
+  const requests: Request[] = []
+  await installBackend(page, requests)
+  await page.clock.setFixedTime(new Date('2026-12-18T22:30:00Z'))
+  for (const [path, endpoint, start, end] of [
+    ['/reviews', '/reviews/metrics', '2026-12-01', '2026-12-19'],
+    ['/messaging/offer-analytics', '/messaging/campaign-offer-analytics', '2026-11-30T22:00:00.000Z', '2026-12-19T22:00:00.000Z'],
+  ] as const) {
+    await page.goto(path)
+    const panel = page.getByTestId('base-filter-panel').first()
+    await expect(panel.getByRole('button', { name: 'Від початку місяця' })).toHaveAttribute('aria-pressed', 'true')
+    const calls = () => apiRequests(requests, endpoint)
+    await expect.poll(() => calls().length).toBe(1)
+    const params = new URL(calls()[0]!.url()).searchParams
+    expect(params.get('date_from')).toBe(start)
+    expect(params.get('date_to')).toBe(end)
+    await panel.getByRole('button', { name: '7 днів' }).click()
+    await expect(panel.getByRole('button', { name: '7 днів' })).toHaveAttribute('aria-pressed', 'true')
+    expect(calls()).toHaveLength(1)
+    await panel.getByRole('button', { name: /^Застосувати/ }).click()
+    await expect.poll(() => calls().length).toBe(2)
+    expect(new URL(calls()[1]!.url()).searchParams.get('date_from')).toBe(
+      path === '/reviews' ? '2026-12-13' : '2026-12-12T22:00:00.000Z',
+    )
+  }
+})
+
+test('mobile master bookings include the entire selected Kyiv day', async ({ page }) => {
+  const requests: Request[] = []
+  await installBackend(page, requests)
+  await page.clock.setFixedTime(new Date('2026-12-18T22:30:00Z'))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/my-bookings')
+  await page.getByTestId('base-filter-trigger').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Сьогодні', exact: true }).click()
+  const endpoint = '/masters/me/bookings'
+  expect(apiRequests(requests, endpoint)).toHaveLength(1)
+  await dialog.getByRole('button', { name: 'Застосувати' }).click()
+  const url = await assertSingleRequest(requests, endpoint, 1)
+  expect(url.searchParams.get('date_from')).toBe('2026-12-18T22:00:00.000Z')
+  expect(url.searchParams.get('date_to')).toBe('2026-12-19T22:00:00.000Z')
 })

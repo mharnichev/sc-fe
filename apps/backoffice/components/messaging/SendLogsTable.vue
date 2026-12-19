@@ -4,6 +4,7 @@ import { deliveryReasonLabel } from '~/utils/campaignAudience.mjs'
 
 const props = defineProps<{ logs: SendLog[], pending?: boolean, retryable?: boolean, summary?: boolean }>()
 const emit = defineEmits<{ retry: [log: SendLog] }>()
+const draft = reactive({ customer: '', channel: '', status: '' })
 const customer = ref('')
 const channel = ref('')
 const status = ref('')
@@ -23,11 +24,17 @@ const filteredLogs = computed(() => props.logs.filter(log =>
 <template>
   <div class="space-y-3">
   <p class="text-sm text-ui-muted">Фільтри застосовуються до поточної сторінки журналу.</p>
-  <div class="grid gap-3 sm:grid-cols-3">
-    <BaseInput v-model="customer" label="Клієнт у журналі" placeholder="Ім’я, телефон або номер" />
-    <BaseSelect v-model="channel" label="Канал у журналі" :options="channelOptions" />
-    <BaseSelect v-model="status" label="Статус у журналі" :options="[{ value: '', label: 'Усі статуси' }, ...Object.entries(statusLabels).map(([value, label]) => ({ value, label }))]" />
-  </div>
+  <BaseFilterPanel
+    aria-label="Фільтри журналу" mobile-title="Фільтри журналу" fields-class="filter-columns-fluid"
+    :loading="pending" :active="!!(customer || channel || status)"
+    @open="Object.assign(draft, { customer, channel, status })"
+    @apply="customer = draft.customer; channel = draft.channel; status = draft.status"
+    @clear="draft.customer = ''; draft.channel = ''; draft.status = ''"
+  >
+    <BaseInput v-model="draft.customer" label="Клієнт у журналі" placeholder="Ім’я, телефон або номер" />
+    <BaseSelect v-model="draft.channel" label="Канал у журналі" :options="channelOptions" />
+    <BaseSelect v-model="draft.status" label="Статус у журналі" :options="[{ value: '', label: 'Усі статуси' }, ...Object.entries(statusLabels).map(([value, label]) => ({ value, label }))]" />
+  </BaseFilterPanel>
   <BaseTable
     sticky-actions
     :caption="summary ? 'Доставка повідомлень' : 'Журнал відправок'"

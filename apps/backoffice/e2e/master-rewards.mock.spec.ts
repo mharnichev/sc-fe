@@ -127,8 +127,10 @@ test('master sees only me endpoints without sales grant; mobile and separate dat
   await expect(page.getByText(entry.product_name, { exact: true })).toBeVisible()
   await expect(page.getByText('Ставка для нових ручних нарахувань', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Перевірити передачу' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Фільтри', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Фільтри', exact: true }).getByRole('button', { name: 'Цей тиждень' }).click()
+  await page.getByTestId('base-filter-trigger').click()
+  await page.getByRole('dialog', { name: 'Період продажів', exact: true }).getByRole('button', { name: 'Цей тиждень' }).click()
+  expect(f.requests.filter(r => r.path === '/me/entries')).toHaveLength(1)
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect.poll(() => f.requests.filter(r => r.path === '/me/entries').length).toBeGreaterThan(1)
   expect(f.requests.every(r => r.path.startsWith('/me/') && !r.query.has('master_id') && r.method === 'GET')).toBe(true)
   for (const width of [320, 390]) { await page.setViewportSize({ width, height: 844 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true) }
@@ -146,9 +148,9 @@ test('admin compact mobile layout, review block and independent history dates', 
   await page.getByLabel('Підстава спору або повернення').fill('Товар повернуто, потрібен розгляд')
   await page.getByRole('button', { name: 'Позначити для розгляду' }).click()
   await expect(page.getByRole('checkbox', { name: /Обрати нарахування #11/ })).toBeDisabled()
-  await page.getByText('Окремий фільтр за датами передачі', { exact: true }).click()
+  await page.getByRole('button', { name: /^Дати передачі/ }).click()
   await page.getByLabel('Передачі з').fill('2026-10-01'); await page.getByLabel('Передачі до').fill('2026-10-30')
-  await page.getByRole('button', { name: 'Застосувати до історії' }).click()
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect.poll(() => f.requests.filter(r => r.path === '/settlements' && r.query.get('date_from') === '2026-10-01').length).toBe(1)
   for (const width of [320, 390]) { await page.setViewportSize({ width, height: 844 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true) }
   await page.screenshot({ path: '/tmp/master-rewards-admin-mobile.png', fullPage: true })
@@ -187,7 +189,7 @@ test('mobile admin sales period waits for Apply before requesting rewards', asyn
   const data = await fixture(page)
   await page.goto('/admin/sales-rewards')
   await expect.poll(() => data.requests.filter(request => request.path === '/entries').length).toBeGreaterThan(0)
-  await page.getByTestId('base-filter-trigger').click()
+  await page.getByRole('button', { name: /^Фільтри/ }).click()
   const filters = page.getByRole('dialog', { name: 'Період продажів' })
   const before = data.requests.filter(request => request.path === '/entries').length
   await filters.getByLabel('Продажі з', { exact: true }).fill('2026-10-01')

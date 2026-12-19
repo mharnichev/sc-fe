@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AdjustmentsHorizontalIcon, ArrowsRightLeftIcon, CalendarDaysIcon, ClockIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
+import { ArrowsRightLeftIcon, CalendarDaysIcon, ClockIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import type { Product } from '~/composables/useBackofficeApi'
 import type { InventoryMovement } from '~/types/inventory'
 import { inventoryApiErrorMessage, inventoryMovementLabel } from '~/utils/inventory'
@@ -23,9 +23,12 @@ const productSearch = ref(typeof route.query.search === 'string' ? route.query.s
 const searchedProducts = ref<Product[]>([])
 const productsPending = ref(false)
 const productsError = ref('')
-const movementType = ref(typeof route.query.type === 'string' ? route.query.type : '')
-const dateFrom = ref(typeof route.query.date_from === 'string' ? route.query.date_from : '')
-const dateTo = ref(typeof route.query.date_to === 'string' ? route.query.date_to : '')
+const movementType = computed(() => typeof route.query.type === 'string' ? route.query.type : '')
+const dateFrom = computed(() => typeof route.query.date_from === 'string' ? route.query.date_from : '')
+const dateTo = computed(() => typeof route.query.date_to === 'string' ? route.query.date_to : '')
+const currentFilters = computed(() => ({ type: movementType.value, from: dateFrom.value, to: dateTo.value }))
+const draft = ref({ ...currentFilters.value })
+watch(currentFilters, value => { draft.value = { ...value } })
 const movementTypeOptions = [
   { value: '', label: 'Усі типи на сторінці' },
   { value: 'opening_balance', label: 'Початковий залишок' },
@@ -79,9 +82,9 @@ const filteredMovements = computed(() => (data.value?.items || []).filter((movem
     && (!dateTo.value || date <= dateTo.value)
 }))
 const applyMovementFilters = () => updateQuery({
-  type: movementType.value || undefined,
-  date_from: dateFrom.value || undefined,
-  date_to: dateTo.value || undefined,
+  type: draft.value.type || undefined,
+  date_from: draft.value.from || undefined,
+  date_to: draft.value.to || undefined,
 })
 </script>
 
@@ -98,12 +101,18 @@ const applyMovementFilters = () => updateQuery({
 
     <BaseEmptyState v-if="!productId" title="Оберіть товар" />
     <template v-else>
-      <form class="grid grid-cols-2 gap-4 rounded-[1.5rem] border border-ui-border bg-ui-surface p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" @submit.prevent="applyMovementFilters">
-        <BaseSelect v-model="movementType" field-class="col-span-2 sm:col-span-1" :options="movementTypeOptions" label="Тип руху" hint="Фільтри діють на поточній сторінці історії. Для інших записів перейдіть на наступну сторінку." ><template #icon><ArrowsRightLeftIcon class="h-4 w-4" aria-hidden="true" /></template></BaseSelect>
-        <BaseInput v-model="dateFrom" type="date" label="Від дати" hint="Початок періоду включно." aria-description="Початок періоду включно." ><template #icon><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" /></template></BaseInput>
-        <BaseInput v-model="dateTo" type="date" label="До дати" hint="Кінець періоду включно." aria-description="Кінець періоду включно." ><template #icon><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" /></template></BaseInput>
-        <BaseButton type="submit" variant="primary" class="col-span-2 self-end sm:col-span-1"><AdjustmentsHorizontalIcon class="h-4 w-4" aria-hidden="true" />Застосувати</BaseButton>
-      </form>
+      <BaseFilterPanel
+        aria-label="Фільтри руху товару" mobile-title="Фільтри руху товару" fields-class="filter-columns-fluid"
+        :loading="pending" :active="!!(movementType || dateFrom || dateTo)"
+        @open="draft = { ...currentFilters }"
+        @apply="applyMovementFilters"
+        @clear="draft = { type: '', from: '', to: '' }"
+      >
+        <BaseFilterPeriod class="col-span-full" v-model:date-from="draft.from" v-model:date-to="draft.to" />
+        <BaseSelect v-model="draft.type" :options="movementTypeOptions" label="Тип руху" hint="Фільтри діють на поточній сторінці історії. Для інших записів перейдіть на наступну сторінку." ><template #icon><ArrowsRightLeftIcon class="h-4 w-4" aria-hidden="true" /></template></BaseSelect>
+        <BaseInput v-model="draft.from" type="date" label="Від дати" hint="Початок періоду включно." aria-description="Початок періоду включно." ><template #icon><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" /></template></BaseInput>
+        <BaseInput v-model="draft.to" type="date" label="До дати" hint="Кінець періоду включно." aria-description="Кінець періоду включно." ><template #icon><CalendarDaysIcon class="h-4 w-4" aria-hidden="true" /></template></BaseInput>
+      </BaseFilterPanel>
       <p v-if="error || productError" class="ui-status-danger rounded-2xl px-4 py-3 text-sm" role="alert">{{ inventoryApiErrorMessage(error || productError, 'Не вдалося завантажити рух товару.') }} <BaseButton variant="unstyled" class="ml-2 font-semibold underline" @click="retry">Спробувати ще раз</BaseButton></p>
       <div v-else-if="pending || productPending" class="grid gap-4"><div v-for="index in 5" :key="index" class="h-16 animate-pulse rounded-2xl bg-ui-subtle" /></div>
       <BaseEmptyState v-else-if="!data?.items.length" title="Рухів ще немає" :description="selectedProduct ? `Для «${selectedProduct.name}» ще не зафіксовано операцій.` : 'Історія операцій порожня.'" />
