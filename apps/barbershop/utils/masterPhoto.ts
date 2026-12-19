@@ -1,6 +1,7 @@
 import type { PublicMasterDto } from '~/utils/seoRoutes'
 
 type MasterPhoto = Pick<PublicMasterDto, 'photo_width' | 'photo_url'>
+type MasterAvatar = Pick<PublicMasterDto, 'avatar_thumbnail_url'>
 
 export const masterPhotoPath = /^\/media\/barbers\/([a-z0-9_-]+-[0-9a-f]{32}\.(?:webp|jpg|png))$/
 
@@ -15,7 +16,13 @@ export function masterPhotoThumbnail(master?: MasterPhoto | null) {
   if (path) return `${path}?width=160`
 }
 
+export function masterAvatarThumbnail(master?: MasterAvatar | null) {
+  return master?.avatar_thumbnail_url || undefined
+}
+
 export function masterPhotoSrcset(master: MasterPhoto) {
   const path = responsivePhoto(master)
-  if (path) return `${path}?width=480 480w, ${path}?width=800 800w, ${path} ${master.photo_width}w`
+  if (path && master.photo_width) {
+    return `${path}?width=480 480w, ${path}?width=800 800w, ${path}?width=1200 ${Math.min(master.photo_width, 1200)}w`
+  }
 }

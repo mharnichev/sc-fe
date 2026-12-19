@@ -302,6 +302,7 @@ const publicMaster = (master: PublicMasterDto): PublicMasterDto => ({
   photo_url: master.photo_url || publicAssetUrl(master.photo),
   photo_width: master.photo_width,
   avatar_url: master.avatar_url || publicAssetUrl(master.avatar),
+  avatar_thumbnail_url: master.avatar_thumbnail_url,
   status: master.status,
   is_active: master.is_active,
   showOnMasterBlock: master.showOnMasterBlock,

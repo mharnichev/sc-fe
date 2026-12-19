@@ -428,7 +428,7 @@ const masterPhoto = (master?: MasterDto | null) =>
   assetUrl(masterPhotoThumbnail(master) || master?.photo || master?.photo_url) || 'https://placehold.co/640x480'
 
 const masterAvatar = (master?: MasterDto | null) =>
-  assetUrl(master?.avatar || master?.avatar_url || masterPhotoThumbnail(master) || master?.photo || master?.photo_url) || 'https://placehold.co/96x96'
+  assetUrl(masterAvatarThumbnail(master) || master?.avatar || master?.avatar_url || masterPhotoThumbnail(master) || master?.photo || master?.photo_url) || 'https://placehold.co/96x96'
 
 const availableMasters = computed(() => {
   const list = publicMasters.value
