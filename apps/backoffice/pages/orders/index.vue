@@ -50,16 +50,19 @@ const deliveryLabel = (order: OrderSummary) =>
       </div>
     </div>
 
-    <BaseCard variant="subtle" padding="sm" class="space-y-3">
-      <nav aria-label="Список замовлень" class="flex flex-wrap gap-2">
-        <BaseButton :variant="archive === 'active' ? 'primary' : 'neutral'" :aria-pressed="archive === 'active'" @click="selectArchive('active')">Активні</BaseButton>
-        <BaseButton :variant="archive === 'archived' ? 'primary' : 'neutral'" :aria-pressed="archive === 'archived'" @click="selectArchive('archived')">Архів</BaseButton>
-      </nav>
-      <form class="flex flex-wrap items-end gap-2" role="search" @submit.prevent="submitSearch">
-        <BaseInput v-model="searchDraft" type="search" :maxlength="120" label="Пошук замовлень" placeholder="Номер, ім’я, телефон або email" field-class="base-field flex-1 space-y-1.5 text-sm" />
-        <BaseButton variant="neutral" type="submit">Знайти</BaseButton>
-      </form>
-    </BaseCard>
+    <nav aria-label="Список замовлень" class="flex flex-wrap gap-2">
+      <BaseButton :variant="archive === 'active' ? 'primary' : 'neutral'" :aria-pressed="archive === 'active'" @click="selectArchive('active')">Активні</BaseButton>
+      <BaseButton :variant="archive === 'archived' ? 'primary' : 'neutral'" :aria-pressed="archive === 'archived'" @click="selectArchive('archived')">Архів</BaseButton>
+    </nav>
+    <BaseFilterPanel
+      aria-label="Фільтри замовлень" mobile-title="Фільтри замовлень" fields-class="filter-columns-fluid"
+      :loading="pending" :active="!!search"
+      @open="searchDraft = search"
+      @apply="submitSearch"
+      @clear="searchDraft = ''"
+    >
+      <BaseInput v-model="searchDraft" type="search" :maxlength="120" label="Пошук замовлень" placeholder="Номер, ім’я, телефон або email" field-class="base-field flex-1 space-y-1.5 text-sm" />
+    </BaseFilterPanel>
     <p v-if="error" role="alert" class="text-sm text-ui-secondary">Не вдалося завантажити замовлення.</p>
     <p v-else-if="pending" role="status" class="text-sm text-ui-secondary">Завантажуємо замовлення…</p>
 

@@ -233,6 +233,7 @@ onScopeDispose(() => { generation++; detailGeneration++ })
       apply-label="Застосувати" clear-label="Скинути"
       @apply="applyFilters" @clear="resetFilters"
     >
+      <BaseFilterPeriod class="col-span-full" v-model:date-from="draft.dateFrom" v-model:date-to="draft.dateTo" />
       <BaseInput v-model="draft.q" type="search" label="Пошук продажів" placeholder="Товар, артикул, №" maxlength="120" autocomplete="off">
         <template #icon><MagnifyingGlassIcon class="h-4 w-4" aria-hidden="true" /></template>
       </BaseInput>

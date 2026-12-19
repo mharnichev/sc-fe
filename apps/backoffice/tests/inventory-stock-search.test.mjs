@@ -8,10 +8,8 @@ const script = ts.transpileModule(source.match(/<script setup lang="ts">([\s\S]*
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText
 
-test('clear search cancels pending debounce, immediately resets query, retains the stock filter', async () => {
-  const timers = new Map()
+test('stock draft waits for Apply, restores on reopen and preserves unrelated query keys', async () => {
   const navigations = []
-  let timerId = 0
   const ref = value => ({ value })
   const noop = () => {}
   const globals = {
@@ -23,17 +21,15 @@ test('clear search cancels pending debounce, immediately resets query, retains t
     useRoute: () => ({ query: { search: 'Shampoo', stock: 'available', page: '2', context: 'keep' } }),
     useRouter: () => ({ replace: async location => { navigations.push(location) } }),
     useAsyncData: async () => ({ data: ref(null), pending: ref(false), error: ref(null), refresh: noop }),
-    setTimeout: callback => { timers.set(++timerId, callback); return timerId },
-    clearTimeout: id => timers.delete(id),
   }
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
-  const state = await new AsyncFunction(...Object.keys(globals), `${script}; return { search, clearSearch, searchAsYouType };`)(...Object.values(globals))
-  state.searchAsYouType('Pending text')
-  assert.equal(timers.size, 1)
-  const result = state.clearSearch()
-  assert.equal(state.search.value, '')
-  assert.equal(timers.size, 0)
+  const state = await new AsyncFunction(...Object.keys(globals), `${script}; return { draft, resetDraft, applyFilters, stockFilter };`)(...Object.values(globals))
+  state.draft.value = { search: 'Pending text', stock: 'backorder' }
+  assert.equal(state.stockFilter.value, 'available')
+  state.resetDraft()
+  assert.deepEqual(state.draft.value, { search: 'Shampoo', stock: 'available' })
+  state.draft.value.search = ''
+  assert.deepEqual(navigations, [])
+  await state.applyFilters()
   assert.deepEqual(navigations, [{ query: { stock: 'available', context: 'keep' } }])
-  await result
 })
-

@@ -36,7 +36,16 @@ async function setup(page: Page, options: { denied?: boolean, delayed?: boolean 
   await page.route('**/*', async route => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue()
     const url = new URL(route.request().url())
+    if (url.pathname === '/api/v1/public/masters' && route.request().method() === 'GET') return route.fulfill({ json: [] })
     if (!url.pathname.includes('/backoffice/')) return route.continue()
+    if (url.pathname === '/api/v1/backoffice/auth/session/renew' && route.request().method() === 'POST') {
+      const request = route.request()
+      const headers = await request.allHeaders()
+      expect(headers.origin).toBe(new URL(page.url()).origin)
+      expect(headers['x-expected-principal']).toBe(`admin:${user.id}`)
+      expect(request.postDataJSON()).toEqual({ recent_user_activity: expect.any(Boolean) })
+      return route.fulfill({ status: 204 })
+    }
     requests.push({ method: route.request().method(), path: url.pathname, query: url.search })
     let body: unknown = paged([])
     if (url.pathname.endsWith('/auth/me')) body = user
@@ -62,13 +71,15 @@ async function open(page: Page, path = '/products') {
 test('warehouse uses one search with camera and stock filter above the results', async ({ page }) => {
   const { requests } = await setup(page)
   await page.goto('/inventory?page=2')
+  await page.getByTestId('base-filter-trigger').click()
   const search = page.getByRole('searchbox', { name: 'Пошук на складі', exact: true })
   await expect(search).toHaveCount(1)
   await expect(page.getByRole('heading', { name: 'Знайти товар', exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Назва або артикул', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Сканувати штрихкод', exact: true })).toBeVisible()
   await search.fill(product.sku)
-  await expect(page.getByRole('button', { name: 'Застосувати', exact: true })).toHaveCount(0)
+  await expect(page).toHaveURL(/page=2/)
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect(page).toHaveURL(/search=QUICK-100/)
   expect(new URL(page.url()).searchParams.has('page')).toBe(false)
   await expect.poll(() => requests.some(request => request.path.endsWith('/stock') && new URLSearchParams(request.query).get('search') === product.sku)).toBe(true)
@@ -80,13 +91,15 @@ test('warehouse uses one search with camera and stock filter above the results',
 test('warehouse camera filters the same result list and releases camera', async ({ page }) => {
   const { requests } = await setup(page)
   await page.goto('/inventory?page=2')
+  await page.getByTestId('base-filter-trigger').click()
   await page.getByRole('button', { name: 'Сканувати штрихкод', exact: true }).click()
   const state = () => page.evaluate(() => (window as unknown as { quickCamera: { started: number, stopped: number, detect: boolean } }).quickCamera)
   await expect.poll(async () => (await state()).started).toBe(1)
   await page.evaluate(() => { (window as unknown as { quickCamera: { detect: boolean } }).quickCamera.detect = true })
   await expect(page.getByRole('dialog', { name: 'Сканування штрихкоду', exact: true })).toBeHidden()
-  await expect(page).toHaveURL(new RegExp(`search=${product.barcode}`))
   await expect(page.getByRole('searchbox', { name: 'Пошук на складі', exact: true })).toHaveValue(product.barcode)
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`search=${product.barcode}`))
   await expect.poll(async () => (await state()).stopped).toBe(1)
   await expect.poll(() => requests.some(request => request.path.endsWith('/stock') && new URLSearchParams(request.query).get('search') === product.barcode)).toBe(true)
   expect(new URL(page.url()).searchParams.has('page')).toBe(false)
@@ -187,13 +200,16 @@ test('closing and reopening ignores a late lookup response', async ({ page }) =>
 })
 
 
-test('warehouse filter applies immediately and flushes pending search', async ({ page }) => {
+test('warehouse filter applies stock and search together', async ({ page }) => {
   const { requests } = await setup(page)
   await page.goto('/inventory?page=2')
+  await page.getByTestId('base-filter-trigger').click()
   const search = page.getByRole('searchbox', { name: 'Пошук на складі', exact: true })
   await search.fill('Quick')
   await page.getByRole('button', { name: /^Залишок/ }).click()
   await page.getByRole('option', { name: 'Немає в наявності', exact: true }).click()
+  await expect(page).toHaveURL(/page=2/)
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect(page).toHaveURL(/stock=out-of-stock/)
   expect(new URL(page.url()).searchParams.get('search')).toBe('Quick')
   expect(new URL(page.url()).searchParams.has('page')).toBe(false)
@@ -201,25 +217,33 @@ test('warehouse filter applies immediately and flushes pending search', async ({
   await expect.poll(() => requests.some(request => request.path.endsWith('/stock') && new URLSearchParams(request.query).get('search') === 'Quick')).toBe(true)
 })
 
-test('warehouse search debounces typing, clears search, and cancels pending input on leave', async ({ page }) => {
+test('warehouse search waits for Apply, clears search, and cancels pending input on leave', async ({ page }) => {
   const { requests } = await setup(page)
   await page.goto('/inventory')
+  await page.getByTestId('base-filter-trigger').click()
   const search = page.getByRole('searchbox', { name: 'Пошук на складі', exact: true })
   await search.pressSequentially('QUICK-100', { delay: 15 })
+  await expect(page).toHaveURL(/\/inventory$/)
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect(page).toHaveURL(/search=QUICK-100/)
   await expect.poll(() => requests.filter(request => request.path.endsWith('/stock') && new URLSearchParams(request.query).has('search')).length).toBe(1)
+  await page.getByTestId('base-filter-trigger').click()
   await search.fill('')
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect(page).toHaveURL(/\/inventory$/)
+  await page.getByTestId('base-filter-trigger').click()
   await search.fill('Do not apply after leaving')
+  await page.keyboard.press('Escape')
   await page.getByRole('navigation', { name: 'Розділи складу' }).getByRole('link', { name: /^Рух товарів/ }).click()
   await expect(page).toHaveURL(/\/inventory\/movements$/)
   await expect(page.getByRole('heading', { name: 'Рух товару', exact: true })).toBeVisible()
   expect(requests.some(request => new URLSearchParams(request.query).get('search') === 'Do not apply after leaving')).toBe(false)
 })
 
-test('warehouse clear button immediately resets results, retains stock filter and focuses search', async ({ page }) => {
+test('warehouse clear button resets draft search, retains stock filter and focuses search', async ({ page }) => {
   const { requests } = await setup(page)
   await page.goto('/inventory?search=QUICK-100&stock=available&page=2')
+  await page.getByTestId('base-filter-trigger').click()
   const search = page.getByRole('searchbox', { name: 'Пошук на складі', exact: true })
   await expect(page.getByRole('button', { name: 'Очистити пошук', exact: true })).toBeVisible()
   await search.fill('Pending new text')
@@ -227,6 +251,8 @@ test('warehouse clear button immediately resets results, retains stock filter an
   await expect(search).toHaveValue('')
   await expect(search).toBeFocused()
   await expect(page.getByRole('button', { name: 'Очистити пошук', exact: true })).toHaveCount(0)
+  await expect(page).toHaveURL(/search=QUICK-100/)
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect(page).toHaveURL(/\/inventory\?stock=available$/)
   await expect.poll(() => requests.some(request => request.path.endsWith('/stock') && !new URLSearchParams(request.query).has('search') && new URLSearchParams(request.query).get('page') === '1')).toBe(true)
   await expect(page.getByRole('link', { name: 'Прийняти товар', exact: true })).toBeVisible()

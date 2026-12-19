@@ -18,6 +18,7 @@ const pageSize = 50
 const search = ref('')
 const searchDraft = ref('')
 const sourceSection = ref<SeoRedirectSection | 'all'>('all')
+const sectionDraft = ref(sourceSection.value)
 const sectionOptions = [
   { value: 'all', label: 'Усі розділи' },
   { value: 'shop', label: 'Магазин' },
@@ -31,8 +32,7 @@ const sectionLabel = (section: SeoRedirectSection) => ({
 })[section]
 const updateSourceSection = (value: BaseSelectValue) => {
   if (value !== 'all' && value !== 'shop' && value !== 'blog' && value !== 'barbershop') return
-  sourceSection.value = value
-  page.value = 1
+  sectionDraft.value = value
 }
 const { data, pending, error, refresh } = await useAsyncData(
   'backoffice-seo-redirects',
@@ -77,7 +77,8 @@ const toggleRedirect = async (redirect: SeoRedirect, event: Event) => {
 
 const submitSearch = async () => {
   const nextSearch = searchDraft.value.trim().slice(0, 160)
-  const shouldRefresh = page.value === 1 && search.value === nextSearch
+  const shouldRefresh = page.value === 1 && search.value === nextSearch && sourceSection.value === sectionDraft.value
+  sourceSection.value = sectionDraft.value
   search.value = nextSearch
   page.value = 1
   if (shouldRefresh) await refresh()
@@ -101,33 +102,31 @@ const nextPage = () => {
       </BaseButton>
     </div>
 
-    <BaseCard variant="subtle" padding="sm" class="space-y-3">
-      <form class="flex flex-wrap items-end gap-2" role="search" @submit.prevent="submitSearch">
-        <BaseInput
-          v-model="searchDraft"
-          type="search"
-          :maxlength="160"
-          label="Пошук перенаправлень"
-          placeholder="Шлях джерела або цілі"
-          class="min-w-0 flex-1"
-        />
-        <BaseSelect
-          id="redirect-source-section"
-          :model-value="sourceSection"
-          label="Розділ джерела"
-          aria-labelledby="redirect-source-section-label"
-          :options="sectionOptions"
-          class="min-w-[12rem]"
-          native
-          @update:model-value="updateSourceSection"
-        >
-          <option v-for="option in sectionOptions" :key="option.value" :value="option.value">
-            {{ option.label }}
-          </option>
-        </BaseSelect>
-        <BaseButton variant="neutral" type="submit">Знайти</BaseButton>
-      </form>
-    </BaseCard>
+    <BaseFilterPanel
+      aria-label="Фільтри перенаправлень" mobile-title="Фільтри перенаправлень" fields-class="filter-columns-fluid"
+      :loading="pending" :active="!!search || sourceSection !== 'all'"
+      @open="searchDraft = search; sectionDraft = sourceSection"
+      @apply="submitSearch"
+      @clear="searchDraft = ''; sectionDraft = 'all'"
+    >
+      <BaseInput
+        v-model="searchDraft"
+        type="search"
+        :maxlength="160"
+        label="Пошук перенаправлень"
+        placeholder="Шлях джерела або цілі"
+        class="min-w-0 flex-1"
+      />
+      <BaseSelect
+        id="redirect-source-section"
+        :model-value="sectionDraft"
+        label="Розділ джерела"
+        aria-labelledby="redirect-source-section-label"
+        :options="sectionOptions"
+        class="min-w-[12rem]"
+        @update:model-value="updateSourceSection"
+      />
+    </BaseFilterPanel>
 
     <p v-if="error" role="alert" class="text-sm text-[var(--bo-danger-text)]">{{ apiErrorMessage(error, 'Не вдалося завантажити перенаправлення.') }}</p>
     <p v-else-if="pending" role="status" class="text-sm text-ui-secondary">Завантажуємо перенаправлення…</p>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { AdjustmentsHorizontalIcon } from '@heroicons/vue/24/outline'
+const inFilterPanel = inject('backofficeFilterPanel', false)
+
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{
@@ -47,12 +50,12 @@ const componentTag = computed(() => compactFieldHints ? 'div' : props.as)
         :id="labelId"
         :for="as === 'label' ? id : undefined"
         :class="[labelContentClass, 'min-w-0 flex-1 [&>svg]:shrink-0']">
-        <slot name="icon" />
+        <slot name="icon"><AdjustmentsHorizontalIcon v-if="inFilterPanel" class="h-4 w-4 shrink-0" aria-hidden="true" /></slot>
         <span class="min-w-0 break-words"><slot name="label">{{ label }}</slot></span>
         <span v-if="required" aria-hidden="true" class="base-field__required">*</span>
       </component>
       <template v-else>
-        <slot name="icon" />
+        <slot name="icon"><AdjustmentsHorizontalIcon v-if="inFilterPanel" class="h-4 w-4 shrink-0" aria-hidden="true" /></slot>
         <slot name="label">{{ label }}</slot>
         <span v-if="required" aria-hidden="true" class="base-field__required">*</span>
       </template>

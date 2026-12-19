@@ -2,8 +2,6 @@
 import {
   ChartBarSquareIcon,
   ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   EyeIcon,
   LockOpenIcon,
   PlusIcon,
@@ -143,19 +141,11 @@ const statusLabels: Record<string, string> = { all: 'Усі нескасован
 const selectedMasterId = computed(() => masterFilterId.value ? Number(masterFilterId.value) : null)
 
 const pad = (value: number) => String(value).padStart(2, '0')
-const dateInput = (year: number, monthIndex: number, day: number) =>
-  `${year}-${pad(monthIndex + 1)}-${pad(day)}`
-
 const monthStart = computed(() => `${anchorDate.value.slice(0, 7)}-01`)
 const monthEnd = computed(() => {
   const [year = NaN, month = NaN] = monthStart.value.split('-').map(Number)
   const lastDay = new Date(Date.UTC(year, month, 0, 12)).getUTCDate()
   return `${year}-${pad(month)}-${pad(lastDay)}`
-})
-const monthFormatter = new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric' })
-const monthLabel = computed(() => {
-  const [year = NaN, month = NaN] = monthStart.value.split('-').map(Number)
-  return monthFormatter.format(new Date(Date.UTC(year, month - 1, 1, 12)))
 })
 const weekdayFormatter = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', timeZone: 'Europe/Kyiv' })
 const selectedDayFormatter = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', timeZone: 'Europe/Kyiv' })
@@ -166,18 +156,18 @@ const activeFilterCount = computed(() => [
   monthStart.value !== `${todayInput().slice(0, 7)}-01` ? monthStart.value : '',
 ].filter(Boolean).length)
 
-const addMonthsInput = (date: string, offset: number) => {
-  const [year = NaN, month = NaN] = date.split('-').map(Number)
-  const next = new Date(Date.UTC(year, month - 1 + offset, 1, 12))
-  return dateInput(next.getUTCFullYear(), next.getUTCMonth(), 1)
+const draft = reactive({ master: '', status: 'all', month: monthStart.value.slice(0, 7) })
+const resetDraft = () => {
+  draft.master = masterFilterId.value
+  draft.status = bookingStatus.value
+  draft.month = monthStart.value.slice(0, 7)
 }
-
-const moveMonth = (offset: -1 | 1) => {
-  anchorDate.value = addMonthsInput(monthStart.value, offset)
-}
-
-const goToCurrentMonth = () => {
-  anchorDate.value = `${todayInput().slice(0, 7)}-01`
+const applyFilters = () => {
+  const unchanged = draft.master === masterFilterId.value && draft.status === bookingStatus.value
+  masterFilterId.value = draft.master
+  bookingStatus.value = draft.status
+  if (draft.month !== monthStart.value.slice(0, 7)) anchorDate.value = draft.month + '-01'
+  else if (unchanged) void refreshSchedule()
 }
 
 const [{ data, pending, error, refresh }, { data: masters, pending: mastersPending, error: mastersError, refresh: refreshMasters }, { data: services, pending: servicesPending, error: servicesError, refresh: refreshServices }] = await Promise.all([
@@ -649,15 +639,17 @@ const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
       :active-count="activeFilterCount"
       mobile-title="Фільтри графіка майстрів"
       card-class="relative z-30"
-      fields-class="!block"
+      fields-class="filter-columns-fluid"
       actions-class="justify-stretch xl:justify-end"
       :loading="pending"
       :show-clear="false"
       aria-label="Фільтри графіка майстрів"
-      @apply="refreshSchedule"
+      :apply-disabled="!draft.month"
+      @open="resetDraft"
+      @apply="applyFilters"
     >
       <MasterSelect
-        v-model="masterFilterId"
+        v-model="draft.master"
         :masters="masterOptions"
         label="Майстер"
         all-label="Усі майстри"
@@ -666,23 +658,9 @@ const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
         menu-class="z-[260]"
       />
 
-      <BaseSelect v-model="bookingStatus" label="Статус записів" aria-label="Статус записів"
+      <BaseSelect v-model="draft.status" label="Статус записів" aria-label="Статус записів"
         :options="Object.entries(statusLabels).map(([value, label]) => ({ value, label }))" />
-      <template #actions>
-        <div class="w-full space-y-3 sm:w-auto">
-          <div class="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_auto_2.25rem] items-center gap-1.5 md:flex md:gap-2">
-            <BaseButton type="button" variant="icon" class="h-9 w-9" aria-label="Попередній місяць" title="Попередній місяць" @click="moveMonth(-1)">
-              <ChevronLeftIcon class="h-5 w-5" aria-hidden="true" />
-            </BaseButton>
-            <p class="min-w-0 text-center text-base font-semibold capitalize text-ui-primary md:min-w-48 md:text-left md:text-lg">{{ monthLabel }}</p>
-            <BaseButton type="button" variant="neutral" size="sm" @click="goToCurrentMonth">Цей місяць</BaseButton>
-            <BaseButton type="button" variant="icon" class="h-9 w-9" aria-label="Наступний місяць" title="Наступний місяць" @click="moveMonth(1)">
-              <ChevronRightIcon class="h-5 w-5" aria-hidden="true" />
-            </BaseButton>
-          </div>
-          <BaseButton type="submit" variant="primary" block class="md:hidden">Застосувати</BaseButton>
-        </div>
-      </template>
+      <BaseCalendar v-model="draft.month" mode="month" label="Місяць" placeholder="Оберіть місяць" />
 
       <template #summary>
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-ui-subtle px-3 py-2 text-xs text-ui-secondary md:px-4 md:py-3 md:text-sm">

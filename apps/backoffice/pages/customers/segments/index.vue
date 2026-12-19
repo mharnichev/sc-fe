@@ -3,10 +3,10 @@ import type { SegmentPreviewResponse } from '~/types/segments'
 import { formatSegmentTime, segmentApiError, summarizeRules } from '~/utils/segmentRules.mjs'
 const api = useBackofficeApi()
 const status = ref<'active' | 'archived' | ''>('active')
+const draft = ref(status.value)
 const page = ref(1)
 const limit = 20
 const { data, pending, error, refresh } = await useAsyncData('customer-segments', () => api.getSegments({ status: status.value || undefined, limit, offset: (page.value - 1) * limit }), { watch: [page,status] })
-watch(status, () => { page.value = 1 })
 const counts = reactive<Record<number, Pick<SegmentPreviewResponse, 'total' | 'evaluated_at'> & { revision: number }>>({})
 const counting = reactive<Record<number, boolean>>({})
 const countErrors = reactive<Record<number, string>>({})
@@ -28,7 +28,15 @@ async function evaluate(id: number, revision: number) {
       <NuxtLink to="/customers/segments/new" class="base-button base-button--primary px-4 py-2">Створити сегмент</NuxtLink>
     </div>
     <p class="text-sm text-ui-secondary">Збережені критерії визначають аудиторію. Повідомлення, канали та запуск налаштовуються в кампанії.</p>
-    <BaseSelect v-model="status" label="Статус сегмента" :options="[{value:'active',label:'Активні'},{value:'archived',label:'Архівні'},{value:'',label:'Усі статуси'}]" class="max-w-sm" />
+    <BaseFilterPanel
+      aria-label="Фільтри сегментів" mobile-title="Фільтри сегментів" fields-class="filter-columns-fluid"
+      :loading="pending" :active="!!status"
+      @open="draft = status"
+      @apply="status = draft; page = 1"
+      @clear="draft = ''"
+    >
+      <BaseSelect v-model="draft" label="Статус сегмента" :options="[{value:'active',label:'Активні'},{value:'archived',label:'Архівні'},{value:'',label:'Усі статуси'}]" />
+    </BaseFilterPanel>
     <p v-if="pending" role="status" class="text-sm text-ui-muted">Завантаження сегментів…</p>
     <div v-if="error" role="alert" class="space-y-3 text-sm text-rose-600"><p>{{ segmentApiError(error) }}</p><BaseButton variant="neutral" @click="refresh()">Повторити</BaseButton></div>
     <template v-else-if="data">

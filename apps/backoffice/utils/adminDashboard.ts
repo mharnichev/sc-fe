@@ -58,6 +58,8 @@ export const resolveDashboardPreset = (
   return { preset, dateFrom: `${today.slice(0, 7)}-01`, dateTo: today }
 }
 
+export const DEFAULT_DASHBOARD_PRESET = 'mtd'
+
 export const resolveDashboardRange = (
   query: {
     preset?: unknown
@@ -68,7 +70,7 @@ export const resolveDashboardRange = (
 ): DashboardDateRange => {
   const preset = ['today', '7d', '30d', 'mtd', 'custom'].includes(String(query.preset))
     ? query.preset as AdminDashboardPreset
-    : '30d'
+    : DEFAULT_DASHBOARD_PRESET
 
   if (
     preset === 'custom'
@@ -79,7 +81,7 @@ export const resolveDashboardRange = (
     return { preset, dateFrom: query.dateFrom, dateTo: query.dateTo }
   }
 
-  return resolveDashboardPreset(preset === 'custom' ? '30d' : preset, today)
+  return resolveDashboardPreset(preset === 'custom' ? DEFAULT_DASHBOARD_PRESET : preset, today)
 }
 
 export const dashboardRangeDays = (dateFrom: string, dateTo: string) => {

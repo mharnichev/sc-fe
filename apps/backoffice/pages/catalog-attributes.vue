@@ -15,6 +15,7 @@ const { data, pending, error, refresh } = await useAsyncData(
 )
 const attributes = computed(() => data.value ?? [])
 const search = ref('')
+const draft = ref(search.value)
 const searchTerm = computed(() => search.value.trim().toLocaleLowerCase('uk-UA'))
 const filteredAttributes = computed(() => {
   const term = searchTerm.value
@@ -85,6 +86,7 @@ const openEditor = async (input: ModalInput<'catalog.attribute'>) => {
   await refresh()
   const attribute = attributes.value.find(item => item.id === result.attributeId)
   if (attribute && !filteredAttributes.value.some(row => row.attribute.id === attribute.id)) {
+    draft.value = attribute.name
     search.value = attribute.name
     await nextTick()
   }
@@ -117,17 +119,15 @@ const openEditor = async (input: ModalInput<'catalog.attribute'>) => {
       </BaseButton>
     </header>
 
-    <label :for="'catalog-attributes-search'" class="block max-w-xl text-xs font-medium text-ui-secondary">
-      Пошук атрибутів і значень
-      <input
-        id="catalog-attributes-search"
-        v-model="search"
-        type="search"
-        autocomplete="off"
-        class="base-control mt-1 min-h-11 w-full px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
-        placeholder="Назва або slug"
-      >
-    </label>
+    <BaseFilterPanel
+      aria-label="Фільтри атрибутів" mobile-title="Фільтри атрибутів" fields-class="filter-columns-fluid"
+      :loading="pending" :active="!!search"
+      @open="draft = search"
+      @apply="search = draft"
+      @clear="draft = ''"
+    >
+      <BaseInput id="catalog-attributes-search" v-model="draft" label="Пошук атрибутів і значень" type="search" autocomplete="off" placeholder="Назва або slug" />
+    </BaseFilterPanel>
 
     <p v-if="pending" role="status" class="text-sm text-ui-muted">Завантаження атрибутів…</p>
     <div v-else-if="error" class="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">

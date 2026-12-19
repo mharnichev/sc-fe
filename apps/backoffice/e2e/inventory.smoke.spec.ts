@@ -133,11 +133,13 @@ test('overview search and stock filters navigate to product settings and surface
   await expect(page.getByText(state.seed.products.missing_barcode.name, { exact: true })).toBeVisible()
 
   await choose(page, /^Залишок/, 'Без штрихкоду')
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect(page.getByText(state.seed.products.missing_barcode.name, { exact: true })).toBeVisible()
   await expect(page.getByText(state.seed.products.available.name, { exact: true })).toHaveCount(0)
 
   await page.getByLabel('Пошук на складі', { exact: true }).fill('QA Backorder')
   await choose(page, /^Залишок/, 'Усі товари на сторінці')
+  await page.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect(page).toHaveURL(/search=QA(?:\+|%20)Backorder/)
   const productRow = page.getByRole('row').filter({ hasText: state.seed.products.backorder.name })
   await expect(productRow).toContainText('Потрібна закупівля')

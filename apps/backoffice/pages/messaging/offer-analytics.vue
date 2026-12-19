@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { addDashboardDays, DEFAULT_DASHBOARD_PRESET, resolveDashboardPreset } from '~/utils/adminDashboard'
 import type { CampaignOfferAnalytics } from '~/types/newMaster'
 import type { MessagingCampaign } from '~/types/messaging'
 import type { CampaignRun } from '~/types/segments'
@@ -15,8 +16,23 @@ const campaignId = ref(0)
 const runId = ref(0)
 const masterId = ref(0)
 const promotionId = ref(0)
-const periodFrom = ref('')
-const periodTo = ref('')
+const defaultPeriod = resolveDashboardPreset(DEFAULT_DASHBOARD_PRESET, useBookingFormatting().todayInput())
+const periodFrom = ref(defaultPeriod.dateFrom + 'T00:00')
+const periodTo = ref(addDashboardDays(defaultPeriod.dateTo, 1) + 'T00:00')
+const currentFilters = () => ({
+  campaignId: campaignId.value, runId: runId.value, masterId: masterId.value,
+  promotionId: promotionId.value, periodFrom: periodFrom.value, periodTo: periodTo.value,
+})
+const defaults = currentFilters()
+const applied = ref(defaults)
+const restoreFilters = (filters: typeof defaults) => {
+  campaignId.value = filters.campaignId
+  runId.value = filters.runId
+  masterId.value = filters.masterId
+  promotionId.value = filters.promotionId
+  periodFrom.value = filters.periodFrom
+  periodTo.value = filters.periodTo
+}
 const analytics = ref<CampaignOfferAnalytics | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -46,6 +62,7 @@ const loadAnalytics = async () => {
   const from = periodFrom.value ? kyivLocalToIso(periodFrom.value) : null
   const to = periodTo.value ? kyivLocalToIso(periodTo.value) : null
   if ((periodFrom.value && !from) || (periodTo.value && !to) || (from && to && from >= to)) { error.value = 'Вкажіть коректний період: початок раніше кінця.'; return }
+  applied.value = currentFilters()
   loading.value = true
   analytics.value = null
   try {
@@ -66,7 +83,7 @@ watch(campaignId, async id => {
   if (!id) return
   try { const result = await api.getCampaignRuns(id, 1, 100); if (campaignId.value === id) runs.value = result.items }
   catch (cause) { if (campaignId.value === id) error.value = apiErrorMessage(cause, 'Не вдалося завантажити запуски.') }
-})
+}, { flush: 'sync' })
 onMounted(async () => {
   if (!canViewMessagingAnalytics.value) return
   try {
@@ -86,33 +103,32 @@ onMounted(async () => {
     <div class="flex flex-wrap justify-between gap-3"><h1 class="text-3xl font-semibold">Аналітика персональних пропозицій</h1><NuxtLink to="/messaging/campaigns" class="text-ui-accent underline">До кампаній</NuxtLink></div>
     <p v-if="!canViewMessagingAnalytics">Аналітика доступна адміністратору.</p>
     <template v-else>
-      <section class="base-card space-y-4 rounded-3xl p-5">
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <label class="grid gap-1">Кампанія<select v-model.number="campaignId" data-testid="analytics-campaign" class="new-master-control rounded-xl border p-3"><option :value="0">Усі</option><option v-for="item in campaigns" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
-          <label class="grid gap-1">Запуск<select v-model.number="runId" :disabled="!campaignId" class="new-master-control rounded-xl border p-3"><option :value="0">Усі</option><option v-for="item in runs" :key="item.id" :value="item.id">#{{ item.id }}</option></select></label>
-          <label class="grid gap-1">Майстер<select v-model.number="masterId" data-testid="analytics-master" class="new-master-control rounded-xl border p-3"><option :value="0">Усі</option><option v-for="item in masters" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
-          <label class="grid gap-1">Акція<select v-model.number="promotionId" data-testid="analytics-promotion" class="new-master-control rounded-xl border p-3"><option :value="0">Усі</option><option v-for="item in promotions" :key="item.id" :value="item.id">{{ item.name_uk }}</option></select></label>
-          <label class="grid gap-1">Від · Europe/Kyiv<input v-model="periodFrom" type="datetime-local" class="new-master-control rounded-xl border p-3" /></label>
-          <label class="grid gap-1">До, виключно · Europe/Kyiv<input v-model="periodTo" type="datetime-local" class="new-master-control rounded-xl border p-3" /></label>
-        </div>
-        <p class="text-sm text-ui-muted">Період відбирає когорту запусків за часом фіксації аудиторії (або створення до фіксації). Показники містять накопичені результати цих запусків, включно з подіями після кінця періоду.</p>
-        <BaseButton type="button" variant="primary" :loading="loading" @click="loadAnalytics">Застосувати фільтри</BaseButton>
-      </section>
+      <BaseFilterPanel
+        aria-label="Фільтри аналітики" mobile-title="Фільтри аналітики" fields-class="filter-columns-fluid"
+        :loading="loading" :active="Object.keys(defaults).some(key => applied[key as keyof typeof defaults] !== defaults[key as keyof typeof defaults])"
+        @open="restoreFilters(applied)"
+        @apply="loadAnalytics"
+        clear-keeps-open
+        @clear="restoreFilters({ ...defaults, periodFrom: '', periodTo: '' })"
+      >
+        <BaseFilterPeriod class="col-span-full" v-model:date-from="periodFrom" v-model:date-to="periodTo" exclusive-date-time />
+        <BaseSelect v-model="campaignId" label="Кампанія" data-testid="analytics-campaign"
+          :options="[{ value: 0, label: 'Усі' }, ...campaigns.map(item => ({ value: item.id, label: item.name }))]" />
+        <BaseSelect v-model="runId" label="Запуск" :disabled="!campaignId"
+          :options="[{ value: 0, label: 'Усі' }, ...runs.map(item => ({ value: item.id, label: `#${item.id}` }))]" />
+        <BaseSelect v-model="masterId" label="Майстер" data-testid="analytics-master"
+          :options="[{ value: 0, label: 'Усі' }, ...masters.map(item => ({ value: item.id, label: item.name }))]" />
+        <BaseSelect v-model="promotionId" label="Акція" data-testid="analytics-promotion"
+          :options="[{ value: 0, label: 'Усі' }, ...promotions.map(item => ({ value: item.id, label: item.name_uk }))]" />
+        <BaseInput v-model="periodFrom" type="datetime-local" label="Від · Europe/Kyiv" />
+        <BaseInput v-model="periodTo" type="datetime-local" label="До, виключно · Europe/Kyiv" />
+        <template #after>
+          <p class="text-sm text-ui-muted">Період відбирає когорту запусків за часом фіксації аудиторії (або створення до фіксації). Показники містять накопичені результати цих запусків, включно з подіями після кінця періоду.</p>
+        </template>
+      </BaseFilterPanel>
       <p v-if="error" role="alert" class="text-red-500">{{ error }}</p>
       <section v-if="analytics" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="offer-analytics-metrics"><article v-for="metric in metrics" :key="String(metric[0])" class="base-card rounded-2xl p-4"><p class="text-sm text-ui-muted">{{ metric[0] }}</p><strong class="mt-2 block text-2xl">{{ metric[1] }}</strong></article></section>
       <p class="text-sm text-ui-muted">Конверсія бронювання = створені бронювання / доступні до зв’язку; конверсія використання = унікальні клієнти із завершеним візитом / доступні до зв’язку. За відсутності знаменника показано «—». Скасування та неявки не є використанням знижки. Технічні запити, сканери та попередній перегляд посилання не є підтвердженим відкриттям. Прийняття провайдером не підтверджує доставку. Виручка спостережена, її не можна вважати додатковою.</p>
     </template>
   </div>
 </template>
-
-<style scoped>
-.new-master-control:not([type="checkbox"]) {
-  color: var(--bo-text-primary);
-  background: var(--input-bg);
-  border-color: var(--input-border);
-  color-scheme: dark;
-}
-.new-master-control option { background: var(--select-menu-bg); color: var(--select-menu-item-text); }
-:global([data-backoffice-theme="light"]) .new-master-control { color-scheme: light; }
-.new-master-control:focus-visible { outline: 2px solid var(--bo-focus-border); outline-offset: 2px; }
-</style>

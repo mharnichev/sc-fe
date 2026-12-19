@@ -110,6 +110,7 @@ const DetailContent = DetailDialog.Content
  <div class="mx-auto max-w-7xl space-y-4">
   <header v-if="!embedded" class="flex flex-wrap items-center justify-between gap-2"><h1 class="text-2xl font-semibold">Продажі товарів</h1><NuxtLink to="/orders/pos" class="inline-flex min-h-11 items-center gap-2 text-sm underline"><ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />Продати товар</NuxtLink></header>
   <BaseFilterPanel compact-mobile-actions clear-keeps-open :loading="loading" :apply-disabled="Boolean(filterError)" :active-count="Object.keys(applied).length" aria-label="Фільтри продажів" mobile-title="Фільтри продажів" fields-class="filter-columns-fluid" @open="resetDraft" @apply="apply" @clear="query='';status='';employee='';from='';to=''">
+    <BaseFilterPeriod class="col-span-full" v-model:date-from="from" v-model:date-to="to" />
     <BaseInput v-model="query" type="search" label="Пошук продажу" placeholder="№, товар, SKU або працівник" maxlength="120">
       <template #icon><MagnifyingGlassIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
     </BaseInput>
@@ -119,7 +120,7 @@ const DetailContent = DetailDialog.Content
     <BaseInput v-model="employee" label="ID працівника" inputmode="numeric">
       <template #icon><UserIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
     </BaseInput>
-    <BaseDateRange v-model:date-from="from" v-model:date-to="to" from-label="Продажі з" to-label="Продажі до">
+    <BaseDateRange class="md:col-span-full" v-model:date-from="from" v-model:date-to="to" from-label="Продажі з" to-label="Продажі до">
       <template #from-icon><CalendarDaysIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
       <template #to-icon><CalendarDaysIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
     </BaseDateRange>
