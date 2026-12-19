@@ -5,6 +5,7 @@ interface HomeSnapshot {
   gzip?: Promise<Uint8Array>
   etag: string
   expiresAt: number
+  mediaRevision: string | null
 }
 
 const refreshMs = 30_000
@@ -12,14 +13,29 @@ const revision = (html: string) => 'W/"' + createHash('sha256').update(html).dig
 export const pendingHomes = new Map<string, Promise<HomeSnapshot | undefined>>()
 export const homeSnapshots = new Map<string, HomeSnapshot>()
 
+// Read only the small publication marker from the internal file server.
+export async function readMediaRevision(apiBase: string) {
+  try {
+    const url = new URL('/internal/barbers.revision', apiBase)
+    const result = await fetch(url, { signal: AbortSignal.timeout(300), redirect: 'error' })
+    const value = await result.text()
+    return result.ok && /^[a-f0-9]{64}$/.test(value) ? value : null
+  }
+  catch {
+    return null
+  }
+}
+
 export default defineNitroPlugin((nitro) => {
   if (import.meta.dev || import.meta.prerender) return
-  const site = new URL(useRuntimeConfig().public.siteUrl)
+  const config = useRuntimeConfig()
+  const site = new URL(config.public.siteUrl)
   const shutdown = new AbortController()
 
   // Never promote a visitor's SSR response to a shared snapshot.
   async function render(path: string) {
     try {
+      const mediaRevision = await readMediaRevision(config.apiBase)
       const result = await nitro.localFetch(path, {
         headers: { host: site.host, 'x-forwarded-proto': site.protocol.slice(0, -1), 'cache-control': 'no-cache' },
         redirect: 'manual',
@@ -31,7 +47,7 @@ export default defineNitroPlugin((nitro) => {
       }
       const html = await result.text()
       const etag = result.headers.get('etag') ?? revision(html)
-      const snapshot = { html, etag, expiresAt: Date.now() + 2 * refreshMs }
+      const snapshot = { html, etag, mediaRevision, expiresAt: Date.now() + 2 * refreshMs }
       if (result.headers.get('cache-control')?.includes('no-store')) return { ...snapshot, expiresAt: 0 }
       homeSnapshots.set(path, snapshot)
       return snapshot

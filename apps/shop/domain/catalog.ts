@@ -363,8 +363,9 @@ const productImageSrcset = (
 ) => {
   const candidates = product.image_candidates?.[source]
   if (!candidates) return null
+  const base = source.replace(/^\/media\//, `/media/display/v${candidates.version}/`)
   const sources = candidates.widths.map(width =>
-    `${resolveAssetUrl(`${source}?width=${width}&v=${candidates.version}`)} ${width}w`)
+    `${resolveAssetUrl(`${base}/${width}.webp`)} ${width}w`)
   if (candidates.original_width) sources.push(`${resolveAssetUrl(source)} ${candidates.original_width}w`)
   return sources.join(', ') || null
 }

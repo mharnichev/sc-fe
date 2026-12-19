@@ -8,12 +8,14 @@ export const masterPhotoPath = /^\/media\/barbers\/([a-z0-9_-]+-[0-9a-f]{32}\.(?
 // Only the public API knows whether this upload has responsive variants.
 function responsivePhoto(master?: MasterPhoto | null) {
   const path = master?.photo_url
-  if (path && master?.photo_width && master.photo_width > 800 && masterPhotoPath.test(path)) return path
+  if (path && master?.photo_width && master.photo_width > 800 && masterPhotoPath.test(path)) {
+    return path.replace('/media/', '/media/display/v2/')
+  }
 }
 
 export function masterPhotoThumbnail(master?: MasterPhoto | null) {
   const path = responsivePhoto(master)
-  if (path) return `${path}?width=160`
+  if (path) return `${path}/160.webp`
 }
 
 export function masterAvatarThumbnail(master?: MasterAvatar | null) {
@@ -23,6 +25,6 @@ export function masterAvatarThumbnail(master?: MasterAvatar | null) {
 export function masterPhotoSrcset(master: MasterPhoto) {
   const path = responsivePhoto(master)
   if (path && master.photo_width) {
-    return `${path}?width=480 480w, ${path}?width=800 800w, ${path}?width=1200 ${Math.min(master.photo_width, 1200)}w`
+    return `${path}/480.webp 480w, ${path}/800.webp 800w, ${path}/1200.webp ${Math.min(master.photo_width, 1200)}w`
   }
 }
