@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { BanknotesIcon, CalendarDaysIcon, ChatBubbleLeftEllipsisIcon, CheckCircleIcon, ChevronDownIcon, ClipboardDocumentIcon, ClockIcon, EyeIcon, PencilIcon, PhoneIcon, PlayIcon, ReceiptPercentIcon, StopIcon, UserIcon, XCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { ArrowUturnRightIcon, EnvelopeIcon, InformationCircleIcon, IdentificationIcon, BanknotesIcon, CalendarDaysIcon, ChatBubbleLeftEllipsisIcon, CheckCircleIcon, CheckIcon, ChevronDownIcon, ClipboardDocumentIcon, ClockIcon, EyeIcon, PencilIcon, PhoneIcon, PlayIcon, ReceiptPercentIcon, ScissorsIcon, StopIcon, UserIcon, XCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { initials } from '@shared-utils'
 import { bookingEndTime, bookingTimeDuration, parseBookingTime } from '~/utils/bookingScheduleTime'
 import type { Booking, BookingPricingPayload, BookingSchedulePayload, BookingStatus } from '~/composables/useBackofficeApi'
 import type { Master, Promotion, Service } from '~/composables/useBackofficeApi'
+
+const headingClass = 'flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]'
 
 const props = defineProps<{
   modelValue: boolean
@@ -76,7 +79,7 @@ const serviceError = ref('')
 const pricingError = ref('')
 const scheduleEditing = ref(false)
 const serviceEditing = ref(false)
-const pricingEditing = ref(false)
+const editingPrice = ref<{ service_id: number, price_amount: number } | null>(null)
 const phoneCopied = ref(false)
 let phoneCopiedTimeout: ReturnType<typeof setTimeout> | null = null
 const masterOptions = computed(() => props.masters || [])
@@ -146,12 +149,23 @@ const resetPricingForm = () => {
   }))
   pricingForm.promotion_code = props.booking.promotion_code || ''
   pricingError.value = ''
-  pricingEditing.value = false
+  editingPrice.value = null
 }
 
 const resolvedMaster = computed(() =>
   props.booking?.master || props.booking?.barber || props.masters?.find(master => master.id === props.booking?.master_id) || null,
 )
+const assetUrl = useAssetUrl()
+const masterPhoto = (master?: Master | null) =>
+  master?.avatar || master?.avatar_url || master?.photo || master?.photo_url
+const masterAvatar = computed(() => {
+  const master = resolvedMaster.value
+  const id = master?.id ?? props.booking?.master_id
+  return assetUrl(masterPhoto(master) || masterPhoto(props.masters?.find(item => item.id === id)))
+})
+const avatarFailed = ref(false)
+watch(masterAvatar, () => { avatarFailed.value = false })
+
 const customerProfilePath = computed(() => {
   const customerId = props.booking?.customer_id || props.booking?.customer?.id
   return customerId ? `/customers/${customerId}` : ''
@@ -168,16 +182,6 @@ const bookingServicePrice = (service: { id?: number | string, price?: number | s
   props.booking?.service_prices?.[String(service.id ?? '')] ?? service.price ?? 0,
 )
 
-const resolvedServicesPriceLabel = computed(() => {
-  if (!resolvedServices.value.length) return ''
-  const prices = resolvedServices.value.map(bookingServicePrice)
-  const total = prices.reduce((sum, price) => sum + price, 0)
-
-  if (resolvedServices.value.length === 1) return formatPrice(prices[0])
-
-  return `${prices.map(formatPrice).join(', ')} · разом ${formatPrice(total)}`
-})
-
 const bookingSubtotal = computed(() =>
   props.booking?.subtotal_amount ?? resolvedServices.value.reduce((sum, service) => sum + bookingServicePrice(service), 0),
 )
@@ -192,6 +196,9 @@ const hasPromotion = computed(() => Boolean(
   || props.booking?.promotion_name_en
   || props.booking?.promotion_discount_percent,
 ))
+const showPayment = computed(() =>
+  resolvedServices.value.length !== 1 || bookingDiscount.value > 0,
+)
 const promotionLabel = computed(() => {
   if (!props.booking) return ''
   const name = props.booking.promotion_name_uk || props.booking.promotion_name_en || 'Акція'
@@ -321,6 +328,12 @@ const submitPricing = () => {
   }
 
   pricingError.value = ''
+  if (editingPrice.value
+    && editingPrice.value.price_amount === bookingServicePrice(resolvedServices.value.find(service => Number(service.id) === editingPrice.value?.service_id) ?? {})
+    && pricingForm.promotion_code === (props.booking?.promotion_code || '')) {
+    resetPricingForm()
+    return
+  }
   emit('updatePricing', {
     service_prices: pricingForm.service_prices.map(item => ({
       service_id: item.service_id,
@@ -340,9 +353,17 @@ const cancelServiceEditing = () => {
   serviceEditing.value = false
 }
 
-const cancelPricingEditing = () => {
+const vPriceFocus = {
+  mounted(container: HTMLElement) {
+    const input = container.querySelector('input')
+    input?.focus()
+    input?.select()
+  },
+}
+
+const editPrice = (serviceId: number) => {
   resetPricingForm()
-  pricingEditing.value = false
+  editingPrice.value = pricingForm.service_prices.find(item => item.service_id === serviceId) ?? null
 }
 
 const copyPhone = async () => {
@@ -399,7 +420,7 @@ watch(() => [props.booking?.id, props.booking?.status], (values, previous) => {
   if (previous && values.every((value, index) => value === previous[index])) return
   scheduleEditing.value = false
   serviceEditing.value = false
-  pricingEditing.value = false
+  editingPrice.value = null
   ask.cancel()
 })
 
@@ -423,6 +444,7 @@ watch(
   () => [
     props.booking?.id,
     props.booking?.promotion_code,
+    resolvedServices.value.map(service => service.id).join(','),
     JSON.stringify(props.booking?.service_prices || {}),
   ],
   resetPricingForm,
@@ -477,14 +499,14 @@ onBeforeUnmount(() => {
         </div>
         <dl class="grid grid-cols-2 gap-2 sm:gap-3">
           <div class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
-            <dt class="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]">
+            <dt :class="headingClass">
               <UserIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Клієнт
             </dt>
             <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ customerName(booking) }}</dd>
           </div>
           <div class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
-            <dt class="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]">
+            <dt :class="headingClass">
               <PhoneIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Телефон
             </dt>
@@ -502,117 +524,146 @@ onBeforeUnmount(() => {
               </BaseButton>
             </dd>
           </div>
-          <div v-if="!isBarber" class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
-            <dt class="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]">Майстер</dt>
-            <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ masterName(resolvedMaster) }}</dd>
-          </div>
-          <div v-if="redirectSourceName" class="backoffice-booking-redirect-card rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
-            <dt class="backoffice-booking-redirect-label text-[11px] font-medium uppercase tracking-[0.12em] sm:text-xs sm:tracking-[0.18em]">Перенаправлено від</dt>
-            <dd class="backoffice-booking-redirect-value mt-1 text-sm font-medium sm:mt-2 sm:text-base">{{ redirectSourceName }}</dd>
-          </div>
-          <div class="booking-tone booking-tone--services rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" :class="isBarber && !redirectSourceName ? 'col-span-2' : ''">
-            <dt class="flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500"><span>Послуги</span>
-            <BaseButton
-              v-if="canEditBooking && !serviceEditing"
-              type="button"
-              class="booking-edit-icon"
-              title="Редагувати послуги"
-              aria-label="Редагувати послуги бронювання"
-              :disabled="interactionBusy"
-              @click="serviceEditing = true"
-            >
-              <PencilIcon class="h-4 w-4" aria-hidden="true" />
-            </BaseButton>
+          <div v-if="!isBarber" class="relative col-span-2 rounded-xl bg-slate-50 py-2 !pl-16 pr-3 sm:col-span-1 sm:rounded-2xl sm:py-3">
+            <dt :class="headingClass">
+              <UserIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Майстер
             </dt>
             <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">
-              {{ bookingServicesLabel(booking, services || []) }}
-              <span v-if="resolvedServicesPriceLabel" class="mt-0.5 block text-xs font-medium text-slate-500 sm:text-sm">
-                Ціна: {{ resolvedServicesPriceLabel }}
+              <span class="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center overflow-hidden rounded-full bg-emerald-500/15 text-sm font-semibold" aria-hidden="true">
+                <img v-if="masterAvatar && !avatarFailed" :src="masterAvatar" alt="" class="h-full w-full object-cover" @error="avatarFailed = true">
+                <template v-else-if="resolvedMaster">{{ initials(masterName(resolvedMaster)) }}</template>
+                <UserIcon v-else class="h-5 w-5" />
               </span>
+              {{ masterName(resolvedMaster) }}
             </dd>
           </div>
-          <div class="booking-tone booking-tone--price col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
-            <dt class="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]">
-              <BanknotesIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span class="flex-1">Оплата</span>
+          <div v-if="redirectSourceName" class="bg-slate-50 col-span-2 sm:col-span-1 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
+            <dt :class="headingClass">
+              <ArrowUturnRightIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Перенаправлено від
+            </dt>
+            <dd class="text-slate-900 mt-1 text-sm font-medium sm:mt-2 sm:text-base">{{ redirectSourceName }}</dd>
+          </div>
+          <div class="booking-tone booking-tone--services bg-slate-50 col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" :class="isBarber && !redirectSourceName ? '' : 'sm:col-span-1'">
+            <dt :class="headingClass">
+              <ScissorsIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span class="flex-1">Послуги</span>
               <BaseButton
-                v-if="canEditBookingPricing && !pricingEditing"
+                v-if="canEditBooking && !serviceEditing && !editingPrice"
                 type="button"
                 class="booking-edit-icon"
-                :title="isAdmin ? 'Редагувати ціни та акцію' : 'Редагувати ціну'"
-                :aria-label="isAdmin ? 'Редагувати ціни та акцію бронювання' : 'Редагувати ціну бронювання'"
+                title="Редагувати послуги"
+                aria-label="Редагувати послуги бронювання"
                 :disabled="interactionBusy"
-                @click="pricingEditing = true"
+                @click="serviceEditing = true"
               >
                 <PencilIcon class="h-4 w-4" aria-hidden="true" />
               </BaseButton>
             </dt>
-            <dd class="mt-1.5 grid grid-cols-3 gap-1.5 text-xs sm:text-sm">
-              <span class="booking-money-card rounded-lg px-3 py-2">
-                <span class="block text-xs text-slate-500">Послуги</span>
-                <span class="font-semibold text-slate-900">{{ formatMoney(bookingSubtotal) }}</span>
-              </span>
+            <dd class="booking-inset mt-1 space-y-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">
+              <div v-if="!resolvedServices.length">
+                {{ bookingServicesLabel(booking, services || []) }}
+              </div>
+              <div
+                v-for="service in resolvedServices"
+                :key="service.id"
+                class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"
+              >
+                <span class="min-w-0 break-words">{{ pricingServiceName(Number(service.id)) }}</span>
+                <form
+                  v-if="canEditBookingPricing && editingPrice && editingPrice.service_id === Number(service.id)"
+                  class="ml-auto flex w-full sm:w-36 max-w-full flex-wrap items-center justify-end gap-0.5"
+                  @submit.prevent="submitPricing"
+                  @keydown.esc.stop.prevent="!interactionBusy && resetPricingForm()"
+                >
+                  <div v-price-focus class="relative w-full">
+                    <BaseInput
+                      v-model.number="editingPrice.price_amount"
+                      inputmode="numeric"
+                      pattern="[0-9]+"
+                      required
+                      :aria-label="`Ціна · ${pricingServiceName(editingPrice.service_id)}, грн`"
+                      :disabled="interactionBusy"
+                      input-class="base-control w-full !pl-2 !pr-20 text-left text-base sm:!pr-[4.75rem] sm:text-right sm:text-sm"
+                    />
+                    <div class="absolute inset-y-0 right-1.5 flex items-center gap-2 sm:gap-0.5">
+                      <button
+                        type="submit"
+                        class="grid h-8 w-8 place-items-center rounded-full bg-emerald-600 text-white hover:bg-emerald-700"
+                        aria-label="Зберегти ціну"
+                        title="Зберегти"
+                        :disabled="interactionBusy"
+                      >
+                        <CheckIcon class="h-5 w-5" stroke-width="2" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        class="grid h-8 w-8 place-items-center rounded-full hover:bg-slate-400/20"
+                        aria-label="Скасувати зміну ціни"
+                        title="Скасувати"
+                        :disabled="interactionBusy"
+                        @click="resetPricingForm"
+                      >
+                        <XMarkIcon class="h-5 w-5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                  <details v-if="isAdmin && (hasPromotion || promotions?.length)" class="w-full text-xs">
+                    <summary class="cursor-pointer text-right">Акція</summary>
+                    <BaseSelect
+                      :model-value="pricingForm.promotion_code"
+                      :options="promotionOptions"
+                      placeholder="Без акції"
+                      menu-class="z-[260]"
+                      aria-label="Акція бронювання"
+                      @update:model-value="pricingForm.promotion_code = String($event || '')"
+                    />
+                    <p v-if="hasPromotion" class="mt-1 text-slate-500">Щоб прибрати застосовану знижку, виберіть «Без акції».</p>
+                  </details>
+                  <p v-if="pricingError || actionError" role="alert" class="w-full text-xs text-rose-600">{{ pricingError || actionError }}</p>
+                </form>
+                <span v-else class="whitespace-nowrap text-xs text-slate-500 sm:text-sm">
+                  <button
+                    v-if="canEditBookingPricing && !editingPrice && !serviceEditing"
+                    type="button"
+                    class="min-h-8 cursor-pointer rounded underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait"
+                    :title="isAdmin ? 'Редагувати ціну та акцію' : 'Редагувати ціну'"
+                    :aria-label="`Редагувати ціну · ${pricingServiceName(Number(service.id))} · ${formatPrice(showPayment ? bookingServicePrice(service) : bookingTotal)}`"
+                    :disabled="interactionBusy"
+                    @click="editPrice(Number(service.id))"
+                  >
+                    {{ formatPrice(showPayment ? bookingServicePrice(service) : bookingTotal) }}
+                  </button>
+                  <template v-else>{{ formatPrice(showPayment ? bookingServicePrice(service) : bookingTotal) }}</template>
+                </span>
+              </div>
+            </dd>
+          </div>
+          <div v-if="showPayment" class="booking-tone booking-tone--price bg-slate-50 col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
+            <dt :class="headingClass">
+              <BanknotesIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span class="flex-1">Оплата</span>
+            </dt>
+            <dd v-if="bookingDiscount > 0" class="mt-1.5 grid grid-cols-2 gap-1.5 text-xs sm:text-sm">
               <span class="booking-money-card rounded-lg px-3 py-2">
                 <span class="block text-xs text-slate-500">Знижка</span>
-                <span class="font-semibold" :class="bookingDiscount > 0 ? 'text-emerald-700' : 'text-slate-900'">-{{ formatMoney(bookingDiscount) }}</span>
+                <span class="font-semibold text-emerald-700">-{{ formatMoney(bookingDiscount) }}</span>
               </span>
               <span class="booking-money-card rounded-lg px-3 py-2">
                 <span class="block text-xs text-slate-500">До сплати</span>
                 <span class="font-semibold text-slate-900">{{ formatMoney(bookingTotal) }}</span>
               </span>
             </dd>
-            <p v-if="hasPromotion" class="booking-promotion-chip mt-3 inline-flex max-w-full items-start gap-2 rounded-full px-3 py-1.5 text-xs font-semibold">
-              <ReceiptPercentIcon class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span class="min-w-0 break-words">Стрижка за акцією: {{ promotionLabel }}</span>
-            </p>
-            <form
-              v-if="canEditBookingPricing && pricingEditing"
-              class="mt-3 rounded-xl bg-white p-3 ring-1 ring-slate-200"
-              @submit.prevent="submitPricing"
-            >
-              <div class="space-y-3">
-                <BaseInput
-                  v-for="item in pricingForm.service_prices"
-                  :key="item.service_id"
-                  v-model.number="item.price_amount"
-                  :label="`Ціна · ${pricingServiceName(item.service_id)}, грн`"
-                  required
-                  type="number"
-                  min="0"
-                  step="1"
-                  inputmode="numeric"
-                  input-class="base-control px-3 py-2 text-sm"
-                />
-                <label v-if="isAdmin" class="block space-y-1 text-xs text-slate-700 sm:text-sm">
-                  <span class="inline-flex items-center gap-1.5 font-medium">
-                    <ReceiptPercentIcon class="h-4 w-4 text-slate-500" aria-hidden="true" />
-                    Акція
-                  </span>
-                  <BaseSelect
-                    :model-value="pricingForm.promotion_code"
-                    :options="promotionOptions"
-                    placeholder="Без акції"
-                    menu-class="z-[260]"
-                    aria-label="Акція бронювання"
-                    @update:model-value="pricingForm.promotion_code = String($event || '')"
-                  />
-                </label>
-                <p v-if="pricingError" class="text-xs font-medium text-rose-600">{{ pricingError }}</p>
-                <p v-if="isAdmin" class="text-xs text-slate-500">Щоб прибрати застосовану знижку, виберіть «Без акції».</p>
-              </div>
-              <footer class="backoffice-modal-actions mt-2">
-                <BaseButton type="submit" variant="success" size="sm" :disabled="interactionBusy">
-                  <CheckCircleIcon v-if="!pendingPricing" class="h-4 w-4" aria-hidden="true" />
-                  {{ pendingPricing ? 'Збереження...' : 'Зберегти' }}
-                </BaseButton>
-                <BaseButton type="button" variant="danger" size="sm" :disabled="interactionBusy" @click="cancelPricingEditing">
-                  <XMarkIcon class="h-4 w-4" aria-hidden="true" />
-                  Скасувати
-                </BaseButton>
-              </footer>
-            </form>
+            <dd v-else class="mt-1 text-sm font-semibold text-slate-900 sm:text-base">
+              {{ formatMoney(bookingTotal) }}
+            </dd>
           </div>
-          <form v-if="canEditBooking && serviceEditing" class="booking-tone booking-tone--services col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" @submit.prevent="submitServices">
+          <p v-if="hasPromotion" class="booking-promotion-chip col-span-2 justify-self-start inline-flex max-w-full items-start gap-2 rounded-full px-3 py-1.5 text-xs font-semibold">
+            <ReceiptPercentIcon class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span class="min-w-0 break-words">Стрижка за акцією: {{ promotionLabel }}</span>
+          </p>
+          <form v-if="canEditBooking && serviceEditing" class="booking-tone booking-tone--services bg-slate-50 col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" @submit.prevent="submitServices">
             <ServiceMultiSelect v-model="serviceForm.service_ids" :services="editableServiceOptions" :disabled="interactionBusy" />
             <p v-if="serviceError || actionError" class="booking-schedule-error mt-2 text-xs" role="alert">{{ serviceError || actionError }}</p>
             <footer class="backoffice-modal-actions mt-2">
@@ -626,8 +677,8 @@ onBeforeUnmount(() => {
               </BaseButton>
             </footer>
           </form>
-          <div class="booking-tone booking-tone--time col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
-            <dt class="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+          <div class="booking-tone booking-tone--time bg-slate-50 col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
+            <dt :class="headingClass">
               <ClockIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span class="flex-1">Час послуги</span>
               <BaseButton
@@ -640,18 +691,18 @@ onBeforeUnmount(() => {
                 @click="scheduleEditing = true"
               ><PencilIcon class="h-4 w-4" aria-hidden="true" /></BaseButton>
             </dt>
-            <dd class="mt-1 grid grid-cols-2 gap-3 text-sm font-medium text-slate-900">
-              <div class="min-w-0">
+            <dd class="mt-1 grid grid-cols-2 gap-2 text-sm font-medium text-slate-900">
+              <div class="booking-inset min-w-0">
                 <span class="mb-1 flex items-center gap-1 text-[10px] font-normal text-slate-500"><PlayIcon class="h-3 w-3" aria-hidden="true" />Початок</span>
                 {{ formatDateTime(bookingStart(booking)) }}
               </div>
-              <div class="min-w-0">
+              <div class="booking-inset min-w-0">
                 <span class="mb-1 flex items-center gap-1 text-[10px] font-normal text-slate-500"><StopIcon class="h-3 w-3" aria-hidden="true" />Завершення</span>
                 {{ formatDateTime(bookingEnd(booking)) }}
               </div>
             </dd>
           </div>
-          <form v-if="canEditBooking && scheduleEditing" class="booking-tone booking-tone--time col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" @submit.prevent="submitSchedule">
+          <form v-if="canEditBooking && scheduleEditing" class="booking-tone booking-tone--time bg-slate-50 col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" @submit.prevent="submitSchedule">
             <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:items-end">
               <label class="col-span-2 min-w-0 space-y-1 text-xs font-medium text-slate-600 sm:col-span-1">
                 <span>Дата</span>
@@ -683,14 +734,14 @@ onBeforeUnmount(() => {
             </footer>
           </form>
           <div class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
-            <dt class="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]">
+            <dt :class="headingClass">
               <CalendarDaysIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Створено
             </dt>
             <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ formatDateTime(booking.created_at) }}</dd>
           </div>
           <div class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
-            <dt class="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]">
+            <dt :class="headingClass">
               <CheckCircleIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Завершено
             </dt>
@@ -699,17 +750,24 @@ onBeforeUnmount(() => {
         </dl>
 
         <details class="group rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
-          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-slate-900 [&::-webkit-details-marker]:hidden">
-            Додаткова інформація
+          <summary :class="headingClass" class="min-h-6 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            <InformationCircleIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span class="flex-1">Додаткова інформація</span>
             <ChevronDownIcon class="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180" aria-hidden="true" />
           </summary>
           <dl class="mt-3 grid grid-cols-2 gap-2 sm:gap-3">
             <div class="col-span-2 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-100 md:col-span-1">
-              <dt class="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]">Email</dt>
+              <dt :class="headingClass">
+                <EnvelopeIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Email
+              </dt>
               <dd class="mt-1 break-words text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ booking.customer_email || booking.customer?.email || '-' }}</dd>
             </div>
             <div class="col-span-2 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-100 md:col-span-1">
-              <dt class="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]">Профіль клієнта</dt>
+              <dt :class="headingClass">
+                <IdentificationIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Профіль клієнта
+              </dt>
               <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">
                 <NuxtLink v-if="booking.customer_id || booking.customer?.id" :to="`/customers/${booking.customer_id || booking.customer?.id}`" class="text-cyan-700 hover:text-cyan-900">
                   Customer #{{ booking.customer_id || booking.customer?.id }}
@@ -718,18 +776,21 @@ onBeforeUnmount(() => {
               </dd>
             </div>
             <div class="col-span-2 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-100 md:col-span-1">
-              <dt class="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]">Скасовано</dt>
+              <dt :class="headingClass">
+                <XCircleIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Скасовано
+              </dt>
               <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ formatDateTime(booking.cancelled_at) }}</dd>
             </div>
           </dl>
         </details>
 
         <div class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
-          <p class="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]">
+          <p :class="headingClass">
             <ChatBubbleLeftEllipsisIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Коментар клієнта
           </p>
-          <p class="mt-1 text-sm leading-5 text-slate-700 sm:mt-2 sm:leading-6">{{ bookingComment(booking) || 'Без коментаря' }}</p>
+          <p class="booking-comment mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ bookingComment(booking) || 'Без коментаря' }}</p>
         </div>
 
         <footer v-if="orderedAllowedStatuses.length || canDeleteBooking" class="backoffice-modal-actions pt-2 sm:pt-3">
@@ -783,34 +844,27 @@ onBeforeUnmount(() => {
   .booking-edit-icon:hover:not(:disabled) { background: var(--bo-accent-hover); }
 }
 .booking-details-content dl > div { min-width: 0; }
-.booking-details-content .booking-tone--price {
-  background: color-mix(in srgb, var(--bo-accent) 8%, var(--bo-surface-elevated));
-}
-.booking-details-content .booking-tone--time {
-  background: color-mix(in srgb, #8eb8bd 8%, var(--bo-surface-elevated));
-}
-.booking-details-content .booking-tone--services {
-  background: color-mix(in srgb, #d3bb91 8%, var(--bo-surface-elevated));
-}
-.booking-details-content .booking-tone {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+.booking-inset {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bo-surface-elevated);
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.14);
 }
 .booking-schedule-error { color: var(--bo-danger-text); }
 @media (prefers-reduced-motion: reduce) {
   .booking-edit-icon { transition: none; }
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .booking-details-content .booking-tone { background: var(--bo-control); box-shadow: none; }
 }
 @media (forced-colors: active) {
   .booking-edit-icon { color: ButtonText; background: ButtonFace; border-color: ButtonText; }
 }
 .booking-details-content .booking-money-card { min-width: 0; padding: 6px; overflow-wrap: anywhere; }
 @media (max-width: 639px) {
+  .booking-details-content form.booking-tone > .backoffice-modal-actions { flex-direction: row; }
   .booking-details-content dl { gap: 6px; }
-  .booking-details-content dl > div { padding: 8px; }
-  .booking-details-content dt { font-size: 10px; letter-spacing: 0.03em; }
-  .booking-details-content dd { margin-top: 4px; font-size: 12px; }
+  .booking-details-content dl > :is(div, form),
+  .booking-details-content > :is(details, div.bg-slate-50) { padding: 8px; }
+  .booking-details-content :is(dt, summary, p.uppercase) { font-size: 10px; letter-spacing: 0.03em; }
+  .booking-details-content :is(dd, .booking-comment) { margin-top: 4px; font-size: 12px; }
   .booking-details-content .booking-money-card > span:first-child { font-size: 10px; }
 }
 </style>

@@ -9,9 +9,11 @@ const apiSource = await readFile(new URL('../composables/useBackofficeApi.ts', i
 
 test('booking details permit owned active prices and keep promotions admin-only', () => {
   assert.match(modalSource, /canManageCurrentBooking\.value && \(isAdmin\.value \|\| props\.booking\.status !== 'completed'\)/)
-  assert.match(modalSource, /<label v-if="isAdmin"/)
-  assert.match(modalSource, /v-if="canEditBookingPricing && !pricingEditing"/)
-  assert.match(modalSource, /v-for="item in pricingForm\.service_prices"/)
+  assert.match(modalSource, /<details v-if="isAdmin && \(hasPromotion \|\| promotions\?\.length\)"/)
+  assert.match(modalSource, /v-if="canEditBookingPricing && !editingPrice && !serviceEditing"/)
+  assert.match(modalSource, /v-for="service in resolvedServices"/)
+  assert.match(modalSource, /editingPrice\.service_id === Number\(service\.id\)/)
+  assert.match(modalSource, /v-model\.number="editingPrice\.price_amount"/)
   assert.match(modalSource, /\.\.\.\(props\.promotions \|\| \[\]\)\.map\(promotion =>/)
   assert.match(modalSource, /label: 'Без акції'/)
   assert.match(modalSource, /promotion\.discount_percent}%/)
