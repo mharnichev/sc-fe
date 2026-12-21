@@ -600,7 +600,7 @@ useBarberStructuredData(() => ({
         <div class="mt-8 grid gap-10 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-start lg:gap-16">
           <div class="overflow-hidden bg-neutral-950">
             <img
-              :src="photoUrl"
+              :src="masterPhotoDisplay(master) || photoUrl"
               :srcset="photoSrcset"
               :sizes="photoSrcset ? '(min-width: 1240px) 460px, (min-width: 1024px) 38vw, 100vw' : undefined"
               :alt="`${fullName} — Soul Cuts`"
