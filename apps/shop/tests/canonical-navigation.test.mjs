@@ -17,6 +17,7 @@ test('brand page links are created only for active, valid brands', () => {
 
 const { productCategoryPaths } = await sourceModule(await read('utils/category-routing.ts'))
 test('product breadcrumbs follow category routes for both parent and leaf assignments', async () => {
+  assert.deepEqual(await productCategoryPaths([{ id: 0, slug: 'uncategorized' }], assert.fail), [])
   const parent = { id: 1, slug: 'care' }
   const leaf = { id: 2, slug: 'shampoo' }
   const getTree = async () => [{ ...parent, children: [{ ...leaf, children: [] }] }]

@@ -55,7 +55,7 @@ export const productCategoryPaths = async (
   getTree: () => Promise<CategoryTreeNodeDto[]>,
 ) => {
   const last = categories.at(-1)
-  if (!last) return []
+  if (!last || !last.id) return []
   if (categories.every(item => item.canonical_path)) return categories.map(item => item.canonical_path)
 
   // A product can belong directly to a parent category. Only leaves use /goods/.
