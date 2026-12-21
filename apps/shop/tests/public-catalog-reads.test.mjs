@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { isPublicCatalogRead, readPublicCatalog } from '../utils/inflightPublicCatalogReads.ts'
+import { catalogRetryAfter, isPublicCatalogRead, readPublicCatalog } from '../utils/inflightPublicCatalogReads.ts'
 
 test('only plain list queries qualify for shared SSR reads', () => {
   const path = '/public/products/catalog'
@@ -35,4 +35,13 @@ test('one expired render does not cancel its peers and failures are never reused
   upstream.reject(new Error('unavailable'))
   await assert.rejects(active, /unavailable/)
   assert.equal(await readPublicCatalog('brands', AbortSignal.timeout(1000), async () => 1), 1)
+})
+
+test('SSR keeps the API retry window only for rate-limited reads', () => {
+  const failure = status => Object.assign(new Error(), {
+    response: new Response(null, { status, headers: { 'Retry-After': '17' } }),
+  })
+  assert.equal(catalogRetryAfter(failure(429)), '17')
+  assert.equal(catalogRetryAfter(failure(503)), undefined)
+  assert.equal(catalogRetryAfter(new Error('timeout')), undefined)
 })

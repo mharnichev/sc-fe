@@ -52,11 +52,13 @@ async function expectHeadingRow(panel: Locator) {
   const close = row.locator('button')
   await expect(close).toHaveCount(1)
   await expect(close).toBeVisible()
-  const headingBox = await heading.boundingBox()
-  const closeBox = await close.boundingBox()
-  expect(headingBox).not.toBeNull()
-  expect(closeBox).not.toBeNull()
-  expect(Math.abs((headingBox!.y + headingBox!.height / 2) - (closeBox!.y + closeBox!.height / 2))).toBeLessThanOrEqual(2)
+  // The panel translates while opening. Measure both centers in the same frame.
+  const offset = await row.evaluate(element => {
+    const title = element.querySelector('h6')!.getBoundingClientRect()
+    const button = element.querySelector('button')!.getBoundingClientRect()
+    return Math.abs((title.y + title.height / 2) - (button.y + button.height / 2))
+  })
+  expect(offset).toBeLessThanOrEqual(2)
   return close
 }
 

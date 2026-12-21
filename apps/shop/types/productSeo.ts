@@ -17,6 +17,7 @@ export interface PublicProductSeoRequest {
 declare module 'h3' {
   interface H3EventContext {
     catalogReadSignal?: AbortSignal
+    catalogRetryAfter?: string
     publicProductSeo?: PublicProductSeoRequest
     publicProductLoadError?: { slug: string, error: unknown }
   }

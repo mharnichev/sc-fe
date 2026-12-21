@@ -51,3 +51,10 @@ export async function readPublicCatalog<T>(key: string, deadline: AbortSignal, l
     }
   }
 }
+
+// Preserve the upstream window only for actual throttling, not timeouts or 5xx.
+export function catalogRetryAfter(error: unknown) {
+  if (error instanceof Error && 'response' in error && error.response instanceof Response && error.response.status === 429) {
+    return error.response.headers.get('retry-after') ?? '30'
+  }
+}
