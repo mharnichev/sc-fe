@@ -28,7 +28,6 @@ const shareLinks = computed(() => [
   {
     label: terms.value.shareEmail,
     icon: 'email',
-    href: `mailto:?subject=${encodedTitle.value}&body=${encodeURIComponent(`${terms.value.shareEmailBody} ${shareUrl.value}`)}`,
   },
 ])
 
@@ -48,11 +47,14 @@ const copyLink = async () => {
   }, 1800)
 }
 
-const handleShareClick = (method: string) => {
+const handleShareClick = (method: string, icon: string) => {
   trackBlogEvent('share_click', {
     method,
     title: props.title,
   })
+  if (icon === 'email') {
+    window.location.href = `mailto:?subject=${encodedTitle.value}&body=${encodeURIComponent(`${terms.value.shareEmailBody} ${shareUrl.value}`)}`
+  }
 }
 </script>
 
@@ -76,9 +78,9 @@ const handleShareClick = (method: string) => {
         :title="`${terms.shareTo} ${link.label}`"
         :variant="isLight ? 'outline-dark' : 'outline-light'"
         shape="circle"
-        target="_blank"
-        rel="noopener noreferrer"
-        @click="handleShareClick(link.label)"
+        :target="link.href ? '_blank' : undefined"
+        :rel="link.href ? 'noopener noreferrer' : undefined"
+        @click="handleShareClick(link.label, link.icon)"
       >
         <span class="sr-only">{{ link.label }}</span>
         <svg
