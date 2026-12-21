@@ -2,6 +2,7 @@
 import type { LocationQueryRaw } from 'vue-router'
 import type { CategoryFilterGroupDto } from '@shared-types'
 import { isMonochromeBrandLogo, localBrandLogoUrl, resolveApiAssetUrl } from '@shared-utils'
+import { shopSeoDescriptionExcerpt } from '~/utils/seoMetadata'
 import { SHOP_CATALOG_PAGE_SIZE } from '~/utils/shopSeo'
 import { categoryGoodsPath, categoryLandingPath, categoryPathBySlug } from '~/utils/category-routing'
 import FeedbackState from '~/components/ui/FeedbackState.vue'
@@ -397,7 +398,8 @@ const listingUrl = props.categorySlug
       const { seo, home, cabinet } = terms.value
       const savedDescription = locale.value === 'en' ? '' : categoryNode.value?.seo_description?.trim()
       const description = props.saleOnly ? saleDescription.value : props.topOnly ? home.popularDescription
-        : categoryNode.value ? savedDescription || categoryDescription.value : selectedBrandDescription.value || seo.catalogDescription
+        : categoryNode.value ? savedDescription || shopSeoDescriptionExcerpt(categoryDescription.value)
+          : shopSeoDescriptionExcerpt(selectedBrandDescription.value) || seo.catalogDescription
       return seoPage.value > 1 ? `${cabinet.pageLabel} ${seoPage.value}. ${description}` : description
     },
     {},

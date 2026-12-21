@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import test from 'node:test'
 import vm from 'node:vm'
 import ts from 'typescript-test-api'
+import { shopSeoDescriptionExcerpt } from '../utils/seoMetadata.ts'
 
 const require = createRequire(import.meta.url)
 const vue = await import(pathToFileURL(createRequire(require.resolve('nuxt/package.json')).resolve('vue')).href)
@@ -48,6 +49,7 @@ async function harness(t, props = { saleOnly: true }, initialQuery = {}, serverR
   } }
   router.push = router.replace
   const context = vm.createContext({
+    shopSeoDescriptionExcerpt,
     serverRender, ...vue, setTimeout, clearTimeout, SHOP_CATALOG_PAGE_SIZE: 20,
     defineProps: () => ({ topOnly: false, saleOnly: false, ...props }), withDefaults: value => value,
     useRoute: () => route, useRouter: () => router, useCatalogDomain: () => domain,

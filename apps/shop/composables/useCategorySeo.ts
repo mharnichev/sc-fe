@@ -2,7 +2,7 @@ import type { CategoryTreeNodeDto } from '@shared-types'
 import type { MaybeRefOrGetter } from 'vue'
 import { toValue } from 'vue'
 import { categoryLandingPath } from '~/utils/category-routing'
-import { categorySeoDescription, localizedCategoryName } from '~/utils/category-localization'
+import { categorySearchLabel, categorySeoDescription, localizedCategoryName } from '~/utils/category-localization'
 import { SHOP_CATALOG_PAGE_SIZE } from '~/utils/shopSeo'
 import { shopPath } from '~/utils/shopPaths'
 
@@ -61,15 +61,21 @@ export const useCategorySeo = (
   ))
   const title = computed(() => locale.value === 'en'
     ? category.value?.name_en?.trim() || terms.value.seo.catalogTitle
-    : category.value?.seo_title?.trim() || (category.value ? localizedCategoryName(category.value, 'uk') : terms.value.seo.catalogTitle))
+    : category.value?.seo_title?.trim() || (category.value ? categorySearchLabel(path.value) : terms.value.seo.catalogTitle))
   const description = computed(() => {
     if (!category.value) return terms.value.seo.catalogDescription
     if (locale.value === 'en') {
       return categorySeoDescription(category.value, 'en')
     }
-    return category.value.seo_description?.trim()
-      || categorySeoDescription(category.value, 'uk')
-      || terms.value.seo.catalogDescription
+    const authored = category.value.seo_description?.trim() || categorySeoDescription(category.value, 'uk')
+    if (authored) return authored
+    const children = category.value.children
+      .filter(child => child.status === 'active' && child.is_indexable !== false)
+      .slice(0, 5)
+      .map(child => categorySearchLabel([child]))
+    return children.length
+      ? `${categorySearchLabel(path.value)}. Підкатегорії — ${children.join(', ')}.`
+      : `${categorySearchLabel(path.value)} в магазині Soul Cuts. Перевірте ціни та наявність товарів.`
   })
   const pageLabel = computed(() => {
     const page = Number(route.query.offset) / SHOP_CATALOG_PAGE_SIZE + 1
@@ -79,7 +85,7 @@ export const useCategorySeo = (
     () => pageLabel.value ? `${title.value} · ${pageLabel.value}` : title.value,
     () => pageLabel.value ? `${pageLabel.value}. ${description.value}` : description.value,
     {},
-    () => isIndexable.value,
+    () => isIndexable.value || 'noindex, follow',
     () => canonical.value,
     () => category.value?.content_updated_at,
     false,

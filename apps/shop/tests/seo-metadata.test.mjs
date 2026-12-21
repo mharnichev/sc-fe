@@ -25,6 +25,8 @@ test('SEO titles remove duplicate store branding and descriptions end on whole w
   assert.equal(metadata.normalizeShopSeoTitle('  Beard Oil | Soul Cuts  '), 'Beard Oil')
   assert.equal(metadata.normalizeShopSeoTitle('Beard Oil'), 'Beard Oil')
   assert.equal(metadata.shopSeoDescriptionExcerpt('A short description'), 'A short description')
+  assert.equal(metadata.shopSeoDescriptionExcerpt('Опис товару:  Шампунь'), 'Шампунь')
+  assert.equal(metadata.shopSeoDescriptionExcerpt('Product description: Beard wash'), 'Beard wash')
   const excerpt = metadata.shopSeoDescriptionExcerpt('A useful short product description that should be used before a very long product description.', 52)
   assert.equal(excerpt, 'A useful short product description that should be…')
   assert.ok(excerpt.length <= 52)
@@ -48,11 +50,12 @@ test('product variants use page-local ProductGroup definitions without fabricate
   assert.equal(metadata.productGroupName('American Crew 250мл'), 'American Crew')
   assert.equal(metadata.productGroupName('American Crew 450 ml'), 'American Crew')
   assert.equal(metadata.productGroupName('Depot No. 407'), 'Depot No. 407')
-  const schema = productPage.slice(productPage.indexOf('const variants ='), productPage.indexOf('</script>'))
+  const schema = productPage.slice(productPage.indexOf('const currentVariant ='), productPage.indexOf('</script>'))
   assert.match(schema, /'@type': 'ProductGroup'/)
   assert.match(schema, /productGroupID: item\.merchant_group_id/)
-  assert.match(schema, /hasVariant: variants\.map[^?]+\? productSchema : \{\s+url: [^\n]+,\s+\}\)/)
-  assert.match(schema, /url: absoluteUrl\('\/products\/'/)
+  assert.match(schema, /hasVariant: variants,/)
+  assert.match(schema, /card.is_indexable === false/)
+  assert.match(schema, /siblingProductSchema\(variant, card.sku, locale.value, absoluteUrl/)
   assert.doesNotMatch(schema, /isVariantOf|groupId|price: 0|price: '0'/)
   assert.match(schema, /price: actualPrice/)
   assert.match(schema, /actualPrice > 0/)
@@ -80,4 +83,27 @@ test('product metadata keeps the size, scent and edition distinct and leaves unk
   assert.equal(title('Matte Styling Pomade — Uppercut Matte Pomade Ltd Edition – Blacklight 100 g'),
     'Uppercut Matte Pomade Blacklight Limited Edition 100 g')
   assert.equal(title('New formula — Serum 500 ml'), 'New formula — Serum 500 ml')
+})
+
+test('volume offers use the displayed price and language without copying the main product stock or reviews', () => {
+  const volume = { name: 'Шампунь', name_en: 'Shampoo', price: '361.50', is_available: true, image_url: '/media/a.webp', volume_ml: 350 }
+  const offer = (changes = {}, lang = 'en') =>
+    metadata.siblingProductSchema({ ...volume, ...changes }, 'A2', lang, 'https://shop.example/en/shop/products/a')
+  const item = offer()
+  assert.equal(item.name, 'Shampoo')
+  assert.equal(offer({}, 'uk').name, 'Шампунь')
+  assert.equal(item.sku, 'A2')
+  assert.equal(item.size, '350 ml')
+  assert.equal(item.image, 'https://shop.example/media/a.webp')
+  assert.equal(item.aggregateRating, undefined)
+  assert.deepEqual(item.offers, { '@type': 'Offer', priceCurrency: 'UAH', price: 361.5, url: item.url })
+  for (const invalid of [{ price: '0' }, { price: 'NaN' }, { image_url: null }, { name_en: '' }, { is_available: false }]) {
+    assert.equal(offer(invalid), null)
+  }
+})
+
+test('category search labels distinguish identical names in different sections', () => {
+  for (const parent of ['Для бороди', 'Після гоління']) {
+    assert.equal(localization.categorySearchLabel([{ name: 'Косметика' }, { name: parent.toUpperCase() }, { name: 'БАЛЬЗАМ' }]), 'Бальзам ' + parent.toLowerCase())
+  }
 })

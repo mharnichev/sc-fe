@@ -12,7 +12,7 @@ import { catalogCharacteristicKind, localizedMetadataLabel, localizedPackageSize
 import { shopBrandPagePath } from '~/utils/shopEditorial'
 import { isSameShopRoute, shopRedirectRoutePath, shopRedirectSourcePath } from '~/utils/shopRedirect'
 import { shopPath, shopRoutePath } from '~/utils/shopPaths'
-import { productGroupName, productSeoTitle, shopSeoDescriptionExcerpt, shopSocialImage } from '~/utils/seoMetadata'
+import { productGroupName, productSeoTitle, shopSeoDescriptionExcerpt, shopSocialImage, siblingProductSchema } from '~/utils/seoMetadata'
 const { runtimeMessage } = useShopRuntimeDisplay()
 
 const { categoryDisplayName } = useCategoryDisplay()
@@ -653,11 +653,7 @@ useHead(() => {
       name: crumb.name,
       item: crumb.to ? absoluteUrl(crumb.to) : url,
     }))
-  const variants = item.volume_variants.filter(variant => variant.id === item.id
-    || item.volume_variant_cards.some(card => card.id === variant.id && card.is_indexable !== false
-      && (locale.value !== 'en' || variant.name_en?.trim())))
-    .sort((a, b) => a.volume_ml - b.volume_ml || a.id - b.id)
-  const currentVariant = variants.find(variant => variant.id === item.id)
+  const currentVariant = item.volume_variants.find(variant => variant.id === item.id)
   const actualPrice = Number(item.price)
   const offer = item.price.trim() && Number.isFinite(actualPrice) && actualPrice > 0 ? {
     '@type': 'Offer',
@@ -686,16 +682,22 @@ useHead(() => {
     aggregateRating,
     offers: offer,
   }
+  const variants = [...item.volume_variants]
+    .sort((a, b) => a.volume_ml - b.volume_ml || a.id - b.id)
+    .map(variant => {
+      if (variant.id === item.id) return productSchema
+      const card = item.volume_variant_cards.find(card => card.id === variant.id)
+      if (!card || card.is_indexable === false) return null
+      return siblingProductSchema(variant, card.sku, locale.value, absoluteUrl('/products/' + encodeURIComponent(variant.slug)))
+    })
+    .filter(variant => variant !== null)
   const variantGroup = productEligible && currentVariant && item.merchant_group_id && variants.length > 1 ? {
     '@type': 'ProductGroup',
     productGroupID: item.merchant_group_id,
-    name: productGroupName((locale.value === 'en' ? variants[0]?.name_en : variants[0]?.name) || seoName.value),
+    name: productGroupName(variants[0]?.name || seoName.value),
     variesBy: ['https://schema.org/size'],
     brand: item.brand.name ? { '@type': 'Brand', name: item.brand.name } : undefined,
-    // Other volumes have their own canonical pages. Only this page defines a full Product.
-    hasVariant: variants.map(variant => variant.id === item.id ? productSchema : {
-      url: absoluteUrl('/products/' + encodeURIComponent(variant.slug)),
-    }),
+    hasVariant: variants,
   } : null
   const data = {
     '@context': 'https://schema.org',

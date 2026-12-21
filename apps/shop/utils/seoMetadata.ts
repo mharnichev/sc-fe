@@ -1,3 +1,27 @@
+import type { PublicProductDetailDto } from '../domain/catalog'
+
+type Volume = NonNullable<PublicProductDetailDto['volume_variants']>[number]
+
+export const siblingProductSchema = (volume: Volume, sku: string | null, locale: string, url: string) => {
+  const name = (locale === 'en' ? volume.name_en : volume.name)?.trim()
+  const price = Number(volume.price)
+  if (!volume.is_available || !name || !Number.isFinite(price) || price <= 0 || !volume.image_url) return null
+  const image = URL.parse(volume.image_url, url)
+  if (!image || !['http:', 'https:'].includes(image.protocol)) return null
+
+  return {
+    '@type': 'Product',
+    '@id': url + '#product',
+    url,
+    name,
+    sku: sku || undefined,
+    size: `${volume.volume_ml} ml`,
+    image: image.href,
+    // A purchasable sibling may be on backorder. Only the detail page knows its stock.
+    offers: { '@type': 'Offer', url, priceCurrency: 'UAH', price },
+  }
+}
+
 export const shopSocialImage = (origin: string) => new URL('/shop/videos/soulcuts-poster.webp', origin).href
 
 export const normalizeShopSeoTitle = (value: string): string => value
@@ -6,7 +30,7 @@ export const normalizeShopSeoTitle = (value: string): string => value
   .trim()
 
 export const shopSeoDescriptionExcerpt = (value: string, maximumLength = 155): string => {
-  const text = value.replace(/\s+/gu, ' ').trim()
+  const text = value.replace(/\s+/gu, ' ').trim().replace(/^(?:опис товару|product description)\s*:\s*/iu, '')
   if (text.length <= maximumLength) return text
 
   const excerpt = text.slice(0, maximumLength)
