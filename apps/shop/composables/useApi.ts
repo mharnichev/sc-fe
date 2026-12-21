@@ -1,4 +1,4 @@
-import { isPublicCatalogRead, readPublicCatalog } from '~/utils/inflightPublicCatalogReads'
+import { catalogRetryAfter, isPublicCatalogRead, readPublicCatalog } from '~/utils/inflightPublicCatalogReads'
 import { safeRequestBody, requestCooldown, sanitizeInput } from '~/utils/inputSafety'
 import type { SessionRequestSnapshot } from '~/types/principalChange'
 import type { ApiErrorEnvelope, ApiFetchFailure, ApiRequestSessionContext, ApiSessionPolicy } from '~/types/apiSessionPolicy'
@@ -386,9 +386,16 @@ export const useApi = (settings: ApiSessionPolicy = {}) => {
   }
 
   const api = async <T = unknown>(request: ApiRequest, options?: ApiOptions) => {
-    const requestOptions = { ...options, headers: new Headers(options?.headers) } as ApiOptions
+    const headers = new Headers(options?.headers)
+    const requestOptions = { ...options, headers } as ApiOptions
     const requestState = ensureApiRequestContextState(requestOptions)
     requestState.startedAt = Date.now()
+    // Caddy replaces this header at the public edge. Only pass it to the
+    // internal catalog API and never share an upstream rejection across sources.
+    const source = import.meta.server ? nuxtApp.ssrContext?.event.node.req.headers['x-shop-client-ip'] : undefined
+    const catalogRead = import.meta.server && typeof request === 'string' && !options?.baseURL
+      && (options?.method ?? 'GET') === 'GET' && /^\/public\/(products|brands|categories)(?:\/|$)/.test(request)
+    if (catalogRead && typeof source === 'string') headers.set('X-Shop-Client-IP', source)
     try {
       if (import.meta.server && typeof request === 'string' && isPublicCatalogRead(request, options)
         && !auth.isAuthenticated && !auth.customer) {
@@ -396,7 +403,7 @@ export const useApi = (settings: ApiSessionPolicy = {}) => {
         if (event && !event.node.req.headers.cookie && !event.node.req.headers.authorization) {
           const deadline = event.context.catalogReadSignal ??= AbortSignal.timeout(5000)
           const signal = options?.signal ? AbortSignal.any([options.signal, deadline]) : deadline
-          const key = JSON.stringify([config.apiBase, event.path.startsWith('/en/'), request, options?.query])
+          const key = JSON.stringify([config.apiBase, source, event.path.startsWith('/en/'), request, options?.query])
           requestState.sharedCatalogRead = true
           return await readPublicCatalog(key, signal, upstream => rawApi<T>(request, {
             ...requestOptions, retry: 0, signal: upstream,
@@ -406,6 +413,9 @@ export const useApi = (settings: ApiSessionPolicy = {}) => {
       return await rawApi<T>(request, requestOptions)
     }
     catch (cause) {
+      if (catalogRead && nuxtApp.ssrContext) {
+        nuxtApp.ssrContext.event.context.catalogRetryAfter = catalogRetryAfter(cause)
+      }
       const requestState = getApiRequestContextState(requestOptions)
       const context = requestState?.session
       if (!import.meta.client || !context || !context.sessionRequest || context.transitionRequest

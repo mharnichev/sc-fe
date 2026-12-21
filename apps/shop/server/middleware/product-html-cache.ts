@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { getRequestHeader, getRequestURL, setHeader } from 'h3'
 import type { PublicProductDetailDto } from '../../domain/catalog'
+import { catalogRetryAfter } from '../../utils/inflightPublicCatalogReads'
 import { nextProductRenderSequence, readProductHtml } from '../utils/productHtmlCache'
 
 // Only identical, anonymous upstream reads may join. The next request after
@@ -8,12 +9,13 @@ import { nextProductRenderSequence, readProductHtml } from '../utils/productHtml
 const loading = new Map<string, Promise<PublicProductDetailDto>>()
 const rendering = new Map<string, Promise<void>>()
 
-function readProduct(apiBase: string, slug: string, signal: AbortSignal) {
+function readProduct(apiBase: string, slug: string, signal: AbortSignal, source?: string) {
   const path = '/public/products/by-slug/' + encodeURIComponent(slug)
-  const key = apiBase + path
+  const key = JSON.stringify([apiBase, path, source])
   const pending = loading.get(key)
   if (pending) return pending
-  const task = $fetch<PublicProductDetailDto>(path, { baseURL: apiBase, signal, retry: 0, credentials: 'omit' })
+  const headers = source ? { 'X-Shop-Client-IP': source } : undefined
+  const task = $fetch<PublicProductDetailDto>(path, { baseURL: apiBase, signal, headers, retry: 0, credentials: 'omit' })
     .finally(() => loading.delete(key))
   loading.set(key, task)
   return task
@@ -43,10 +45,11 @@ export default defineEventHandler(async (event) => {
   }
   const signal = event.context.catalogReadSignal ??= AbortSignal.timeout(5000)
   try {
-    product = await readProduct(config.apiBase, slug, signal)
+    product = await readProduct(config.apiBase, slug, signal, getRequestHeader(event, 'x-shop-client-ip'))
   }
   catch (error) {
     // Let the page distinguish a moved URL, a missing product and an API outage.
+    event.context.catalogRetryAfter = catalogRetryAfter(error)
     event.context.publicProductLoadError = { slug, error }
     return
   }
