@@ -16,9 +16,9 @@ export const shopTerms = {
     },
     seo: {
       homeTitle: 'Чоловіча косметика для догляду й укладання',
-      homeDescription: 'Засоби для укладання волосся, догляду за бородою та гоління в одному магазині. Знайдіть те, що потрібно для щоденного догляду.',
+      homeDescription: 'Шампуні, засоби для укладання, гоління та догляду за бородою. У магазині Soul Cuts також є професійні гребінці й щітки для волосся.',
       catalogTitle: 'Каталог чоловічої косметики',
-      catalogDescription: 'Шукаєте помаду для волосся, олію для бороди чи засіб для гоління? Перегляньте каталог за брендом або категорією.',
+      catalogDescription: 'Усі товари Soul Cuts з цінами та наявністю. Знайдіть засіб за брендом або виберіть категорію й потрібний об’єм.',
       categoryDescription: (category: string) => `Перегляньте товари в розділі «${category}» і порівняйте засоби для свого догляду.`,
       productDescription: (product: string) => `${product}. Перегляньте ціну й наявність на сторінці товару.`,
       brandsTitle: 'Бренди чоловічої косметики',
@@ -444,7 +444,7 @@ export const shopTerms = {
     },
     seo: {
       homeTitle: 'Men’s Grooming and Hair Styling Products',
-      homeDescription: 'Shop the Soul Cuts range of men’s grooming products. Discover styling tools, beard oils and shaving essentials for your routine at home.',
+      homeDescription: 'Explore shampoos, styling products, shaving supplies and beard care at Soul Cuts, along with professional combs and hairbrushes.',
       catalogTitle: 'Men’s Grooming Catalog',
       catalogDescription: 'Find a specific grooming product by brand or category. Compare sizes and prices for shampoos, hair styling products, shaving creams and beard care.',
       categoryDescription: (category: string) => `Browse “${category}” and compare products for your grooming routine.`,

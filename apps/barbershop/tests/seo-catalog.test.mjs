@@ -59,7 +59,8 @@ test('retired ZSU service is excluded from public offers even while API rows rem
 test('editorial modification dates cover only exact approved guides and stay tied to the published revision', () => {
   assert.deepEqual(Object.keys(serviceGuideEditorialUpdatedAt), Object.keys(serviceGuideNames))
   for (const [id, name] of Object.entries(serviceGuideNames)) {
-    assert.equal(serviceGuideLastmod(Number(id), name), '2026-10-21T12:59:14.000Z')
+    const modified = [1, 2, 4, 5].includes(Number(id)) ? '2026-12-21T14:33:46.000Z' : '2026-10-21T12:59:14.000Z'
+    assert.equal(serviceGuideLastmod(Number(id), name), modified)
   }
   assert.equal(serviceGuideLastmod(7, 'Renamed service'), undefined)
   assert.equal(serviceGuideLastmod(15, 'Стрижка машинкою+стрижка бороди ЗСУ'), undefined)

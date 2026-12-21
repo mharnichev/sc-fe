@@ -44,10 +44,10 @@ const phoneHref = computed(() => locationPhoneHref(location.value))
 const page = computed(() => locale.value === 'en'
   ? {
       title: 'Soul Cuts Barbershop in Odesa',
-      description: `Visit Soul Cuts in Odesa at ${contactAddress.value}. Compare haircuts, beard services and barbers, check opening hours, and choose an appointment online.`,
+      description: `Soul Cuts Barbershop at ${contactAddress.value}. Check opening hours, compare haircut and beard trim prices and book a time with your barber.`,
       eyebrow: 'Soul Cuts / Odesa',
       heading: 'Soul Cuts Barbershop in Odesa',
-      intro: 'Planning a haircut, beard trim or shave? Compare services and barbers, check the price and appointment length, then choose a time that works for you.',
+      intro: 'Choose a haircut, beard trim or shave to see prices and available times for each barber.',
       bookingCta: 'Book online',
       servicesCta: 'View all services',
       locationLabel: 'Visit Soul Cuts',
@@ -76,10 +76,10 @@ const page = computed(() => locale.value === 'en'
     }
   : {
       title: 'Soul Cuts — барбершоп в Одесі',
-      description: `Soul Cuts в Одесі за адресою ${contactAddress.value}. Порівняйте стрижки, послуги для бороди й барберів, перевірте графік та оберіть час онлайн.`,
+      description: `Барбершоп Soul Cuts, ${contactAddress.value}. Графік роботи, ціни на стрижку й оформлення бороди, вільні години та запис до барбера.`,
       eyebrow: 'Soul Cuts / Одеса',
       heading: 'Soul Cuts — барбершоп в Одесі',
-      intro: 'Плануєте стрижку, догляд за бородою чи гоління? Порівняйте послуги та барберів, дізнайтеся вартість і тривалість, а потім оберіть зручний час.',
+      intro: 'Виберіть стрижку, оформлення бороди чи гоління, щоб побачити ціни й вільний час у кожного барбера.',
       bookingCta: 'Записатися онлайн',
       servicesCta: 'Усі послуги',
       locationLabel: 'Візит до Soul Cuts',
