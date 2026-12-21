@@ -13,6 +13,11 @@ function responsivePhoto(master?: MasterPhoto | null) {
   }
 }
 
+export function masterPhotoDisplay(master: MasterPhoto) {
+  const path = responsivePhoto(master)
+  if (path) return `${path}/1200.webp`
+}
+
 export function masterPhotoThumbnail(master?: MasterPhoto | null) {
   const path = responsivePhoto(master)
   if (path) return `${path}/160.webp`

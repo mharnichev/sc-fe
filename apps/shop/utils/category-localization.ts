@@ -103,6 +103,19 @@ export const localizedCategoryDescription = (
   return description || category.description?.trim() || categoryIntros.get(category.slug ?? '')?.[language] || ''
 }
 
+const displayName = (name: string) => {
+  const clean = name.trim()
+  return clean === clean.toUpperCase() ? clean.slice(0, 1) + clean.slice(1).toLowerCase() : clean
+}
+
+export const categorySearchLabel = (path: LocalizedCategory[]) => {
+  const name = displayName(path.at(-1)?.name ?? '')
+  const parent = displayName(path.at(-2)?.name ?? '')
+  if (!parent || /^(для|після) /iu.test(name)) return name
+  if (/^(для|після) /iu.test(parent)) return `${name} ${parent.toLowerCase()}`
+  return `${name} · ${parent}`
+}
+
 export const categorySeoDescription = (category: {
   slug?: string
   name: string

@@ -11,14 +11,13 @@ export const serviceGuideNames: Record<number, string> = {
   10: 'Камуфляж сивини бороди',
 }
 
-// Significant editorial revision in git commit 444f5293 (2026-10-21 15:59:14 +03:00).
 // Update only the affected guide when its published content changes substantially.
 export const serviceGuideEditorialUpdatedAt: Readonly<Record<number, string>> = {
-  1: '2026-10-21T12:59:14.000Z',
-  2: '2026-10-21T12:59:14.000Z',
+  1: '2026-12-21T14:33:46.000Z',
+  2: '2026-12-21T14:33:46.000Z',
   3: '2026-10-21T12:59:14.000Z',
-  4: '2026-10-21T12:59:14.000Z',
-  5: '2026-10-21T12:59:14.000Z',
+  4: '2026-12-21T14:33:46.000Z',
+  5: '2026-12-21T14:33:46.000Z',
   6: '2026-10-21T12:59:14.000Z',
   7: '2026-10-21T12:59:14.000Z',
   8: '2026-10-21T12:59:14.000Z',

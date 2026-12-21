@@ -31,7 +31,7 @@ export function useTeamProfiles() {
       bio: master.bio,
       bio_uk: master.bio_uk,
       bio_en: master.bio_en,
-      image: assetUrl(master.photo || master.photo_url),
+      image: assetUrl(masterPhotoDisplay(master) || master.photo || master.photo_url),
       srcset: masterPhotoSrcset(master),
       profilePath: masterSeoPath(master),
     }))

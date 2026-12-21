@@ -49,7 +49,10 @@ export const useSeo = (
     ]
   })
   const robots = computed(() => {
-    if (!canonical.value) return indexable() === 'noindex, follow' ? 'noindex, follow' : 'noindex, nofollow'
+    if (!canonical.value) {
+      const listing = ['/catalog', '/sale', '/top'].includes(shopRoutePath(route.path).replace(/\/+$/, ''))
+      return listing || indexable() === 'noindex, follow' ? 'noindex, follow' : 'noindex, nofollow'
+    }
     if (config.public.searchIndexingEnabled !== true) return 'noindex, follow'
   })
 
@@ -57,7 +60,7 @@ export const useSeo = (
     const event = useRequestEvent()
     if (event) {
       const isCanonicalHost = getRequestURL(event).host === new URL(config.public.siteUrl).host
-      watch(canonical, (url) => {
+      watch([canonical, robots], ([url]) => {
         setHeader(event, 'X-Robots-Tag', isCanonicalHost ? (robots.value ?? 'index, follow') : 'noindex, nofollow')
         const value = lastModified ? toValue(lastModified) : null
         const date = validShopLastmod(value)

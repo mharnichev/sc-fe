@@ -28,7 +28,7 @@ const guides: Record<number, LocalizedGuide> = {
         },
         {
           "question": "Що входить у стрижку у Глеба?",
-          "answer": "Глеб Аноцький підтвердив, що миття, укладка та підбір засобу входять у вартість його стрижки."
+          "answer": "У Глеба миття, укладка й підбір засобу входять у вартість стрижки."
         },
         {
           "question": "Як часто оновлювати форму?",
@@ -52,7 +52,7 @@ const guides: Record<number, LocalizedGuide> = {
         },
         {
           "question": "What does a haircut with Hlib include?",
-          "answer": "Hlib Anotskyi confirmed that washing, styling and help choosing a product are included in his haircut price."
+          "answer": "Hlib includes a wash, styling and help choosing a product in the price of a haircut."
         },
         {
           "question": "How often should I refresh the shape?",
@@ -109,14 +109,14 @@ const guides: Record<number, LocalizedGuide> = {
   },
   "5": {
     "uk": {
-      "intro": "Стрижка бороди для корекції довжини, форми й контурів, коли бороду потрібно зберегти, а не зголити повністю.",
+      "intro": "Барбер підрівняє бороду й вуса та оформить контури на щоках і шиї.",
       "choice": "Оберіть окрему послугу, якщо зачіска не потребує оновлення. Для роботи з волоссям і бородою за один візит є два комплекси — зі звичайною стрижкою або стрижкою машинкою.",
-      "preparation": "Поясніть, де хочете залишити густоту й довжину та якими бачите вуса, лінії щік і шиї. Референс допоможе, якщо форму важко описати.",
-      "result": "Уточніть обсяг роботи й спосіб обробки контурів у свого майстра. Глеб підбирає ножиці, машинку та потребу в розпарюванні під густоту волосся й задачу; гаряче полотенце потрібне не в кожному випадку.",
+      "preparation": "Хочете зберегти довжину, але прибрати волоски, що стирчать? Покажіть барберу, де провести лінію на щоках і шиї та якої довжини залишити вуса.",
+      "result": "Глеб вибирає ножиці або машинку залежно від густоти бороди й бажаної форми. Чи знадобиться гарячий рушник, він вирішує під час візиту.",
       "faq": [
         {
-          "question": "Гаряче полотенце використовують завжди?",
-          "answer": "Ні. Глеб пояснив, що у своїй роботі вирішує це за густотою волосся й задачею. Склад конкретної послуги уточнюйте у вибраного барбера."
+          "question": "Чи завжди потрібен гарячий рушник?",
+          "answer": "Ні. Якщо хочете розпарити бороду, запитайте свого барбера про це до початку стрижки."
         },
         {
           "question": "Стрижка бороди — це повне гоління?",
@@ -130,14 +130,14 @@ const guides: Record<number, LocalizedGuide> = {
       ]
     },
     "en": {
-      "intro": "A beard trim to adjust length, shape and outlines while keeping the beard rather than shaving it off.",
+      "intro": "Your barber will trim your beard and moustache and shape the edges along your cheeks and neck.",
       "choice": "Book it separately if your haircut does not need refreshing. For hair and beard in one visit, choose a combined haircut or clipper cut appointment.",
-      "preparation": "Explain where you want to keep length and fullness, and your preferences for the moustache, cheeks and neck. A reference can help describe the shape.",
-      "result": "Agree on the work and outline method with your barber. Hlib chooses scissors, clippers and whether to steam the beard according to hair density and the task; a hot towel is not needed every time.",
+      "preparation": "Want to keep the length and tidy up stray hairs? Show your barber where you want the cheek and neck lines and how long to leave your moustache.",
+      "result": "Hlib chooses scissors or clippers depending on the thickness of your beard and the shape you want. He decides during the visit whether to use a hot towel.",
       "faq": [
         {
           "question": "Is a hot towel always used?",
-          "answer": "No. Hlib says he decides according to hair density and the task. Check the specific service with your chosen barber."
+          "answer": "No. If you would like a hot towel, ask your barber before the trim."
         },
         {
           "question": "Is a beard trim a full shave?",
@@ -153,10 +153,10 @@ const guides: Record<number, LocalizedGuide> = {
   },
   "4": {
     "uk": {
-      "intro": "Один візит для стрижки волосся й оформлення бороди як узгодженого образу.",
-      "choice": "Оберіть цей комплекс, якщо потрібно попрацювати з обома зонами. Для простої короткої форми під насадки порівняйте «Стрижка машинкою + стрижка бороди».",
+      "intro": "Чоловіча стрижка та оформлення бороди за один візит.",
+      "choice": "Виберіть цей комплекс для стрижки ножицями або фейду. Якщо достатньо машинки з насадками, є окрема послуга \"Стрижка машинкою + борода\".",
       "preparation": "Підготуйте побажання до волосся та бороди окремо: довжина, переходи, густота, контури. Покажіть референс або поясніть, що хочете змінити в поточній формі.",
-      "result": "Глеб підтвердив, що робота з бородою в обох його комплексах однакова за принципом вибору під задачу. Узгодьте контури й обсяг із вибраним майстром; гаряче полотенце не слід вважати обов’язковим для кожного візиту.",
+      "result": "В обох комплексах Глеб підбирає спосіб оформлення бороди окремо. Скажіть, яку довжину залишити й де провести контури.",
       "faq": [
         {
           "question": "Чим відрізняються два комплекси?",
@@ -174,10 +174,10 @@ const guides: Record<number, LocalizedGuide> = {
       ]
     },
     "en": {
-      "intro": "One visit for a haircut and beard shaping that work together.",
-      "choice": "Choose this when both areas need attention. For a simple short guard-length cut, compare Clipper cut + beard trim.",
+      "intro": "Get a haircut and a beard trim in one visit.",
+      "choice": "Choose this service for a scissor cut or a fade. For a simple cut with clipper guards, book the clipper cut and beard trim instead.",
       "preparation": "Think about hair and beard preferences separately: lengths, transitions, fullness and outlines. Bring a reference or explain what you want to change.",
-      "result": "Hlib confirmed that he approaches beard work in both of his combined services according to the same individual task. Agree on outlines and scope with your barber; a hot towel is not an automatic part of every visit.",
+      "result": "Hlib tailors the beard trim to you in either service. Tell him how much length to keep and where to shape the edges.",
       "faq": [
         {
           "question": "What is different about the two combined services?",
@@ -200,7 +200,7 @@ const guides: Record<number, LocalizedGuide> = {
       "intro": "Один візит для короткої стрижки голови під насадки та оформлення бороди.",
       "choice": "Оберіть цей комплекс, якщо потрібно попрацювати з обома зонами. Для fade або роботи ножицями на голові оберіть «Стрижка + борода».",
       "preparation": "Підготуйте побажання до волосся та бороди окремо: довжина, переходи, густота, контури. Покажіть референс або поясніть, що хочете змінити в поточній формі.",
-      "result": "Глеб підтвердив, що робота з бородою в обох його комплексах однакова за принципом вибору під задачу. Узгодьте контури й обсяг із вибраним майстром; гаряче полотенце не слід вважати обов’язковим для кожного візиту.",
+      "result": "В обох комплексах Глеб підбирає спосіб оформлення бороди окремо. Скажіть, яку довжину залишити й де провести контури.",
       "faq": [
         {
           "question": "Чим відрізняються два комплекси?",
@@ -221,7 +221,7 @@ const guides: Record<number, LocalizedGuide> = {
       "intro": "One visit for a short guard-length clipper cut and beard shaping.",
       "choice": "Choose this when both areas need attention. For a fade or scissor work on the head, choose Haircut + beard trim.",
       "preparation": "Think about hair and beard preferences separately: lengths, transitions, fullness and outlines. Bring a reference or explain what you want to change.",
-      "result": "Hlib confirmed that he approaches beard work in both of his combined services according to the same individual task. Agree on outlines and scope with your barber; a hot towel is not an automatic part of every visit.",
+      "result": "Hlib tailors the beard trim to you in either service. Tell him how much length to keep and where to shape the edges.",
       "faq": [
         {
           "question": "What is different about the two combined services?",
@@ -243,12 +243,12 @@ const guides: Record<number, LocalizedGuide> = {
     "uk": {
       "intro": "Гладке гоління шаветом в Одесі. Перед голінням барбер узгодить з вами зону та контури.",
       "choice": "Оберіть гоління, якщо хочете прибрати волосся; для збереження бороди й корекції її форми потрібна стрижка бороди. Уточніть потрібну зону до вибору часу.",
-      "preparation": "При записі повідомте, що саме потрібно поголити: обличчя, голову чи контури. Глеб підтвердив, що виконує ці варіанти; засоби для його процедури є на місці.",
+      "preparation": "Глеб голить обличчя й голову, підправляє контури бороди. Під час запису уточніть, що саме вам потрібно.",
       "result": "Погодьте зону й спосіб роботи з вибраним барбером. Повідомте про подразнення, родинки та інші особливості шкіри, які важливо врахувати. Обсяг і можливість гоління голови уточнюйте саме у свого майстра.",
       "faq": [
         {
           "question": "Чи можна поголити голову?",
-          "answer": "Глеб підтвердив, що виконує гоління голови. Вкажіть цю задачу при записі; доступність і обсяг у іншого барбера потрібно узгодити окремо."
+          "answer": "Так, Глеб голить голову. Скажіть про це під час запису. Якщо обираєте іншого барбера, заздалегідь запитайте, чи надає він цю послугу."
         },
         {
           "question": "Потрібно приносити свої засоби?",
@@ -262,12 +262,12 @@ const guides: Record<number, LocalizedGuide> = {
     "en": {
       "intro": "Get a close shavette shave in Odesa. Choose the area and outline with your barber before the shave.",
       "choice": "Choose shaving to remove hair; choose Beard trim to keep and shape the beard. Confirm the area before choosing an appointment time.",
-      "preparation": "Say whether you need your face, head or outlines shaved. Hlib confirmed that he offers these options and has the products for his procedure on site.",
+      "preparation": "Hlib shaves faces and heads and tidies up beard lines. Tell him which area you want shaved when you book.",
       "result": "Agree on the area and method with your chosen barber. Mention irritation, moles or other skin features they should take into account. Confirm head shaving and its scope with your barber.",
       "faq": [
         {
           "question": "Can I have my head shaved?",
-          "answer": "Hlib confirmed that he offers head shaving. Mention this when booking; confirm availability and scope separately with another barber."
+          "answer": "Yes, Hlib offers head shaves. Mention it when booking. If you choose another barber, check with them first."
         },
         {
           "question": "Should I bring my own products?",
@@ -281,18 +281,18 @@ const guides: Record<number, LocalizedGuide> = {
   },
   "2": {
     "uk": {
-      "intro": "Дитяча стрижка з узгодженням бажаної довжини й форми з батьками та дитиною.",
-      "choice": "Оберіть цю послугу для дитини. Вік і те, наскільки комфортно їй сидіти під час стрижки, краще обговорити з майстром до запису.",
-      "preparation": "Повідомте вік дитини, досвід попередніх стрижок і що може викликати дискомфорт. Поясніть побажання до довжини й покажіть приклад форми.",
-      "result": "Глеб працює й з маленькими дітьми; за його практикою, батько або мати можуть тримати дитину на руках, якщо їй складно сидіти. Це особливість його роботи, а не підтверджений порядок для кожного майстра.",
+      "intro": "Перед початком стрижки барбер запитає вас і дитину, яку довжину залишити.",
+      "choice": "Якщо це перша стрижка, скажіть про це під час запису. Попередьте майстра, якщо дитину лякає звук машинки.",
+      "preparation": "Покажіть фото зачіски або поясніть, якої довжини залишити чубчик і волосся над вухами.",
+      "result": "Перед стрижкою домовтеся з барбером, де дитині буде зручно сидіти.",
       "faq": [
         {
           "question": "З якого віку можна записати дитину?",
-          "answer": "Повідомте вік дитини до запису та узгодьте візит із вибраним барбером. Глеб працює й з маленькими дітьми; комфортний формат обговоріть заздалегідь."
+          "answer": "Глеб стриже й маленьких дітей. Під час запису скажіть, скільки дитині років, і уточніть у барбера, чи зможе він її підстригти."
         },
         {
-          "question": "Чи може хтось із батьків бути поруч?",
-          "answer": "Глеб підтвердив, що за потреби дитина може бути на руках у батьків. Домовтеся про зручний формат із майстром до початку стрижки."
+          "question": "Чи можна тримати дитину на руках?",
+          "answer": "У Глеба дитина може сидіти у вас на колінах. Якщо записуєтеся до іншого барбера, домовтеся заздалегідь."
         }
       ],
       "relatedServiceIds": [
@@ -301,17 +301,17 @@ const guides: Record<number, LocalizedGuide> = {
     },
     "en": {
       "intro": "A child’s haircut with length and shape agreed with the child and parent.",
-      "choice": "Choose this service for a child. Discuss their age and comfort with sitting through a haircut before booking.",
-      "preparation": "Mention the child’s age, previous haircut experiences and anything that makes them uncomfortable. Describe the length you want and bring an example.",
-      "result": "Hlib also cuts young children’s hair and says a parent can hold the child if sitting alone is difficult. This describes his practice, not a confirmed policy for every barber.",
+      "choice": "Tell your barber if this is your child’s first haircut or if the sound of clippers bothers them.",
+      "preparation": "Bring a photo or explain how long you want the fringe and the hair around the ears.",
+      "result": "Before the haircut, agree with the barber where your child will be comfortable sitting.",
       "faq": [
         {
           "question": "What is the minimum age?",
-          "answer": "Mention the child’s age and agree on the visit with your chosen barber. Hlib also cuts young children’s hair; discuss a comfortable arrangement beforehand."
+          "answer": "Hlib cuts young children’s hair too. Mention your child’s age when you book and check with your chosen barber."
         },
         {
-          "question": "Can a parent stay beside the child?",
-          "answer": "Hlib confirmed that a child can sit in a parent’s arms when needed. Agree on a comfortable arrangement with the barber before the haircut."
+          "question": "Where can my child sit during a haircut?",
+          "answer": "With Hlib, your child can sit on your lap. If you book with another barber, ask them in advance."
         }
       ],
       "relatedServiceIds": [
@@ -336,7 +336,7 @@ const guides: Record<number, LocalizedGuide> = {
         },
         {
           "question": "Як довго тримається колір?",
-          "answer": "Точний строк не гарантуємо: Глеб підтвердив, що частота миття впливає на вимивання. Уточніть очікуваний результат і догляд у майстра перед процедурою."
+          "answer": "За спостереженнями Глеба, колір поступово вимивається. Як довго він триматиметься, залежить зокрема від того, як часто ви миєте бороду."
         }
       ],
       "relatedServiceIds": [
@@ -359,7 +359,7 @@ const guides: Record<number, LocalizedGuide> = {
         },
         {
           "question": "How long does the colour last?",
-          "answer": "A fixed duration is not guaranteed: Hlib confirmed that washing frequency affects fading. Discuss the expected result and care with your barber."
+          "answer": "Hlib finds that the colour fades gradually. How long it lasts depends in part on how often you wash your beard."
         }
       ],
       "relatedServiceIds": [
