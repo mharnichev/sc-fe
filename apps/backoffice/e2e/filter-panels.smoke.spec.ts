@@ -1180,3 +1180,26 @@ test('mobile master bookings include the entire selected Kyiv day', async ({ pag
   expect(url.searchParams.get('date_from')).toBe('2026-12-18T22:00:00.000Z')
   expect(url.searchParams.get('date_to')).toBe('2026-12-19T22:00:00.000Z')
 })
+
+test('statistics: daily chart changes metrics and ignores future dates', async ({ page }) => {
+  await installBackend(page)
+  await page.clock.setFixedTime(new Date('2026-12-02T12:00:00Z'))
+  await page.route('**/statistics/admin/monthly?*', route => route.fulfill({ json: {
+    year: 2026, month: 12, top_barbers: [], most_popular_services: [],
+    aggregate: { ...emptyMonthlyStatistics, clients: { new_clients: 1, returning_clients: 3 }, workload_by_day: [
+      { date: '2026-12-01', completed_appointments: 3, revenue: '900.00' },
+      { date: '2026-12-02', completed_appointments: 2, revenue: '1200.00' },
+      { date: '2026-12-03', completed_appointments: 0, revenue: '0.00' },
+    ] },
+  } }))
+  await page.goto('/admin/statistics')
+  const chart = page.locator('.monthly-trends')
+  const slider = chart.getByRole('slider')
+  await expect(slider).toHaveAttribute('aria-valuemax', '2')
+  await expect(slider).toHaveAttribute('aria-valuenow', '2')
+  await chart.getByRole('button', { name: 'Візити' }).click()
+  await expect(slider).toHaveAttribute('aria-valuenow', '1')
+  await slider.press('ArrowRight')
+  await expect(slider).toHaveAttribute('aria-valuenow', '2')
+  await expect(chart).toContainText('75%')
+})

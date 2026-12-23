@@ -23,6 +23,7 @@ const sortKey = ref<AdminDashboardMasterSortKey>('revenue_per_available_hour')
 const sortDirection = ref<SortDirection>('desc')
 const mastersById = computed(() => new Map(props.masters.map(master => [master.id, master])))
 
+const maxRevenue = computed(() => props.rows.reduce((max, row) => Math.max(max, Number(row.gross_revenue)), 0))
 const sortedRows = computed(() =>
   [...props.rows].sort((first, second) =>
     compareDashboardMasterRows(first, second, sortKey.value, sortDirection.value)),
@@ -139,12 +140,21 @@ const ratingLabel = (row: DashboardMasterBreakdownItem) =>
                 <span class="max-w-full break-words leading-tight">{{ row.master_name }}</span>
               </div>
             </td>
-            <td class="text-ui-secondary">{{ formatMoneyMetric(row.gross_revenue) }}</td>
+            <td class="text-ui-secondary">
+              {{ formatMoneyMetric(row.gross_revenue) }}
+              <DashboardMetricBar :value="row.gross_revenue" :max="maxRevenue" class="mt-2" />
+            </td>
             <td class="text-ui-secondary">{{ formatNumber(row.completed_visits) }}</td>
             <td class="text-ui-secondary">{{ averageCheckLabel(row) }}</td>
-            <td class="text-ui-secondary">{{ utilisationLabel(row) }}</td>
+            <td class="text-ui-secondary">
+              {{ utilisationLabel(row) }}
+              <DashboardMetricBar v-if="row.available_minutes > 0" :value="row.utilisation_rate" class="mt-2" />
+            </td>
             <td class="text-ui-secondary">{{ revenuePerHourLabel(row) }}</td>
-            <td class="text-ui-secondary">{{ returningShareLabel(row) }}</td>
+            <td class="text-ui-secondary">
+              {{ returningShareLabel(row) }}
+              <DashboardMetricBar :value="dashboardReturningClientShare(row)" class="mt-2" />
+            </td>
             <td><BaseBadge tone="warning">{{ ratingLabel(row) }}</BaseBadge></td>
             <td class="w-px text-right">
               <NuxtLink

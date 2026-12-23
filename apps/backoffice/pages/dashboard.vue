@@ -4,9 +4,8 @@ import {
   ArrowRightIcon,
   PlayIcon,
 } from '@heroicons/vue/24/outline'
+import { scheduleMinutes } from '~/utils/dashboardSchedule'
 import type { Booking, Master, MasterAvailabilityWindow, MasterService, TimeBlock } from '~/composables/useBackofficeApi'
-
-type AvailabilityTone = 'available' | 'partial' | 'blocked' | 'closed'
 
 definePageMeta({
   middleware: () => {
@@ -21,7 +20,7 @@ const auth = useAuthStore()
 const api = useBackofficeApi()
 const calendar = useBookingCalendar()
 const {
-  statuses,
+  isValidBookingStatus,
   timeZone,
   todayInput,
   addDaysInput,
@@ -44,7 +43,7 @@ const {
 } = useBookingFormatting()
 
 const today = todayInput()
-const rangeEnd = addDaysInput(today, 14)
+const rangeEnd = addDaysInput(today, 13)
 const workdayStart = calendar.workdayStart
 const workdayEnd = calendar.workdayEnd
 const workdayMinutes = calendar.toMinutes(workdayEnd) - calendar.toMinutes(workdayStart)
@@ -99,7 +98,10 @@ const { data, pending, error, refresh } = await useAsyncData(
   'barber-dashboard',
   async () => {
     const [bookings, timeBlocks, services, availability] = await Promise.all([
-      api.getMyBookings({ date_from: today, date_to: rangeEnd }),
+      api.getMyBookings({
+        date_from: toKyivIso(today, '00:00'),
+        date_to: toKyivIso(addDaysInput(today, availabilityDays), '00:00'),
+      }),
       api.getMyTimeBlocks(),
       barberId.value ? api.getMasterServices(barberId.value) : Promise.resolve([] as MasterService[]),
       api.getMyAvailability({
@@ -194,9 +196,6 @@ const upcomingTimeBlocks = computed(() =>
 const todayRevenue = computed(() =>
   todayBookings.value.reduce((total, booking) => total + bookingPrice(booking), 0),
 )
-const rangeRevenue = computed(() =>
-  activeBookings.value.reduce((total, booking) => total + bookingPrice(booking), 0),
-)
 const todayBookedMinutes = computed(() =>
   todayBookings.value.reduce((total, booking) => total + bookingDurationMinutes(booking), 0),
 )
@@ -211,128 +210,66 @@ const averageServiceDuration = computed(() => {
   return Math.round(activeServices.value.reduce((total, service) => total + Number(service.duration_minutes || 0), 0) / activeServices.value.length)
 })
 
-const daySummaries = computed(() =>
-  Array.from({ length: 7 }, (_, index) => {
-    const date = addDaysInput(today, index)
-    const dayBookings = activeBookings.value.filter(booking => dateInputFromDateTime(bookingStart(booking)) === date)
-    const dayBlocks = upcomingTimeBlocks.value.filter(block => dateInputFromDateTime(block.start_at) === date)
-    const bookedMinutes = dayBookings.reduce((total, booking) => total + bookingDurationMinutes(booking), 0)
-    const busyPercent = Math.min(100, Math.round((bookedMinutes / workdayMinutes) * 100))
+const statusBookings = computed(() => bookings.value.filter(booking => {
+  if (!isValidBookingStatus(booking.status)) return false
+  const date = dateInputFromDateTime(bookingStart(booking))
+  return date >= today && date <= rangeEnd
+}))
+const statusSummaries = computed(() => {
+  const colors = {
+    confirmed: 'var(--bo-accent)',
+    completed: 'var(--bo-info)',
+    cancelled: 'var(--bo-danger)',
+  }
+  let offset = 0
+  return Object.entries(colors).map(([status, color]) => {
+    const count = statusBookings.value.filter(booking => booking.status === status).length
+    const start = offset
+    offset += count * 100 / (statusBookings.value.length || 1)
+    return { status, color, label: formatBookingStatus(status), count, sector: `${color} ${start}% ${offset}%` }
+  })
+})
+const ring = computed(() => statusBookings.value.length
+  ? `conic-gradient(${statusSummaries.value.map(item => item.sector).join(', ')})`
+  : 'var(--bo-disabled-bg)')
 
+const selectedDate = ref(today)
+const weekdays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']
+const firstColumn = new Date(today).getUTCDay() || 7
+const interval = (item: { start_at: string, end_at: string }) => ({
+  start: Date.parse(item.start_at),
+  end: Date.parse(item.end_at),
+})
+const availabilityRows = computed(() => {
+  const windows = availabilityWindows.value.map(interval)
+  const blocks = upcomingTimeBlocks.value.map(block => ({ ...interval(block), block }))
+  const visits = activeBookings.value.map(booking => {
+    const start = Date.parse(bookingStart(booking))
+    return { start, end: start + bookingDurationMinutes(booking) * 60000, date: dateInputFromDateTime(bookingStart(booking)), booking }
+  })
+  return Array.from({ length: availabilityDays }, (_, index) => {
+    const date = addDaysInput(today, index)
+    const day = {
+      start: Date.parse(toKyivIso(date, workdayStart)),
+      end: Date.parse(toKyivIso(date, workdayEnd)),
+    }
+    const minutes = scheduleMinutes(day, windows, blocks, visits)
+    const dayVisits = visits.filter(visit => visit.date === date)
     return {
+      ...minutes,
       date,
       label: formatInputDate(date),
-      bookings: dayBookings.length,
-      blocks: dayBlocks.length,
-      bookedMinutes,
-      busyPercent,
+      bookings: dayVisits.length,
+      revenue: dayVisits.reduce((sum, visit) => sum + bookingPrice(visit.booking), 0),
+      blocks: blocks.filter(item => item.start < day.end && item.end > day.start),
     }
-  }),
-)
-
-const statusSummaries = computed(() =>
-  statuses
-    .map(status => ({
-      status,
-      label: formatBookingStatus(status),
-      count: bookings.value.filter(booking => booking.status === status).length,
-    })),
-)
-
-
-const timeBlockOverlapMinutes = (block: TimeBlock, dateInput: string) => {
-  const workStart = new Date(toKyivIso(dateInput, workdayStart)).getTime()
-  const workEnd = new Date(toKyivIso(dateInput, workdayEnd)).getTime()
-  const blockStart = new Date(block.start_at).getTime()
-  const blockEnd = new Date(block.end_at).getTime()
-
-  if ([workStart, workEnd, blockStart, blockEnd].some(Number.isNaN)) return 0
-
-  const overlapStart = Math.max(workStart, blockStart)
-  const overlapEnd = Math.min(workEnd, blockEnd)
-  if (overlapEnd <= overlapStart) return 0
-
-  return Math.round((overlapEnd - overlapStart) / 60000)
-}
-
-const availabilityOverlapMinutes = (window: MasterAvailabilityWindow, dateInput: string) => {
-  const workStart = new Date(toKyivIso(dateInput, workdayStart)).getTime()
-  const workEnd = new Date(toKyivIso(dateInput, workdayEnd)).getTime()
-  const windowStart = new Date(window.start_at).getTime()
-  const windowEnd = new Date(window.end_at).getTime()
-
-  if ([workStart, workEnd, windowStart, windowEnd].some(Number.isNaN)) return 0
-
-  const overlapStart = Math.max(workStart, windowStart)
-  const overlapEnd = Math.min(workEnd, windowEnd)
-  if (overlapEnd <= overlapStart) return 0
-
-  return Math.round((overlapEnd - overlapStart) / 60000)
-}
-
-const availabilityBadgeTone = (tone: AvailabilityTone) => ({
-  available: 'success',
-  partial: 'warning',
-  blocked: 'danger',
-  closed: 'neutral',
-} as const)[tone]
-
-const availabilityRows = computed(() =>
-  Array.from({ length: availabilityDays }, (_, index) => {
-    const date = addDaysInput(today, index)
-    const blocks = upcomingTimeBlocks.value
-      .map(block => ({
-        block,
-        minutes: timeBlockOverlapMinutes(block, date),
-      }))
-      .filter(segment => segment.minutes > 0)
-    const openSegments = availabilityWindows.value
-      .map(window => ({
-        window,
-        minutes: availabilityOverlapMinutes(window, date),
-      }))
-      .filter(segment => segment.minutes > 0)
-
-    const manualBlockedMinutes = Math.min(
-      workdayMinutes,
-      blocks.reduce((total, segment) => total + segment.minutes, 0),
-    )
-    const openMinutes = Math.min(
-      workdayMinutes,
-      openSegments.reduce((total, segment) => total + segment.minutes, 0),
-    )
-    const availableMinutes = Math.max(0, openMinutes - manualBlockedMinutes)
-    const busyPercent = Math.min(100, Math.round((openMinutes / workdayMinutes) * 100))
-    const tone: AvailabilityTone = openMinutes <= 0
-      ? 'closed'
-      : manualBlockedMinutes >= openMinutes
-        ? 'blocked'
-        : openMinutes < workdayMinutes || manualBlockedMinutes > 0
-          ? 'partial'
-          : 'available'
-    const status = openMinutes <= 0
-        ? 'Не відкрито'
-        : manualBlockedMinutes >= openMinutes
-          ? 'Повністю заблоковано'
-          : openMinutes < workdayMinutes || manualBlockedMinutes > 0
-            ? 'Частково відкрито'
-            : 'Відкрито'
-
-    return {
-      date,
-      label: formatInputDate(date),
-      blocks,
-      blockedMinutes: manualBlockedMinutes,
-      openSegments,
-      openMinutes,
-      availableMinutes,
-      busyPercent,
-      status,
-      tone,
-    }
-  }),
-)
-
+  })
+})
+const week = computed(() => availabilityRows.value.slice(0, 7))
+const rangeRevenue = computed(() => week.value.reduce((sum, day) => sum + day.revenue, 0))
+const selectedDay = computed(() => availabilityRows.value.find(day => day.date === selectedDate.value))
+const dayLabel = (day: typeof availabilityRows.value[number]) =>
+  `${day.label} · Записи: ${day.bookings} · Зайнято: ${formatDuration(day.bookedMinutes)} · Вільно: ${formatDuration(day.freeMinutes)}`
 </script>
 
 <template>
@@ -414,11 +351,20 @@ const availabilityRows = computed(() =>
           <ArrowRightIcon class="h-4 w-4" aria-hidden="true" />
         </NuxtLink>
       </div>
-      <div class="mt-2 grid grid-cols-3 gap-2 xl:mt-3 xl:gap-3">
-        <BaseCard v-for="summary in statusSummaries" :key="summary.status" variant="subtle" padding="sm" class="rounded-xl xl:rounded-2xl">
-          <p class="truncate text-xs text-ui-muted xl:text-sm">{{ summary.label }}</p>
-          <p class="mt-0.5 text-xl font-semibold text-ui-primary xl:mt-1 xl:text-2xl">{{ summary.count }}</p>
-        </BaseCard>
+      <div class="mt-3 flex items-center gap-4 xl:gap-8">
+        <div class="relative grid h-20 w-20 shrink-0 place-items-center xl:h-24 xl:w-24">
+          <div aria-hidden="true" class="status-ring absolute inset-0 rounded-full" :style="{ background: ring }" />
+          <strong class="text-xl tabular-nums"><span class="sr-only">Записів: </span>{{ statusBookings.length }}</strong>
+        </div>
+        <dl class="grid flex-1 gap-2 md:grid-cols-3">
+          <div v-for="summary in statusSummaries" :key="summary.status" class="flex items-center justify-between gap-2 text-xs sm:rounded-xl sm:bg-ui-disabled sm:p-3 xl:text-sm">
+            <dt class="flex items-center gap-2 text-ui-secondary">
+              <span class="h-2 w-2 shrink-0 rounded-full" :style="{ background: summary.color }" />
+              {{ summary.label }}
+            </dt>
+            <dd class="font-semibold xl:text-xl">{{ summary.count }}</dd>
+          </div>
+        </dl>
       </div>
     </BaseCard>
 
@@ -472,29 +418,28 @@ const availabilityRows = computed(() =>
         <div class="flex flex-wrap items-center justify-between gap-2 xl:gap-3">
           <div>
             <h2 class="text-base font-semibold text-ui-primary xl:text-lg">Найближчі 7 днів</h2>
-            <p class="mt-0.5 text-xs text-ui-muted xl:mt-1 xl:text-sm">Заповнення відносно робочого дня {{ workdayStart }}-{{ workdayEnd }}.</p>
+            <p class="mt-0.5 text-xs text-ui-muted xl:mt-1 xl:text-sm">Записи та час у межах зміни {{ workdayStart }}–{{ workdayEnd }}.</p>
           </div>
           <BaseBadge tone="info" size="md">
             {{ formatPrice(rangeRevenue) }}
           </BaseBadge>
         </div>
-        <div class="mt-2 space-y-2 xl:mt-3 xl:space-y-3">
-          <div v-for="day in daySummaries" :key="day.date" class="space-y-1.5 xl:space-y-2">
-            <div class="flex items-center justify-between gap-3 text-xs xl:gap-4 xl:text-sm">
-              <span class="font-medium text-ui-primary">{{ day.label }}</span>
-              <span class="truncate text-right text-ui-muted">
-                {{ `${day.bookings} записів · ${formatDuration(day.bookedMinutes)}` }}
-              </span>
-            </div>
-            <div class="h-2 overflow-hidden rounded-full bg-ui-disabled">
-              <div
-                class="h-full rounded-full bg-ui-accent"
-                :style="{ width: `${day.busyPercent}%` }"
-              />
-            </div>
-            <p v-if="day.blocks" class="text-xs text-ui-muted">Блокування часу: {{ day.blocks }}</p>
-          </div>
+        <div class="my-4 flex gap-4 text-xs text-ui-secondary">
+          <span><i class="mr-1 inline-block h-2 w-2 rounded-full bg-ui-accent" />Зайнято</span>
+          <span><i class="mr-1 inline-block h-2 w-2 rounded-full bg-ui-disabled" />Вільно</span>
         </div>
+        <div class="grid grid-cols-7 gap-1">
+          <button v-for="day in week" :key="day.date" type="button" class="week-column" :aria-pressed="selectedDate === day.date"
+            :aria-label="dayLabel(day)" :title="dayLabel(day)" @click="selectedDate = day.date">
+            <span class="text-xs font-semibold">{{ day.bookings }}</span>
+            <span class="flex h-32 xl:h-52 w-2/3 flex-col justify-end overflow-hidden rounded-md">
+              <span class="rounded-t-md bg-ui-disabled" :style="{ height: day.freeMinutes / workdayMinutes * 100 + '%' }" />
+              <span class="bg-ui-accent" :style="{ height: day.bookedMinutes / workdayMinutes * 100 + '%' }" />
+            </span>
+            <span class="text-xs capitalize">{{ day.label.slice(0, 2) }} {{ day.date.slice(-2) }}</span>
+          </button>
+        </div>
+        <p v-if="selectedDay && week.includes(selectedDay)" aria-live="polite" class="mt-3 text-xs text-ui-secondary">{{ dayLabel(selectedDay) }}</p>
       </BaseCard>
 
       <BaseCard as="section" padding="sm">
@@ -552,7 +497,7 @@ const availabilityRows = computed(() =>
         <div>
           <h2 class="text-base font-semibold text-ui-primary xl:text-lg">Доступність</h2>
           <p class="mt-0.5 text-xs text-ui-muted xl:mt-1 xl:text-sm">
-            Місяць вперед за відкритими інтервалами {{ workdayStart }}-{{ workdayEnd }}.
+            Вільні години на 30 днів · {{ workdayStart }}–{{ workdayEnd }}. Оберіть дату для деталей.
           </p>
         </div>
         <NuxtLink to="/my-time-blocks" class="base-button base-button--neutral min-h-8 gap-1.5 px-3 py-1.5 text-xs xl:gap-2 xl:px-4 xl:py-2 xl:text-sm">
@@ -561,66 +506,65 @@ const availabilityRows = computed(() =>
         </NuxtLink>
       </div>
 
-      <BaseTable
-        dense
-        caption="Доступність майстра на місяць"
-        wrapper-class="availability-table-scroll mt-2 rounded-xl xl:mt-3 xl:rounded-2xl"
-        min-width="clamp(680px, 60vw, 760px)"
-        table-class="text-xs xl:text-sm"
-      >
-        <template #head>
-          <tr>
-            <th>Дата</th>
-            <th>Статус</th>
-            <th>Відкрито</th>
-            <th>Доступно</th>
-            <th>Блокування часу</th>
-          </tr>
-        </template>
-            <tr v-for="row in availabilityRows" :key="row.date">
-              <td data-label="Дата" class="px-3 py-2 xl:px-4 xl:py-3">
-                <p class="font-medium text-ui-primary">{{ row.label }}</p>
-                <p class="mt-1 text-xs text-ui-muted">{{ `${workdayStart}-${workdayEnd}` }}</p>
-              </td>
-              <td data-label="Статус" class="px-3 py-2 xl:px-4 xl:py-3">
-                <BaseBadge :tone="availabilityBadgeTone(row.tone)">
-                  {{ row.status }}
-                </BaseBadge>
-              </td>
-              <td data-label="Відкрито" class="px-3 py-2 xl:px-4 xl:py-3">
-                <p class="font-medium text-ui-primary">{{ formatDuration(row.openMinutes) }}</p>
-                <div class="mt-2 h-2 overflow-hidden rounded-full bg-ui-disabled">
-                  <div class="h-full rounded-full bg-ui-success" :style="{ width: `${row.busyPercent}%` }" />
-                </div>
-              </td>
-              <td data-label="Доступно" class="px-3 py-2 text-ui-secondary xl:px-4 xl:py-3">{{ formatDuration(row.availableMinutes) }}</td>
-              <td data-label="Блокування часу" class="min-w-[210px] whitespace-normal">
-                <div v-if="row.blocks.length" class="space-y-1">
-                  <p v-for="segment in row.blocks.slice(0, 2)" :key="segment.block.id" class="text-sm text-ui-secondary">
-                    {{ formatTime(segment.block.start_at) }}-{{ formatTime(segment.block.end_at) }} · {{ segment.block.reason || 'Без причини' }}
-                  </p>
-                  <p v-if="row.blocks.length > 2" class="text-xs text-ui-muted">
-                    +{{ row.blocks.length - 2 }} ще
-                  </p>
-                </div>
-                <span v-else class="text-ui-muted">{{ '-' }}</span>
-              </td>
-            </tr>
-      </BaseTable>
+      <div class="mt-4 grid gap-4 xl:grid-cols-[2fr_1fr]">
+        <div>
+          <div class="grid grid-cols-7 gap-1.5 text-center text-xs">
+            <span v-for="name in weekdays" :key="name" class="text-ui-muted">{{ name }}</span>
+            <button v-for="(day, index) in availabilityRows" :key="day.date" type="button"
+              class="calendar-day" :aria-pressed="selectedDate === day.date" :title="dayLabel(day)" :aria-label="dayLabel(day)"
+              :style="{ gridColumnStart: index === 0 ? firstColumn : undefined, '--free': day.freeMinutes / workdayMinutes * 100 + '%' }"
+              @click="selectedDate = day.date">
+              {{ day.date.slice(-2) }}
+              <span v-if="day.date.endsWith('-01')" class="block text-[10px]">{{ day.label.split(' ').at(-1) }}</span>
+            </button>
+          </div>
+          <div class="mt-3 flex items-center justify-end gap-2 text-xs text-ui-muted">
+            Немає вільного часу <span class="free-scale" /> Повний день
+          </div>
+        </div>
+        <div v-if="selectedDay" aria-live="polite" class="space-y-2 rounded-xl bg-ui-disabled p-4 text-sm">
+          <h3 class="font-semibold capitalize">{{ selectedDay.label }}</h3>
+          <p v-if="!selectedDay.openMinutes" class="text-ui-muted">Не відкрито</p>
+          <dl class="space-y-2 text-ui-secondary">
+            <div class="flex justify-between"><dt>Відкрито</dt><dd>{{ formatDuration(selectedDay.openMinutes) }}</dd></div>
+            <div class="flex justify-between"><dt>Заблоковано</dt><dd>{{ formatDuration(selectedDay.blockedMinutes) }}</dd></div>
+            <div class="flex justify-between"><dt>Зайнято</dt><dd>{{ formatDuration(selectedDay.bookedMinutes) }}</dd></div>
+            <div class="flex justify-between font-semibold text-ui-primary"><dt>Вільно</dt><dd>{{ formatDuration(selectedDay.freeMinutes) }}</dd></div>
+          </dl>
+          <p v-for="{ block } in selectedDay.blocks" :key="block.id" class="text-xs text-ui-secondary">
+            {{ formatTime(block.start_at) }}–{{ formatTime(block.end_at) }} · {{ block.reason || 'Без причини' }}
+          </p>
+        </div>
+      </div>
     </BaseCard>
 
   </div>
 </template>
 
 <style scoped>
-@media (max-width: 767px) {
-  .availability-table-scroll {
-    margin-left: -1rem;
-    margin-right: -1rem;
-    border-left-width: 0;
-    border-right-width: 0;
-    border-radius: 0;
-  }
-
+.status-ring { mask: radial-gradient(circle, transparent 51%, black 52%); }
+.week-column {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-radius: 0.625rem;
+}
+.week-column:hover, .week-column[aria-pressed=true] { background: var(--bo-success-surface); }
+.calendar-day {
+  min-height: 2.5rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--bo-accent) calc(var(--free) * 0.7), var(--bo-disabled-bg));
+}
+.calendar-day:hover, .calendar-day[aria-pressed=true] {
+  outline: 2px solid var(--bo-text-primary);
+  outline-offset: 1px;
+}
+.free-scale {
+  width: 5rem;
+  height: 0.5rem;
+  border-radius: 1rem;
+  background: linear-gradient(to right, var(--bo-disabled-bg), var(--bo-accent));
 }
 </style>

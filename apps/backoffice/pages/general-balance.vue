@@ -369,6 +369,8 @@ onScopeDispose(() => {
       </div>
 
       <template v-else-if="granted">
+        <BalanceMovement v-if="visibleEntries.length" :key="[month, day, filterKind].join('-')"
+          :entries="visibleEntries" :month="month" :day="day" :kind="filterKind" :money="money" />
         <BaseCard as="section" padding="sm" class="space-y-2">
           <h2 class="text-base font-semibold">Історія записів</h2>
           <BaseTable
