@@ -63,7 +63,6 @@ const { data: publicMasters } = await useAsyncData('sidebar-public-masters', () 
 const masterList = computed(() => publicMasters.value || [])
 const { isAdmin, isBarber, linkedMaster, roleLabel, canReviewMasterRegistrations } = useBackofficeAccess(masterList)
 const { masterName } = useBookingFormatting()
-const assetUrl = useAssetUrl()
 const profileName = computed(() => auth.user?.full_name?.trim()
   || (linkedMaster.value ? masterName(linkedMaster.value) : auth.user?.email) || roleLabel.value)
 const profilePosition = computed(() => {
@@ -72,11 +71,7 @@ const profilePosition = computed(() => {
   const positions = { ambassador: 'Амбасадор', senior_master: 'Старший майстер', master: 'Майстер' }
   return master.position_uk || (master.position && positions[master.position]) || roleLabel.value
 })
-const profileAvatar = computed(() => {
-  const master = linkedMaster.value
-  return assetUrl(master?.avatar || master?.avatar_url || master?.photo || master?.photo_url)
-})
-const brokenAvatar = ref('')
+
 
 
 const barberShopLinks = computed(() => [
@@ -284,11 +279,10 @@ const logout = async () => {
     </template>
     <template #body>
       <div v-if="auth.user" class="mb-4 flex min-w-0 items-center gap-3">
-        <div class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-subtle">
-          <img v-if="profileAvatar && profileAvatar !== brokenAvatar" :src="profileAvatar" alt=""
-            class="h-full w-full object-cover" @error="brokenAvatar = profileAvatar">
-          <UserIcon v-else class="h-5 w-5 text-ui-secondary" aria-hidden="true" />
-        </div>
+        <MasterProfileAvatar v-if="linkedMaster" :master-id="linkedMaster.id" :master="linkedMaster" :name="profileName">
+          <template #fallback><UserIcon class="h-5 w-5 text-ui-secondary" aria-hidden="true" /></template>
+        </MasterProfileAvatar>
+        <UserIcon v-else class="h-9 w-9 text-ui-secondary" aria-hidden="true" />
         <div class="min-w-0">
           <p class="break-words text-sm font-semibold text-ui-primary">{{ profileName }}</p>
           <p class="text-xs text-ui-secondary">{{ profilePosition }}</p>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
-import { CalendarDaysIcon, ClipboardDocumentListIcon, MagnifyingGlassIcon, UserIcon, ArrowPathIcon, ChevronLeftIcon, ChevronRightIcon, EyeIcon, ArrowLeftIcon } from '@heroicons/vue/24/outline'
+import type { Master, Product } from '~/composables/useBackofficeApi'
+import { productDisplayImages } from '~/utils/productImages'
+import { CheckCircleIcon, ClockIcon, XCircleIcon, ExclamationTriangleIcon, PhotoIcon, CalendarDaysIcon, ClipboardDocumentListIcon, MagnifyingGlassIcon, UserIcon, ArrowPathIcon, ChevronLeftIcon, ChevronRightIcon, EyeIcon, ArrowLeftIcon } from '@heroicons/vue/24/outline'
 import type { PosPage, PosSaleDetail, PosSaleSummary } from '~/types/posSale'
 import { posBlockingReasons, posMoney } from '~/composables/usePosSale'
 definePageMeta({ middleware: () => { const auth = useAuthStore(); if (!auth.user?.is_active || !auth.user.is_superuser) return navigateTo('/orders/pos') } })
@@ -105,6 +107,55 @@ watch([()=>auth.user?.id,()=>auth.sessionRevision,()=>auth.user?.is_active,()=>a
 onScopeDispose(()=>{generation++;detailGeneration++})
 const DetailDialog = useCommerceDialog('sale.adminDetail')
 const DetailContent = DetailDialog.Content
+
+const { getProduct } = useBackofficeApi()
+const assetUrl = useAssetUrl()
+const { data: publicMasters } = useNuxtData<Master[]>('sidebar-public-masters')
+const masters = computed(() => new Map((Array.isArray(publicMasters.value) ? publicMasters.value : []).map(master => [master.id, master])))
+const missing = ref(new Set<string>())
+type Line = PosSaleSummary['items'][number]
+const line = shallowRef<Line>()
+const product = shallowRef<Product>()
+watch(rows, () => {
+  line.value = undefined
+  missing.value.clear()
+})
+watch(line, async (item, _, invalidate) => {
+  product.value = undefined
+  if (!item) return
+  let active = true
+  invalidate(() => { active = false })
+  try {
+    const result = await getProduct(item.product_id)
+    if (active && result.id === item.product_id) product.value = result
+  } catch { /* Keep the original sale snapshot for archived products. */ }
+}, { flush: 'sync' })
+const preview = computed(() => {
+  const item = line.value
+  if (!item) return null
+  const current = product.value
+  return {
+    id: item.product_id, name: item.name, sku: item.sku, sold: item.quantity,
+    amount_minor: item.unit_minor, image_url: item.image_url ?? null,
+    variant_label: item.variant_label ?? current?.package_size ?? null,
+    brand_name: current?.brand?.name ?? null, barcode: current?.barcode ?? null,
+    display_image_urls: [...new Set([...productDisplayImages(item), ...productDisplayImages(current)])],
+  }
+})
+function statusMark(status: string) {
+  switch (status) {
+    case 'completed':
+    case 'paid': return { tone: 'success', icon: CheckCircleIcon } as const
+    case 'confirmed': return { tone: 'info', icon: CheckCircleIcon } as const
+    case 'pending':
+    case 'processing': return { tone: 'warning', icon: ClockIcon } as const
+    case 'failed':
+    case 'reversed': return { tone: 'danger', icon: XCircleIcon } as const
+    case 'unknown': return { tone: 'warning', icon: ExclamationTriangleIcon } as const
+    case 'not_started': return { tone: 'neutral', icon: ClockIcon } as const
+    default: return { tone: 'neutral', icon: XCircleIcon } as const
+  }
+}
 </script>
 <template>
  <div class="mx-auto max-w-7xl space-y-4">
@@ -127,23 +178,43 @@ const DetailContent = DetailDialog.Content
     <template #summary><p v-if="filterError" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ filterError }}</p><p class="text-xs text-ui-secondary">Дати створення продажу за Києвом. Оплата, чек і видача мають окремі статуси.</p></template>
   </BaseFilterPanel>
   <p v-if="error" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ error }}</p>
-  <BaseTable sticky-actions caption="Історія реальних POS-продажів" min-width="68rem" :loading="loading" :empty="!rows.items.length" empty-title="Продажів не знайдено">
-    <template #head><tr><th>Продаж / дата</th><th>Працівник</th><th>Товари</th><th>Сума</th><th>Замовлення</th><th>Оплата</th><th>Чек</th><th>Видача</th><th>Деталі</th></tr></template>
+  <BaseTable dense sticky-actions caption="Історія реальних POS-продажів" min-width="57rem" :loading="loading" :empty="!rows.items.length" empty-title="Продажів не знайдено">
+    <template #head><tr><th scope="col">№</th><th scope="col">Дата</th><th>Працівник</th><th>Товари</th><th>Сума</th><th>Замовлення</th><th>Оплата</th><th class="w-px"><span class="sr-only">Деталі</span></th></tr></template>
     <tr v-for="sale in rows.items" :key="sale.order_id">
-      <td><span class="font-semibold">Продаж #{{ sale.order_id }}</span><span class="block text-xs text-ui-secondary">{{ date(sale.created_at) }}</span></td>
-      <td>{{ sale.employee.display_name }}<span class="block text-xs text-ui-secondary">ID {{ sale.employee.user_id }}</span></td>
-      <td><p v-for="(item,index) in sale.items" :key="index" class="max-w-xs break-words text-sm">{{ item.name }} × {{ item.quantity }}</p></td>
-      <td>{{ posMoney(sale.amount_minor) }}</td>
-      <td>{{ orderLabels[sale.order_status] || sale.order_status }}</td>
-      <td><BaseBadge :tone="sale.payment_status === 'paid' ? 'success' : 'neutral'">{{ paymentLabels[sale.payment_status] || sale.payment_status }}</BaseBadge></td>
-      <td>{{ receiptLabels[sale.receipt_status] || sale.receipt_status }}</td>
-      <td>{{ handoverLabels[sale.handover_status] || sale.handover_status }}</td>
-      <td><BaseButton variant="neutral" size="lg" :disabled="detailBusy" :aria-label="`Деталі продажу #${sale.order_id}`" @click="open(sale.order_id)"><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Деталі</BaseButton></td>
+      <td class="w-px font-semibold tabular-nums">{{ sale.order_id }}</td>
+      <td class="w-px text-xs tabular-nums text-ui-secondary">
+        <time :datetime="sale.created_at">{{ date(sale.created_at) }}</time>
+      </td>
+      <td>
+        <MasterProfileAvatar v-if="sale.employee.master_id" show-name :master-id="sale.employee.master_id"
+          :name="sale.employee.display_name" :master="masters.get(sale.employee.master_id)" />
+        <span v-else>{{ sale.employee.display_name }}</span>
+      </td>
+      <td>
+        <BaseButton v-for="(item,index) in sale.items" :key="index" variant="unstyled" type="button"
+          class="flex min-h-11 max-w-xs items-center gap-2 text-left text-sm" aria-haspopup="dialog" @click="line = item">
+          <img v-if="item.image_url && !missing.has(item.image_url)" :src="assetUrl(item.image_url)" alt="" loading="lazy"
+            class="h-10 w-10 shrink-0 rounded-lg border border-ui object-contain" @error="missing.add(item.image_url)">
+          <PhotoIcon v-else class="h-10 w-10 shrink-0 rounded-lg bg-ui-subtle p-2 text-ui-secondary" aria-hidden="true" />
+          <span class="min-w-0 break-words">{{ item.name }} <span class="whitespace-nowrap">× {{ item.quantity }}</span></span>
+        </BaseButton>
+      </td>
+      <td class="whitespace-nowrap font-medium tabular-nums">{{ posMoney(sale.amount_minor) }}</td>
+      <td v-for="(state, i) in [sale.order_status, sale.payment_status]" :key="i">
+        <BaseBadge :tone="statusMark(state).tone">
+          <component :is="statusMark(state).icon" class="h-4 w-4 shrink-0" aria-hidden="true" />
+          {{ (i ? paymentLabels : orderLabels)[state] || state }}
+        </BaseBadge>
+      </td>
+      <td><BaseButton variant="icon" title="Деталі продажу" :disabled="detailBusy" :aria-label="`Деталі продажу #${sale.order_id}`" @click="open(sale.order_id)">
+        <EyeIcon class="h-4 w-4" aria-hidden="true" />
+      </BaseButton></td>
     </tr>
   </BaseTable>
+  <PosProductDetails :offer="preview" @close="line = undefined" />
   <div class="flex items-center justify-between gap-2"><BaseButton variant="neutral" size="lg" :disabled="loading||page<=1" @click="changePage(page - 1)"><ChevronLeftIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Назад</BaseButton><span class="text-sm text-ui-secondary">{{ page }} / {{ Math.max(1,Math.ceil(rows.total/20)) }}</span><BaseButton variant="neutral" size="lg" :disabled="loading||page*20>=rows.total" @click="changePage(page + 1)"><ChevronRightIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Далі</BaseButton></div>
   <BaseLoader v-if="detailBusy" label="Завантажуємо деталі продажу" />
-  <DetailContent :identity="detail?.order_id" dialog-label="Деталі продажу" @dismiss="detailGeneration++;detailBusy=false;detail=null;syncUrl()"><template #head="{close}"><ModalHeading @close="close">Продаж #{{ detail?.order_id }}</ModalHeading></template><template #body><div v-if="detail" class="space-y-4"><p class="text-sm text-ui-secondary">{{ detail.source === 'quick_pos' ? 'Швидкий POS-продаж' : 'Існуючий реальний mono-продаж' }} · {{ detail.can_check_expired_close ? 'Доступна перевірка прострочення' : detail.invoice_recovery?.can_attach ? 'Доступна звірка рахунку' : 'Лише перегляд' }}</p><p>{{ detail.employee.display_name }} · {{ date(detail.created_at) }}</p><ul class="space-y-2"><li v-for="(item, index) in detail.items" :key="index" class="flex justify-between gap-3 border-b border-ui py-2"><span class="min-w-0 break-words">{{ item.name }} · {{ item.quantity }} шт.</span><strong class="shrink-0">{{ posMoney(item.total_minor) }}</strong></li></ul><p class="text-xl font-semibold">{{ posMoney(detail.amount_minor) }}</p><dl class="grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ui-secondary">Стан продажу</dt><dd>{{ workflowLabels[detail.status] || detail.status }}</dd></div><div><dt class="text-ui-secondary">Статус замовлення</dt><dd>{{ orderLabels[detail.order_status] || detail.order_status }}</dd></div><div><dt class="text-ui-secondary">Оплата</dt><dd>{{ paymentLabels[detail.payment.status] }} · {{ date(detail.payment.confirmed_at) }}</dd></div><div><dt class="text-ui-secondary">Чек</dt><dd>{{ receiptLabels[detail.receipt.status] }} · {{ date(detail.receipt.recorded_at) }}</dd></div><div><dt class="text-ui-secondary">Видача</dt><dd>{{ handoverLabels[detail.handover.status] }} · {{ date(detail.handover.handed_over_at) }}</dd></div><div><dt class="text-ui-secondary">Хто видав</dt><dd>{{ detail.handover.actor_user_id ?? '—' }}</dd></div></dl>
+  <DetailContent :identity="detail?.order_id" dialog-label="Деталі продажу" @dismiss="detailGeneration++;detailBusy=false;detail=null;syncUrl()"><template #head="{close}"><ModalHeading @close="close">Продаж #{{ detail?.order_id }}</ModalHeading></template><template #body><div v-if="detail" class="space-y-4"><p class="text-sm text-ui-secondary">{{ detail.source === 'quick_pos' ? 'Швидкий POS-продаж' : 'Існуючий реальний mono-продаж' }} · {{ detail.can_check_expired_close ? 'Доступна перевірка прострочення' : detail.invoice_recovery?.can_attach ? 'Доступна звірка рахунку' : 'Лише перегляд' }}</p><p>{{ detail.employee.display_name }} · {{ date(detail.created_at) }}</p><ul class="space-y-2"><li v-for="(item, index) in detail.items" :key="index" class="flex justify-between gap-3 border-b border-ui py-2"><span class="min-w-0 break-words">{{ item.name }} · {{ item.quantity }} шт.</span><strong class="shrink-0">{{ posMoney(item.total_minor) }}</strong></li></ul><p class="text-xl font-semibold">{{ posMoney(detail.amount_minor) }}</p><dl class="grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ui-secondary">Стан продажу</dt><dd>{{ workflowLabels[detail.status] || detail.status }}</dd></div><div><dt class="text-ui-secondary">Статус замовлення</dt><dd>{{ orderLabels[detail.order_status] || detail.order_status }}</dd></div><div><dt class="text-ui-secondary">Оплата</dt><dd>{{ paymentLabels[detail.payment.status] }} · {{ date(detail.payment.confirmed_at) }}</dd></div><div><dt class="text-ui-secondary">Чек</dt><dd>{{ receiptLabels[detail.receipt.status] }} · {{ date(detail.receipt.recorded_at) }}</dd><dd><PosHistoryReceipt :sale="detail" /></dd></div><div><dt class="text-ui-secondary">Видача</dt><dd>{{ handoverLabels[detail.handover.status] }} · {{ date(detail.handover.handed_over_at) }}</dd></div><div><dt class="text-ui-secondary">Хто видав</dt><dd>{{ detail.handover.actor_user_id ?? '—' }}</dd></div></dl>
   <div v-if="detail.status === 'requires_review'" class="space-y-1">
     <p v-for="reason in reviewReasons" :key="reason" class="text-sm text-ui-secondary">{{ reason }}</p>
     <BaseButton variant="ghost" size="lg" :loading="detailBusy" @click="open(detail.order_id, true)"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Перечитати стан</BaseButton>

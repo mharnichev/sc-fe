@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ArrowUturnRightIcon, EnvelopeIcon, InformationCircleIcon, IdentificationIcon, BanknotesIcon, CalendarDaysIcon, ChatBubbleLeftEllipsisIcon, CheckCircleIcon, CheckIcon, ChevronDownIcon, ClipboardDocumentIcon, ClockIcon, EyeIcon, PencilIcon, PhoneIcon, PlayIcon, ReceiptPercentIcon, ScissorsIcon, StopIcon, UserIcon, XCircleIcon, XMarkIcon } from '@heroicons/vue/24/outline'
-import { initials } from '@shared-utils'
 import { bookingEndTime, bookingTimeDuration, parseBookingTime } from '~/utils/bookingScheduleTime'
 import type { Booking, BookingPricingPayload, BookingSchedulePayload, BookingStatus } from '~/composables/useBackofficeApi'
 import type { Master, Promotion, Service } from '~/composables/useBackofficeApi'
@@ -163,8 +162,7 @@ const masterAvatar = computed(() => {
   const id = master?.id ?? props.booking?.master_id
   return assetUrl(masterPhoto(master) || masterPhoto(props.masters?.find(item => item.id === id)))
 })
-const avatarFailed = ref(false)
-watch(masterAvatar, () => { avatarFailed.value = false })
+
 
 const customerProfilePath = computed(() => {
   const customerId = props.booking?.customer_id || props.booking?.customer?.id
@@ -530,11 +528,10 @@ onBeforeUnmount(() => {
               Майстер
             </dt>
             <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">
-              <span class="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center overflow-hidden rounded-full bg-emerald-500/15 text-sm font-semibold" aria-hidden="true">
-                <img v-if="masterAvatar && !avatarFailed" :src="masterAvatar" alt="" class="h-full w-full object-cover" @error="avatarFailed = true">
-                <template v-else-if="resolvedMaster">{{ initials(masterName(resolvedMaster)) }}</template>
-                <UserIcon v-else class="h-5 w-5" />
-              </span>
+              <MasterProfileAvatar v-if="resolvedMaster?.id || booking?.master_id"
+                class="absolute left-3 top-1/2 -translate-y-1/2"
+                :master-id="Number(resolvedMaster?.id || booking?.master_id)" :master="resolvedMaster"
+                :avatar-url="masterAvatar" :name="masterName(resolvedMaster)" />
               {{ masterName(resolvedMaster) }}
             </dd>
           </div>

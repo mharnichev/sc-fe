@@ -869,10 +869,7 @@ const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
       <div v-else class="divide-y divide-ui">
         <article v-for="stat in masterStats" :key="stat.master.id" class="grid gap-3 px-4 py-4 md:grid-cols-[minmax(190px,1.2fr)_repeat(4,minmax(90px,0.65fr))_minmax(190px,1fr)] md:items-center md:px-5">
           <div class="flex min-w-0 items-center gap-3">
-            <span class="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-subtle text-xs font-semibold text-ui-secondary">
-              <img v-if="stat.imageUrl" :src="stat.imageUrl" :alt="stat.displayName" class="h-full w-full object-cover">
-              <span v-else>{{ stat.initials }}</span>
-            </span>
+            <MasterProfileAvatar :master-id="stat.master.id" :master="stat.master" :name="stat.displayName" />
             <div class="min-w-0">
               <p class="truncate font-semibold text-ui-primary">{{ stat.displayName }}</p>
               <p class="truncate text-xs text-ui-muted">{{ stat.position }}</p>

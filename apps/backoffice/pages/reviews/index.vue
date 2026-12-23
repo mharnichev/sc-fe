@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { DEFAULT_DASHBOARD_PRESET, resolveDashboardPreset } from '~/utils/adminDashboard'
-import { initials as reviewMasterInitials } from '@shared-utils'
 import { ArrowPathIcon, CheckIcon, EyeIcon } from '@heroicons/vue/24/outline'
 import type { Master } from '~/composables/useBackofficeApi'
 import type { BookingReviewSummary, ReviewFilters } from '~/types/reviews'
@@ -96,12 +95,7 @@ const [{ data, pending, error, refresh }, { data: mastersData }, { data: metrics
 const reviews = computed(() => data.value?.items || [])
 const totalPages = computed(() => Math.max(1, Math.ceil((data.value?.total || 0) / pageSize)))
 const masters = computed<Master[]>(() => normalizeItems<Master>(mastersData.value))
-const reviewMasterAssetUrl = useAssetUrl()
 const reviewMastersById = computed(() => new Map(masters.value.map(master => [master.id, master])))
-const reviewMasterAvatar = (id: number) => {
-  const master = reviewMastersById.value.get(id)
-  return reviewMasterAssetUrl(master?.avatar || master?.avatar_url || master?.photo || master?.photo_url)
-}
 
 const permissionDenied = computed(() => !isAdmin.value || (typeof error.value === 'object' && error.value && 'response' in error.value && (error.value as { response?: { status?: number } }).response?.status === 403))
 const metricsDateFormatter = new Intl.DateTimeFormat('uk-UA', {
@@ -370,16 +364,8 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
           </template>
               <tr v-for="review in reviews" :key="review.id">
                 <td class="w-px">
-                  <NuxtLink
-                    :to="`/masters/${review.master_id}/services`"
-                    :aria-label="`Послуги майстра: ${masterName(review.master)}`"
-                    :title="masterName(review.master)"
-                    class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-subtle text-xs font-semibold text-ui-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                  >
-                    <span aria-hidden="true">{{ reviewMasterInitials(masterName(review.master)) || '—' }}</span>
-                    <img v-if="reviewMasterAvatar(review.master_id)" :src="reviewMasterAvatar(review.master_id)" alt="" loading="lazy"
-                      class="absolute inset-0 h-full w-full object-cover" @error="($event.target as HTMLImageElement).hidden = true">
-                  </NuxtLink>
+                  <MasterProfileAvatar :master-id="review.master_id" :master="reviewMastersById.get(review.master_id)"
+                    :name="masterName(review.master)" />
                 </td>
                 <td class="text-ui-secondary">{{ safeBookingReference(review.booking_reference) }}</td>
                 <td><BaseBadge tone="warning">{{ formatRating(review.rating) }} ★</BaseBadge></td>
