@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import GlobalModals from '~/components/modals/GlobalModals.vue'
-useBackofficeTheme()
 const auth = useAuthStore()
 </script>
 

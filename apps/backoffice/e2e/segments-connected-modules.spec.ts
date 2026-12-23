@@ -18,7 +18,6 @@ test.beforeEach(async ({ page, request }) => {
   expect(state.sandbox).toBe(true)
   expect(state.schema).toMatch(/^segments_browser_test_/)
   await page.addInitScript(state => {
-    localStorage.setItem('soulcuts-backoffice-theme', 'light')
     localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: state.access_token, refreshToken: 'sandbox-unused', user: state.user }))
   }, state)
   const issues: string[] = []

@@ -4,8 +4,6 @@ import {
   EyeIcon,
   EyeSlashIcon,
   LockClosedIcon,
-  MoonIcon,
-  SunIcon,
   ArrowRightOnRectangleIcon,
 } from '@heroicons/vue/24/outline'
 import logoScUrl from '@/assets/svg/logo_sc.svg?url'
@@ -15,7 +13,6 @@ definePageMeta({ layout: false })
 
 const auth = useAuthStore()
 const route = useRoute()
-const { isLightTheme, themeToggleLabel, toggleTheme } = useBackofficeTheme()
 const toast = useBaseToastNotification()
 const form = reactive({ email: '', password: '', totpCode: '' })
 const pending = ref(false)
@@ -137,18 +134,6 @@ const copySetupSecret = async () => {
 
 <template>
   <main class="login-page">
-    <BaseButton
-      type="button"
-      variant="neutral"
-      class="login-theme-toggle"
-      :aria-label="themeToggleLabel"
-      :title="themeToggleLabel"
-      @click="toggleTheme"
-    >
-      <MoonIcon v-if="isLightTheme" class="h-5 w-5" aria-hidden="true" />
-      <SunIcon v-else class="h-5 w-5" aria-hidden="true" />
-    </BaseButton>
-
     <BaseCard
       as="section"
       variant="surface"
@@ -156,9 +141,9 @@ const copySetupSecret = async () => {
       class="login-card"
       aria-labelledby="login-title"
     >
-      <div class="login-brand" :class="{ 'lg-on-light': isLightTheme }">
+      <div class="login-brand">
         <div class="login-brand-mark lg-surface">
-          <img :src="logoScUrl" :class="{ invert: !isLightTheme }" alt="" width="1539" height="1170">
+          <img :src="logoScUrl" class="invert" alt="" width="1539" height="1170">
         </div>
         <div class="login-brand-name">
           <span class="text-lg font-semibold leading-tight">Soul Cuts</span>
@@ -335,15 +320,6 @@ const copySetupSecret = async () => {
     radial-gradient(ellipse at 15% 5%, color-mix(in srgb, var(--bo-accent) 13%, transparent), transparent 62%),
     radial-gradient(ellipse at 95% 95%, color-mix(in srgb, var(--bo-accent) 8%, transparent), transparent 58%),
     var(--bo-page);
-}
-
-.login-page .login-theme-toggle {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
 }
 
 .login-card {

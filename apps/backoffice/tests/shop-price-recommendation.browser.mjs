@@ -69,14 +69,11 @@ window.fixture = { initial, loading, submitted }
     assert.ok(described.includes('-shop-price-policy') && described.includes('-shop-price-recommendation'))
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 })
-      for (const theme of ['dark', 'light']) {
-        await page.evaluate(theme => document.documentElement.dataset.backofficeTheme = theme, theme)
-        await input.scrollIntoViewIfNeeded()
-        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no overflow at ${width}px / ${theme}`)
-        const policy = page.locator('[id$="-shop-price-policy"]')
-        assert.equal(await policy.evaluate(el => getComputedStyle(el).color), await page.locator('h2').first().evaluate(el => getComputedStyle(el).getPropertyValue('--bo-text-muted').trim()).then(value => value.replace(/\s+/g, ' ')))
-        await page.screenshot({ path: path.join(appRoot, `../../pricing-${width}-${theme}.png`), animations: 'disabled', fullPage: true })
-      }
+      await input.scrollIntoViewIfNeeded()
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no overflow at ${width}px / dark`)
+      const policy = page.locator('[id$="-shop-price-policy"]')
+      assert.equal(await policy.evaluate(el => getComputedStyle(el).color), await page.locator('h2').first().evaluate(el => getComputedStyle(el).getPropertyValue('--bo-text-muted').trim()).then(value => value.replace(/\s+/g, ' ')))
+      await page.screenshot({ path: path.join(appRoot, `../../pricing-${width}-dark.png`), animations: 'disabled', fullPage: true })
     }
     await apply.click()
     await expect(input).toHaveValue('499')

@@ -139,141 +139,6 @@
   --ease-apple: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-html[data-backoffice-theme="light"] {
-  color-scheme: light;
-  --bo-page: #f5f5f2;
-  --bo-surface: #ffffff;
-  --bo-surface-elevated: rgba(255, 255, 255, 0.88);
-  --bo-surface-hover: rgba(15, 23, 42, 0.055);
-  --bo-surface-active: rgba(15, 23, 42, 0.09);
-  --bo-text-primary: rgba(15, 23, 42, 0.94);
-  --bo-text-secondary: rgba(51, 65, 85, 0.76);
-  --bo-text-muted: rgba(71, 85, 105, 0.62);
-  --bo-border: rgba(15, 23, 42, 0.11);
-  --bo-border-strong: rgba(15, 23, 42, 0.20);
-  --bo-accent: #477a57;
-  --bo-accent-hover: #3c694b;
-  --bo-accent-active: #31583f;
-  --bo-on-accent: #ffffff;
-  --bo-action: #477a57;
-  --bo-action-hover: #3c694b;
-  --bo-action-active: #31583f;
-  --bo-on-action: #ffffff;
-  --bo-success: #477a57;
-  --bo-success-surface: rgba(71, 122, 87, 0.11);
-  --bo-success-text: #356346;
-  --bo-warning: #b77900;
-  --bo-warning-surface: rgba(183, 121, 0, 0.12);
-  --bo-warning-text: #854d0e;
-  --bo-danger: #d70015;
-  --bo-danger-surface: rgba(215, 0, 21, 0.09);
-  --bo-danger-text: #a50011;
-  --bo-info: #2563eb;
-  --bo-info-surface: rgba(37, 99, 235, 0.10);
-  --bo-info-text: #1d4ed8;
-  --bo-control: rgba(15, 23, 42, 0.055);
-  --bo-control-hover: rgba(15, 23, 42, 0.085);
-  --bo-control-active: rgba(15, 23, 42, 0.12);
-  --bo-disabled-bg: rgba(15, 23, 42, 0.04);
-  --bo-disabled-text: rgba(71, 85, 105, 0.46);
-  --bo-disabled-border: rgba(15, 23, 42, 0.08);
-  --bo-focus-border: rgba(71, 122, 87, 0.72);
-  --bo-focus-ring: rgba(71, 122, 87, 0.18);
-  --bo-overlay: rgba(15, 23, 42, 0.52);
-  --bo-shadow-color: rgba(15, 23, 42, 0.12);
-  --bo-help-surface: #0f172a;
-  --bo-help-border: #334155;
-  --bo-help-text: #e2e8f0;
-  --bo-help-text-secondary: #cbd5e1;
-  --bo-help-text-muted: #94a3b8;
-  --bo-help-accent: #568c66;
-  --bo-help-shadow: rgba(15, 23, 42, 0.28);
-
-  --bg-main: var(--bo-page);
-  --bg-secondary: var(--bo-surface);
-  --bg-elevated: var(--bo-surface-elevated);
-  --glass: rgba(255, 255, 255, 0.72);
-  --glass-hover: var(--bo-surface-hover);
-  --modal-bg: rgba(255, 255, 255, 0.96);
-  --border: var(--bo-border);
-  --text-primary: var(--bo-text-primary);
-  --text-secondary: var(--bo-text-secondary);
-  --text-muted: var(--bo-text-muted);
-  --hint-bg: var(--bo-surface-elevated);
-  --hint-border: var(--bo-border);
-  --hint-text: var(--bo-text-secondary);
-  --accent-text: var(--bo-accent);
-  --app-background:
-    radial-gradient(circle at 8% 4%, rgba(255, 255, 255, 0.95), transparent 28rem),
-    radial-gradient(circle at 88% 16%, rgba(203, 213, 225, 0.42), transparent 30rem),
-    linear-gradient(145deg, #f8fafc 0%, var(--bg-main) 46%, #ecece8 100%);
-  --surface-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 18px 48px rgba(15, 23, 42, 0.09);
-  --glass-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 18px 54px rgba(15, 23, 42, 0.11);
-  --input-bg: rgba(255, 255, 255, 0.96);
-  --input-border: rgba(15, 23, 42, 0.18);
-  --input-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 8px 22px rgba(15, 23, 42, 0.07);
-  --input-placeholder: rgba(51, 65, 85, 0.45);
-  --checkbox-bg: rgba(255, 255, 255, 0.98);
-  --checkbox-accent: #0f172a;
-  --row-bg: rgba(255, 255, 255, 0.74);
-  --row-hover: rgba(255, 255, 255, 0.92);
-  --focus-border: var(--bo-focus-border);
-  --focus-ring: var(--bo-focus-ring);
-  --sidebar-bg: rgba(255, 255, 255, 0.58);
-  --sidebar-menu-bg: rgba(255, 255, 255, 0.94);
-  --bottom-nav-bg: rgba(255, 255, 255, 0.98);
-  --bottom-nav-border: rgba(15, 23, 42, 0.16);
-  --bottom-nav-active-bg: #477a57;
-  --bottom-nav-active-text: #ffffff;
-  --bottom-nav-active-border: #477a57;
-  --bottom-nav-active-shadow: 0 3px 12px rgba(50, 111, 69, 0.18);
-  --solid-control: var(--bo-control);
-  --solid-control-hover: var(--bo-control-hover);
-  --interactive-hover-text: rgba(15, 23, 42, 0.96);
-  --select-menu-bg: #ffffff;
-  --select-menu-hover: rgba(15, 23, 42, 0.08);
-  --select-menu-item-text: rgba(15, 23, 42, 0.78);
-  --select-menu-item-hover-text: rgba(15, 23, 42, 0.96);
-  --select-menu-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 24px 70px rgba(15, 23, 42, 0.24);
-  --calendar-header-bg: rgba(255, 255, 255, 0.98);
-  --calendar-time-rail-bg: rgba(255, 255, 255, 0.94);
-  --calendar-column-bg: rgba(255, 255, 255, 0.56);
-  --calendar-muted-bg: rgba(15, 23, 42, 0.035);
-  --stat-card-tone-dark-bg: #0f172a;
-  --stat-card-tone-dark-text: #ffffff;
-  --stat-card-tone-dark-muted: rgba(255, 255, 255, 0.72);
-  --stat-card-tone-cyan-bg: rgba(37, 99, 235, 0.11);
-  --stat-card-tone-cyan-text: #172554;
-  --stat-card-tone-cyan-muted: #1d4ed8;
-  --stat-card-tone-emerald-bg: rgba(71, 122, 87, 0.13);
-  --stat-card-tone-emerald-text: #183522;
-  --stat-card-tone-emerald-muted: #356346;
-  --stat-card-tone-amber-bg: rgba(217, 119, 6, 0.16);
-  --stat-card-tone-amber-text: #451a03;
-  --stat-card-tone-amber-muted: #92400e;
-  --stat-card-tone-rose-bg: rgba(225, 29, 72, 0.13);
-  --stat-card-tone-rose-text: #4c0519;
-  --stat-card-tone-rose-muted: #9f1239;
-  --stat-card-tone-slate-bg: rgba(15, 23, 42, 0.07);
-  --stat-card-tone-slate-text: #0f172a;
-  --stat-card-tone-slate-muted: #475569;
-  --selection-bg: rgba(15, 23, 42, 0.16);
-  --selection-color: #0f172a;
-  --primary-button-bg: #0f172a;
-  --primary-button-text: #fff;
-  --success: var(--bo-success);
-  --warning: var(--bo-warning);
-  --danger: var(--bo-danger);
-}
-
 * {
   scrollbar-color: color-mix(in srgb, var(--text-secondary) 45%, transparent) transparent;
 }
@@ -977,6 +842,62 @@ main :is(.grid, .flex) > :has(.base-table) {
   color: var(--bo-accent);
 }
 
+/* The SPA template is rendered before Vue components are available. */
+.bo-startup {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  background: radial-gradient(ellipse 26rem 22rem at center, color-mix(in srgb, var(--bo-accent) 9%, transparent), transparent), var(--bo-page);
+  color: var(--bo-text-secondary);
+  font: 600 0.6875rem/1.5 system-ui, sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.bo-startup__logo {
+  width: min(9.464rem, 40.04vw, 34.944vh);
+  aspect-ratio: 1539 / 1170;
+  background: var(--bo-text-primary);
+  mask: url('../svg/logo_sc.svg') center / contain no-repeat;
+}
+
+.bo-startup__status {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+}
+
+.bo-startup__track {
+  width: min(15rem, 72vw);
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--bo-border);
+}
+
+.bo-startup__track::before {
+  content: '';
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--bo-accent-active), var(--bo-accent-hover), var(--bo-accent));
+  animation: bo-startup-progress 1.65s ease-in-out infinite;
+}
+
+@keyframes bo-startup-progress {
+  0% { transform: translateX(-65%) scaleX(0.3); }
+  50% { transform: translateX(0) scaleX(0.65); }
+  100% { transform: translateX(65%) scaleX(0.3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bo-startup__track::before { animation: none; }
+}
+
 .base-loader {
   color: var(--bo-text-muted);
 }
@@ -1126,15 +1047,15 @@ main .border-slate-300 {
   border-color: var(--border) !important;
 }
 
-html:not([data-backoffice-theme="light"]) :is(button, a)[class*="border-slate-300"][class*="text-slate-"],
-html:not([data-backoffice-theme="light"]) :is(button, a)[class*="border-slate-200"][class*="text-slate-"] {
+html:root :is(button, a)[class*="border-slate-300"][class*="text-slate-"],
+html:root :is(button, a)[class*="border-slate-200"][class*="text-slate-"] {
   background: rgba(255, 255, 255, 0.055) !important;
   border-color: rgba(255, 255, 255, 0.18) !important;
   color: rgba(255, 255, 255, 0.82) !important;
 }
 
-html:not([data-backoffice-theme="light"]) :is(button, a)[class*="border-slate-300"][class*="text-slate-"]:not(:disabled):hover,
-html:not([data-backoffice-theme="light"]) :is(button, a)[class*="border-slate-200"][class*="text-slate-"]:not(:disabled):hover {
+html:root :is(button, a)[class*="border-slate-300"][class*="text-slate-"]:not(:disabled):hover,
+html:root :is(button, a)[class*="border-slate-200"][class*="text-slate-"]:not(:disabled):hover {
   background: rgba(255, 255, 255, 0.18) !important;
   border-color: rgba(255, 255, 255, 0.34) !important;
   color: #ffffff !important;
@@ -1143,8 +1064,8 @@ html:not([data-backoffice-theme="light"]) :is(button, a)[class*="border-slate-20
     0 10px 24px rgba(0, 0, 0, 0.20) !important;
 }
 
-html:not([data-backoffice-theme="light"]) :is(button, a)[class*="border-slate-300"][class*="text-slate-"]:not(:disabled):hover svg,
-html:not([data-backoffice-theme="light"]) :is(button, a)[class*="border-slate-200"][class*="text-slate-"]:not(:disabled):hover svg {
+html:root :is(button, a)[class*="border-slate-300"][class*="text-slate-"]:not(:disabled):hover svg,
+html:root :is(button, a)[class*="border-slate-200"][class*="text-slate-"]:not(:disabled):hover svg {
   color: #ffffff !important;
   stroke: currentColor;
 }
@@ -1333,8 +1254,8 @@ main a[class*="bg-black"]:hover,
     0 10px 24px rgba(0, 0, 0, 0.12) !important;
 }
 
-html:not([data-backoffice-theme="light"]) .base-segmented-option.is-active,
-html:not([data-backoffice-theme="light"]) .messaging-choice-active {
+html:root .base-segmented-option.is-active,
+html:root .messaging-choice-active {
   border: 1px solid color-mix(in srgb, var(--success) 82%, transparent) !important;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--success) 18%, var(--input-bg)), color-mix(in srgb, var(--success) 10%, var(--glass))) !important;
@@ -1346,13 +1267,13 @@ html:not([data-backoffice-theme="light"]) .messaging-choice-active {
     0 14px 32px color-mix(in srgb, var(--success) 13%, transparent) !important;
 }
 
-html:not([data-backoffice-theme="light"]) .base-segmented-option.is-inactive,
-html:not([data-backoffice-theme="light"]) .messaging-choice-idle {
+html:root .base-segmented-option.is-inactive,
+html:root .messaging-choice-idle {
   border-color: color-mix(in srgb, var(--success) 34%, var(--border)) !important;
 }
 
-html:not([data-backoffice-theme="light"]) .base-segmented-option.is-active:hover,
-html:not([data-backoffice-theme="light"]) .messaging-choice-active:hover {
+html:root .base-segmented-option.is-active:hover,
+html:root .messaging-choice-active:hover {
   border-color: var(--success) !important;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--success) 24%, var(--input-bg)), color-mix(in srgb, var(--success) 14%, var(--glass))) !important;
@@ -1581,18 +1502,6 @@ main .ring-indigo-200 {
   color: var(--text-primary) !important;
 }
 
-html[data-backoffice-theme="light"] .backoffice-booking-redirect-card {
-  border-color: color-mix(in srgb, var(--bo-accent) 24%, transparent);
-  background: color-mix(in srgb, var(--bo-accent) 9%, transparent) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 8px 22px rgba(15, 23, 42, 0.07);
-}
-
-html[data-backoffice-theme="light"] .backoffice-booking-redirect-label {
-  color: var(--bo-accent-active) !important;
-}
-
 .backoffice-modal-close-button {
   display: inline-flex;
   width: 2.5rem;
@@ -1701,18 +1610,6 @@ html[data-backoffice-theme="light"] .backoffice-booking-redirect-label {
   border-color: rgba(255, 69, 58, 0.72);
   background: color-mix(in srgb, var(--danger) 18%, var(--solid-control));
   color: var(--interactive-hover-text) !important;
-}
-
-html[data-backoffice-theme="light"] .backoffice-modal-action-danger-outline {
-  border-color: rgba(215, 0, 21, 0.34);
-  background: rgba(215, 0, 21, 0.055);
-  color: #a50011 !important;
-}
-
-html[data-backoffice-theme="light"] .backoffice-modal-action-danger-outline:hover:not(:disabled) {
-  border-color: rgba(215, 0, 21, 0.50);
-  background: rgba(215, 0, 21, 0.10);
-  color: #7f0010 !important;
 }
 
 .backoffice-modal-action-secondary {
@@ -1857,35 +1754,17 @@ main :is(section, article, form):has(.dashboard-metric-help__tooltip) {
   --tw-ring-color: rgba(255, 69, 58, 0.34) !important;
 }
 
-html[data-backoffice-theme="light"] .booking-status-menu span[class*="rounded-full"] {
-  background: rgba(15, 23, 42, 0.08) !important;
-  color: rgba(15, 23, 42, 0.94) !important;
-  --tw-ring-color: rgba(15, 23, 42, 0.16) !important;
-}
-
-html[data-backoffice-theme="light"] .booking-status-menu .text-emerald-100 {
-  background: var(--bo-success-surface) !important;
-  color: var(--bo-success-text) !important;
-  --tw-ring-color: color-mix(in srgb, var(--bo-success) 24%, transparent) !important;
-}
-
-html[data-backoffice-theme="light"] .booking-status-menu .text-red-100 {
-  background: rgba(215, 0, 21, 0.10) !important;
-  color: #a50011 !important;
-  --tw-ring-color: rgba(215, 0, 21, 0.22) !important;
-}
-
-html:not([data-backoffice-theme="light"]) select,
-html:not([data-backoffice-theme="light"]) select option,
-html:not([data-backoffice-theme="light"]) select optgroup {
+html:root select,
+html:root select option,
+html:root select optgroup {
   background-color: rgba(0, 0, 0, 0.9) !important;
   color: #ffffff !important;
 }
 
-html:not([data-backoffice-theme="light"]) .booking-select-menu,
-html:not([data-backoffice-theme="light"]) .booking-select-menu button,
-html:not([data-backoffice-theme="light"]) .booking-select-menu input,
-html:not([data-backoffice-theme="light"]) .booking-select-menu [class*="border-b"] {
+html:root .booking-select-menu,
+html:root .booking-select-menu button,
+html:root .booking-select-menu input,
+html:root .booking-select-menu [class*="border-b"] {
   background-color: #000000 !important;
 }
 
@@ -1931,26 +1810,11 @@ html:not([data-backoffice-theme="light"]) .booking-select-menu [class*="border-b
   outline-offset: 2px;
 }
 
-html[data-backoffice-theme="light"] .backoffice-shell-surface [class*="text-white"],
-html[data-backoffice-theme="light"] .backoffice-menu-surface [class*="text-white"],
-html[data-backoffice-theme="light"] .backoffice-login [class*="text-white"] {
-  color: var(--text-primary) !important;
-}
-
-html[data-backoffice-theme="light"] .backoffice-shell-surface [class*="bg-white/"],
-html[data-backoffice-theme="light"] .backoffice-menu-surface [class*="bg-white/"] {
-  background: var(--solid-control) !important;
-}
-
 .backoffice-shell-surface button:hover,
 .backoffice-menu-surface button:hover,
 .backoffice-shell-surface a:not(.backoffice-bottom-nav-link):hover,
 .backoffice-menu-surface a:hover {
   background: var(--solid-control-hover) !important;
-}
-
-.theme-toggle-button {
-  color: var(--text-primary) !important;
 }
 
 .backoffice-login input {
@@ -1974,12 +1838,6 @@ html[data-backoffice-theme="light"] .backoffice-menu-surface [class*="bg-white/"
   border: 1px solid color-mix(in srgb, var(--accent-text) 28%, transparent);
   background: color-mix(in srgb, var(--accent-text) 14%, transparent);
   color: color-mix(in srgb, var(--accent-text) 86%, var(--text-primary)) !important;
-}
-
-html[data-backoffice-theme="light"] .customer-service-chip {
-  border-color: color-mix(in srgb, var(--bo-accent) 24%, transparent);
-  background: color-mix(in srgb, var(--bo-accent) 10%, transparent);
-  color: var(--bo-accent-active) !important;
 }
 
 .service-selection-chip {
@@ -2101,57 +1959,6 @@ html[data-backoffice-theme="light"] .customer-service-chip {
   color: var(--text-primary) !important;
 }
 
-html[data-backoffice-theme="light"] .service-selection-chip {
-  border-color: color-mix(in srgb, var(--bo-accent) 26%, transparent);
-  background: color-mix(in srgb, var(--bo-accent) 11%, transparent);
-  color: var(--bo-accent-active) !important;
-  box-shadow: none;
-}
-
-html[data-backoffice-theme="light"] .service-selection-chip-remove {
-  background: color-mix(in srgb, var(--bo-accent) 10%, transparent);
-}
-
-html[data-backoffice-theme="light"] .service-selection-chip-remove:hover {
-  background: color-mix(in srgb, var(--bo-accent) 17%, transparent) !important;
-  color: var(--bo-accent-active) !important;
-}
-
-html[data-backoffice-theme="light"] .service-option-selected {
-  background: color-mix(in srgb, var(--bo-accent) 10%, transparent) !important;
-}
-
-html[data-backoffice-theme="light"] .multi-select-option:hover {
-  border-color: color-mix(in srgb, var(--bo-accent) 20%, transparent);
-  background: color-mix(in srgb, var(--bo-accent) 8%, transparent) !important;
-}
-
-html[data-backoffice-theme="light"] .multi-select-option.is-selected {
-  border-color: color-mix(in srgb, var(--bo-accent) 32%, transparent);
-  background: color-mix(in srgb, var(--bo-accent) 12%, transparent) !important;
-}
-
-html[data-backoffice-theme="light"] .multi-select-option.is-selected:hover {
-  border-color: color-mix(in srgb, var(--bo-accent) 42%, transparent);
-  background: color-mix(in srgb, var(--bo-accent) 16%, transparent) !important;
-}
-
-html[data-backoffice-theme="light"] .booking-select-menu .multi-select-checkbox {
-  background-color: #ffffff !important;
-  border-color: rgba(100, 116, 139, 0.45) !important;
-}
-
-html[data-backoffice-theme="light"] .booking-select-menu .multi-select-checkbox:checked {
-  background-color: var(--bo-accent) !important;
-  border-color: var(--bo-accent) !important;
-}
-
-html[data-backoffice-theme="light"] .service-option-check.is-selected {
-  border-color: var(--bo-accent);
-  background: var(--bo-accent);
-  color: #ffffff !important;
-}
-
 .booking-money-card {
   border: 1px solid var(--hint-border) !important;
   background: var(--hint-bg) !important;
@@ -2193,20 +2000,6 @@ html[data-backoffice-theme="light"] .service-option-check.is-selected {
 
 .booking-promotion-chip * {
   color: inherit !important;
-}
-
-html[data-backoffice-theme="light"] .booking-money-card {
-  border-color: rgba(15, 23, 42, 0.08) !important;
-  background: rgba(255, 255, 255, 0.82) !important;
-  color: rgba(51, 65, 85, 0.74) !important;
-  box-shadow: none !important;
-}
-
-html[data-backoffice-theme="light"] .booking-promotion-chip {
-  border-color: color-mix(in srgb, var(--bo-success) 28%, transparent) !important;
-  background: color-mix(in srgb, var(--bo-success) 11%, transparent) !important;
-  color: var(--bo-success-text) !important;
-  box-shadow: none;
 }
 
 .customer-info-item {
@@ -2289,23 +2082,6 @@ html[data-backoffice-theme="light"] .booking-promotion-chip {
   color: var(--text-secondary) !important;
 }
 
-html[data-backoffice-theme="light"] .customer-info-item {
-  border-color: rgba(15, 23, 42, 0.10);
-  background: rgba(248, 250, 252, 0.82);
-}
-
-html[data-backoffice-theme="light"] .customer-info-badge-active {
-  border-color: color-mix(in srgb, var(--bo-success) 28%, transparent);
-  background: color-mix(in srgb, var(--bo-success) 12%, transparent);
-  color: var(--bo-success-text) !important;
-}
-
-html[data-backoffice-theme="light"] .customer-info-badge-muted {
-  border-color: rgba(15, 23, 42, 0.12);
-  background: rgba(15, 23, 42, 0.06);
-  color: #475569 !important;
-}
-
 .time-block-create-button,
 .backoffice-page-create-button {
   border-color: color-mix(in srgb, var(--accent-text) 34%, transparent);
@@ -2318,23 +2094,6 @@ html[data-backoffice-theme="light"] .customer-info-badge-muted {
   border-color: color-mix(in srgb, var(--accent-text) 52%, transparent);
   background: color-mix(in srgb, var(--accent-text) 24%, var(--solid-control-hover));
   color: var(--interactive-hover-text) !important;
-}
-
-html[data-backoffice-theme="light"] .customer-import-stat {
-  border-color: rgba(15, 23, 42, 0.10);
-  background: rgba(248, 250, 252, 0.82);
-}
-
-html[data-backoffice-theme="light"] .customer-import-status-new {
-  border-color: color-mix(in srgb, var(--bo-accent) 24%, transparent);
-  background: color-mix(in srgb, var(--bo-accent) 10%, transparent);
-  color: var(--bo-accent-active) !important;
-}
-
-html[data-backoffice-theme="light"] .customer-import-status-current {
-  border-color: rgba(15, 23, 42, 0.12);
-  background: rgba(15, 23, 42, 0.06);
-  color: #475569 !important;
 }
 
 .time-block-create-button,
@@ -2354,20 +2113,6 @@ html[data-backoffice-theme="light"] .customer-import-status-current {
   color: var(--text-primary) !important;
 }
 
-html[data-backoffice-theme="light"] .time-block-create-button,
-html[data-backoffice-theme="light"] .backoffice-page-create-button {
-  border-color: color-mix(in srgb, var(--bo-accent) 28%, transparent);
-  background: color-mix(in srgb, var(--bo-accent) 11%, transparent);
-  color: var(--bo-accent-active) !important;
-}
-
-html[data-backoffice-theme="light"] .time-block-create-button:hover:not(:disabled),
-html[data-backoffice-theme="light"] .backoffice-page-create-button:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--bo-accent) 40%, transparent);
-  background: color-mix(in srgb, var(--bo-accent) 17%, transparent);
-  color: var(--bo-accent-hover) !important;
-}
-
 .backoffice-login .primary-login-button:hover:not(:disabled) {
   background: #e5e7eb !important;
   border-color: rgba(255, 255, 255, 0.38) !important;
@@ -2375,15 +2120,6 @@ html[data-backoffice-theme="light"] .backoffice-page-create-button:hover:not(:di
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.72),
     0 12px 30px rgba(0, 0, 0, 0.26) !important;
-}
-
-html[data-backoffice-theme="light"] .backoffice-login .primary-login-button:hover:not(:disabled) {
-  background: #1e293b !important;
-  border-color: rgba(15, 23, 42, 0.36) !important;
-  color: #ffffff !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 12px 28px rgba(15, 23, 42, 0.20) !important;
 }
 
 .statistics-stat-card {
@@ -2448,26 +2184,6 @@ html[data-backoffice-theme="light"] .backoffice-login .primary-login-button:hove
 
 .booking-calendar-grid [class*="border-white"] {
   border-color: var(--border) !important;
-}
-
-html[data-backoffice-theme="light"] main .bg-emerald-400\/12,
-html[data-backoffice-theme="light"] main .bg-emerald-400\/14 {
-  background: var(--bo-success-surface) !important;
-}
-
-html[data-backoffice-theme="light"] main .text-emerald-100 {
-  color: var(--bo-success-text) !important;
-}
-
-html[data-backoffice-theme="light"] main .bg-red-400\/12,
-html[data-backoffice-theme="light"] main .bg-rose-50 {
-  background: rgba(215, 0, 21, 0.10) !important;
-}
-
-html[data-backoffice-theme="light"] main .text-red-100,
-html[data-backoffice-theme="light"] main .text-rose-600,
-html[data-backoffice-theme="light"] main .text-rose-700 {
-  color: #b00012 !important;
 }
 
 @media (max-width: 640px) {
@@ -2908,11 +2624,6 @@ body {
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
   }
-}
-.backoffice-login > .theme-toggle-button {
-  z-index: 10;
-  top: calc(1rem + env(safe-area-inset-top, 0px));
-  right: calc(1rem + env(safe-area-inset-right, 0px));
 }
 .network-status {
   padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));

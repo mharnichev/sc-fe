@@ -49,15 +49,14 @@ type Backend = {
   holdCampaignResponse: () => () => void
 }
 
-async function installBackend(page: Page, theme: 'light' | 'dark' = 'light', segmentItems = segments, options: BackendOptions = {}): Promise<Backend> {
+async function installBackend(page: Page, segmentItems = segments, options: BackendOptions = {}): Promise<Backend> {
   const user = options.user || admin
   const masterItems = options.masters || [master]
   const promotionItems = options.promotions || [promotion]
   const templateItems = options.templates || []
-  await page.addInitScript(({ theme, user }) => {
-    localStorage.setItem('soulcuts-backoffice-theme', theme)
+  await page.addInitScript(({ user }) => {
     localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'wizard-local-only', refreshToken: 'unused', user }))
-  }, { theme, user })
+  }, { user })
   const writes: Backend['writes'] = []
   const segmentQueries: URL[] = []
   const templateQueries: URL[] = []
@@ -286,7 +285,7 @@ test('a failed second segment page retains the first page and retry restores the
 })
 
 test('shared template identity survives campaign retry and pending double clicks create one draft', async ({ page }) => {
-  const backend = await installBackend(page, 'light', segments, { templates: [sharedTemplate] })
+  const backend = await installBackend(page, segments, { templates: [sharedTemplate] })
   await page.goto('/messaging/campaigns/new?segment_id=101')
   await page.getByRole('textbox', { name: 'Назва кампанії' }).fill('Повторна спроба')
   await page.getByText('Повернення неактивних клієнтів', { exact: true }).click()
@@ -320,7 +319,7 @@ test('shared template identity survives campaign retry and pending double clicks
 test('backend-shaped templates filter by active channel and channel changes reset identity but not text', async ({ page }) => {
   const telegramTemplate = { ...sharedTemplate, id: 42, name: 'Telegram шаблон', channel: 'telegram' }
   const inactiveTemplate = { ...sharedTemplate, id: 43, name: 'Архівний SMS шаблон', is_active: false }
-  const backend = await installBackend(page, 'light', segments, { templates: [sharedTemplate, telegramTemplate, inactiveTemplate] })
+  const backend = await installBackend(page, segments, { templates: [sharedTemplate, telegramTemplate, inactiveTemplate] })
   await page.goto('/messaging/campaigns/new?segment_id=101')
   await page.getByRole('textbox', { name: 'Назва кампанії' }).fill('Перехід шаблону')
   await page.getByText('Повернення неактивних клієнтів', { exact: true }).click()
@@ -367,7 +366,7 @@ test('editing only an offer name reuses a backend-shaped template for re-engagem
     offer_service_ids: [11], master_name_for_message: 'Майстра', purpose: 'marketing', recipient: 'customer',
     metadata_json: { offer_audience_mode: 'segments' },
   }
-  const backend = await installBackend(page, 'light', segments, { templates: [template], existingCampaign: campaign })
+  const backend = await installBackend(page, segments, { templates: [template], existingCampaign: campaign })
   await page.goto('/messaging/campaigns/501')
   await openCampaignDetails(page)
   await expect(page.getByTestId('campaign-view')).toBeVisible()
@@ -388,7 +387,7 @@ test('backend templates cannot turn a booking notification into a manual campaig
   const notificationTemplate = { ...sharedTemplate, body: 'Запис: {manage_url} {cancel_url}' }
   const telegramTemplate = { ...sharedTemplate, id: 42, name: 'Telegram шаблон', channel: 'telegram' }
   const inactiveTemplate = { ...sharedTemplate, id: 43, name: 'Архівний SMS шаблон', is_active: false }
-  const backend = await installBackend(page, 'light', segments, { templates: [notificationTemplate, telegramTemplate, inactiveTemplate] })
+  const backend = await installBackend(page, segments, { templates: [notificationTemplate, telegramTemplate, inactiveTemplate] })
   await page.goto('/messaging/campaigns/new?kind=notifications')
   await page.getByRole('textbox', { name: 'Назва кампанії' }).fill('Шаблон сповіщення')
   await step(page, 3).click()
@@ -594,7 +593,7 @@ test('new master saves only a typed offer draft after all six steps', async ({ p
 })
 
 test('empty and failed segment catalogs show recovery without creating a draft', async ({ page }) => {
-  const backend = await installBackend(page, 'light', [])
+  const backend = await installBackend(page, [])
   backend.failSegmentsOnce()
   await page.goto('/messaging/campaigns/new')
   await step(page, 2).click()
@@ -664,7 +663,7 @@ test('new master gates name, segment count, frequency and message template befor
 
 test('new master validates offer dates and send policy, then retries a failed draft without sending', async ({ page }) => {
   test.setTimeout(60_000)
-  const backend = await installBackend(page, 'light', segments, { masters: [master, otherMaster], promotions: [promotion, invalidPromotion] })
+  const backend = await installBackend(page, segments, { masters: [master, otherMaster], promotions: [promotion, invalidPromotion] })
   await page.goto('/messaging/campaigns/new?segment_id=101')
   await page.getByRole('checkbox', { name: 'Персональна пропозиція', exact: true }).check()
   await page.getByRole('textbox', { name: 'Назва', exact: true }).fill('Акція з правилами')
@@ -752,7 +751,7 @@ test('new master validates offer dates and send policy, then retries a failed dr
 test('broadcast retains every configured step in the draft payload after review', async ({ page }) => {
   test.setTimeout(60_000)
   const fillerTemplates = Array.from({ length: 100 }, (_, index) => ({ ...sharedTemplate, id: 1000 + index, name: `Шаблон ${index + 1}` }))
-  const backend = await installBackend(page, 'light', segments, { templates: [...fillerTemplates, sharedTemplate] })
+  const backend = await installBackend(page, segments, { templates: [...fillerTemplates, sharedTemplate] })
   await page.goto('/messaging/campaigns/new?segment_id=101')
   await page.getByRole('textbox', { name: 'Назва кампанії' }).fill('Повна розсилка')
   await page.getByText('Повернення неактивних клієнтів', { exact: true }).click()
@@ -1003,7 +1002,7 @@ test('master notification uses a master recipient and cannot select unsupported 
 })
 
 test('notification creation refuses a second rule of the same type before any write', async ({ page }) => {
-  const backend = await installBackend(page, 'light', segments, { existingNotifications: [{
+  const backend = await installBackend(page, segments, { existingNotifications: [{
     id: 77, name: 'Наявне підтвердження', type: 'booking_confirmation', channel: 'sms',
     status: 'draft', recipient: 'customer', created_at: '2026-01-01T00:00:00Z',
   }] })
@@ -1020,7 +1019,7 @@ test('notification creation refuses a second rule of the same type before any wr
 })
 
 test('non-admin cannot open or save the campaign wizard', async ({ page }) => {
-  const backend = await installBackend(page, 'light', segments, { user: { ...admin, role: 'barber', is_superuser: false } })
+  const backend = await installBackend(page, segments, { user: { ...admin, role: 'barber', is_superuser: false } })
   await page.goto('/messaging/campaigns/new')
   await expect(page).toHaveURL('/dashboard')
   await expect(page.getByRole('heading', { name: 'Нова кампанія' })).toHaveCount(0)
@@ -1028,31 +1027,31 @@ test('non-admin cannot open or save the campaign wizard', async ({ page }) => {
   checkBackend(backend)
 })
 
-for (const [theme, width, height] of [['light', 1440, 900], ['dark', 390, 844]] as const) {
-  test(`${theme} wizard screenshot at ${width}px`, async ({ page }, testInfo) => {
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`dark wizard screenshot at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height })
-    const backend = await installBackend(page, theme)
+    const backend = await installBackend(page)
     await page.goto('/messaging/campaigns/new')
     await expect(page.getByRole('checkbox', { name: 'Telegram', exact: true })).toBeVisible()
     await expect(page.getByTestId('campaign-navigation')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.screenshot({ path: testInfo.outputPath(`campaign-constructor-${theme}-${width}.png`), fullPage: true, animations: 'disabled' })
+    await page.screenshot({ path: testInfo.outputPath(`campaign-constructor-dark-${width}.png`), fullPage: true, animations: 'disabled' })
     await step(page, 4).click()
     await expect(page.getByRole('heading', { name: 'Відгук · необов’язково', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Промокод · необов’язково', exact: true })).toBeVisible()
     await expect(page.locator('select')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.screenshot({ path: testInfo.outputPath(`campaign-links-${theme}-${width}.png`), fullPage: true, animations: 'disabled' })
+    await page.screenshot({ path: testInfo.outputPath(`campaign-links-dark-${width}.png`), fullPage: true, animations: 'disabled' })
     await step(page, 5).click()
     await expect(page.getByRole('radio', { name: 'Після підтвердження запуску', exact: true })).toBeChecked()
     await expect(page.getByRole('button', { name: /^Часовий пояс/ })).toContainText('Київ')
     await expect(page.locator('select')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.screenshot({ path: testInfo.outputPath(`campaign-schedule-${theme}-${width}.png`), fullPage: true, animations: 'disabled' })
+    await page.screenshot({ path: testInfo.outputPath(`campaign-schedule-dark-${width}.png`), fullPage: true, animations: 'disabled' })
     await step(page, 2).click()
     await expect(audienceSource(page)).toContainText('Збережені сегменти')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.screenshot({ path: testInfo.outputPath(`campaign-audience-${theme}-${width}.png`), fullPage: true, animations: 'disabled' })
+    await page.screenshot({ path: testInfo.outputPath(`campaign-audience-dark-${width}.png`), fullPage: true, animations: 'disabled' })
     await segmentPicker(page).getByRole('button', { name: 'Пояснення: Збережені сегменти', exact: true }).click()
     const tooltip = page.getByRole('tooltip')
     await expect(tooltip).toBeVisible()
@@ -1064,7 +1063,7 @@ for (const [theme, width, height] of [['light', 1440, 900], ['dark', 390, 844]] 
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(height)
     await page.keyboard.press('Escape')
     await expect(tooltip).toHaveCount(0)
-    if (theme === 'light') {
+    if (width === 1440) {
       await step(page, 1).click()
       await page.getByRole('checkbox', { name: 'Персональна пропозиція', exact: true }).check()
       await step(page, 4).click()
@@ -1075,14 +1074,14 @@ for (const [theme, width, height] of [['light', 1440, 900], ['dark', 390, 844]] 
       await segmentSearch(page).fill('Особлива')
       await expect(segmentOption(page, 'Особлива аудиторія')).toBeVisible()
     }
-    await page.screenshot({ path: testInfo.outputPath(`campaign-wizard-${theme}-${width}.png`), fullPage: true, animations: 'disabled' })
+    await page.screenshot({ path: testInfo.outputPath(`campaign-wizard-dark-${width}.png`), fullPage: true, animations: 'disabled' })
     await closeSegments(page)
     await step(page, 2).click()
     await chooseSegment(page, 'Особлива аудиторія')
     await chooseSegment(page, 'Сегмент 001')
     await expect(segmentTrigger(page)).toContainText('2/20 вибрано')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.screenshot({ path: testInfo.outputPath(`campaign-audience-${theme}-${width}.png`), fullPage: true, animations: 'disabled' })
+    await page.screenshot({ path: testInfo.outputPath(`campaign-audience-dark-${width}.png`), fullPage: true, animations: 'disabled' })
     const help = segmentPicker(page).getByRole('button', { name: 'Пояснення: Збережені сегменти', exact: true })
     const iconBounds = await help.locator('svg').boundingBox()
     expect(iconBounds?.width).toBeGreaterThanOrEqual(16)
@@ -1090,7 +1089,7 @@ for (const [theme, width, height] of [['light', 1440, 900], ['dark', 390, 844]] 
     await help.click()
     await expect(tooltip).toBeVisible()
     await expect(segmentTrigger(page)).toContainText('2/20 вибрано')
-    await page.screenshot({ path: testInfo.outputPath(`campaign-audience-help-${theme}-${width}.png`), animations: 'disabled' })
+    await page.screenshot({ path: testInfo.outputPath(`campaign-audience-help-dark-${width}.png`), animations: 'disabled' })
     await help.click()
     checkBackend(backend)
   })

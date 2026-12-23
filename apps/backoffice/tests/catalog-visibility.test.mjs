@@ -76,7 +76,6 @@ test('BaseToggle exposes switch semantics and controlled change events', () => {
 
 test('primary buttons and active toggles use the green action palette', () => {
   assert.match(stylesSource, /--bo-action: #6fa77f;/)
-  assert.match(stylesSource, /--bo-action: #477a57;/)
   assert.match(stylesSource, /\.base-button--primary \{[\s\S]*?background: var\(--bo-action\);[\s\S]*?color: var\(--bo-on-action\)/)
   assert.match(stylesSource, /\.base-toggle__input:checked \+ \.base-toggle__track \{[\s\S]*?background: var\(--bo-action\);/)
   assert.match(stylesSource, /\.base-toggle__loader \.base-loader__spinner \{[\s\S]*?border-top-color: var\(--bo-action\);/)
@@ -84,9 +83,7 @@ test('primary buttons and active toggles use the green action palette', () => {
 
 test('the global accent and legacy cyan utilities render without turquoise', () => {
   assert.match(stylesSource, /--bo-accent: #6fa77f;/)
-  assert.match(stylesSource, /--bo-accent: #477a57;/)
   assert.match(stylesSource, /--bo-info: #60a5fa;/)
-  assert.match(stylesSource, /--bo-info: #2563eb;/)
   assert.match(stylesSource, /\.bg-cyan-500,[\s\S]*?background-color: var\(--bo-accent\) !important;/)
   assert.match(stylesSource, /\[class~="focus:ring-cyan-500"\]:focus,[\s\S]*?--tw-ring-color: var\(--bo-focus-border\) !important;/)
   assert.doesNotMatch(stylesSource, /#(?:8be9f7|b4f4ff|67d9ea|64d2ff|a7e7ff|0e7490|155e75|164e63|087ea4|0891b2)/i)

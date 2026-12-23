@@ -15,7 +15,6 @@ async function connect(page: Page, request: APIRequestContext) {
   expect(state.sandbox).toBe(true)
   expect(state.schema).toMatch(/^segments_browser_test_/)
   await page.addInitScript(state => {
-    window.localStorage.setItem('soulcuts-backoffice-theme', 'light')
     window.localStorage.setItem('backoffice-auth', JSON.stringify({
       accessToken: state.access_token, refreshToken: 'sandbox-unused', user: state.user,
     }))
@@ -148,7 +147,6 @@ test('real backend browser: starter audience, inclusion reasons, save, edit and 
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(page.getByText('Клієнтів в аудиторії: 3', { exact: true })).toBeVisible()
   await expect(page.getByText('Шукаємо кампанії…', { exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Світла тема', exact: true }).click()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('segment-detail-mobile.png'), fullPage: true, animations: 'disabled' })

@@ -24,8 +24,6 @@ import {
   Bars3Icon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  MoonIcon,
-  SunIcon,
   XMarkIcon,
   ShieldCheckIcon,
 } from '@heroicons/vue/24/outline'
@@ -44,7 +42,6 @@ const toast = useBaseToastNotification()
 const catalogEditable = computed(() => canManageCatalog(auth.user))
 const route = useRoute()
 const api = useBackofficeApi()
-const { isLightTheme, themeLabel, themeToggleLabel, toggleTheme } = useBackofficeTheme()
 const menuOpen = ref(false)
 function openMenu(event: MouseEvent) {
   // WebKit does not focus tapped buttons. BaseModal restores the active element on close.
@@ -245,16 +242,6 @@ const logout = async () => {
         <div class="flex shrink-0 items-center gap-2">
           <BaseButton
             type="button"
-            class="theme-toggle-button inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-white/10"
-            :aria-label="themeToggleLabel"
-            :title="themeToggleLabel"
-            @click="toggleTheme"
-          >
-            <MoonIcon v-if="isLightTheme" class="h-5 w-5" aria-hidden="true" />
-            <SunIcon v-else class="h-5 w-5" aria-hidden="true" />
-          </BaseButton>
-          <BaseButton
-            type="button"
             class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-white/10"
             :aria-expanded="menuOpen"
             aria-haspopup="dialog"
@@ -395,18 +382,6 @@ const logout = async () => {
     >
       <ArrowRightOnRectangleIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
       <span v-if="!isCollapsed">Вийти</span>
-    </BaseButton>
-    <BaseButton
-      type="button"
-      class="theme-toggle-button mt-3 flex min-h-10 w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/5 py-2 text-sm text-white/55 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
-      :class="isCollapsed ? 'justify-center px-2' : 'px-3'"
-      :aria-label="isCollapsed ? themeToggleLabel : undefined"
-      :title="isCollapsed ? themeToggleLabel : undefined"
-      @click="toggleTheme"
-    >
-      <MoonIcon v-if="isLightTheme" class="h-5 w-5 shrink-0" aria-hidden="true" />
-      <SunIcon v-else class="h-5 w-5 shrink-0" aria-hidden="true" />
-      <span v-if="!isCollapsed">{{ themeLabel }}</span>
     </BaseButton>
   </aside>
 

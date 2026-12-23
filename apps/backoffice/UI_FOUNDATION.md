@@ -1,14 +1,12 @@
 # Backoffice UI foundation
 
-This app uses one token-driven UI system for both light and dark themes. New feature UI must use the semantic tokens and `Base*` components described here.
+This app uses one token-driven UI system with a single dark theme. New feature UI must use the semantic tokens and `Base*` components described here.
 
-## Themes
-
-The active theme is stored in `localStorage` under `soulcuts-backoffice-theme` and applied to `<html data-backoffice-theme="light|dark">`. `plugins/theme.client.ts` restores it before the app mounts; `useBackofficeTheme()` exposes `theme`, `setTheme()` and `toggleTheme()` to the sidebar and login page.
+## Dark theme
 
 Theme values live only in `assets/css/main.css`. Feature components must not add hex, RGB/HSL values, or Tailwind palette classes such as `text-slate-700`, `bg-white`, `border-cyan-200`, or `dark:*`.
 
-The application accent is green in both themes. Legacy `cyan-*` utility names are retained only as migration aliases and resolve to the green accent; informational UI uses the separate blue `--bo-info-*` palette.
+The application accent is green. Legacy `cyan-*` utility names are retained only as migration aliases and resolve to the green accent; informational UI uses the separate blue `--bo-info-*` palette.
 
 Use these core tokens in component CSS:
 
@@ -65,7 +63,7 @@ Existing specialized controls such as `BaseCalendar`, `BaseDateRange`, `BaseMult
 2. Keep business logic, API payloads, permissions, and navigation in feature components; keep visual and accessibility behavior in Base components.
 3. Use semantic tokens/utilities only. Direct colors and duplicate primitives are not allowed.
 4. A documented exception must explain why a semantic token or existing Base component cannot represent the UI. Put the exception next to the code and add it to the audit below.
-5. Test both themes, keyboard focus, disabled/loading state, and narrow/mobile layout before merging.
+5. Test keyboard focus, disabled/loading state, and narrow/mobile layout before merging.
 
 ## Audit and migration status
 
