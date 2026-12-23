@@ -27,7 +27,7 @@ const showPaymentCard = computed(() => waitingForPayment.value
   : (!expiredClosed.value && !refundClosed.value) || props.checkout.payment.status === 'paid' || closedConflict.value)
 const reasons = computed(() => posBlockingReasons(props.checkout.blocking_reasons))
 const emit = defineEmits<{ handover: []; refresh: []; resume: []; verifyInvoice: []; newSale: [] }>()
-const assetUrl = useAssetUrl(), api = useApi(), auth = useAuthStore()
+const assetUrl = useAssetUrl(), auth = useAuthStore()
 const DeferDialog = useCommerceDialog('pos.defer')
 const DeferContent = DeferDialog.Content
 const defer = async () => {
@@ -35,32 +35,15 @@ const defer = async () => {
   DeferDialog.dismiss()
 }
 const code = computed(() => props.paymentUrl ? qrMockCode(props.paymentUrl) : null)
-const failedImages = ref<number[]>([]), printBusy = ref(false), printError = ref('')
-let printGeneration = 0
-const blobs = new Set<string>(), popups = new Set<Window>()
-watch(() => [props.checkout.checkout_id, auth.user?.id, auth.sessionRevision], () => { DeferDialog.dismiss(); printGeneration++; popups.forEach(p => p.close()); popups.clear(); blobs.forEach(url => URL.revokeObjectURL(url)); blobs.clear(); printBusy.value = false; printError.value = '' }, { flush: 'sync' })
-onScopeDispose(() => { printGeneration++; popups.forEach(p => p.close()); blobs.forEach(url => URL.revokeObjectURL(url)) })
-const canPrint = computed(() => !props.error && !!auth.user?.is_active && auth.isAuthenticated && props.checkout.payment.status === 'paid' && props.checkout.receipt.status === 'accepted' && props.checkout.receipt.pdf_url === `/api/v1/backoffice/master-mono/orders/${props.checkout.order_id}/receipt/pdf`)
+const failedImages = ref<number[]>([])
+const { canPrint, printBusy, printError, print } = usePosReceipt(() => props.error ? null : props.checkout)
+watch(() => [props.checkout.checkout_id, auth.user?.id, auth.sessionRevision], () => DeferDialog.dismiss(), { flush: 'sync' })
 const canRefresh = computed(() => props.canRead && !props.error && !!props.checkout.payment.invoice_id
   && props.checkout.actions.can_refresh && props.checkout.status !== 'completed' && (!props.automatic || review.value))
 const canReadSaved = computed(() => props.canRead && (!!props.error || review.value || unavailableQr.value))
 const showRefresh = computed(() => canRefresh.value && !canReadSaved.value)
 const waitingForReceipt = computed(() => props.checkout.payment.status === 'paid' && props.checkout.receipt.status !== 'accepted')
 const showReceipt = computed(() => canPrint.value && (props.inDialog || props.checkout.status === 'completed'))
-const print = async () => {
-  if (!canPrint.value || printBusy.value) return
-  const generation = printGeneration, orderId = props.checkout.order_id
-  const popup = window.open('about:blank', '_blank')
-  if (!popup) { printError.value = 'Дозвольте відкриття вікна чека.'; return }
-  popup.opener = null; popups.add(popup); printBusy.value = true; printError.value = ''
-  try {
-    const blob = await api<Blob>(`/backoffice/master-mono/orders/${orderId}/receipt/pdf`, { responseType: 'blob', retry: 0, cache: 'no-store' })
-    if (generation !== printGeneration) { popup.close(); return }
-    if (!(blob instanceof Blob) || blob.type.split(';')[0] !== 'application/pdf') throw new Error('invalid receipt')
-    const url = URL.createObjectURL(blob); blobs.add(url); popup.location.replace(url)
-  } catch { popup.close(); if (generation === printGeneration) printError.value = 'Чек поки недоступний. Спробуйте пізніше.' }
-  finally { if (generation === printGeneration) printBusy.value = false }
-}
 </script>
 <template>
   <div v-if="canStartNew" class="space-y-1.5">

@@ -5,6 +5,7 @@ import type { Master } from '~/composables/useBackofficeApi'
 defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{
+  showName?: boolean
   masterId: number
   name: string
   avatarUrl?: string | null
@@ -55,14 +56,18 @@ const openProfile = async () => {
   <BaseButton variant="unstyled"
     v-bind="$attrs"
     type="button"
-    class="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-subtle text-xs font-semibold text-ui-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+    :class="showName ? 'min-h-11' : 'h-9 w-9'"
+    class="inline-flex items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
     :aria-label="`Інформація про майстра: ${name}`"
     aria-haspopup="dialog"
     @click.stop="openProfile"
     @keydown.enter.stop
     @keydown.space.stop
   >
-    <img v-if="showAvatar" :src="avatar" alt="" class="h-full w-full object-cover" loading="lazy" @error="failedAvatar = avatar || ''" />
-    <span v-else aria-hidden="true">{{ initials(name) || 'SC' }}</span>
+    <span :class="showName ? 'h-9 w-9' : 'h-full w-full'" class="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-subtle text-xs font-semibold text-ui-accent">
+      <img v-if="showAvatar" :src="avatar" alt="" class="h-full w-full object-cover" loading="lazy" @error="failedAvatar = avatar || ''" />
+      <slot v-else name="fallback"><span aria-hidden="true">{{ initials(name) || 'SC' }}</span></slot>
+    </span>
+    <span v-if="showName" class="text-left">{{ name }}</span>
   </BaseButton>
 </template>

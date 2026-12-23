@@ -112,3 +112,60 @@ test('personal history intersects period and order status on the server before p
   await page.getByRole('tab', { name: 'Мої продажі' }).click()
   await expect.poll(() => queries.at(-1)?.get('q')).toBe('Reuzel')
 })
+
+test('sales previews, global master profile and authorized receipt', async ({ page }, info) => {
+  const actor = { id: 18, email: 'synthetic@example.test', is_active: true, is_superuser: true, role: 'admin', can_record_sales: true, can_accept_qr_payments: true }
+  const master = { id: 42, first_name_uk: 'Глеб', position_uk: 'Майстер', avatar_url: '/avatar.svg' }
+  const sale = {
+    order_id: 70, created_at: '2026-12-08T10:00:00Z', employee: { user_id: 17, master_id: 42, display_name: 'Глеб' },
+    items: [{ product_id: 1, name: 'Reuzel Daily Shampoo', image_url: '/shampoo.svg', quantity: 2, unit_minor: 15000, total_minor: 30000 }],
+    amount_minor: 30000, currency: 'UAH', order_status: 'completed', status: 'completed', payment_status: 'paid',
+    receipt_status: 'accepted', handover_status: 'handed_over', source: 'quick_pos',
+    payment: { status: 'paid' }, receipt: { status: 'accepted', pdf_url: null }, handover: { status: 'handed_over' }, blocking_reasons: [],
+  }
+  const own = { ...sale, order_id: 71, employee: { user_id: 18, master_id: null, display_name: 'Адміністратор' } }
+  const mono: string[] = []
+  await page.addInitScript(user => localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'synthetic-only', user })), actor)
+  await page.route('**/*.svg', r => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect x="10" y="5" width="28" height="38" rx="6" fill="teal"/></svg>' }))
+  await page.route('**/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.includes('/master-mono/')) mono.push(path)
+    if (path.endsWith('/auth/me')) return route.fulfill({ json: actor })
+    if (path.endsWith('/public/masters')) return route.fulfill({ json: [master] })
+    if (path.endsWith('/products/1')) return route.fulfill({ json: { id: 1, display_image_urls: ['/shampoo.svg', '/second.svg'] } })
+    if (path.endsWith('/pos/sales/70')) return route.fulfill({ json: sale })
+    if (path.endsWith('/pos/sales/71')) return route.fulfill({ json: own })
+    if (path.endsWith('/orders/71')) return route.fulfill({ json: { receipt_pdf_path: path + '/receipt/pdf' } })
+    if (path.endsWith('/receipt/pdf')) return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' })
+    return route.fulfill({ json: { items: [sale, own], total: 2, page: 1, page_size: 20 } })
+  })
+  await page.goto('/admin/product-sales')
+  const table = page.getByRole('table')
+  await expect(table.getByRole('columnheader')).toHaveText(['№', 'Дата', 'Працівник', 'Товари', 'Сума', 'Замовлення', 'Оплата', 'Деталі'])
+  const eye = table.getByLabel('Деталі продажу #70')
+  await expect(eye).toHaveCSS('width', '32px')
+  await expect(eye.locator('svg')).toHaveCSS('width', '16px')
+  await expect(table.locator('img')).toHaveCount(3)
+  await table.screenshot({ path: info.outputPath('table.png') })
+  const dialog = page.getByRole('dialog')
+  await table.getByRole('button', { name: /Інформація про майстра/ }).click()
+  await expect(dialog).toContainText('Глеб')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await table.getByText('Reuzel', { exact: false }).first().click()
+  await expect(dialog.locator('img')).toHaveCount(2)
+  await expect(dialog.getByRole('link')).toHaveAttribute('href', '/products/1')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await table.getByLabel('Деталі продажу #70').click()
+  await expect(dialog).toContainText('Готовий')
+  await expect(dialog.getByText('Відкрити чек')).toHaveCount(0)
+  expect(mono).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await table.getByLabel('Деталі продажу #71').click()
+  await expect(dialog.getByText('Відкрити чек')).toBeVisible()
+  await dialog.screenshot({ path: info.outputPath('details.png'), animations: 'disabled' })
+  await dialog.getByText('Відкрити чек').click()
+  await expect.poll(() => mono).toEqual(['/api/v1/backoffice/master-mono/orders/71', '/api/v1/backoffice/master-mono/orders/71/receipt/pdf'])
+})

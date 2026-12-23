@@ -297,6 +297,7 @@ onScopeDispose(() => { generation++; detailGeneration++ })
         </BaseButton>
       </div>
       <div v-if="selected === entry.order_id" class="space-y-2 border-t border-ui pt-2">
+        <PosHistoryReceipt v-if="detail" :sale="detail" />
         <BaseLoader v-if="detailLoading" label="Перечитуємо продаж" />
         <BaseNotice v-if="detailError" role="alert" tone="warning">{{ detailError }}</BaseNotice>
         <p v-if="detail && posExpiredClosure(detail)" class="text-sm text-ui-secondary">Рахунок прострочено, оплату не отримано.</p>

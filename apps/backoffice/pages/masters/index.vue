@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { CheckCircleIcon, EyeIcon, NoSymbolIcon, PencilIcon, PlusIcon } from '@heroicons/vue/24/outline'
-import { initials } from '@shared-utils'
 import type { Master } from '~/composables/useBackofficeApi'
 import type { MasterRatingStatistics } from '~/types/reviews'
 import { formatRating } from '~/utils/reviews'
 
 const api = useBackofficeApi()
 const auth = useAuthStore()
-const assetUrl = useAssetUrl()
 const toast = useBaseToastNotification()
 const { masterName, normalizeItems, normalizeTotal, apiErrorMessage } = useBookingFormatting()
 
@@ -68,9 +66,6 @@ const masterRedirectLabel = (master: Master) => {
   const target = allKnownMasters.value.find(item => item.id === redirectId)
   return target ? masterName(target) : `Майстер #${redirectId}`
 }
-const masterImageUrl = (master: Master) =>
-  assetUrl(master.avatar || master.avatar_url || master.photo || master.photo_url)
-const masterInitials = (master: Master) => initials(masterName(master)) || 'SC'
 const masterPositionLabel = (master: Master) =>
   master.position_uk || ({
     ambassador: 'Амбасадор',
@@ -248,16 +243,7 @@ const clearFilters = () => {
             </BaseButton>
           </div>
           <div class="flex items-start gap-3">
-            <img
-              v-if="masterImageUrl(master)"
-              :src="masterImageUrl(master)"
-              :alt="masterName(master)"
-              class="h-14 w-14 shrink-0 rounded-2xl object-cover"
-              loading="lazy"
-            >
-            <div v-else class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-ui-subtle text-sm font-semibold text-ui-muted">
-              {{ masterInitials(master) }}
-            </div>
+            <MasterProfileAvatar :master-id="master.id" :master="master" :name="masterName(master)" />
             <div class="min-w-0 [overflow-wrap:anywhere]">
               <p class="font-medium text-ui-primary">{{ masterName(master) }}</p>
               <p class="text-sm text-ui-muted">{{ masterPositionLabel(master) }}</p>
