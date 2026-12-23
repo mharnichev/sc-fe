@@ -118,9 +118,11 @@ test('help is manual, localized, repeatable, responsive and hidden on desktop', 
   await page.setViewportSize({ width: 390, height: 420 })
   await install(page).click()
   await page.getByRole('button', { name: 'Закрити', exact: true }).click()
-  await page.getByRole('button', { name: /світлу тему/i }).click()
+  await expect(page.getByRole('button', { name: /світлу тему/i })).toHaveCount(0)
   await install(page).click()
-  await page.screenshot({ path: `/tmp/backoffice-pwa-help-${info.project.name}-light.png` })
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
+  await page.screenshot({ path: `/tmp/backoffice-pwa-help-${info.project.name}-dark.png` })
 })
 
 test('installed mode suppresses help; offline banner recovers without mutations', async ({ page, context }) => {
