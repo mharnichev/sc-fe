@@ -797,3 +797,29 @@ test('additive time observations keep old backend compatibility and distinguish 
   funnel.selection_diagnostics.largest_absolute_loss.count = 900
   assert.throws(() => contract.parseAdminDashboardResponse(fixture))
 })
+
+test('dashboard charts accept absent series and distinguish unbooked hours from missing availability', () => {
+  const fixture = backendDashboardFixture()
+  const parse = () => contract.parseAdminDashboardResponse(fixture)
+  assert.equal(parse().daily_revenue, undefined)
+  fixture.hourly_load = [{ weekday: 1, hour: 9, available_minutes: 30, booked_minutes: 0 }]
+  assert.equal(parse().hourly_load[0].booked_minutes, 0)
+  fixture.hourly_load.push(fixture.hourly_load[0])
+  assert.throws(parse, /hourly_load/)
+  fixture.hourly_load.pop()
+  fixture.hourly_load[0].booked_minutes = 31
+  assert.throws(parse, /hourly_load/)
+  fixture.hourly_load = []
+  fixture.period.current = { days: 1, date_from: '2026-07-01', date_to: '2026-07-01' }
+  fixture.period.previous = { days: 1, date_from: '2026-06-30', date_to: '2026-06-30' }
+  fixture.daily_revenue = [{ day: '2026-07-01', gross_revenue: '900.00', previous_day: '2026-06-30', previous_gross_revenue: 0 }]
+  assert.equal(parse().daily_revenue[0].previous_gross_revenue, 0)
+  fixture.daily_revenue[0].previous_day = '2026-06-29'
+  assert.throws(parse, /previous_day/)
+  fixture.period.previous = null
+  fixture.daily_revenue[0].previous_day = null
+  fixture.daily_revenue[0].previous_gross_revenue = null
+  assert.equal(parse().daily_revenue[0].previous_gross_revenue, null)
+  fixture.daily_revenue = []
+  assert.throws(parse, /daily_revenue/)
+})

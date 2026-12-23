@@ -288,7 +288,14 @@ const observedRepeatMetrics = computed(() => {
     : []
 })
 
-const serviceSortKey = ref<'gross_revenue' | 'completed_visits'>('gross_revenue')
+const showServiceTable = ref(false)
+const serviceMetrics = {
+  gross_revenue: 'Виручка',
+  completed_visits: 'Візити',
+  average_realized_revenue_per_completed_service: 'За виконання',
+  discounts: 'Знижки',
+}
+const serviceSortKey = ref<keyof typeof serviceMetrics>('gross_revenue')
 const sortedServices = computed(() => [...(dashboard.value?.services || [])].sort((first, second) => {
   const firstValue = first[serviceSortKey.value]
   const secondValue = second[serviceSortKey.value]
@@ -513,69 +520,11 @@ const visibleCreatedBookings = computed(() => {
         </div>
       </section>
 
-      <DashboardBookingFunnelSection
-        :key="dashboardAsyncDataKey"
-        :date-from="appliedDateFrom"
-        :date-to="appliedDateTo"
-        :funnel="dashboard?.booking_funnel"
-        :loading="pending"
-      />
-
-      <section class="min-w-0 space-y-3" aria-labelledby="created-bookings-title">
-        <div class="liquid-glass flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2">
-          <h2 id="created-bookings-title" class="flex items-center gap-2 text-base font-semibold">
-            <CalendarDaysIcon class="h-5 w-5" aria-hidden="true" />
-            Створені записи за період
-          </h2>
-          <span v-if="!pending && dashboard?.created_bookings_total != null" class="text-sm font-medium">Усього записів: {{ dashboard.created_bookings_total }}</span>
-        </div>
-        <BaseTable
-          dense
-          min-width="31rem"
-          caption="Створені записи за період"
-          :loading="pending"
-          :empty="!createdBookingRows.length"
-          :empty-title="dashboard?.created_bookings_total == null ? 'Дані про створені записи недоступні' : 'За вибраний період записів не створено'"
-        >
-          <template #head>
-            <tr><th scope="col">Запис / статус</th><th scope="col">Створено</th><th scope="col">Початок</th><th scope="col">Джерело</th></tr>
-          </template>
-          <tr v-for="booking in visibleCreatedBookings" :key="booking.id" class="relative hover:bg-ui-subtle">
-            <td>
-              <BaseButton
-                type="button"
-                class="inline-flex items-center gap-1 font-semibold text-ui-accent focus-visible:underline"
-                :aria-label="`Відкрити запис #${booking.id}`"
-                aria-haspopup="dialog"
-                @click="openCreatedBooking(booking.id)"
-              >
-                #{{ booking.id }}
-                <EyeIcon class="h-3.5 w-3.5" aria-hidden="true" />
-              </BaseButton>
-              <span class="ml-2 text-ui-secondary">{{ formatBookingStatus(booking.status) }}</span>
-            </td>
-            <td>{{ formatDateTime(booking.created_at) }}</td>
-            <td>{{ formatDateTime(booking.start_at) }}</td>
-            <td>{{ bookingSourceLabels[booking.source] }}</td>
-          </tr>
-        </BaseTable>
-        <nav v-if="!pending && createdBookingsPageCount > 1" aria-label="Сторінки створених записів" class="liquid-glass flex items-center justify-end gap-2 rounded-xl px-3 py-2">
-          <BaseButton variant="neutral" size="sm" aria-label="Попередня сторінка" :disabled="createdBookingsPage === 1" @click="createdBookingsPage--"><ChevronLeftIcon class="h-4 w-4" aria-hidden="true" /></BaseButton>
-          <span class="text-sm" aria-live="polite">{{ createdBookingsPage }} / {{ createdBookingsPageCount }}</span>
-          <BaseButton variant="neutral" size="sm" aria-label="Наступна сторінка" :disabled="createdBookingsPage === createdBookingsPageCount" @click="createdBookingsPage++"><ChevronRightIcon class="h-4 w-4" aria-hidden="true" /></BaseButton>
-        </nav>
-      </section>
-
-      <DashboardTelegramBookingsSection
-        :summary="dashboard?.telegram_bookings"
-        :loading="pending"
-      />
-
-      <DashboardBookingRecoverySection
-        :summary="bookingRecovery"
-        :loading="bookingRecoveryPending"
-        :unavailable="Boolean(bookingRecoveryError)"
-      />
+      <div v-if="!pending && (dashboard.daily_revenue?.length || dashboard.hourly_load)" :key="dashboardAsyncDataKey"
+        class="grid min-w-0 gap-4 xl:grid-cols-2">
+        <DashboardRevenueTrend v-if="dashboard.daily_revenue?.length" :rows="dashboard.daily_revenue" />
+        <DashboardHourlyLoad v-if="dashboard.hourly_load" :rows="dashboard.hourly_load" />
+      </div>
 
       <div class="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(21rem,0.75fr)]">
         <section class="rounded-[0.875rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="capacity-title">
@@ -588,32 +537,8 @@ const visibleCreatedBookings = computed(() => {
           </div>
           <div v-if="pending" class="dashboard-capacity-metrics mt-4 grid gap-3 sm:grid-cols-2"><div v-for="index in 6" :key="index" class="h-24 animate-pulse rounded-2xl bg-slate-100" /></div>
           <dl v-else class="dashboard-capacity-metrics mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <div class="rounded-2xl bg-slate-50 p-4">
-              <dt class="flex items-center gap-1 text-sm text-slate-500">
-                Заброньовано годин
-                <DashboardMetricHelp
-                  title="Заброньовано годин"
-                  summary="Час неперервного перетину записів із реально опублікованою доступністю майстрів."
-                  formula="Об’єднання інтервалів усіх записів, крім скасованих, ∩ доступність після блокувань часу."
-                  note="Перетини записів не подвоюють хвилини."
-                />
-              </dt>
-              <dd class="mt-2 text-2xl font-semibold text-slate-900">{{ formatDashboardMinutesAsHours(dashboard?.capacity_and_leakage.booked_minutes) }}</dd>
-            </div>
-            <div class="rounded-2xl bg-slate-50 p-4">
-              <dt class="flex items-center gap-1 text-sm text-slate-500">
-                Доступно годин
-                <DashboardMetricHelp
-                  title="Доступно годин"
-                  summary="Опублікований робочий час активних видимих майстрів у вибраному періоді."
-                  formula="Об’єднання вікон доступності ∩ вибраний період − об’єднання блокувань часу."
-                  note="Це фактичний знаменник завантаження, а не порівняння з найзавантаженішим днем."
-                />
-              </dt>
-              <dd class="mt-2 text-2xl font-semibold text-slate-900">{{ formatDashboardMinutesAsHours(dashboard?.capacity_and_leakage.available_minutes) }}</dd>
-            </div>
-            <div class="dashboard-accent-card dashboard-accent-card--cyan rounded-2xl border p-4">
-              <dt class="dashboard-accent-card__label flex items-center gap-1 text-sm">
+            <div class="col-span-full rounded-2xl bg-slate-50 p-4">
+              <dt class="flex items-center gap-1 text-sm text-ui-secondary">
                 Завантаження
                 <DashboardMetricHelp
                   title="Завантаження"
@@ -621,9 +546,29 @@ const visibleCreatedBookings = computed(() => {
                   formula="Заброньовані хвилини ÷ доступні хвилини × 100%."
                   note="Якщо доступних хвилин немає, backend зараз повертає 0%; для однозначного «недоступно» контракту бракує статусу знаменника."
                 />
+                <strong class="ml-auto text-2xl text-ui-primary">{{ dashboard?.capacity_and_leakage.available_minutes ? formatDashboardRate(dashboard.capacity_and_leakage.utilisation_rate) : 'Недоступно' }}</strong>
               </dt>
-              <dd class="dashboard-accent-card__value mt-2 text-2xl font-semibold">
-                {{ Number(dashboard?.capacity_and_leakage.available_minutes || 0) > 0 ? formatDashboardRate(dashboard?.capacity_and_leakage.utilisation_rate) : 'Недоступно' }}
+              <dd v-if="dashboard.capacity_and_leakage.available_minutes">
+                <DashboardMetricBar class="my-3 !h-4" :value="dashboard.capacity_and_leakage.utilisation_rate" />
+                <div class="flex flex-wrap justify-between gap-2 text-xs text-ui-secondary">
+                  <span class="flex items-center gap-1">Заброньовано {{ formatDashboardMinutesAsHours(dashboard.capacity_and_leakage.booked_minutes) }}
+                    <DashboardMetricHelp
+                      title="Заброньовано годин"
+                      summary="Час неперервного перетину записів із реально опублікованою доступністю майстрів."
+                      formula="Об’єднання інтервалів усіх записів, крім скасованих, ∩ доступність після блокувань часу."
+                      note="Перетини записів не подвоюють хвилини."
+                    />
+                  </span>
+                  <span>Вільно {{ formatDashboardMinutesAsHours(dashboard.capacity_and_leakage.available_minutes - dashboard.capacity_and_leakage.booked_minutes) }}</span>
+                  <span class="flex items-center gap-1">Усього {{ formatDashboardMinutesAsHours(dashboard.capacity_and_leakage.available_minutes) }}
+                    <DashboardMetricHelp
+                      title="Доступно годин"
+                      summary="Опублікований робочий час активних видимих майстрів у вибраному періоді."
+                      formula="Об’єднання вікон доступності ∩ вибраний період − об’єднання блокувань часу."
+                      note="Це фактичний знаменник завантаження, а не порівняння з найзавантаженішим днем."
+                    />
+                  </span>
+                </div>
               </dd>
             </div>
             <div class="rounded-2xl bg-slate-50 p-4">
@@ -732,10 +677,11 @@ const visibleCreatedBookings = computed(() => {
                   note="До розрахунку входять клієнти, для яких усе вікно спостереження минуло до кінця періоду або поточного часу за Києвом."
                 />
               </p>
-              <dl v-if="observedRepeatMetrics.length" class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                <div v-for="metric in observedRepeatMetrics" :key="metric.window_days" class="min-w-0">
+              <dl v-if="observedRepeatMetrics.length" class="mt-3 space-y-3">
+                <div v-for="metric in observedRepeatMetrics" :key="metric.window_days" class="grid grid-cols-[4rem_1fr_5rem] items-center gap-2">
                   <dt class="text-xs text-slate-500">{{ metric.window_days }} днів</dt>
-                  <dd class="mt-1 break-words text-sm font-semibold text-slate-900">
+                  <dd><DashboardMetricBar :value="metric.repeat_rate" /></dd>
+                  <dd class="text-right text-sm font-semibold text-slate-900">
                     {{ formatDashboardRate(metric.repeat_rate) }}
                     <span class="block text-xs font-normal text-slate-500">{{ metric.repeated_clients }} із {{ metric.eligible_clients }}</span>
                   </dd>
@@ -767,13 +713,26 @@ const visibleCreatedBookings = computed(() => {
                 Важливо: для розподілу суми багатопослугового запису backend використовує поточні ціни послуг, бо знімки ціни кожної позиції поки не зберігаються.
               </p>
             </div>
-            <div class="inline-flex rounded-full border border-slate-200 p-1" aria-label="Сортування послуг">
-              <BaseButton type="button" size="sm" :variant="serviceSortKey === 'gross_revenue' ? 'primary' : 'neutral'" :aria-pressed="serviceSortKey === 'gross_revenue'" @click="serviceSortKey = 'gross_revenue'">За виручкою</BaseButton>
-              <BaseButton type="button" size="sm" :variant="serviceSortKey === 'completed_visits' ? 'primary' : 'neutral'" :aria-pressed="serviceSortKey === 'completed_visits'" @click="serviceSortKey = 'completed_visits'">За візитами</BaseButton>
+            <div class="flex w-full flex-wrap items-center gap-2">
+              <select v-model="serviceSortKey" aria-label="Сортування послуг" class="rounded-xl border border-ui bg-ui-surface px-3 py-2 text-sm text-ui-primary">
+                <option v-for="(label, key) in serviceMetrics" :key="key" :value="key">{{ label }}</option>
+              </select>
+              <BaseButton type="button" size="sm" variant="neutral" class="ml-auto" @click="showServiceTable = !showServiceTable">
+                {{ showServiceTable ? 'Графік' : 'Таблиця' }}
+              </BaseButton>
             </div>
           </div>
           <div v-if="pending" class="mt-4 space-y-3"><div v-for="index in 5" :key="index" class="h-16 animate-pulse rounded-2xl bg-slate-100" /></div>
           <StatisticsEmptyState v-else-if="!sortedServices.length" class="mt-4" title="Немає даних про послуги" description="Backend не повернув послуги для вибраного періоду." />
+          <ol v-else-if="!showServiceTable" class="mt-4 max-h-96 space-y-4 overflow-auto pr-2">
+            <li v-for="service in sortedServices" :key="service.service_id">
+              <div class="mb-1.5 flex justify-between gap-2 text-sm">
+                <span>{{ service.service_name }}</span>
+                <strong class="shrink-0 tabular-nums">{{ serviceSortKey === 'completed_visits' ? formatNumberMetric(service.completed_visits) : formatMoneyMetric(service[serviceSortKey]) }}</strong>
+              </div>
+              <DashboardMetricBar :value="service[serviceSortKey]" :max="Number(sortedServices[0]?.[serviceSortKey])" />
+            </li>
+          </ol>
           <BaseTable
             v-else
             caption="Ефективність послуг"
@@ -859,6 +818,77 @@ const visibleCreatedBookings = computed(() => {
           </div>
         </section>
       </div>
+
+      <DashboardBookingFunnelSection
+        :key="dashboardAsyncDataKey"
+        :date-from="appliedDateFrom"
+        :date-to="appliedDateTo"
+        :funnel="dashboard?.booking_funnel"
+        :loading="pending"
+      />
+
+      <section class="min-w-0 space-y-3" aria-labelledby="created-bookings-title">
+        <div class="liquid-glass flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2">
+          <h2 id="created-bookings-title" class="flex items-center gap-2 text-base font-semibold">
+            <CalendarDaysIcon class="h-5 w-5" aria-hidden="true" />
+            Створені записи за період
+          </h2>
+          <span v-if="!pending && dashboard?.created_bookings_total != null" class="text-sm font-medium">Усього записів: {{ dashboard.created_bookings_total }}</span>
+        </div>
+        <DashboardBookingSources
+          v-if="!pending && createdBookingRows.length && createdBookingRows.length === dashboard.created_bookings_total && dashboard.period.current.days > 0"
+          :rows="createdBookingRows"
+          :labels="bookingSourceLabels"
+          :from="dashboard.period.current.date_from"
+          :days="dashboard.period.current.days"
+        />
+        <BaseTable
+          dense
+          min-width="31rem"
+          caption="Створені записи за період"
+          :loading="pending"
+          :empty="!createdBookingRows.length"
+          :empty-title="dashboard?.created_bookings_total == null ? 'Дані про створені записи недоступні' : 'За вибраний період записів не створено'"
+        >
+          <template #head>
+            <tr><th scope="col">Запис / статус</th><th scope="col">Створено</th><th scope="col">Початок</th><th scope="col">Джерело</th></tr>
+          </template>
+          <tr v-for="booking in visibleCreatedBookings" :key="booking.id" class="relative hover:bg-ui-subtle">
+            <td>
+              <BaseButton
+                type="button"
+                class="inline-flex items-center gap-1 font-semibold text-ui-accent focus-visible:underline"
+                :aria-label="`Відкрити запис #${booking.id}`"
+                aria-haspopup="dialog"
+                @click="openCreatedBooking(booking.id)"
+              >
+                #{{ booking.id }}
+                <EyeIcon class="h-3.5 w-3.5" aria-hidden="true" />
+              </BaseButton>
+              <span class="ml-2 text-ui-secondary">{{ formatBookingStatus(booking.status) }}</span>
+            </td>
+            <td>{{ formatDateTime(booking.created_at) }}</td>
+            <td>{{ formatDateTime(booking.start_at) }}</td>
+            <td>{{ bookingSourceLabels[booking.source] }}</td>
+          </tr>
+        </BaseTable>
+        <nav v-if="!pending && createdBookingsPageCount > 1" aria-label="Сторінки створених записів" class="liquid-glass flex items-center justify-end gap-2 rounded-xl px-3 py-2">
+          <BaseButton variant="neutral" size="sm" aria-label="Попередня сторінка" :disabled="createdBookingsPage === 1" @click="createdBookingsPage--"><ChevronLeftIcon class="h-4 w-4" aria-hidden="true" /></BaseButton>
+          <span class="text-sm" aria-live="polite">{{ createdBookingsPage }} / {{ createdBookingsPageCount }}</span>
+          <BaseButton variant="neutral" size="sm" aria-label="Наступна сторінка" :disabled="createdBookingsPage === createdBookingsPageCount" @click="createdBookingsPage++"><ChevronRightIcon class="h-4 w-4" aria-hidden="true" /></BaseButton>
+        </nav>
+      </section>
+
+      <DashboardTelegramBookingsSection
+        :summary="dashboard?.telegram_bookings"
+        :loading="pending"
+      />
+
+      <DashboardBookingRecoverySection
+        :summary="bookingRecovery"
+        :loading="bookingRecoveryPending"
+        :unavailable="Boolean(bookingRecoveryError)"
+      />
     </template>
 
     <DashboardUsedDiscountsSection v-if="auth.user?.is_superuser === true" :key="auth.user.id" ref="discountsSection" />
@@ -894,28 +924,36 @@ const visibleCreatedBookings = computed(() => {
               Доступні візити
               <DashboardMetricHelp title="Доступні для запиту візити" summary="Завершені візити у вибраному періоді, пов’язані з профілем клієнта." formula="COUNT completed bookings, де customer_id заповнений." note="Це базова технічна придатність; окремі правила частоти або виключення можуть не дати створити запит." />
             </dt>
-            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ reviewMetrics.eligible_completed_visits }}</dd>
+            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ reviewMetrics.eligible_completed_visits }}
+              <DashboardMetricBar v-if="reviewMetrics.eligible_completed_visits" class="mt-2" :value="reviewMetrics.eligible_completed_visits" :max="reviewMetrics.eligible_completed_visits" />
+            </dd>
           </div>
           <div class="rounded-2xl bg-slate-50 p-3">
             <dt class="flex items-center gap-1 text-xs text-slate-500">
               Надіслано
               <DashboardMetricHelp title="Надіслано запитів" summary="Запити на відгук для записів цієї когорти, у яких зафіксовано час відправлення." formula="COUNT ReviewRequest.sent_at." />
             </dt>
-            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ reviewMetrics.requests_sent }}</dd>
+            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ reviewMetrics.requests_sent }}
+              <DashboardMetricBar v-if="reviewMetrics.eligible_completed_visits" class="mt-2" :value="reviewMetrics.requests_sent" :max="reviewMetrics.eligible_completed_visits" />
+            </dd>
           </div>
           <div class="rounded-2xl bg-slate-50 p-3">
             <dt class="flex items-center gap-1 text-xs text-slate-500">
               Доставлено
               <DashboardMetricHelp title="Доставлено запитів" summary="Надіслані запити цієї когорти, для яких провайдер підтвердив доставку." formula="COUNT ReviewRequest.delivered_at." note="Відсутність підтвердження доставки не завжди означає, що повідомлення точно не потрапило клієнту." />
             </dt>
-            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ reviewMetrics.requests_delivered }}</dd>
+            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ reviewMetrics.requests_delivered }}
+              <DashboardMetricBar v-if="reviewMetrics.eligible_completed_visits" class="mt-2" :value="reviewMetrics.requests_delivered" :max="reviewMetrics.eligible_completed_visits" />
+            </dd>
           </div>
           <div class="rounded-2xl bg-slate-50 p-3">
             <dt class="flex items-center gap-1 text-xs text-slate-500">
               Відкрито форму
               <DashboardMetricHelp title="Унікальні запити з відкритою формою" summary="Кількість запитів вибраної когорти, для яких хоча б раз підтверджено досягнення форми." formula="COUNT DISTINCT ReviewFormOpenEvent.review_request_id." note="Повторні завантаження й автоматичні retry не збільшують показник. Для когорт до початку persisted-трекінгу значення позначається як часткове або недоступне." />
             </dt>
-            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ formatNumberMetric(reviewMetrics.review_form_opens) }}</dd>
+            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ formatNumberMetric(reviewMetrics.review_form_opens) }}
+              <DashboardMetricBar v-if="reviewMetrics.eligible_completed_visits" class="mt-2" :value="reviewMetrics.review_form_opens" :max="reviewMetrics.eligible_completed_visits" />
+            </dd>
           </div>
           <div class="rounded-2xl bg-slate-50 p-3">
             <dt class="flex items-center gap-1 text-xs text-slate-500">
@@ -1003,10 +1041,10 @@ const visibleCreatedBookings = computed(() => {
   .dashboard-overview :deep(.telegram-bookings__statuses) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-overview dl.dashboard-capacity-metrics,
   .dashboard-overview .dashboard-capacity-metrics {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: min(12rem, 70%);
-    overflow-x: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dashboard-capacity-metrics > div:last-child {
+    grid-column: 1 / -1;
   }
   .dashboard-overview :deep(.booking-recovery__metric) { min-height: 0; padding: 0.625rem; border-radius: 0.375rem; }
   .dashboard-overview :deep(.booking-recovery__description) { font-size: 0.75rem; line-height: 1.4; }

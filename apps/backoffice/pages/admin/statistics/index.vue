@@ -96,6 +96,8 @@ const refreshAll = () => refresh()
       />
     </div>
 
+    <StatisticsMonthlyTrends v-if="monthly && !pending && !error" :key="monthly.year + '-' + monthly.month" :report="monthly.aggregate" />
+
     <BaseFilterPanel
       padding="sm"
       :active-count="selectedBarberId ? 1 : 0"
