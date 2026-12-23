@@ -699,22 +699,19 @@ for (const width of [390, 1024]) {
     const scroll = page.getByRole('region', { name: 'Каталог товарів' })
     const action = table.getByRole('link', { name: 'Переглянути товар' })
     await expect(action).toBeVisible()
-    for (const theme of ['dark', 'light']) {
-      await page.evaluate(theme => document.documentElement.dataset.backofficeTheme = theme, theme)
-      for (const fraction of [0, 0.5, 1]) {
-        await scroll.evaluate((element, fraction) => {
-          element.scrollLeft = (element.scrollWidth - element.clientWidth) * fraction
-        }, fraction)
-        const bounds = await scroll.boundingBox()
-        expect(bounds).not.toBeNull()
-        for (const cell of [table.locator('thead th').last(), table.locator('tbody tr').first().locator('td').last()]) {
-          const box = await cell.boundingBox()
-          expect(box).not.toBeNull()
-          expect(Math.abs(box!.x + box!.width - (bounds!.x + bounds!.width))).toBeLessThan(3)
-          await expect(cell).toHaveCSS('background-color', theme === 'dark' ? 'rgb(17, 17, 17)' : 'rgb(255, 255, 255)')
-        }
-        await action.click({ trial: true })
+    for (const fraction of [0, 0.5, 1]) {
+      await scroll.evaluate((element, fraction) => {
+        element.scrollLeft = (element.scrollWidth - element.clientWidth) * fraction
+      }, fraction)
+      const bounds = await scroll.boundingBox()
+      expect(bounds).not.toBeNull()
+      for (const cell of [table.locator('thead th').last(), table.locator('tbody tr').first().locator('td').last()]) {
+        const box = await cell.boundingBox()
+        expect(box).not.toBeNull()
+        expect(Math.abs(box!.x + box!.width - (bounds!.x + bounds!.width))).toBeLessThan(3)
+        await expect(cell).toHaveCSS('background-color', 'rgb(17, 17, 17)')
       }
+      await action.click({ trial: true })
     }
     await page.screenshot({ path: `/tmp/backoffice-sticky-actions-${width}.png` })
   })

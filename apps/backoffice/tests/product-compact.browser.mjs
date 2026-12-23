@@ -69,7 +69,6 @@ window.fixture = { reset(value) { initial.value = { ...initial.value, shop_price
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(server.resolvedUrls.local[0])
-    await page.evaluate(() => document.documentElement.dataset.backofficeTheme = 'light')
     const price = page.getByLabel('Наша ціна в магазині', { exact: true })
     const save = page.getByRole('button', { name: 'Зберегти товар', exact: true })
     const payload = async () => JSON.parse(await page.locator('#payload').textContent())
@@ -84,7 +83,6 @@ window.fixture = { reset(value) { initial.value = { ...initial.value, shop_price
     assert.equal((await payload()).price, 100)
     await page.screenshot({ path: '/tmp/sc-product-compact-desktop.png', animations: 'disabled' })
     await page.setViewportSize({ width: 375, height: 812 })
-    await page.evaluate(() => document.documentElement.dataset.backofficeTheme = 'dark')
     await page.getByLabel('Назва', { exact: true }).fill('A'.repeat(100))
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await price.scrollIntoViewIfNeeded()

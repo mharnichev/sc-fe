@@ -21,7 +21,6 @@ async function login(page: Page, state: State, role: 'master' | 'poster' | 'admi
   const user = role === 'admin' ? state.user : state[`${role}_user`]
   await page.addInitScript(auth => {
     localStorage.setItem('backoffice-auth', JSON.stringify({ ...auth, refreshToken: 'sandbox-unused' }))
-    localStorage.setItem('soulcuts-backoffice-theme', 'light')
   }, { accessToken, user })
 }
 async function scan(page: Page, barcode: string) {

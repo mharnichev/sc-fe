@@ -37,10 +37,6 @@ const icons = {
   color: CanvasText;
 }
 
-:global(html[data-backoffice-theme='light'] .base-notice) {
-  --notice-surface: color-mix(in srgb, var(--bo-surface) 94%, CanvasText);
-}
-
 .base-notice--info {
   --notice-accent: var(--bo-info);
   --notice-icon: var(--bo-info-text);

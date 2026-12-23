@@ -42,7 +42,6 @@ async function resetAndConnect(page: Page, request: APIRequestContext) {
   expect(state.sandbox).toBe(true)
   expect(state.schema).toMatch(/^inventory_browser_test_/)
   await page.addInitScript(sandbox => {
-    localStorage.setItem('soulcuts-backoffice-theme', 'light')
     localStorage.setItem('backoffice-auth', JSON.stringify({
       accessToken: sandbox.access_token,
       refreshToken: 'sandbox-unused',

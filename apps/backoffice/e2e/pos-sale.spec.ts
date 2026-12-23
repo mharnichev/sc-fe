@@ -293,9 +293,9 @@ test('admin history preserves multi-item quantities and sends server filters bef
 test('master cannot fetch admin history',async({page})=>{
  const f=await setup(page);await page.goto('/admin/product-sales');await expect(page).toHaveURL(/orders\/pos/);expect(f.requests.some(r=>r.path.startsWith('/sales'))).toBe(false)
 })
-for(const theme of ['light','dark'])for(const role of ['master','admin'] as const)test(`render ${role} ${theme} at 320/390/1440`,async({page},testInfo)=>{
- const f=await setup(page,{role});await page.addInitScript(theme=>localStorage.setItem('soulcuts-backoffice-theme',theme),theme);await page.goto('/orders/pos');await select(page);await expect(page.getByRole('img',{name:'QR для оплати mono'})).toBeVisible();const measurements=[]
- for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});const qr=page.getByRole('img',{name:'QR для оплати mono'});const box=await qr.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(240);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);expect(await page.locator('html').getAttribute('data-backoffice-theme')).toBe(theme);measurements.push({width,qr:box,overflow:await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)});await page.screenshot({path:test.info().outputPath(`pos-${role}-${theme}-${width}.png`),fullPage:true})}
+for(const role of ['master','admin'] as const)test(`render ${role} dark at 320/390/1440`,async({page},testInfo)=>{
+ const f=await setup(page,{role});await page.goto('/orders/pos');await select(page);await expect(page.getByRole('img',{name:'QR для оплати mono'})).toBeVisible();const measurements=[]
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});const qr=page.getByRole('img',{name:'QR для оплати mono'});const box=await qr.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(240);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);await expect(page.locator('html')).toHaveCSS('color-scheme','dark');measurements.push({width,qr:box,overflow:await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)});await page.screenshot({path:test.info().outputPath(`pos-${role}-dark-${width}.png`),fullPage:true})}
  await testInfo.attach('measurements',{body:JSON.stringify(measurements),contentType:'application/json'});expect(f.external).toEqual([]);expect(f.consoleErrors).toEqual([])
 })
 
@@ -437,16 +437,16 @@ test('typing stays editable during a retail GET and older replies cannot replace
  release();await page.waitForTimeout(350);await expect(page.getByRole('button',{name:/Додати: Old response/})).toHaveCount(0)
  expect(f.requests.filter(r=>r.path==='/checkouts'&&r.method==='POST')).toHaveLength(0)
 })
-for(const theme of ['light','dark'])for(const role of ['master','admin'] as const)test(`search render ${role} ${theme} at 320/390/1440`,async({page},testInfo)=>{
- const f=await setup(page,{role});await page.addInitScript(theme=>localStorage.setItem('soulcuts-backoffice-theme',theme),theme);await page.goto('/orders/pos')
+for(const role of ['master','admin'] as const)test(`search render ${role} dark at 320/390/1440`,async({page},testInfo)=>{
+ const f=await setup(page,{role});await page.goto('/orders/pos')
  await page.getByLabel('Знайти товар',{exact:true}).fill('Reuzel');await expect(page.getByRole('button',{name:/Додати: Reuzel Blue/})).toBeVisible()
  const measurements=[]
  for(const width of [320,390,1440]){
   await page.setViewportSize({width,height:900});const input=page.getByLabel('Знайти товар',{exact:true}),product=page.getByRole('button',{name:/Додати: Reuzel Blue/}),scan=page.getByRole('button',{name:'Сканувати штрихкод',exact:true})
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);expect(overflow).toBe(0);expect((await scan.boundingBox())!.height).toBeGreaterThanOrEqual(44);expect((await product.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  await input.focus();await expect(input).toBeFocused();expect(await page.locator('html').getAttribute('data-backoffice-theme')).toBe(theme)
+  await input.focus();await expect(input).toBeFocused();await expect(page.locator('html')).toHaveCSS('color-scheme','dark')
   measurements.push({width,overflow,input:await input.boundingBox(),product:await product.boundingBox(),scan:await scan.boundingBox()})
-  await page.screenshot({path:test.info().outputPath(`search-${role}-${theme}-${width}.png`),fullPage:true})
+  await page.screenshot({path:test.info().outputPath(`search-${role}-dark-${width}.png`),fullPage:true})
  }
  await testInfo.attach('search-measurements',{body:JSON.stringify(measurements),contentType:'application/json'});expect(f.requests.filter(r=>r.path==='/checkouts'&&r.method==='POST')).toHaveLength(0);expect(f.external).toEqual([]);expect(f.consoleErrors).toEqual([])
 })
@@ -572,11 +572,10 @@ test('reload only reads a missing cart intent; explicit recovery replays the exa
   expect(retry.body).toEqual(initial.body)
 })
 
-for (const role of ['master', 'admin'] as const) for (const theme of ['light', 'dark']) {
-  test(`cart render ${role} ${theme} at 320/390/1440`, async ({ page }, testInfo) => {
+for (const role of ['master', 'admin'] as const) {
+  test(`cart render ${role} dark at 320/390/1440`, async ({ page }, testInfo) => {
     const fixture = await setup(page, { role, secondOffer: true })
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.addInitScript(value => localStorage.setItem('soulcuts-backoffice-theme', value), theme)
     await page.goto('/orders/pos')
     await page.getByLabel('Знайти товар', { exact: true }).fill('Reuzel')
     await page.getByRole('button', { name: 'Додати: Reuzel Blue' }).click()
@@ -674,12 +673,11 @@ for (const role of ['master', 'admin'] as const) test(`automatic discount uses t
   expect(retry.key).toBe(initial.key)
 })
 
-for (const [role, theme, width] of [['master','dark',320],['master','light',390],['admin','light',1440],['admin','dark',1440]] as const) {
-  test(`product gallery and inline scan ${role} ${theme} ${width}`, async ({ page }) => {
+for (const [role, width] of [['master',320],['master',390],['admin',1440]] as const) {
+  test(`product gallery and inline scan ${role} dark ${width}`, async ({ page }) => {
     const fixture = await setup(page, { role })
     await page.setViewportSize({ width, height: 900 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.addInitScript(value => localStorage.setItem('soulcuts-backoffice-theme', value), theme)
     await page.goto('/orders/pos')
     const field = page.getByLabel('Знайти товар', { exact: true })
     const scan = page.getByRole('button', { name: 'Сканувати штрихкод', exact: true })
@@ -692,7 +690,7 @@ for (const [role, theme, width] of [['master','dark',320],['master','light',390]
     expect(camera.height).toBeGreaterThanOrEqual(44)
     expect(Math.abs(camera.x + camera.width - (bounds.x + bounds.width))).toBeLessThanOrEqual(1)
     expect(Math.abs(camera.y - bounds.y)).toBeLessThanOrEqual(1)
-    await page.screenshot({path:test.info().outputPath(`search-${role}-${theme}-${width}.png`), animations:'disabled'})
+    await page.screenshot({path:test.info().outputPath(`search-${role}-dark-${width}.png`), animations:'disabled'})
     await details.click()
     const dialog = page.getByRole('dialog', { name: 'Деталі товару', exact: true })
     await expect(dialog.getByRole('img')).toHaveCount(2)
@@ -701,7 +699,7 @@ for (const [role, theme, width] of [['master','dark',320],['master','light',390]
     await expect(dialog.getByText(/Доступно: 2 шт/)).toBeVisible()
     await expect(dialog).not.toContainText(/закупівл|собіварт|purchase_unit_cost/i)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    await page.screenshot({path:test.info().outputPath(`details-${role}-${theme}-${width}.png`), animations:'disabled'})
+    await page.screenshot({path:test.info().outputPath(`details-${role}-dark-${width}.png`), animations:'disabled'})
     await page.keyboard.press('Escape')
     await expect(details).toBeFocused()
     await page.getByRole('button', { name: 'Додати: Reuzel Blue', exact: true }).click()
@@ -742,7 +740,6 @@ async function recoveryFixture(page: Page, role: 'master' | 'admin', mode: 'read
     localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'synthetic-only', user }))
     const key = 'sc-pos:v1:' + user.id
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(record))
-    localStorage.setItem('soulcuts-backoffice-theme', admin ? 'light' : 'dark')
   }, { user, record, admin })
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url()), path = url.pathname
@@ -1882,9 +1879,8 @@ for(const role of ['master','admin'] as const) test(`simple cart survives histor
  expect(fixture.requests.filter(r=>r.path==='/checkouts'&&r.method==='POST')).toHaveLength(0)
 })
 
-for(const role of ['master','admin'] as const) for(const theme of ['dark','light']) test(`foundation POS uses shared controls: ${role} ${theme}`,async({page},testInfo)=>{
+for(const role of ['master','admin'] as const) test(`foundation POS uses shared controls: ${role} dark`,async({page},testInfo)=>{
  const fixture=await setup(page,{role,secondOffer:true})
- await page.addInitScript(value=>localStorage.setItem('soulcuts-backoffice-theme',value),theme)
  await page.emulateMedia({reducedMotion:'reduce'})
  for(const width of [375,390,767,768,1279,1280]){
   await page.setViewportSize({width,height:844})
@@ -1892,18 +1888,18 @@ for(const role of ['master','admin'] as const) for(const theme of ['dark','light
   const search=page.getByLabel('Знайти товар',{exact:true})
   await expect(search).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0)
-  if(width===390)await page.screenshot({path:testInfo.outputPath(`foundation-${role}-${theme}-empty.png`),fullPage:true,animations:'disabled'})
+  if(width===390)await page.screenshot({path:testInfo.outputPath(`foundation-${role}-dark-empty.png`),fullPage:true,animations:'disabled'})
   await search.fill('Reuzel')
   await page.getByRole('button',{name:'Додати: Reuzel Blue',exact:true}).click()
   const bar=page.getByRole('region',{name:'Панель кошика'})
   await expect(bar.getByRole('button',{name:'Перейти до оплати',exact:true})).toBeEnabled()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0)
   if(width===390){
-   await page.screenshot({path:testInfo.outputPath(`foundation-${role}-${theme}-search.png`),fullPage:true,animations:'disabled'})
+   await page.screenshot({path:testInfo.outputPath(`foundation-${role}-dark-search.png`),fullPage:true,animations:'disabled'})
    await bar.getByRole('button',{name:/Відкрити кошик/}).click()
    const cart=page.getByRole('dialog',{name:'Кошик',exact:true})
    await expect(cart).toBeVisible()
-   await page.screenshot({path:testInfo.outputPath(`foundation-${role}-${theme}-cart.png`),fullPage:true,animations:'disabled'})
+   await page.screenshot({path:testInfo.outputPath(`foundation-${role}-dark-cart.png`),fullPage:true,animations:'disabled'})
    await page.keyboard.press('Escape')
   }
  }

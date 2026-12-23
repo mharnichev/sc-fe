@@ -118,9 +118,11 @@ test('help is manual, localized, repeatable, responsive and hidden on desktop', 
   await page.setViewportSize({ width: 390, height: 420 })
   await install(page).click()
   await page.getByRole('button', { name: 'Закрити', exact: true }).click()
-  await page.getByRole('button', { name: /світлу тему/i }).click()
+  await expect(page.getByRole('button', { name: /світлу тему/i })).toHaveCount(0)
   await install(page).click()
-  await page.screenshot({ path: `/tmp/backoffice-pwa-help-${info.project.name}-light.png` })
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
+  await page.screenshot({ path: `/tmp/backoffice-pwa-help-${info.project.name}-dark.png` })
 })
 
 test('installed mode suppresses help; offline banner recovers without mutations', async ({ page, context }) => {
@@ -220,3 +222,18 @@ for (const avatar of ['working', 'broken', 'missing', 'unlisted']) {
     await expect.poll(() => page.evaluate(() => document.body.style.position)).toBe('')
   })
 }
+
+test('startup and navigation stay dark with a legacy light preference', async ({ page }) => {
+  await fixture(page)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.addInitScript(() => localStorage.setItem('soulcuts-backoffice-theme', 'light'))
+  const response = await page.goto('/login')
+  expect(await response!.text()).toContain('bo-startup__logo')
+  await expect(page.locator('.login-card')).toBeVisible()
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
+  await expect(page.locator('.login-theme-toggle')).toHaveCount(0)
+  await signInToCalendar(page)
+  await expect(page.locator('main')).toBeVisible()
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
+  await expect(page.locator('.theme-toggle-button, .bo-startup')).toHaveCount(0)
+})

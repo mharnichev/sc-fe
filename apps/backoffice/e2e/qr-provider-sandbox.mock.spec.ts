@@ -38,10 +38,9 @@ const create = async (page: Page) => {
   await page.getByRole('checkbox', { name: 'Погоджую QR для серверної суми замовлення 123.45 грн' }).check()
   await page.getByRole('button', { name: 'Створити QR (SANDBOX)', exact: true }).click()
 }
-for (const theme of ['dark', 'light']) for (const mobile of [true, false]) test(`sandbox remote QR screenshot decodes ${theme} ${mobile ? 'mobile' : 'desktop'}`, async ({ page }, testInfo) => {
+for (const mobile of [true, false]) test(`sandbox remote QR screenshot decodes dark ${mobile ? 'mobile' : 'desktop'}`, async ({ page }, testInfo) => {
   await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 })
   const fixture = await setup(page, { master: true })
-  await page.addInitScript(theme => localStorage.setItem('soulcuts-backoffice-theme', theme), theme)
   await page.goto('/orders/321'); await create(page)
   const qr = page.getByRole('img', { name: 'QR тестового середовища mono' }); await expect(qr).toBeVisible()
   await expect(page.getByRole('link', { name: 'Відкрити локальний симулятор' })).toHaveCount(0)

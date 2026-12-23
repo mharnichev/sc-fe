@@ -1,4 +1,8 @@
-<div role="status" aria-live="polite" style="display:grid;place-content:center;justify-items:center;gap:1rem;min-height:100dvh;font:1rem system-ui;background:#171717;color:#fff">
-  <progress aria-label="Завантаження"></progress>
-  Завантаження…
+<!-- Nuxt displays this before Vue and BaseLoader can mount. -->
+<div class="bo-startup" role="status" lang="uk">
+  <span class="bo-startup__logo" role="img" aria-label="Soul Cuts"></span>
+  <div class="bo-startup__status">
+    <span class="bo-startup__track" aria-hidden="true"></span>
+    <span>Завантаження</span>
+  </div>
 </div>

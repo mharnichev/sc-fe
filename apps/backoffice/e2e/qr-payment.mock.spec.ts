@@ -146,10 +146,9 @@ test('simulator requires authentication before exposing a QR attempt', async ({ 
   await expect(page.getByRole('button', { name: 'Виконати локальний сценарій' })).toHaveCount(0)
 })
 
-for (const theme of ['dark', 'light']) for (const mobile of [false, true]) test(`rendered QR screenshot decodes in ${theme} ${mobile ? 'mobile' : 'desktop'} theme`, async ({ page }) => {
+for (const mobile of [false, true]) test(`rendered QR screenshot decodes in dark ${mobile ? 'mobile' : 'desktop'} theme`, async ({ page }) => {
   await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 })
   await setup(page)
-  await page.addInitScript(theme => localStorage.setItem('soulcuts-backoffice-theme', theme), theme)
   await page.goto('/orders/321'); await createQr(page)
   const qr = page.getByRole('img', { name: 'QR локального симулятора' })
   await expect(page.getByRole('button', { name: 'Оновити QR MOCK', exact: true })).toBeEnabled()

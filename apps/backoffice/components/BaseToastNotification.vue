@@ -4,7 +4,6 @@ import { Toaster } from 'vue-sonner'
 import type { ToasterProps } from 'vue-sonner'
 import 'vue-sonner/style.css'
 
-const { theme } = useBackofficeTheme()
 const isDesktop = ref(false)
 
 const updateViewport = () => {
@@ -44,7 +43,7 @@ const toastOptions: ToasterProps['toastOptions'] = {
 <template>
   <Toaster
     class="backoffice-toaster"
-    :theme="theme"
+    theme="dark"
     :position="toastPosition"
     close-button
     :duration="5000"
@@ -135,34 +134,6 @@ const toastOptions: ToasterProps['toastOptions'] = {
 .backoffice-toast-close:hover {
   background: var(--backoffice-toast-close-hover-bg, rgba(255, 255, 255, 0.24)) !important;
   color: var(--backoffice-toast-close-text, #ffffff) !important;
-}
-
-html[data-backoffice-theme="light"] .backoffice-toast {
-  --backoffice-toast-text: #0f172a;
-  --backoffice-toast-highlight: rgba(255, 255, 255, 0.9);
-  --backoffice-toast-shadow: rgba(15, 23, 42, 0.16);
-  --backoffice-toast-close-border: rgba(15, 23, 42, 0.12);
-  --backoffice-toast-close-bg: rgba(15, 23, 42, 0.06);
-  --backoffice-toast-close-hover-bg: rgba(15, 23, 42, 0.10);
-  --backoffice-toast-close-text: #0f172a;
-}
-
-html[data-backoffice-theme="light"] .backoffice-toast-success {
-  --backoffice-toast-bg: #ecfdf5;
-  --backoffice-toast-border: rgba(5, 150, 105, 0.28);
-  --backoffice-toast-icon: #047857;
-}
-
-html[data-backoffice-theme="light"] .backoffice-toast-warning {
-  --backoffice-toast-bg: #fffbeb;
-  --backoffice-toast-border: rgba(217, 119, 6, 0.30);
-  --backoffice-toast-icon: #b45309;
-}
-
-html[data-backoffice-theme="light"] .backoffice-toast-error {
-  --backoffice-toast-bg: #fff1f2;
-  --backoffice-toast-border: rgba(225, 29, 72, 0.30);
-  --backoffice-toast-icon: #be123c;
 }
 
 @media (max-width: 767px) {

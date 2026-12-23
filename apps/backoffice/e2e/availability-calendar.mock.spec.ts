@@ -54,43 +54,40 @@ async function select(page: Page, date: string) {
 }
 
 for (const viewport of [{ name: 'mobile', width: 320, height: 844 }, { name: 'desktop', width: 1440, height: 1000 }]) {
-  for (const theme of ['light', 'dark']) {
-    test(`month selection preview ${viewport.name} ${theme}`, async ({ page }) => {
-      await page.setViewportSize(viewport)
-      await setup(page)
-      await page.evaluate(value => { document.documentElement.dataset.backofficeTheme = value }, theme)
-      for (const date of ['2026-10-25', '2026-10-27', '2026-10-30']) await select(page, date)
-      await expect(dialogFor(page).locator('[data-selected-date]')).toHaveCount(3)
-      await page.screenshot({ path: `output/availability-calendar/${viewport.name}-${theme}-calendar.png`, animations: 'disabled' })
-      await dialogFor(page).getByLabel('Початок для всіх', { exact: true }).fill('10:00')
-      await dialogFor(page).getByLabel('Завершення для всіх', { exact: true }).fill('18:00')
-      await dialogFor(page).getByRole('button', { name: 'Застосувати до обраних', exact: true }).click()
-      await dialogFor(page).getByLabel('Початок 2026-10-27', { exact: true }).fill('11:00')
-      await expect(dialogFor(page).getByLabel('Початок 2026-10-25', { exact: true })).toHaveValue('10:00')
-      await expect(dialogFor(page).getByLabel('Початок 2026-10-27', { exact: true })).toHaveValue('11:00')
-      await expect(dialogFor(page).getByLabel('Початок 2026-10-27', { exact: true })).toHaveAttribute('type', 'text')
-      await expect(dialogFor(page).getByLabel('Завершення 2026-10-27', { exact: true })).toHaveValue('18:00')
-      expect(await dialogFor(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-      const cards = dialogFor(page).locator('[data-selected-date]')
-      expect(await cards.first().locator('input').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThanOrEqual(10)
-      expect(await cards.first().locator('input').first().evaluate(el => getComputedStyle(el).borderTopColor)).toBe('rgba(0, 0, 0, 0)')
-      const firstCard = await cards.nth(0).boundingBox(), secondCard = await cards.nth(1).boundingBox()
-      expect(secondCard!.y).toBe(firstCard!.y)
-      expect(secondCard!.x).toBeGreaterThan(firstCard!.x + firstCard!.width)
-      const calendarBox = await dialogFor(page).locator('.availability-calendar').boundingBox()
-      const timeBox = await dialogFor(page).getByRole('heading', { name: 'Спільний час', exact: true }).boundingBox()
-      if (viewport.name === 'desktop') {
-        expect(timeBox!.x).toBeGreaterThan(calendarBox!.x + calendarBox!.width)
-        expect(Math.abs(timeBox!.y - calendarBox!.y)).toBeLessThan(30)
-      } else {
-        expect(timeBox!.y).toBeGreaterThan(calendarBox!.y + calendarBox!.height)
-        const row = await dialogFor(page).locator('[data-selected-date]').first().boundingBox()
-        expect(row!.height).toBeLessThanOrEqual(44)
-      }
+  test(`month selection preview ${viewport.name} dark`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await setup(page)
+    for (const date of ['2026-10-25', '2026-10-27', '2026-10-30']) await select(page, date)
+    await expect(dialogFor(page).locator('[data-selected-date]')).toHaveCount(3)
+    await page.screenshot({ path: `output/availability-calendar/${viewport.name}-dark-calendar.png`, animations: 'disabled' })
+    await dialogFor(page).getByLabel('Початок для всіх', { exact: true }).fill('10:00')
+    await dialogFor(page).getByLabel('Завершення для всіх', { exact: true }).fill('18:00')
+    await dialogFor(page).getByRole('button', { name: 'Застосувати до обраних', exact: true }).click()
+    await dialogFor(page).getByLabel('Початок 2026-10-27', { exact: true }).fill('11:00')
+    await expect(dialogFor(page).getByLabel('Початок 2026-10-25', { exact: true })).toHaveValue('10:00')
+    await expect(dialogFor(page).getByLabel('Початок 2026-10-27', { exact: true })).toHaveValue('11:00')
+    await expect(dialogFor(page).getByLabel('Початок 2026-10-27', { exact: true })).toHaveAttribute('type', 'text')
+    await expect(dialogFor(page).getByLabel('Завершення 2026-10-27', { exact: true })).toHaveValue('18:00')
+    expect(await dialogFor(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const cards = dialogFor(page).locator('[data-selected-date]')
+    expect(await cards.first().locator('input').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThanOrEqual(10)
+    expect(await cards.first().locator('input').first().evaluate(el => getComputedStyle(el).borderTopColor)).toBe('rgba(0, 0, 0, 0)')
+    const firstCard = await cards.nth(0).boundingBox(), secondCard = await cards.nth(1).boundingBox()
+    expect(secondCard!.y).toBe(firstCard!.y)
+    expect(secondCard!.x).toBeGreaterThan(firstCard!.x + firstCard!.width)
+    const calendarBox = await dialogFor(page).locator('.availability-calendar').boundingBox()
+    const timeBox = await dialogFor(page).getByRole('heading', { name: 'Спільний час', exact: true }).boundingBox()
+    if (viewport.name === 'desktop') {
+      expect(timeBox!.x).toBeGreaterThan(calendarBox!.x + calendarBox!.width)
+      expect(Math.abs(timeBox!.y - calendarBox!.y)).toBeLessThan(30)
+    } else {
+      expect(timeBox!.y).toBeGreaterThan(calendarBox!.y + calendarBox!.height)
+      const row = await dialogFor(page).locator('[data-selected-date]').first().boundingBox()
+      expect(row!.height).toBeLessThanOrEqual(44)
+    }
 
-      await page.screenshot({ path: `output/availability-calendar/${viewport.name}-${theme}.png`, animations: 'disabled' })
-    })
-  }
+    await page.screenshot({ path: `output/availability-calendar/${viewport.name}-dark.png`, animations: 'disabled' })
+  })
 }
 
 test('save arbitrary days with common time and a per-day override in Kyiv time', async ({ page }) => {
@@ -267,16 +264,13 @@ test('open tab embeds the shared picker and returns to other tabs', async ({ pag
   expect(writes).toHaveLength(0)
 })
 
-test('mobile preview with nine selected days in both themes', async ({ page }) => {
+test('mobile preview with nine selected days', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await setup(page)
   await dialogFor(page).getByRole('button', { name: 'Наступний місяць', exact: true }).click()
   for (const day of [2, 3, 5, 7, 10, 12, 17, 21, 26]) await select(page, `2026-11-${String(day).padStart(2, '0')}`)
   await expect(dialogFor(page).locator('[data-selected-date]')).toHaveCount(9)
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(value => { document.documentElement.dataset.backofficeTheme = value }, theme)
-    await page.screenshot({ path: `output/availability-calendar/mobile-nine-days-${theme}.png`, animations: 'disabled' })
-  }
+  await page.screenshot({ path: `output/availability-calendar/mobile-nine-days-dark.png`, animations: 'disabled' })
 })
 
 const existingDayWindows: ScheduleWindow[] = [
@@ -380,38 +374,35 @@ test('bookings has an obvious entry to the monthly schedule', async ({ page }) =
 })
 
 for (const viewport of [{ name: 'mobile', width: 320, height: 844 }, { name: 'desktop', width: 1440, height: 1000 }]) {
-  for (const theme of ['light', 'dark']) {
-    test(`distinct calendar states and visible errors ${viewport.name} ${theme}`, async ({ page }) => {
-      await page.setViewportSize(viewport)
-      const writes = await setup(page, [], false, false, { existing: existingDayWindows })
-      await page.evaluate(value => { document.documentElement.dataset.backofficeTheme = value }, theme)
-      for (const date of ['2026-10-24', '2026-10-25', '2026-10-30']) await select(page, date)
-      const today = dialogFor(page).locator('[data-date="2026-10-24"]')
-      await expect(today).toHaveAttribute('aria-current', 'date')
-      await expect(today).toHaveClass(/is-selected/)
-      await expect(today.locator('.availability-today-dot')).toBeVisible()
-      const input = dialogFor(page).getByLabel('Початок 2026-10-25', { exact: true })
-      await input.focus()
-      await expect(dialogFor(page).locator('[data-date="2026-10-25"]')).toHaveClass(/is-editing/)
-      await expect(dialogFor(page).locator('[data-selected-date="2026-10-25"]')).toHaveClass(/is-editing/)
-      await expect(today).not.toHaveClass(/is-editing/)
-      await expect(dialogFor(page).locator('[data-date="2026-10-27"]')).toHaveClass(/is-existing/)
-      await expect(dialogFor(page).locator('[data-date="2026-10-27"]')).not.toHaveClass(/is-selected/)
-      await page.screenshot({ path: `output/availability-calendar/${viewport.name}-${theme}-states.png`, animations: 'disabled' })
-      await input.fill('19:00')
-      await dialogFor(page).getByLabel('Завершення 2026-10-25', { exact: true }).fill('18:00')
-      await dialogFor(page).getByRole('button', { name: /Відкрити 3/ }).click()
-      await expect(input).toHaveAttribute('aria-invalid', 'true')
-      await expect(input).toBeFocused()
-      await expect(dialogFor(page).locator('[data-date="2026-10-25"]')).toHaveClass(/is-error/)
-      const describedBy = await input.getAttribute('aria-describedby')
-      expect(describedBy).toBeTruthy()
-      await expect(page.locator(`[id="${describedBy}"]`)).toContainText('Початок має бути раніше завершення.')
-      await page.screenshot({ path: `output/availability-calendar/${viewport.name}-${theme}-error.png`, animations: 'disabled' })
-      expect(await dialogFor(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-      expect(writes).toHaveLength(0)
-    })
-  }
+  test(`distinct calendar states and visible errors ${viewport.name} dark`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    const writes = await setup(page, [], false, false, { existing: existingDayWindows })
+    for (const date of ['2026-10-24', '2026-10-25', '2026-10-30']) await select(page, date)
+    const today = dialogFor(page).locator('[data-date="2026-10-24"]')
+    await expect(today).toHaveAttribute('aria-current', 'date')
+    await expect(today).toHaveClass(/is-selected/)
+    await expect(today.locator('.availability-today-dot')).toBeVisible()
+    const input = dialogFor(page).getByLabel('Початок 2026-10-25', { exact: true })
+    await input.focus()
+    await expect(dialogFor(page).locator('[data-date="2026-10-25"]')).toHaveClass(/is-editing/)
+    await expect(dialogFor(page).locator('[data-selected-date="2026-10-25"]')).toHaveClass(/is-editing/)
+    await expect(today).not.toHaveClass(/is-editing/)
+    await expect(dialogFor(page).locator('[data-date="2026-10-27"]')).toHaveClass(/is-existing/)
+    await expect(dialogFor(page).locator('[data-date="2026-10-27"]')).not.toHaveClass(/is-selected/)
+    await page.screenshot({ path: `output/availability-calendar/${viewport.name}-dark-states.png`, animations: 'disabled' })
+    await input.fill('19:00')
+    await dialogFor(page).getByLabel('Завершення 2026-10-25', { exact: true }).fill('18:00')
+    await dialogFor(page).getByRole('button', { name: /Відкрити 3/ }).click()
+    await expect(input).toHaveAttribute('aria-invalid', 'true')
+    await expect(input).toBeFocused()
+    await expect(dialogFor(page).locator('[data-date="2026-10-25"]')).toHaveClass(/is-error/)
+    const describedBy = await input.getAttribute('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    await expect(page.locator(`[id="${describedBy}"]`)).toContainText('Початок має бути раніше завершення.')
+    await page.screenshot({ path: `output/availability-calendar/${viewport.name}-dark-error.png`, animations: 'disabled' })
+    expect(await dialogFor(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    expect(writes).toHaveLength(0)
+  })
 }
 
 test('stale admin schedule cannot replace a different selected master', async ({ page }) => {
@@ -452,27 +443,18 @@ test('fresh server schedule removes conflicting drafts before any save', async (
   expect(writes).toHaveLength(0)
 })
 
-test('mobile content variants with existing schedule in both themes', async ({ page }) => {
+test('mobile content variants with existing schedule', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await setup(page, [], false, false, { existing: existingDayWindows })
   await expect(dialogFor(page).locator('[data-date="2026-10-27"]')).toHaveClass(/is-existing/)
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(value => { document.documentElement.dataset.backofficeTheme = value }, theme)
-    await page.screenshot({ path: `output/availability-calendar/mobile-${theme}-empty.png`, animations: 'disabled' })
-  }
+  await page.screenshot({ path: `output/availability-calendar/mobile-dark-empty.png`, animations: 'disabled' })
   await select(page, '2026-10-27')
   await expect(dialogFor(page).locator('[data-existing-date="2026-10-27"]')).toBeVisible()
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(value => { document.documentElement.dataset.backofficeTheme = value }, theme)
-    await page.screenshot({ path: `output/availability-calendar/mobile-${theme}-existing.png`, animations: 'disabled' })
-  }
+  await page.screenshot({ path: `output/availability-calendar/mobile-dark-existing.png`, animations: 'disabled' })
   await select(page, '2026-10-25')
   await select(page, '2026-10-30')
   await dialogFor(page).getByLabel('Початок 2026-10-30', { exact: true }).fill('11:00')
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(value => { document.documentElement.dataset.backofficeTheme = value }, theme)
-    await page.screenshot({ path: `output/availability-calendar/mobile-${theme}-two-days.png`, animations: 'disabled' })
-  }
+  await page.screenshot({ path: `output/availability-calendar/mobile-dark-two-days.png`, animations: 'disabled' })
 })
 
 test('embedded planner preserves selected days and time while switching tabs', async ({ page }) => {

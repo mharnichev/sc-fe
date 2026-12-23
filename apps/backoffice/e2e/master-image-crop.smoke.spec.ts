@@ -62,7 +62,7 @@ const extractWebp = (multipart: Uint8Array) => {
 }
 const sameBytes = (left: Uint8Array, right: Uint8Array) => left.length === right.length && left.every((value, index) => value === right[index])
 
-async function installBackend(page: Page, originals: { photo: string; avatar: string; passport: string }, theme: 'light' | 'dark' = 'light'): Promise<Backend> {
+async function installBackend(page: Page, originals: { photo: string; avatar: string; passport: string }): Promise<Backend> {
   const master = {
     id: 7, admin_user_id: 77, first_name_uk: 'Тест', last_name_uk: 'Майстер',
     first_name_en: 'Test', last_name_en: 'Master', full_name: 'Тест Майстер', full_name_uk: 'Тест Майстер',
@@ -70,10 +70,9 @@ async function installBackend(page: Page, originals: { photo: string; avatar: st
     photo: originals.photo, avatar: originals.avatar, passport_photo: originals.passport,
     is_active: true, showOnMasterBlock: true, services: [],
   }
-  await page.addInitScript(({ theme, user }) => {
-    localStorage.setItem('soulcuts-backoffice-theme', theme)
+  await page.addInitScript(({ user }) => {
     localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'master-images-local-only', refreshToken: 'unused', user }))
-  }, { theme, user: admin })
+  }, { user: admin })
   const uploads: Upload[] = []
   const writes: string[] = []
   const unexpected: string[] = []
@@ -147,7 +146,7 @@ test('square photo crop changes the saved WebP while preserving full preview', a
   const imageLeft = await cropImage.evaluate(image => (image as HTMLImageElement).style.left)
   await page.keyboard.press('ArrowRight')
   await expect.poll(() => cropImage.evaluate(image => (image as HTMLImageElement).style.left)).not.toBe(imageLeft)
-  await page.screenshot({ path: testInfo.outputPath('master-image-crop-light-desktop.png'), fullPage: true, animations: 'disabled' })
+  await page.screenshot({ path: testInfo.outputPath('master-image-crop-dark-desktop.png'), fullPage: true, animations: 'disabled' })
   await crop.getByRole('button', { name: 'Застосувати обрізання' }).click()
   await expect(crop).toHaveCount(0)
   await expect(form.getByText('Попередній перегляд фото', { exact: true })).toBeVisible()
@@ -234,7 +233,7 @@ test('closing and reopening the master form clears pending image changes', async
 test('mobile dark crop dialog fits without horizontal overflow', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const original = await makeWebp(page)
-  const backend = await installBackend(page, { photo: original.dataUrl, avatar: original.dataUrl, passport: original.dataUrl }, 'dark')
+  const backend = await installBackend(page, { photo: original.dataUrl, avatar: original.dataUrl, passport: original.dataUrl })
   const form = await editMaster(page)
   await uploadFile(page, form, 'Avatar', 'mobile-avatar.webp', original.bytes)
   const crop = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Обрізати avatar' }) })

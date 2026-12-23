@@ -79,7 +79,7 @@ test('isolated availability modal: mobile/desktop layout, per-day times, retry a
     const page = await browser.newPage({ viewport: { width: 375, height: 667 } })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
-    await page.setContent('<html data-backoffice-theme="light"><body><div id="app"></div></body></html>')
+    await page.setContent('<html><body><div id="app"></div></body></html>')
     await page.addStyleTag({ content: `${css.css}\n${styles.join('\n')}` })
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
     const { first, second } = await page.evaluate(() => ({ first: fixture.first, second: fixture.second }))
@@ -89,9 +89,8 @@ test('isolated availability modal: mobile/desktop layout, per-day times, retry a
     if (first.slice(0, 7) !== second.slice(0, 7)) await page.getByRole('button', { name: 'Наступний місяць' }).click()
     await page.locator(`[data-date="${second}"]`).click()
     await page.getByRole('textbox', { name: `Початок ${second}`, exact: true }).fill('11:00')
-    for (const [width, height, theme] of [[375, 667, 'light'], [320, 568, 'dark'], [1280, 900, 'light']]) {
+    for (const [width, height] of [[375, 667], [320, 568], [1280, 900]]) {
       await page.setViewportSize({ width, height })
-      await page.evaluate(theme => document.documentElement.dataset.backofficeTheme = theme, theme)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       for (const input of await page.locator('.availability-draft-row input').all()) {
         const box = await input.boundingBox()

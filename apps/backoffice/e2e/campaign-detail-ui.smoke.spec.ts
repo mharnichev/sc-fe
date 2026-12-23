@@ -62,11 +62,10 @@ type Backend = {
   previews: URL[]
 }
 
-async function installBackend(page: Page, campaign: Record<string, unknown> = offerCampaign, theme: 'light' | 'dark' = 'light', ready = true): Promise<Backend> {
-  await page.addInitScript(({ theme, user }) => {
-    localStorage.setItem('soulcuts-backoffice-theme', theme)
+async function installBackend(page: Page, campaign: Record<string, unknown> = offerCampaign, ready = true): Promise<Backend> {
+  await page.addInitScript(({ user }) => {
     localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'detail-local-only', refreshToken: 'unused', user }))
-  }, { theme, user: admin })
+  }, { user: admin })
   const unexpected: string[] = []
   const errors: string[] = []
   const mutations: string[] = []
@@ -128,7 +127,7 @@ const loaded = async (page: Page) => {
 }
 
 test('draft without offer dates explains the launch gate even after a fresh preview', async ({ page }) => {
-  const backend = await installBackend(page, { ...offerCampaign, offer_starts_at: null, offer_expires_at: null }, 'light', false)
+  const backend = await installBackend(page, { ...offerCampaign, offer_starts_at: null, offer_expires_at: null }, false)
   await page.goto('/messaging/campaigns/11')
   await loaded(page)
   await expect(page.getByText('Задайте початок і кінець пропозиції в умовах кампанії.')).toBeVisible()
@@ -222,16 +221,16 @@ test('notification detail explains event-driven status without campaign launch c
   checkBackend(backend)
 })
 
-for (const [theme, width, height] of [['light', 1440, 900], ['dark', 390, 844]] as const) {
-  test(`${theme} offer detail screenshot at ${width}px has no horizontal overflow`, async ({ page }, testInfo) => {
+for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+  test(`dark offer detail screenshot at ${width}px has no horizontal overflow`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height })
-    const backend = await installBackend(page, offerCampaign, theme)
+    const backend = await installBackend(page, offerCampaign)
     await page.goto('/messaging/campaigns/11')
     await loaded(page)
     await expect(page.getByText('Тест Майстер', { exact: false }).first()).toBeVisible()
     const pageWidth = await page.evaluate(() => ({ viewport: window.innerWidth, document: document.documentElement.scrollWidth }))
     expect(pageWidth.document).toBeLessThanOrEqual(pageWidth.viewport + 1)
-    await page.screenshot({ path: testInfo.outputPath(`campaign-detail-${theme}-${width}.png`), fullPage: true, animations: 'disabled' })
+    await page.screenshot({ path: testInfo.outputPath(`campaign-detail-dark-${width}.png`), fullPage: true, animations: 'disabled' })
     checkBackend(backend)
   })
 }

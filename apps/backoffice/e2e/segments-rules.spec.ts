@@ -34,7 +34,6 @@ async function bootstrap(request: APIRequestContext) {
 }
 async function signIn(page: Page) {
   await page.addInitScript(state => {
-    localStorage.setItem('soulcuts-backoffice-theme', 'light')
     localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: state.access_token, refreshToken: 'sandbox-unused', user: state.user }))
   }, auth)
 }

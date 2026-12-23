@@ -62,7 +62,6 @@ window.fixture = { selected, limited, disabled, customSummary }
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(server.resolvedUrls.local[0])
-    await page.evaluate(() => document.documentElement.dataset.backofficeTheme = 'light')
     const trigger = page.locator('[data-multiselect-trigger]')
     const search = page.getByRole('searchbox')
     const menu = page.getByRole('group', { name: 'Products', exact: true })
@@ -178,7 +177,6 @@ window.fixture = { selected, limited, disabled, customSummary }
       assert.ok(Math.abs(menuBox.y - (triggerBox.y + triggerBox.height + 8)) < 2)
       await page.screenshot({ path: '/tmp/sc-multiselect-desktop.png', animations: 'disabled' })
       await page.setViewportSize({ width: 375, height: 667 })
-      await page.evaluate(() => document.documentElement.dataset.backofficeTheme = 'dark')
       await expect(menu).toBeVisible()
       await search.fill('Product')
       await expect(page.getByRole('button', { name: 'Вибрати всі', exact: true })).toHaveCount(1)
