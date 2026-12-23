@@ -49,6 +49,20 @@ const moneyLabel = (value: string | null) => value === null ? 'Невідомо'
 const promotionLabel = (row: MonthlyDiscountItem) =>
   row.promotion_name_uk || row.promotion_name_en || row.promotion_code
   || (row.campaign_offer_id ? 'Персональна пропозиція' : row.promotion_application_mode_snapshot === 'automatic' ? 'Автоматична акція' : '—')
+// A single API page must cover the full month before ranking promotions.
+const promotionTotals = computed(() => {
+  const report = data.value
+  if (!report || report.offset || report.total !== report.items.length) return []
+  const totals = new Map<string, number>()
+  for (const row of report.items) {
+    if (row.amount_status !== 'known' || row.promotion_discount_amount === null) return []
+    const amount = Number(row.promotion_discount_amount)
+    if (amount <= 0) continue
+    const label = promotionLabel(row)
+    totals.set(label, (totals.get(label) ?? 0) + Math.round(amount * 100))
+  }
+  return [...totals].sort((a, b) => b[1] - a[1])
+})
 const warningLabels: Record<MonthlyDiscountWarning, string> = {
   missing_pricing_snapshot: 'Частину сум не збережено.',
   invalid_pricing_snapshot: 'Збережені суми некоректні.',
@@ -90,6 +104,15 @@ defineExpose({ refresh })
       </dl>
       <p v-if="data && !pending" class="mb-3 text-xs text-ui-muted">Підсумки за весь місяць. Невідомі та некоректні компоненти знижки не замінюються нулями.</p>
 
+      <div v-if="!pending && promotionTotals.length" class="my-4">
+        <h3 class="mb-3 text-sm font-semibold">Знижки за акціями без ручних знижок</h3>
+        <ul class="max-h-60 space-y-3 overflow-auto">
+          <li v-for="[label, amount] in promotionTotals" :key="label">
+            <div class="mb-1 flex justify-between gap-2 text-sm"><span>{{ label }}</span><strong>{{ formatMoney(amount / 100) }}</strong></div>
+            <DashboardMetricBar :value="amount" :max="promotionTotals[0]?.[1]" />
+          </li>
+        </ul>
+      </div>
       <BaseTable
         dense
         caption="Знижки на завершені візити за вибраний місяць"

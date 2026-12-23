@@ -43,6 +43,7 @@ const observationMetrics = [
   { key: 'availability_result', label: 'Отримані відповіді', icon: CheckCircleIcon },
 ] as const
 const rows = computed(() => mapBookingFunnelRows(props.funnel))
+const largestStep = computed(() => Math.max(0, ...rows.value.map(row => row.count ?? 0)))
 const alerts = computed(() => triggeredBookingFunnelAlerts(props.funnel))
 const noSlotOutcomes = computed(() => bookingNoSlotOutcomeDisplay(props.funnel))
 const recommendedAction = computed(() => {
@@ -160,20 +161,20 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
 
       <ol
         v-if="isRenderable"
-        class="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-6"
+        class="mt-3 grid gap-2"
         aria-label="Кроки воронки онлайн-запису"
       >
         <li
           v-for="(row, index) in rows"
           :key="row.step"
-          class="booking-funnel__step relative rounded-xl border p-2.5"
+          class="booking-funnel__step grid grid-cols-[1fr_auto] items-center gap-2 rounded-xl border px-3 py-2 lg:grid-cols-[12rem_1fr_6rem_16rem]"
         >
           <div class="flex min-w-0 items-center gap-1.5">
             <span class="booking-funnel__step-number inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold">
               {{ index + 1 }}
             </span>
             <p class="flex min-w-0 flex-1 items-center gap-0.5 text-xs font-medium leading-4 text-slate-700">
-              <span class="min-w-0 sm:truncate">{{ row.label }}</span>
+              <span class="min-w-0 ">{{ row.label }}</span>
               <DashboardMetricHelp
                 :title="row.label"
                 :summary="bookingFunnelStepDescriptions[row.step]"
@@ -181,36 +182,27 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
               />
             </p>
           </div>
-          <div class="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+          <DashboardMetricBar :value="row.count" :max="largestStep" class="col-span-2 row-start-2 !h-3 lg:col-span-1 lg:row-auto" />
+          <div class="flex items-baseline justify-end gap-1">
             <p class="text-lg font-semibold leading-none text-slate-950 sm:text-xl">
               {{ row.count === null ? 'Недоступно' : row.count.toLocaleString('uk-UA') }}
             </p>
-            <p class="text-[0.625rem] leading-4 text-slate-500">спроб запису</p>
+            <p class="text-[0.625rem] leading-4 text-slate-500">спроб</p>
           </div>
 
-          <div v-if="row.conversion" class="booking-funnel__conversion mt-2 rounded-lg border px-2 py-2">
-            <p class="text-[0.625rem] leading-4 text-slate-500">З попереднього кроку</p>
-            <p class="mt-0.5 text-sm font-semibold leading-none text-slate-900">
-              {{ formatBookingFunnelPercentage(row.conversion.conversion_percent, row.conversion.status) }}
-            </p>
-            <p class="mt-1 text-[0.625rem] leading-4 text-slate-500">
-              Відсів:
+          <div v-if="row.conversion" class="col-span-2 flex flex-wrap items-center justify-between gap-1 text-xs text-ui-secondary lg:col-span-1 lg:justify-end lg:gap-3">
+            <span title="З попереднього кроку">
+              Перехід <strong class="text-ui-primary">{{ formatBookingFunnelPercentage(row.conversion.conversion_percent, row.conversion.status) }}</strong>
+            </span>
+            <span>Відсів:
               <template v-if="row.dropOff?.status === 'available'">
-                <strong class="font-semibold text-slate-700">{{ row.dropOff.count?.toLocaleString('uk-UA') }}</strong>
-                · {{ formatBookingFunnelPercentage(row.dropOff.drop_off_percent) }}
+                {{ row.dropOff.count?.toLocaleString('uk-UA') }} · {{ formatBookingFunnelPercentage(row.dropOff.drop_off_percent) }}
               </template>
-              <span v-else>недоступно</span>
-            </p>
-            <p
-              v-if="row.conversion.status === 'unavailable' && row.conversion.unavailable_reason"
-              class="mt-1 text-[0.625rem] leading-4 text-amber-700"
-            >
-              {{ row.conversion.unavailable_reason }}
-            </p>
+              <template v-else>недоступно</template>
+            </span>
+            <span v-if="row.conversion.status === 'unavailable'" class="text-amber-700">{{ row.conversion.unavailable_reason }}</span>
           </div>
-          <p v-else class="booking-funnel__conversion booking-funnel__conversion--start mt-2 rounded-lg border px-2 py-2 text-[0.625rem] leading-4 text-slate-500">
-            Початок воронки — попереднього кроку немає.
-          </p>
+          <p v-else class="hidden text-right text-xs text-ui-muted lg:block">Початок запису</p>
         </li>
       </ol>
 

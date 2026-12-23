@@ -357,7 +357,23 @@ export interface DashboardCreatedBooking {
   status: BookingStatus
 }
 
+export interface DashboardDailyRevenue {
+  day: string
+  gross_revenue: DashboardDecimal
+  previous_day: string | null
+  previous_gross_revenue: DashboardDecimal | null
+}
+
+export interface DashboardHourlyLoad {
+  weekday: number
+  hour: number
+  available_minutes: number
+  booked_minutes: number
+}
+
 export interface AdminDashboardResponse {
+  daily_revenue?: DashboardDailyRevenue[]
+  hourly_load?: DashboardHourlyLoad[]
   created_bookings_total?: number
   created_bookings?: DashboardCreatedBooking[]
   period: DashboardPeriodMetadata
@@ -1018,6 +1034,39 @@ export const parseAdminDashboardResponse = (value: unknown): AdminDashboardRespo
     stringAt(previous.date_from, 'period.previous.date_from')
     stringAt(previous.date_to, 'period.previous.date_to')
     numberAt(previous.days, 'period.previous.days')
+  }
+  // Older deployments can omit either series during a rolling upgrade.
+  if (response.daily_revenue !== undefined) {
+    const rows = arrayAt(response.daily_revenue, 'daily_revenue')
+    if (rows.length !== current.days) fail('daily_revenue')
+    const previous = period.previous === null ? null : recordAt(period.previous, 'period.previous')
+    const dayAt = (start: unknown, index: number) =>
+      new Date(Date.parse(isoDateAt(start, 'period.date_from')) + index * 86400000).toISOString().slice(0, 10)
+    rows.forEach((item, index) => {
+      const path = `daily_revenue.${index}`
+      const row = recordAt(item, path)
+      if (row.day !== dayAt(current.date_from, index)) fail(path + '.day')
+      numberAt(row.gross_revenue, path + '.gross_revenue')
+      if (previous) {
+        if (row.previous_day !== dayAt(previous.date_from, index)) fail(path + '.previous_day')
+        numberAt(row.previous_gross_revenue, path + '.previous_gross_revenue')
+      }
+      else if (row.previous_day !== null || row.previous_gross_revenue !== null) fail(path)
+    })
+  }
+  if (response.hourly_load !== undefined) {
+    const seen = new Set<number>()
+    arrayAt(response.hourly_load, 'hourly_load').forEach((item, index) => {
+      const path = `hourly_load.${index}`
+      const row = recordAt(item, path)
+      const weekday = nonNegativeIntegerAt(row.weekday, path + '.weekday')
+      const hour = nonNegativeIntegerAt(row.hour, path + '.hour')
+      const available = nonNegativeIntegerAt(row.available_minutes, path + '.available_minutes')
+      const booked = nonNegativeIntegerAt(row.booked_minutes, path + '.booked_minutes')
+      const key = weekday * 24 + hour
+      if (!weekday || weekday > 7 || hour > 23 || !available || booked > available || seen.has(key)) fail(path)
+      seen.add(key)
+    })
   }
   if (period.timezone !== 'Europe/Kyiv') fail('period.timezone')
   if (period.applied_master_id !== null) numberAt(period.applied_master_id, 'period.applied_master_id')

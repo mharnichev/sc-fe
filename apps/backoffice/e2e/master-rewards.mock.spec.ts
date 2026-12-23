@@ -201,3 +201,15 @@ test('mobile admin sales period waits for Apply before requesting rewards', asyn
     && request.query.get('date_from') === '2026-10-01'
     && request.query.get('date_to') === '2026-10-07')).toBe(true)
 })
+
+test('inspecting outstanding rewards does not select a transfer recipient', async ({ page }) => {
+  const { requests } = await fixture(page)
+  await page.goto('/admin/sales-rewards')
+  const chart = page.locator('.reward-distribution')
+  await chart.getByRole('button', { name: 'Залишок' }).click()
+  await chart.getByRole('button', { name: /Олександр/ }).click()
+  await expect(chart.locator('[aria-live]')).toContainText('До передачі 75,00')
+  await expect(chart.locator('[aria-live]')).not.toContainText('Передано')
+  await expect(page.getByLabel('Майстер для перегляду та передачі')).toHaveValue('')
+  expect(requests.every(request => request.method === 'GET')).toBe(true)
+})

@@ -10,9 +10,9 @@ function hryvnia(amountMinor: number) {
 const fixtureDate = '2026-12-01'
 const entriesPath = '/shop-balance/entries'
 
-function entry(kind: 'income' | 'expense', amount: number) {
+function entry(kind: 'income' | 'expense', amount: number, id: string = kind) {
   return {
-    id: kind,
+    id,
     kind,
     description: kind === 'income' ? 'Продаж косметики' : 'Закупівля товару',
     amount_minor: amount,
@@ -132,4 +132,19 @@ test('applying only the kind filter after saving retains the journal month retur
   await panel.getByRole('button', { name: 'Застосувати', exact: true }).click()
   await expect(panel.getByRole('textbox', { name: 'Місяць журналу' })).toHaveValue(/листопад 2026/i)
   expect(api.requests).toEqual(['2026-12', '2026-11'])
+})
+
+test('balance chart groups same-day amounts in minor units and allows day selection', async ({ page }) => {
+  const api = await mockApi(page, [
+    entry('income', 12345), entry('income', 11, 'second'), entry('expense', 20000),
+    { ...entry('expense', 501, 'later'), entry_date: '2026-12-03' },
+  ])
+  await page.goto('/general-balance')
+  const chart = page.locator('.balance-movement')
+  await chart.getByRole('button', { name: /^01\.12/ }).click()
+  await expect(chart.locator('[aria-live]')).toContainText('123,56')
+  await expect(chart.locator('[aria-live]')).toContainText('−76,44')
+  await chart.getByRole('button', { name: /^03\.12/ }).click()
+  await expect(chart.locator('[aria-live]')).toContainText('−5,01')
+  expect(api.writes).toEqual([])
 })
