@@ -577,6 +577,28 @@ test.describe('migrated filter panels', () => {
     }
   })
 
+  test('desktop actions stay together and move below all fields when space runs out', async ({ page }) => {
+    await installBackend(page)
+    await page.setViewportSize({ width: 2100, height: 900 })
+    await page.goto('/customers')
+    const panel = page.getByTestId('base-filter-panel')
+    const fields = panel.locator('.base-filter-panel__fields')
+    const actions = panel.locator('.base-filter-panel__actions')
+    await expect(actions).toBeVisible()
+
+    for (const width of [2100, 1024, 2100]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect.poll(async () => {
+        const group = (await fields.boundingBox())!
+        const buttons = (await actions.boundingBox())!
+        return width === 1024
+          ? buttons.y >= group.y + group.height
+          : buttons.x >= group.x + group.width && buttons.y < group.y + group.height
+      }).toBe(true)
+      expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+  })
+
   test('representative panels remain usable at a mobile viewport', async ({ page }) => {
     test.setTimeout(60_000)
     await page.setViewportSize({ width: 390, height: 844 })

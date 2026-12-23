@@ -38,6 +38,9 @@ const attrsStyle = computed(() => attrs.style)
     :class="wrapperClass"
     :aria-busy="loading || undefined"
   >
+    <div v-if="$slots.summary" class="border-b border-ui px-3 py-1.5 text-xs text-ui-secondary">
+      <slot name="summary" />
+    </div>
     <div v-if="loading">
       <BaseLoader :label="loadingLabel" />
     </div>

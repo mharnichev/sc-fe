@@ -21,8 +21,7 @@ const vueFiles = async (directory) => {
 
 const isBookingTableException = (path) => {
   const appPath = relative(appRoot.pathname, path)
-  return appPath === 'pages/bookings.vue'
-    || appPath.startsWith('components/Booking')
+  return appPath.startsWith('components/Booking')
 }
 
 test('BaseTable exposes an accessible horizontal scroll region', () => {
@@ -38,7 +37,7 @@ test('BaseTable exposes an accessible horizontal scroll region', () => {
   assert.match(mainCssSource, /main :is\(\.grid, \.flex\) > :has\(\.base-table\)/)
 })
 
-test('feature UI uses BaseTable for every non-booking table', async () => {
+test('feature UI uses BaseTable outside booking components', async () => {
   const paths = [
     ...await vueFiles(componentsRoot.pathname),
     ...await vueFiles(pagesRoot.pathname),

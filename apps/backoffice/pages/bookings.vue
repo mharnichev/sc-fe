@@ -45,7 +45,7 @@ const {
   bookingServiceIds,
   bookingServicesLabel,
   formatBookingStatus,
-  formatDateTime,
+  formatDate,
   formatTime,
   toKyivIso,
   normalizeItems,
@@ -301,10 +301,6 @@ const bookingServiceFilterOptions = computed(() => [
 
 const resolveMaster = (booking: Booking) =>
   booking.master || booking.barber || masterOptions.value.find(master => master.id === booking.master_id) || null
-const bookingListMeta = (booking: Booking) =>
-  [bookingServicesLabel(booking, serviceOptions.value), masterName(resolveMaster(booking)), bookingRedirectSourceLabel(booking), bookingComment(booking) || 'Без коментаря']
-    .filter(Boolean)
-    .join(' · ')
 
 const setViewMode = (mode: CalendarViewMode) => {
   viewMode.value = mode
@@ -454,9 +450,6 @@ const focusCreatedBooking = (booking: Booking | undefined, requestedMasterId: nu
         :active-count="activeFilterCount"
         mobile-title="Фільтри календаря"
         card-class="relative z-[140]"
-        layout-class="booking-filter-layout"
-        fields-class="!grid-cols-1 md:!contents"
-        actions-class="booking-filter-actions"
         :loading="pending"
         @apply="applyFilters"
         @clear="clearFilters"
@@ -544,35 +537,53 @@ const focusCreatedBooking = (booking: Booking | undefined, requestedMasterId: nu
       @entry-click="handleEntryClick"
     />
 
-    <BaseCard as="section" padding="none">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ui px-3 py-2 md:gap-3 md:px-4 md:py-3">
-        <div>
-          <h2 class="text-base font-semibold text-ui-primary md:text-lg">Список бронювань</h2>
-          <p class="mt-0.5 text-xs text-ui-muted md:mt-1 md:text-sm">Поточний діапазон: {{ anchorDate }} - {{ rangeEnd }} · Total: {{ total }}</p>
-        </div>
+    <section class="min-w-0 space-y-3">
+      <div>
+        <h2 class="text-base font-semibold text-ui-primary md:text-lg">Список бронювань</h2>
+        <p class="mt-1 text-xs text-ui-muted md:text-sm">Поточний діапазон: {{ anchorDate }} — {{ rangeEnd }} · Усього: {{ total }}</p>
       </div>
-      <BaseEmptyState v-if="!visibleBookings.length" compact title="Бронювань за цими фільтрами немає" />
-      <div v-else class="divide-y divide-ui">
-        <article v-for="booking in visibleBookings" :key="booking.id" class="grid gap-2 px-3 py-2 text-left md:grid-cols-[160px_1fr_auto] md:items-center md:gap-3 md:px-4 md:py-3">
-          <div class="min-w-0 md:min-w-max">
-            <p class="truncate text-sm font-semibold text-ui-primary md:text-base">{{ formatTime(bookingStart(booking)) }} - {{ formatTime(bookingEnd(booking)) }}</p>
-            <p class="truncate text-[0.68rem] text-ui-muted md:text-xs">{{ formatDateTime(bookingStart(booking)) }}</p>
-          </div>
-          <div class="min-w-0">
-            <p class="truncate text-sm font-medium text-ui-primary md:text-base">{{ customerName(booking) }} · {{ bookingPhone(booking) || 'Без телефону' }}</p>
-            <p class="mt-0.5 truncate text-xs text-ui-muted md:mt-1 md:text-sm">
-              {{ bookingListMeta(booking) }}
-            </p>
-          </div>
-          <div class="flex min-w-0 flex-wrap items-center justify-start gap-2 md:justify-end md:gap-3">
-            <BookingStatusBadge :status="booking.status" />
-            <BaseBadge
-              v-if="isRedirectedBooking(booking)"
-              tone="warning"
-              class="h-7 px-2 text-[0.68rem] uppercase tracking-[0.12em] md:h-8"
-            >
-              Редирект
-            </BaseBadge>
+      <BaseTable
+        caption="Список бронювань"
+        min-width="58rem"
+        sticky-actions
+        :loading="pending"
+        loading-label="Завантаження бронювань…"
+        :empty="!visibleBookings.length"
+        empty-title="Бронювань за цими фільтрами немає"
+      >
+        <template #head>
+          <tr>
+            <th scope="col">Дата й час</th>
+            <th scope="col">Клієнт</th>
+            <th scope="col">Послуги</th>
+            <th scope="col">Майстер</th>
+            <th scope="col">Коментар</th>
+            <th scope="col">Статус</th>
+            <th scope="col" class="w-px">Дії</th>
+          </tr>
+        </template>
+        <tr v-for="booking in visibleBookings" :key="booking.id">
+          <td class="whitespace-nowrap">
+            <p class="font-semibold text-ui-primary">{{ formatTime(bookingStart(booking)) }} – {{ formatTime(bookingEnd(booking)) }}</p>
+            <p class="text-xs text-ui-muted">{{ formatDate(bookingStart(booking)) }}</p>
+          </td>
+          <td>
+            <p class="font-medium text-ui-primary">{{ customerName(booking) }}</p>
+            <p class="whitespace-nowrap text-xs text-ui-muted">{{ bookingPhone(booking) || 'Без телефону' }}</p>
+          </td>
+          <td>{{ bookingServicesLabel(booking, serviceOptions) }}</td>
+          <td>
+            {{ masterName(resolveMaster(booking)) }}
+            <p class="text-xs text-ui-muted">{{ bookingRedirectSourceLabel(booking) }}</p>
+          </td>
+          <td class="max-w-xs break-words text-ui-secondary">{{ bookingComment(booking) || 'Без коментаря' }}</td>
+          <td>
+            <div class="flex flex-wrap gap-1">
+              <BookingStatusBadge :status="booking.status" />
+              <BaseBadge v-if="isRedirectedBooking(booking)" tone="warning">Редирект</BaseBadge>
+            </div>
+          </td>
+          <td>
             <BaseButton
               variant="icon"
               class="h-7 w-7 shrink-0 md:h-8 md:w-8"
@@ -583,24 +594,16 @@ const focusCreatedBooking = (booking: Booking | undefined, requestedMasterId: nu
               <EyeIcon class="h-3.5 w-3.5 md:h-4 md:w-4" aria-hidden="true" />
               <span class="sr-only">Переглянути</span>
             </BaseButton>
-          </div>
-        </article>
-      </div>
-    </BaseCard>
-
+          </td>
+        </tr>
+      </BaseTable>
+    </section>
   </div>
 </template>
 
-
 <style scoped>
-:deep(.booking-filter-layout) {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  align-items: end;
-}
-
 .booking-filter-period {
-  grid-column: 1 / -1;
+  --filter-field-width: 42.5rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -630,31 +633,12 @@ const focusCreatedBooking = (booking: Booking | undefined, requestedMasterId: nu
 }
 
 @media (min-width: 768px) {
-  :deep(.booking-filter-layout) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
   .booking-filter-modes {
     width: 18rem;
   }
 
   .booking-filter-date {
     width: 23rem;
-  }
-
-  :deep(.booking-filter-actions) {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
-  }
-}
-
-@media (min-width: 1536px) {
-  :deep(.booking-filter-layout) {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  }
-
-  :deep(.booking-filter-actions) {
-    grid-column: auto;
   }
 }
 </style>

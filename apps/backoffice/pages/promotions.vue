@@ -165,9 +165,9 @@ const openDeletePromotionConfirm = async (promotion: Promotion) => {
 
 <template>
   <div class="space-y-4 xl:space-y-5">
-    <div class="grid grid-cols-2 items-center gap-2 md:grid-cols-1 md:gap-4">
-      <div class="contents md:order-1 md:flex md:flex-wrap md:items-start md:justify-between md:gap-3">
-        <div class="col-span-2">
+    <div class="grid grid-cols-1 gap-2 md:gap-4">
+      <div class="grid gap-2 md:flex md:flex-wrap md:items-start md:justify-between md:gap-3">
+        <div>
           <p class="text-xs uppercase tracking-[0.22em] text-cyan-700 xl:text-sm xl:tracking-[0.3em]">Барбершоп</p>
           <h1 class="mt-1 text-2xl font-semibold text-slate-900 xl:mt-2 xl:text-3xl">Акції</h1>
         </div>
@@ -177,23 +177,8 @@ const openDeletePromotionConfirm = async (promotion: Promotion) => {
         </BaseButton>
       </div>
 
-      <section class="order-2 col-span-2 grid grid-cols-3 gap-2 md:order-2 md:col-span-1 md:gap-3">
-        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
-          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Усього</p>
-          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-slate-900">{{ total }}</p>
-        </article>
-        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
-          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Активні</p>
-          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-emerald-700">{{ activeCount }}</p>
-        </article>
-        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
-          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Неактивні</p>
-          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-slate-700">{{ inactiveCount }}</p>
-        </article>
-      </section>
-
       <BaseFilterPanel
-        class="min-w-0 md:order-3 [&_.base-filter-panel__mobile-trigger]:!h-11 [&_.base-filter-panel__mobile-trigger]:!w-full [&_.base-filter-panel__mobile-trigger]:!px-2 [&_.base-filter-panel__mobile-status]:hidden"
+        class="min-w-0 [&_.base-filter-panel__mobile-trigger]:!h-11 [&_.base-filter-panel__mobile-trigger]:!w-full [&_.base-filter-panel__mobile-trigger]:!px-2 [&_.base-filter-panel__mobile-status]:hidden"
         :loading="pending"
         :active-count="activeFilterCount"
         mobile-title="Фільтри акцій"
@@ -208,6 +193,21 @@ const openDeletePromotionConfirm = async (promotion: Promotion) => {
           <template #icon><EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
         </BaseSelect>
       </BaseFilterPanel>
+
+      <section class="grid grid-cols-3 gap-2 md:gap-3">
+        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
+          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Усього</p>
+          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-slate-900">{{ total }}</p>
+        </article>
+        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
+          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Активні</p>
+          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-emerald-700">{{ activeCount }}</p>
+        </article>
+        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
+          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Неактивні</p>
+          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-slate-700">{{ inactiveCount }}</p>
+        </article>
+      </section>
     </div>
 
     <section class="min-w-0 space-y-3 xl:space-y-4">

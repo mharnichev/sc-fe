@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowsUpDownIcon, ChatBubbleLeftRightIcon, CheckBadgeIcon, EyeIcon } from '@heroicons/vue/24/outline'
+import { ArrowsUpDownIcon, ChatBubbleLeftRightIcon, CheckBadgeIcon, EyeIcon, UsersIcon } from '@heroicons/vue/24/outline'
 
 const api = useBackofficeApi()
 const { formatDateTime, formatMoney } = useBookingFormatting()
@@ -100,7 +100,7 @@ const prev = async () => {
       :loading="pending"
       :active-count="activeFilterCount"
       mobile-title="Фільтри клієнтів"
-      fields-class="filter-columns-fluid"
+      fields-class="[--filter-field-width:14.25rem] [&>*:first-child]:!w-[19rem]"
       @open="Object.assign(draft, filters)"
       @apply="applyFilters"
       @clear="clearFilters"
@@ -120,17 +120,21 @@ const prev = async () => {
       </BaseSelect>
     </BaseFilterPanel>
 
-    <BaseCard variant="subtle" padding="sm" class="text-sm text-ui-secondary">
-      Усього клієнтів: {{ data?.total || 0 }}
-    </BaseCard>
-
     <BaseTable
+      dense
       sticky-actions
       caption="Список клієнтів"
       min-width="72rem"
       :empty="!data?.items.length"
       empty-title="Клієнтів за цими фільтрами не знайдено"
     >
+      <template #summary>
+        <p class="flex items-center gap-1.5" role="status">
+          <UsersIcon class="h-4 w-4 text-ui-muted" aria-hidden="true" />
+          Усього клієнтів:
+          <strong class="text-sm font-semibold tabular-nums text-ui-primary">{{ data?.total ?? 0 }}</strong>
+        </p>
+      </template>
       <template #head>
         <tr>
           <th>ID</th>
@@ -148,7 +152,6 @@ const prev = async () => {
             <td data-label="ID" class="text-ui-secondary">{{ item.id }}</td>
             <td data-label="Клієнт" class="px-4 py-3">
               <p class="font-medium text-ui-primary">{{ item.name || 'Клієнт без імені' }}</p>
-              <p class="mt-1 text-xs text-ui-muted">Customer #{{ item.id }}</p>
             </td>
             <td data-label="Контакти" class="px-4 py-3">
               <p class="font-medium text-ui-primary">{{ item.phone }}</p>

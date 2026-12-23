@@ -202,90 +202,117 @@ const clearFilters = () => {
       @approved="canManageMasters && refresh()"
     />
 
-    <BaseCard v-if="canManageMasters" as="section" padding="lg" class="space-y-5">
+    <section v-if="canManageMasters" class="min-w-0 space-y-3">
       <p v-if="error" class="ui-status-danger rounded-2xl px-4 py-3 text-sm">
         {{ apiErrorMessage(error, 'Не вдалося завантажити майстрів.') }}
       </p>
       <p v-if="ratingError" class="ui-status-warning rounded-2xl px-4 py-3 text-sm">Рейтинги майстрів недоступні: потрібен backend aggregate contract.</p>
-      <BaseCard variant="subtle" padding="sm" class="text-sm text-ui-secondary">Total: {{ total }}</BaseCard>
-      <BaseLoader v-if="pending" label="Завантаження майстрів…" />
-      <BaseEmptyState v-else-if="!masters.length" compact title="Майстрів не знайдено" />
-      <div v-else class="divide-y divide-ui">
-        <article v-for="master in masters" :key="master.id" class="grid gap-3 py-4 md:grid-cols-[1fr_auto] md:items-center">
-          <div class="flex items-center justify-end gap-2 md:col-span-2" role="group" :aria-label="`Дії для майстра ${masterName(master)}`">
-            <NuxtLink class="base-button base-button--neutral min-h-8 px-3 py-1.5 text-xs" :to="`/masters/${master.id}/services`">Послуги</NuxtLink>
-            <BaseButton
-              variant="primary"
-              class="h-9 w-9 !p-0"
-              aria-label="Редагувати майстра"
-              title="Редагувати"
-              @click="editMaster(master)"
-            >
-              <PencilIcon class="h-4 w-4" aria-hidden="true" />
-              <span class="sr-only">Редагувати</span>
-            </BaseButton>
-            <BaseButton
-              :variant="isMasterActive(master) ? 'danger-icon' : 'success'"
-              class="h-9 w-9 !p-0"
-              :disabled="!canManageMasters"
-              :aria-label="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
-              :title="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
-              @click="openToggleMasterConfirm(master)"
-            >
-              <template v-if="isMasterActive(master)">
-                <NoSymbolIcon class="h-4 w-4" aria-hidden="true" />
-                <span class="sr-only">Закрити запис</span>
-              </template>
-              <template v-else>
-                <CheckCircleIcon class="h-4 w-4" aria-hidden="true" />
-                <span class="sr-only">Відкрити запис</span>
-              </template>
-            </BaseButton>
-          </div>
-          <div class="flex items-start gap-3">
-            <MasterProfileAvatar :master-id="master.id" :master="master" :name="masterName(master)" />
-            <div class="min-w-0 [overflow-wrap:anywhere]">
-              <p class="font-medium text-ui-primary">{{ masterName(master) }}</p>
-              <p class="text-sm text-ui-muted">{{ masterPositionLabel(master) }}</p>
-              <p class="text-sm text-ui-muted">{{ master.phone || master.email || 'Без контактів' }}</p>
-              <p v-if="masterRedirectId(master)" class="text-sm text-ui-muted">Онлайн-запис → {{ masterRedirectLabel(master) }}</p>
-              <p v-if="ratingsByMaster.get(master.id)" class="mt-2 text-xs text-ui-secondary">
-                <span class="font-semibold ui-status-warning rounded-full px-2 py-0.5">{{ formatRating(ratingsByMaster.get(master.id)?.approved_average_rating) }} ★</span>
-                ·
-                <NuxtLink
-                  v-if="ratingsByMaster.get(master.id)?.approved_review_count"
-                  :to="masterReviewsRoute(master, 'approved')"
-                  class="font-medium underline decoration-current/40 underline-offset-2 transition-colors hover:text-ui-primary"
-                >
-                  {{ ratingsByMaster.get(master.id)?.approved_review_count }} схвалено
-                </NuxtLink>
-                <span v-else>0 схвалено</span>
-                ·
-                <NuxtLink
-                  v-if="ratingsByMaster.get(master.id)?.pending_review_count"
-                  :to="masterReviewsRoute(master, 'pending')"
-                  class="font-medium underline decoration-current/40 underline-offset-2 transition-colors hover:text-ui-primary"
-                >
-                  {{ ratingsByMaster.get(master.id)?.pending_review_count }} очікують
-                </NuxtLink>
-                <span v-else>0 очікують</span>
-              </p>
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-base font-semibold text-ui-primary md:text-lg">Список майстрів</h2>
+        <p class="text-sm text-ui-muted">Усього: {{ total }}</p>
+      </div>
+      <BaseTable
+        caption="Список майстрів"
+        min-width="58rem"
+        sticky-actions
+        :loading="pending"
+        loading-label="Завантаження майстрів…"
+        :empty="!masters.length"
+        empty-title="Майстрів не знайдено"
+      >
+        <template #head>
+          <tr>
+            <th scope="col">Майстер</th>
+            <th scope="col">Контакти</th>
+            <th scope="col">Рейтинг і відгуки</th>
+            <th scope="col">Онлайн-запис</th>
+            <th scope="col">Профіль і Telegram</th>
+            <th scope="col" class="w-px">Дії</th>
+          </tr>
+        </template>
+        <tr v-for="master in masters" :key="master.id">
+          <td>
+            <div class="flex items-center gap-3">
+              <MasterProfileAvatar :master-id="master.id" :master="master" :name="masterName(master)" />
+              <div class="min-w-0 [overflow-wrap:anywhere]">
+                <p class="font-medium text-ui-primary">{{ masterName(master) }}</p>
+                <p class="text-sm text-ui-muted">{{ masterPositionLabel(master) }}</p>
+                <NuxtLink class="text-xs font-medium underline underline-offset-2" :to="`/masters/${master.id}/services`">Послуги</NuxtLink>
+              </div>
             </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
+          </td>
+          <td class="break-words">{{ master.phone || master.email || 'Без контактів' }}</td>
+          <td>
+            <div v-if="ratingsByMaster.get(master.id)" class="flex flex-col items-start gap-1 whitespace-nowrap text-xs text-ui-secondary">
+              <span class="font-semibold ui-status-warning rounded-full px-2 py-0.5">{{ formatRating(ratingsByMaster.get(master.id)?.approved_average_rating) }} ★</span>
+              <NuxtLink
+                v-if="ratingsByMaster.get(master.id)?.approved_review_count"
+                :to="masterReviewsRoute(master, 'approved')"
+                class="font-medium underline decoration-current/40 underline-offset-2 transition-colors hover:text-ui-primary"
+              >
+                {{ ratingsByMaster.get(master.id)?.approved_review_count }} схвалено
+              </NuxtLink>
+              <span v-else>0 схвалено</span>
+              <NuxtLink
+                v-if="ratingsByMaster.get(master.id)?.pending_review_count"
+                :to="masterReviewsRoute(master, 'pending')"
+                class="font-medium underline decoration-current/40 underline-offset-2 transition-colors hover:text-ui-primary"
+              >
+                {{ ratingsByMaster.get(master.id)?.pending_review_count }} очікують
+              </NuxtLink>
+              <span v-else>0 очікують</span>
+            </div>
+            <span v-else class="text-ui-muted">—</span>
+          </td>
+          <td>
             <BaseBadge :tone="isMasterActive(master) ? 'success' : 'neutral'">
               {{ isMasterActive(master) ? 'Запис відкрито' : 'Запис закрито' }}
             </BaseBadge>
-            <BaseBadge v-if="master.login_enabled != null" :tone="master.login_enabled ? 'success' : 'neutral'">
-              {{ master.login_enabled ? 'Профіль активний' : 'Профіль неактивний' }}
-            </BaseBadge>
-            <BaseBadge :tone="isMasterTelegramConnected(master) ? 'info' : 'neutral'">
-              {{ isMasterTelegramConnected(master) ? 'TG підключено' : 'немає TG' }}
-            </BaseBadge>
-          </div>
-        </article>
-      </div>
-    </BaseCard>
-
+            <p v-if="masterRedirectId(master)" class="mt-1 text-xs text-ui-muted">Онлайн-запис → {{ masterRedirectLabel(master) }}</p>
+          </td>
+          <td>
+            <div class="flex flex-col items-start gap-1">
+              <BaseBadge v-if="master.login_enabled != null" :tone="master.login_enabled ? 'success' : 'neutral'">
+                {{ master.login_enabled ? 'Профіль активний' : 'Профіль неактивний' }}
+              </BaseBadge>
+              <BaseBadge :tone="isMasterTelegramConnected(master) ? 'info' : 'neutral'">
+                {{ isMasterTelegramConnected(master) ? 'TG підключено' : 'немає TG' }}
+              </BaseBadge>
+            </div>
+          </td>
+          <td>
+            <div class="flex items-center justify-end gap-2" role="group" :aria-label="`Дії для майстра ${masterName(master)}`">
+              <BaseButton
+                variant="primary"
+                class="h-9 w-9 !p-0"
+                aria-label="Редагувати майстра"
+                title="Редагувати"
+                @click="editMaster(master)"
+              >
+                <PencilIcon class="h-4 w-4" aria-hidden="true" />
+                <span class="sr-only">Редагувати</span>
+              </BaseButton>
+              <BaseButton
+                :variant="isMasterActive(master) ? 'danger-icon' : 'success'"
+                class="h-9 w-9 !p-0"
+                :disabled="!canManageMasters"
+                :aria-label="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
+                :title="isMasterActive(master) ? 'Закрити запис' : 'Відкрити запис'"
+                @click="openToggleMasterConfirm(master)"
+              >
+                <template v-if="isMasterActive(master)">
+                  <NoSymbolIcon class="h-4 w-4" aria-hidden="true" />
+                  <span class="sr-only">Закрити запис</span>
+                </template>
+                <template v-else>
+                  <CheckCircleIcon class="h-4 w-4" aria-hidden="true" />
+                  <span class="sr-only">Відкрити запис</span>
+                </template>
+              </BaseButton>
+            </div>
+          </td>
+        </tr>
+      </BaseTable>
+    </section>
   </div>
 </template>
