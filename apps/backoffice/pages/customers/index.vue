@@ -100,7 +100,7 @@ const prev = async () => {
       :loading="pending"
       :active-count="activeFilterCount"
       mobile-title="Фільтри клієнтів"
-      fields-class="[&>*:first-child]:!w-[19rem]"
+      fields-class="[--filter-field-width:14.25rem] [&>*:first-child]:!w-[19rem]"
       @open="Object.assign(draft, filters)"
       @apply="applyFilters"
       @clear="clearFilters"
