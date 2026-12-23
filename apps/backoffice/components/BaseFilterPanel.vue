@@ -172,17 +172,17 @@ const handleClear = () => {
           <fieldset v-else :disabled="unavailable" class="m-0 min-w-0 border-0 p-0">
             <BaseCard v-bind="attrs" :variant="variant" :padding="padding" class="base-filter-panel__card" :class="cardClass">
               <div
-                class="base-filter-panel__layout grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end"
+                class="base-filter-panel__layout flex flex-wrap items-end gap-4"
                 :class="layoutClass"
               >
                 <div
-                  class="base-filter-panel__fields grid min-w-0 gap-4 md:grid-cols-2"
+                  class="base-filter-panel__fields flex min-w-0 flex-wrap items-end gap-4"
                   :class="fieldsClass"
                 >
                   <slot :loading="loading" :disabled="unavailable" :apply="handleSubmit" />
                 </div>
 
-                <BaseFilterActions v-bind="actionProps" :class="actionsClass" @clear="handleClear">
+                <BaseFilterActions v-bind="actionProps" class="ml-auto max-w-full" :class="actionsClass" @clear="handleClear">
                   <template v-if="$slots.actions" #default><slot name="actions" :loading="loading" :disabled="unavailable" :apply="handleSubmit" :clear="handleClear" /></template>
                 </BaseFilterActions>
               </div>
@@ -219,10 +219,29 @@ const handleClear = () => {
   .base-filter-panel__mobile-status { display: none; }
 }
 
-@media (min-width: 768px) {
-  .base-filter-panel__fields.filter-columns-fluid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  }
+/* Wrap the entire action group before wrapping individual fields. */
+.base-filter-panel__layout > .base-filter-panel__fields {
+  flex: 1 1 max-content;
+}
+
+.base-filter-panel__layout > .base-filter-panel__fields > :deep(*) {
+  flex: 1 1 auto;
+  width: var(--filter-field-width, 15rem);
+  min-width: 0;
+}
+
+.base-filter-panel__layout > .base-filter-panel__fields > :deep(.base-date-range) {
+  width: 31rem;
+  flex-grow: 2;
+}
+
+.base-filter-panel__layout > .base-filter-panel__fields > :deep(.period) {
+  width: 33rem;
+  flex-grow: 2;
+}
+
+.base-filter-panel__layout > .base-filter-panel__fields > :deep([role="alert"]) {
+  width: 100%;
 }
 
 .base-filter-panel--modal { display: flex; flex-direction: column; flex: 1; min-height: 0; }

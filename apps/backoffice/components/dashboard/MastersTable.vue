@@ -111,7 +111,7 @@ const ratingLabel = (row: DashboardMasterBreakdownItem) =>
     >
       <template #head>
             <tr>
-              <th class="sticky left-0 z-10 bg-ui-subtle !text-center">Майстер</th>
+              <th scope="col" class="master-column sticky left-0 z-30 !text-center">Майстер</th>
               <th v-for="column in columns" :key="column.key">
                 <BaseButton variant="unstyled"
                   type="button"
@@ -128,7 +128,7 @@ const ratingLabel = (row: DashboardMasterBreakdownItem) =>
             </tr>
       </template>
           <tr v-for="row in sortedRows" :key="row.master_id">
-            <td class="sticky left-0 z-10 bg-ui-surface font-medium text-ui-primary">
+            <td class="master-column sticky left-0 z-20 bg-ui-surface font-medium text-ui-primary">
               <div class="mx-auto flex max-w-28 flex-col items-center gap-1 text-center">
                 <MasterProfileAvatar
                   :master-id="row.master_id"
@@ -159,3 +159,13 @@ const ratingLabel = (row: DashboardMasterBreakdownItem) =>
     </BaseTable>
   </section>
 </template>
+
+<style scoped>
+.master-column {
+  box-shadow: 1px 0 0 var(--bo-border), 14px 0 18px -18px rgb(15 23 42 / 0.55);
+}
+
+th.master-column {
+  background: linear-gradient(var(--bo-control), var(--bo-control)), var(--bo-surface);
+}
+</style>

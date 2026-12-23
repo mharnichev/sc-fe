@@ -352,11 +352,9 @@ const visibleCreatedBookings = computed(() => {
         Оновити
       </BaseButton>
 
-      <div class="dashboard-filters min-w-0 self-center md:col-span-2 md:self-auto">
+      <div class="min-w-0 self-center md:col-span-2 md:self-auto">
         <BaseFilterPanel
           padding="sm"
-          layout-class="dashboard-filter-layout"
-          fields-class="dashboard-filter-fields"
           :active-count="activeFilterCount"
           mobile-title="Період аналізу"
           :loading="dashboardBusy || mastersPending"
@@ -953,23 +951,6 @@ const visibleCreatedBookings = computed(() => {
 </template>
 
 <style scoped>
-@media (min-width: 768px) {
-  .dashboard-filters { container-type: inline-size; }
-  .dashboard-filters :deep(.dashboard-filter-layout) {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-  }
-  .dashboard-filters :deep(.dashboard-filter-fields) { display: contents; }
-  .dashboard-filters fieldset.min-w-0 { grid-column: 1 / -1; }
-
-}
-@container (min-width: 61rem) {
-  .dashboard-filters :deep(.dashboard-filter-layout) {
-    grid-template-columns: minmax(33rem, 1.8fr) minmax(14rem, 1fr) auto;
-  }
-  .dashboard-filters fieldset.min-w-0 { grid-column: auto; }
-}
-
 .dashboard-overview :deep(section.border),
 .dashboard-overview :deep(article.border) {
   border-color: var(--border);

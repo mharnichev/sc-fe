@@ -27,7 +27,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="grid min-w-0 gap-3 md:grid-cols-2">
+  <div class="base-date-range grid min-w-0 gap-3 md:grid-cols-2">
     <BaseCalendar
       :model-value="props.dateFrom"
       :label="fromLabel"

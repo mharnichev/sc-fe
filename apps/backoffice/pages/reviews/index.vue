@@ -289,12 +289,15 @@ const reviewStatusTone = (status: string): ReviewBadgeTone => {
         <p v-else-if="metricsError" class="ui-status-danger rounded-2xl px-4 py-3 text-sm">{{ apiErrorMessage(metricsError, 'Метрики відгуків недоступні: потрібен backend metrics contract.') }}</p>
         <template v-else>
           <p v-if="metricPeriodError" class="ui-status-danger mb-3 rounded-2xl px-4 py-3 text-sm" role="alert">{{ metricPeriodError }}</p>
-          <p class="mb-3 text-xs leading-5 text-ui-muted">
+          <p class="mb-2 text-xs leading-4 text-ui-muted">
             {{ metricScopeLabel }}. Поля вище є чернеткою до натискання кнопки. Фільтри дати подання нижче застосовуються лише до списку вже поданих відгуків.
           </p>
-          <div class="grid auto-rows-fr grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-            <StatisticsStatCard v-for="card in metricCards" :key="card.label" :label="card.label" :value="card.value" class="h-full min-w-0" />
-          </div>
+          <dl class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-x-6 gap-y-1 rounded-lg border border-ui bg-ui-surface px-3 py-2">
+            <div v-for="card in metricCards" :key="card.label" class="flex items-center justify-between gap-2 py-0.5">
+              <dt class="text-xs leading-4 text-ui-secondary">{{ card.label }}</dt>
+              <dd class="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-ui-primary">{{ card.value }}</dd>
+            </div>
+          </dl>
           <p
             v-if="metrics?.review_form_opens_status === 'partial'"
             class="ui-status-warning mt-3 rounded-2xl px-4 py-3 text-sm"

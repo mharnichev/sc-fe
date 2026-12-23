@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckCircleIcon, EyeIcon, LanguageIcon, NoSymbolIcon, PencilIcon, PlusIcon, TagIcon } from '@heroicons/vue/24/outline'
+import { CheckCircleIcon, EyeIcon, NoSymbolIcon, PencilIcon, PlusIcon } from '@heroicons/vue/24/outline'
 import type { BaseService } from '~/composables/useBackofficeApi'
 
 definePageMeta({
@@ -154,97 +154,92 @@ const clearFilters = () => {
       </BaseFilterPanel>
     </div>
 
-    <BaseCard as="section" padding="sm" class="space-y-3 xl:space-y-4">
+    <section class="min-w-0 space-y-3">
       <p v-if="error" class="ui-status-danger rounded-xl px-3 py-2 text-xs xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
         {{ apiErrorMessage(error, 'Не вдалося завантажити базові послуги з /backoffice/admin/services.') }}
       </p>
-      <BaseCard variant="subtle" padding="sm" class="text-xs text-ui-secondary xl:text-sm">Total: {{ total }}</BaseCard>
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-base font-semibold text-ui-primary md:text-lg">Список послуг</h2>
+        <p class="text-sm text-ui-muted">Усього: {{ total }}</p>
+      </div>
       <BaseTable
-        sticky-actions
-        dense
         caption="Базові послуги"
-        table-class="service-table"
-        min-width="52rem"
+        min-width="58rem"
+        sticky-actions
         :loading="pending"
         loading-label="Завантаження базових послуг…"
         :empty="!services.length"
         empty-title="Базових послуг не знайдено"
       >
         <template #head>
-          <tr class="text-xs uppercase">
-            <th>Назва</th>
-            <th>Тривалість</th>
-            <th>Ціна</th>
-            <th>Статус</th>
-            <th><span class="sr-only">Дії</span></th>
+          <tr>
+            <th scope="col">Послуга (UK)</th>
+            <th scope="col">Послуга (EN)</th>
+            <th scope="col">Тривалість</th>
+            <th scope="col">Ціна</th>
+            <th scope="col">Статус</th>
+            <th scope="col" class="w-px">Дії</th>
           </tr>
         </template>
-            <tr v-for="service in services" :key="service.id">
-              <td data-label="Назва" class="service-name-cell px-3 py-2.5">
-                <div class="min-w-0 text-left">
-                  <p class="flex min-w-0 items-start gap-1.5 font-medium leading-snug text-ui-primary">
-                    <TagIcon class="mt-0.5 h-3.5 w-3.5 shrink-0 text-ui-accent" aria-hidden="true" />
-                    <span class="min-w-0 break-words">{{ serviceName(service) }}</span>
-                  </p>
-                  <p class="mt-0.5 break-words text-xs leading-5 text-ui-muted">{{ serviceDescriptionUk(service) || 'Без опису' }}</p>
-                  <p class="mt-1.5 flex min-w-0 items-start gap-1.5 text-xs font-medium leading-5 text-ui-secondary">
-                    <LanguageIcon class="mt-0.5 h-3.5 w-3.5 shrink-0 text-ui-muted" aria-hidden="true" />
-                    <span class="min-w-0 break-words">{{ serviceNameEn(service) || 'Без англійської назви' }}</span>
-                  </p>
-                  <p class="mt-0.5 break-words text-xs leading-5 text-ui-muted">{{ serviceDescriptionEn(service) || 'Без опису англійською' }}</p>
-                </div>
-              </td>
-              <td data-label="Тривалість" class="text-ui-secondary">{{ formatDuration(service.duration_minutes) }}</td>
-              <td data-label="Ціна" class="text-ui-secondary">{{ formatPrice(service.price) }}</td>
-              <td data-label="Статус" class="px-3 py-2.5">
-                <BaseBadge :tone="service.is_active ? 'success' : 'neutral'">
-                  {{ service.is_active ? 'активний' : 'неактивний' }}
-                </BaseBadge>
-              </td>
-              <td class="service-actions px-3 py-2.5">
-                <div class="flex flex-wrap gap-1.5">
-                  <BaseButton
-                    variant="icon"
-                    class="h-7 w-7"
-                    aria-label="Редагувати базову послугу"
-                    title="Редагувати"
-                    @click="editService(service)"
-                  >
-                    <PencilIcon class="h-3.5 w-3.5" aria-hidden="true" />
-                    <span class="sr-only">Редагувати</span>
-                  </BaseButton>
-                  <BaseButton
-                    variant="icon"
-                    class="h-7 w-7"
-                    :aria-label="service.is_active ? 'Деактивувати базову послугу' : 'Активувати базову послугу'"
-                    :title="service.is_active ? 'Деактивувати' : 'Активувати'"
-                    @click="openToggleServiceConfirm(service)"
-                  >
-                    <template v-if="service.is_active">
-                      <NoSymbolIcon class="h-3.5 w-3.5" aria-hidden="true" />
-                      <span class="sr-only">Деактивувати</span>
-                    </template>
-                    <template v-else>
-                      <CheckCircleIcon class="h-3.5 w-3.5" aria-hidden="true" />
-                      <span class="sr-only">Активувати</span>
-                    </template>
-                  </BaseButton>
-                  <BaseButton
-                    variant="danger-icon"
-                    class="h-7 w-7 p-0"
-                    :disabled="deletingId === service.id || !service.is_active"
-                    :aria-label="deletingId === service.id ? 'Деактивація базової послуги' : 'Видалити базову послугу'"
-                    :title="deletingId === service.id ? 'Деактивація...' : 'Видалити'"
-                    @click="deleteService(service)"
-                  >
-                    <TrashIcon class="h-3.5 w-3.5" aria-hidden="true" />
-                    <span class="sr-only">{{ deletingId === service.id ? 'Деактивація...' : 'Видалити' }}</span>
-                  </BaseButton>
-                </div>
-              </td>
-            </tr>
+        <tr v-for="service in services" :key="service.id">
+          <td class="min-w-48 [overflow-wrap:anywhere]">
+            <p class="font-medium text-ui-primary">{{ serviceName(service) }}</p>
+            <p class="mt-1 text-xs text-ui-muted">{{ serviceDescriptionUk(service) || 'Без опису' }}</p>
+          </td>
+          <td class="min-w-48 [overflow-wrap:anywhere]">
+            <p class="font-medium text-ui-primary">{{ serviceNameEn(service) || 'Без англійської назви' }}</p>
+            <p class="mt-1 text-xs text-ui-muted">{{ serviceDescriptionEn(service) || 'Без опису англійською' }}</p>
+          </td>
+          <td class="whitespace-nowrap text-ui-secondary">{{ formatDuration(service.duration_minutes) }}</td>
+          <td class="whitespace-nowrap text-ui-secondary">{{ formatPrice(service.price) }}</td>
+          <td>
+            <BaseBadge :tone="service.is_active ? 'success' : 'neutral'">
+              {{ service.is_active ? 'Активна' : 'Неактивна' }}
+            </BaseBadge>
+          </td>
+          <td>
+            <div class="flex items-center gap-1.5" role="group" :aria-label="`Дії для послуги ${serviceName(service)}`">
+              <BaseButton
+                variant="icon"
+                class="h-7 w-7"
+                aria-label="Редагувати базову послугу"
+                title="Редагувати"
+                @click="editService(service)"
+              >
+                <PencilIcon class="h-3.5 w-3.5" aria-hidden="true" />
+                <span class="sr-only">Редагувати</span>
+              </BaseButton>
+              <BaseButton
+                variant="icon"
+                class="h-7 w-7"
+                :aria-label="service.is_active ? 'Деактивувати базову послугу' : 'Активувати базову послугу'"
+                :title="service.is_active ? 'Деактивувати' : 'Активувати'"
+                @click="openToggleServiceConfirm(service)"
+              >
+                <template v-if="service.is_active">
+                  <NoSymbolIcon class="h-3.5 w-3.5" aria-hidden="true" />
+                  <span class="sr-only">Деактивувати</span>
+                </template>
+                <template v-else>
+                  <CheckCircleIcon class="h-3.5 w-3.5" aria-hidden="true" />
+                  <span class="sr-only">Активувати</span>
+                </template>
+              </BaseButton>
+              <BaseButton
+                variant="danger-icon"
+                class="h-7 w-7 p-0"
+                :disabled="deletingId === service.id || !service.is_active"
+                :aria-label="deletingId === service.id ? 'Деактивація базової послуги' : 'Видалити базову послугу'"
+                :title="deletingId === service.id ? 'Деактивація...' : 'Видалити'"
+                @click="deleteService(service)"
+              >
+                <TrashIcon class="h-3.5 w-3.5" aria-hidden="true" />
+                <span class="sr-only">{{ deletingId === service.id ? 'Деактивація...' : 'Видалити' }}</span>
+              </BaseButton>
+            </div>
+          </td>
+        </tr>
       </BaseTable>
-    </BaseCard>
-
+    </section>
   </div>
 </template>
