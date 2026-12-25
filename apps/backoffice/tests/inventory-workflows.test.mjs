@@ -4,7 +4,7 @@ import test from 'node:test'
 
 const procurement = await readFile(new URL('../pages/inventory/procurement.vue', import.meta.url), 'utf8')
 const receiving = await readFile(new URL('../pages/inventory/receiving.vue', import.meta.url), 'utf8')
-const awaitPicker = await readFile(new URL('../components/inventory/InventoryProductPicker.vue', import.meta.url), 'utf8')
+const finder = await readFile(new URL('../components/modals/inventory/InventoryQuickSearchModal.vue', import.meta.url), 'utf8')
 const counts = await readFile(new URL('../pages/inventory/counts.vue', import.meta.url), 'utf8')
 
 test('procurement groups queue products, exposes requirements, and only marks selected order items', () => {
@@ -23,23 +23,26 @@ test('procurement groups queue products, exposes requirements, and only marks se
 })
 
 test('receipt workflow has barcode lookup, additive item semantics, allocations, and idempotent create/post protection', () => {
-  assert.match(receiving, /<InventoryProductPicker/)
-  assert.match(awaitPicker, /lookupInventoryProductByBarcode/)
+  assert.match(receiving, /modal\.open\('inventory\.search'/)
+  assert.match(receiving, /Знайти \/ сканувати товар/)
+  assert.doesNotMatch(receiving, /<Inventory(?:ProductPicker|BarcodeInput)/)
+  assert.match(finder, /lookupInventoryProductByBarcode/)
+  assert.match(finder, /<InventoryProductPicker/)
   assert.match(receiving, /addInventoryReceiptItem/)
   assert.match(receiving, /quantity: itemQuantity/)
-  assert.match(receiving, /Повторне додавання такого самого товару збільшить рядок/)
+  assert.match(receiving, /@submit.prevent="addItem"/)
   assert.match(receiving, /order_item_id/)
   assert.match(receiving, /allocationTotal\.value > itemQuantity/)
   assert.match(receiving, /createInventoryIdempotencyKey\(\)/)
   assert.match(receiving, /postInventoryReceipt/)
-  assert.match(receiving, /useConfirm\(\)[\s\S]*?onConfirm: postReceipt,/)
+  assert.match(receiving, /modal\.open\('inventory\.receiptReview'/)
   assert.match(receiving, /getInventoryReceipt/)
   assert.match(receiving, /watch\(receiptIdFromRoute/)
   assert.match(receiving, /receiptLoadRequest/)
   assert.match(receiving, /receiptIdFromRoute\.value === id/)
   assert.match(receiving, /receiptIdFromRoute\.value !== activeReceipt\.id/)
   assert.match(receiving, /productLookupRequest/)
-  assert.match(receiving, /productSearchRequest/)
+  assert.match(receiving, /pickerBusy/)
   const addGuard = receiving.match(/const addItem = async \(\) => \{\s*if \(([^)]+)\) return/)?.[1]
   assert.ok(addGuard, 'addItem must guard concurrent operations before changing the receipt')
   const blockers = addGuard.split(/\s*\|\|\s*/)
@@ -47,7 +50,7 @@ test('receipt workflow has barcode lookup, additive item semantics, allocations,
     assert.ok(blockers.includes(state + '.value'), 'addItem must be blocked by ' + state)
   }
   assert.match(receiving, /cost < 0 \|\| isPosted\.value/)
-  assert.match(receiving, /posting\.value \|\| adding\.value/)
+  assert.match(receiving, /!canPostDraft\.value/)
   assert.match(receiving, /postKey\.value = ''/)
   assert.doesNotMatch(receiving, /barcode\.value = product\.barcode/)
   assert.match(receiving, /isPosted/)
@@ -80,8 +83,8 @@ test('count workflow upserts scanned quantities, renders server differences, and
 test('restricted workflows enforce guards while masters can prepare receipt drafts', () => {
   assert.doesNotMatch(receiving, /role !== 'admin'/)
   assert.match(receiving, /can_post_inventory/)
-  assert.match(receiving, /if \(!canPostInventory\.value/)
-  assert.match(receiving, /товари ще не оприбутковано/)
+  assert.match(receiving, /canPostInventory\.value && !isPosted\.value/)
+  assert.match(receiving, /Чернетка #/)
   for (const source of [procurement, counts]) {
     assert.match(source, /auth\.user\?\.is_superuser/)
     assert.match(source, /auth\.user\?\.can_post_inventory/)

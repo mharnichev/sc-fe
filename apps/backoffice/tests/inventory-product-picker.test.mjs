@@ -19,7 +19,7 @@ function harness(lookup = async () => product, create = async () => product) {
     createInventoryIdempotencyKey: () => "same-key",
     isDefiniteInventoryRejection: cause => cause?.status >= 400 && cause.status < 500 && ![408, 409].includes(cause.status),
     ref: value => ({ value }), computed: getter => ({ get value() { return getter() } }),
-    defineProps: () => ({}), defineEmits: () => (...event) => events.push(event),
+    defineExpose: () => {}, defineProps: () => ({}), defineEmits: () => (...event) => events.push(event),
     useBackofficeApi: () => ({ lookupInventoryProductByBarcode: lookup, createInventoryProduct: create, getInventoryStock: async () => ({ items: [], total: 0 }) }), useAuthStore: () => ({ user: { id: 1 } }),
     watch: () => {}, onMounted: () => {}, inventoryApiErrorMessage: () => 'Network failure',
   }

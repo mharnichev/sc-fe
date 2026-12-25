@@ -67,7 +67,7 @@ for (const width of [390, 1440]) {
     await modal.getByLabel('Причина зміни', { exact: true }).fill('Synthetic invoice correction')
     await modal.getByRole('button', { name: 'Зберегти зміни', exact: true }).click()
     await expect(modal).toBeHidden()
-    await expect(rows.getByText('30.00 грн', { exact: true })).toBeVisible()
+    await expect(rows.getByText('30,00 грн', { exact: true })).toBeVisible()
     const saved = await (await request.get(`${root}/receipts/${draft.id}`, { headers })).json()
     expect(saved.items[0]).toMatchObject({ quantity: 3, purchase_unit_cost: '12.50', effective_quantity: 2, effective_purchase_unit_cost: '15.00' })
     expect(await product()).toMatchObject({ purchase_unit_cost: '15.00', price: salePrice })

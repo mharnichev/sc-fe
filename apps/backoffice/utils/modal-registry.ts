@@ -1,8 +1,9 @@
+import type { ProductSale } from '~/utils/productSales'
 import type { CatalogAttribute, CatalogAttributeValue } from '~/composables/useBackofficeApi'
 import type { CatalogAttributeModalResult } from '~/types/catalogAttribute'
 import type { SeoRedirect } from '~/types/seoRedirect'
 import type { CommerceDialogInput } from '~/components/modals/commerce/useCommerceDialog'
-import type { InventoryReceiptEditInput, InventoryReceiptReviewInput, ReceiptEditAction, ReceiptReviewDraft } from '~/components/modals/inventory/receiptTypes'
+import type { InventoryReceiptEditInput, InventoryReceiptReviewInput, ReceiptEditAction } from '~/components/modals/inventory/receiptTypes'
 import type { AudienceRule, MessageTemplate, MessagingCampaign, CustomerCommunicationProfile } from '~/types/messaging'
 import type { SmsScenarioDefinition } from '~/components/messaging/smsScenario'
 import type { CalendarAvailabilityRange, CalendarBusyRange, CalendarSelection } from '~/composables/useBookingCalendar'
@@ -29,6 +30,7 @@ export interface BookingCalendarActionInput {
 
 type Kind = 'income' | 'expense'
 export type BalanceEntry = {
+  receipt_id?: number | null
   id: string
   kind: Kind
   description: string
@@ -56,6 +58,22 @@ export interface InstallContent {
   copy: { title: string, close: string, intro: string, steps: string[], note: string }
 }
 
+export interface ProductDetailsInput {
+  photoIndex?: number
+  productId: number
+  name: string
+  image?: string | null
+  product?: InventoryProduct
+  sale?: ProductSale
+  period?: string
+}
+
+export interface InventorySearchInput {
+  compactMobile?: boolean
+  receiving?: boolean
+  activeProductId?: number
+}
+
 export type CommerceKey = 'order.status' | 'order.cancel' | 'order.monoCancel' | 'pos.review' | 'pos.product' | 'pos.defer' | 'pos.cart' | 'sale.adminDetail' | 'rewards.detail' | 'rewards.filters' | 'rewards.transfer' | 'rewards.review'
 
 type ModalInputs = Record<CommerceKey, CommerceDialogInput> & {
@@ -75,7 +93,7 @@ type ModalInputs = Record<CommerceKey, CommerceDialogInput> & {
   'messaging.manual': { customerId: number | string, draft: { message: string } }
   'inventory.receiptReview': InventoryReceiptReviewInput
   'inventory.receiptEdit': InventoryReceiptEditInput
-  'inventory.photos': { product: InventoryProduct }
+  'product.details': ProductDetailsInput
   'inventory.camera': { lookupBarcode?: (barcode: string) => Promise<{ barcode?: string | null }> }
   'promotion.products': { promotionId: number, name: string }
   'balance.details': { entry: BalanceEntry, busy: boolean }
@@ -101,7 +119,7 @@ type ModalInputs = Record<CommerceKey, CommerceDialogInput> & {
   }
   'schedule.block': { masters: Master[] }
   'schedule.myBlock': Record<string, never>
-  'inventory.search': { compactMobile?: boolean }
+  'inventory.search': InventorySearchInput
   'customer.edit': { customer: Customer }
   'master.form': { master?: Master, masters?: Master[] }
   'service.form': { service?: BaseService }
@@ -113,7 +131,7 @@ type ModalInputs = Record<CommerceKey, CommerceDialogInput> & {
 
 export type ModalKey = keyof ModalInputs
 export type ModalInput<K extends ModalKey> = ModalInputs[K]
-export type ModalResult<K extends ModalKey> = K extends CommerceKey | 'app.install' | 'schedule.availability' | 'booking.details' | 'promotion.products' | 'inventory.photos' | 'messaging.recipients' | 'master.identity' | 'master.profile' | 'master.preview' ? never
+export type ModalResult<K extends ModalKey> = K extends CommerceKey | 'app.install' | 'schedule.availability' | 'booking.details' | 'promotion.products' | 'product.details' | 'messaging.recipients' | 'master.identity' | 'master.profile' | 'master.preview' ? never
   : K extends 'catalog.attribute' ? CatalogAttributeModalResult
   : K extends 'master.crop' ? File
   : K extends 'balance.details' ? 'edit' | 'delete'
@@ -124,7 +142,7 @@ export type ModalResult<K extends ModalKey> = K extends CommerceKey | 'app.insta
 
 export type ModalProgress<K extends ModalKey> =
   K extends 'inventory.receiptEdit' ? ReceiptEditAction
-    : K extends 'inventory.receiptReview' ? ReceiptReviewDraft
+    : K extends 'inventory.receiptReview' ? boolean
     : K extends 'booking.details' ? BookingChange
     : K extends 'schedule.availability' | 'booking.calendarAction' ? string : never
 
@@ -166,9 +184,9 @@ export const modalIdentity: { [K in ModalKey]: (props: ModalInput<K>) => string 
   'messaging.template': ({ template }) => template?.id ?? 'new',
   'messaging.preferences': ({ customerId }) => customerId,
   'messaging.manual': ({ customerId }) => customerId,
-  'inventory.receiptReview': ({ product }) => product.id,
+  'inventory.receiptReview': ({ receiptId }) => receiptId,
   'inventory.receiptEdit': ({ item }) => item.id,
-  'inventory.photos': ({ product }) => product.id,
+  'product.details': ({ productId }) => productId,
   'inventory.camera': () => 'camera',
   'promotion.products': ({ promotionId }) => promotionId,
   'balance.details': ({ entry }) => entry.id,
@@ -220,7 +238,7 @@ export const modalRegistry = {
   'messaging.manual': () => import('~/components/modals/messaging/ManualMessageModal.vue'),
   'inventory.receiptReview': () => import('~/components/modals/inventory/InventoryReceiptItemReviewModal.vue'),
   'inventory.receiptEdit': () => import('~/components/modals/inventory/InventoryReceiptItemEditModal.vue'),
-  'inventory.photos': () => import('~/components/modals/inventory/InventoryProductPhotosModal.vue'),
+  'product.details': () => import('~/components/modals/products/ProductDetailsModal.vue'),
   'inventory.camera': () => import('~/components/modals/inventory/InventoryBarcodeCameraModal.vue'),
   'promotion.products': () => import('~/components/modals/promotions/ShopPromotionProductsModal.vue'),
   'balance.details': () => import('~/components/modals/balance/BalanceEntryDetailsModal.vue'),

@@ -231,6 +231,7 @@ body {
   color: var(--bo-success-text) !important;
 }
 
+.base-button.base-button--warning,
 .ui-status-warning {
   border-color: color-mix(in srgb, var(--bo-warning) 28%, transparent);
   background: var(--bo-warning-surface);
@@ -243,6 +244,7 @@ body {
   color: var(--bo-danger-text) !important;
 }
 
+.base-button.base-button--info,
 .ui-status-info {
   border-color: color-mix(in srgb, var(--bo-info) 24%, transparent);
   background: var(--bo-info-surface);
@@ -323,6 +325,16 @@ body {
 .base-button--success:hover:not(:disabled),
 .base-button--danger:hover:not(:disabled) {
   filter: brightness(0.92);
+}
+
+.base-button--info:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--bo-info) 58%, transparent);
+  background: color-mix(in srgb, var(--bo-info) 22%, transparent);
+}
+
+.base-button--warning:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--bo-warning) 58%, transparent);
+  background: color-mix(in srgb, var(--bo-warning) 22%, transparent);
 }
 
 .base-button--secondary,
@@ -2523,7 +2535,11 @@ html:root .booking-select-menu [class*="border-b"] {
   .inventory-page :is(input:not([type='checkbox']):not([type='radio']), textarea, .base-select__trigger) {
     min-width: 0;
     max-width: 100%;
-    font-size: 1rem;
+    font-size: 1rem !important;
+  }
+
+  .inventory-page :is(.base-button, .base-select__trigger, input:not([type='checkbox'], [type='radio'], [type='hidden'])) {
+    min-height: 2.75rem;
   }
 
   .inventory-page .inventory-receipt-quantity-fields .base-field__label {

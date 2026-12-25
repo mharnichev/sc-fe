@@ -166,3 +166,14 @@ export const isDefiniteInventoryRejection = (error: unknown) => {
   const status = source?.response?.status ?? source?.statusCode ?? source?.status
   return typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 409
 }
+
+export const inventoryBalanceEvent = 'backoffice:inventory-balance-updated'
+
+export function notifyInventoryBalanceChanged() {
+  try {
+    localStorage.setItem(inventoryBalanceEvent, String(Date.now()))
+  }
+  catch {
+    // Storage may be blocked. The receipt has already been committed.
+  }
+}

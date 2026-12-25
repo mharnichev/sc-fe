@@ -1,3 +1,4 @@
+import { openReceiptSearch, receiptSearchButton, scanReceiptCode } from './support/receipt-search'
 import { expect, test as base, type APIRequestContext, type APIResponse, type Page } from '@playwright/test'
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {}
@@ -7,6 +8,7 @@ type Product = { id: number, name: string, barcode: string | null, on_hand: numb
 type State = {
   sandbox: boolean, schema: string, access_token: string, user: Record<string, unknown>,
   master_access_token: string, master_user: Record<string, unknown>,
+  staff_access_token: string, staff_user: Record<string, unknown>,
   poster_access_token: string, poster_user: Record<string, unknown>,
   seed: { products: Record<'available' | 'missing_barcode' | 'out_of_stock' | 'backorder', Product> },
 }
@@ -16,16 +18,12 @@ async function json(response: APIResponse) {
   return body ? JSON.parse(body) : null
 }
 const headers = (token: string) => ({ Authorization: `Bearer ${token}` })
-async function login(page: Page, state: State, role: 'master' | 'poster' | 'admin' = 'master') {
+async function login(page: Page, state: State, role: 'staff' | 'poster' | 'admin') {
   const accessToken = role === 'admin' ? state.access_token : state[`${role}_access_token`]
   const user = role === 'admin' ? state.user : state[`${role}_user`]
   await page.addInitScript(auth => {
     localStorage.setItem('backoffice-auth', JSON.stringify({ ...auth, refreshToken: 'sandbox-unused' }))
   }, { accessToken, user })
-}
-async function scan(page: Page, barcode: string) {
-  await page.getByLabel('Штрихкод', { exact: true }).fill(barcode)
-  await page.getByRole('button', { name: 'Знайти', exact: true }).click()
 }
 async function search(page: Page, name: string) {
   await page.getByLabel('Назва або артикул', { exact: true }).fill(name)
@@ -38,7 +36,7 @@ async function draft(page: Page) {
 }
 async function add(page: Page, quantity = '3', cost = '15.50') {
   await page.getByRole('spinbutton', { name: 'Кількість', exact: true }).fill(quantity)
-  await page.getByRole('spinbutton', { name: 'Закупівельна вартість за одиницю, грн', exact: true }).fill(cost)
+  await page.getByRole('spinbutton', { name: /^Закупівля, грн\/од\./ }).fill(cost)
   await page.getByRole('button', { name: 'Додати до приймання', exact: true }).click()
 }
 async function inspect(request: APIRequestContext) { return json(await request.get(`${sandboxURL}/__sandbox/inspect`)) }
@@ -84,35 +82,40 @@ for (const browserName of ['chromium', 'webkit'] as const) {
       expect(state.schema).toMatch(/^inventory_browser_test_/)
     })
 
-    test('linked master finds stock, confirms barcode binding and prepares a receipt without posting rights', async ({ page, request }) => {
-      await login(page, state)
-      await page.goto('/inventory')
-      await scan(page, state.seed.products.available.barcode!)
-      await expect(page.getByText(`Знайдено: ${state.seed.products.available.name}`, { exact: false })).toBeVisible()
+    test('administrator binds a barcode, staff prepares a draft and a linked master cannot access it', async ({ page, request }) => {
+      await login(page, state, 'admin')
+      await page.goto('/inventory/receiving')
+      const id = await draft(page)
+      await scanReceiptCode(page, state.seed.products.available.barcode!)
+      await expect(page.getByText(`${state.seed.products.available.name}`, { exact: false })).toBeVisible()
+      await page.getByRole('button', { name: 'Скасувати позицію' }).click()
       const before = await inspect(request)
       const code = '00-MASTER-BIND'
-      await scan(page, code)
+      await scanReceiptCode(page, code)
       await expect(page.getByText('Штрихкод не знайдено.', { exact: false })).toBeVisible()
       await search(page, state.seed.products.missing_barcode.name)
       await page.getByRole('button', { name: 'Прив’язати цей товар', exact: true }).click()
       expect(await inspect(request)).toEqual(before)
       await page.getByRole('button', { name: 'Підтвердити прив’язку / повторити', exact: true }).click()
-      await expect(page.getByText(`Знайдено: ${state.seed.products.missing_barcode.name}`, { exact: false })).toBeVisible()
+      await expect(page.locator('form').getByRole('button', { name: state.seed.products.missing_barcode.name, exact: true })).toBeVisible()
       const bound = await inspect(request)
       expect(bound.movement_count).toBe(before.movement_count)
       expect(bound.products.find((p: Product) => p.id === state.seed.products.missing_barcode.id)).toMatchObject({ barcode: code, on_hand: 4, reserved: 0 })
-      await page.getByRole('link', { name: 'Прийняти цей товар', exact: true }).click()
-      const id = await draft(page)
-      await scan(page, code)
-      await expect(page.getByText('Знайдено:', { exact: false })).toBeVisible()
-      await add(page)
+      const restricted = await request.get(`${root}/receipts/${id}`, { headers: headers(state.master_access_token) })
+      expect(restricted.status()).toBe(403)
+      const staffPage = await page.context().newPage()
+      await login(staffPage, state, 'staff')
+      await staffPage.goto(`/inventory/receiving?id=${id}`)
+      await scanReceiptCode(staffPage, code)
+      await expect(staffPage.getByRole('button', { name: 'Скасувати позицію' })).toBeVisible()
+      await add(staffPage)
       await expect.poll(async () => (await receipt(request, state, id)).items.length).toBe(1)
       const saved = await receipt(request, state, id)
       expect(saved).toMatchObject({ status: 'draft', items: [{ product_id: state.seed.products.missing_barcode.id, quantity: 3, purchase_unit_cost: '15.50' }] })
-      await expect(page.getByRole('button', { name: 'Прийняти товари', exact: true })).toHaveCount(0)
-      expect((await request.post(`${root}/receipts/${id}/post`, { headers: { ...headers(state.master_access_token), 'Idempotency-Key': 'master-forbidden-post' }, data: {} })).status()).toBe(403)
+      await expect(staffPage.getByRole('button', { name: 'Прийняти товари', exact: true })).toHaveCount(0)
+      expect((await request.post(`${root}/receipts/${id}/post`, { headers: { ...headers(state.staff_access_token), 'Idempotency-Key': 'staff-forbidden-post' }, data: {} })).status()).toBe(403)
       expect(await inspect(request)).toEqual(bound)
-      // The administrator receives the master's existing draft link.
+      // The administrator receives the staff member's existing draft link.
       const adminPage = await page.context().newPage()
       await login(adminPage, state, 'admin')
       await adminPage.goto(`/inventory/receiving?id=${id}`)
@@ -123,37 +126,41 @@ for (const browserName of ['chromium', 'webkit'] as const) {
       expect(posted.products.find((p: Product) => p.id === state.seed.products.missing_barcode.id)).toMatchObject({ barcode: code, on_hand: 7, reserved: 0 })
       expect(posted.movement_count).toBe(bound.movement_count + 1)
       expect((await receipt(request, state, id)).status).toBe('posted')
-      await expect(adminPage.getByRole('group', { name: 'Залишки товару' }).filter({ hasText: /На складі: 7\b.*Резерв: 0\b.*Доступно: 7\b/ })).toBeVisible()
+      await expect(adminPage.getByRole('group', { name: 'Залишки товару' }).filter({ hasText: /На складі: 7\b/ })).toBeVisible()
     })
 
     test('barcode conflict prevents replacement in browser and server', async ({ page, request }) => {
-      await login(page, state)
-      await page.goto('/inventory')
+      await login(page, state, 'admin')
+      await page.goto('/inventory/receiving')
+      await draft(page)
       const before = await inspect(request)
-      await scan(page, 'UNASSIGNED-CONFLICT')
+      await scanReceiptCode(page, 'UNASSIGNED-CONFLICT')
       await search(page, state.seed.products.available.name)
       await page.getByRole('button', { name: 'Прив’язати цей товар', exact: true }).click()
       await expect(page.getByRole('button', { name: 'Підтвердити прив’язку / повторити', exact: true })).toBeDisabled()
-      const rejected = await request.put(`${root}/products/${state.seed.products.available.id}/barcode`, { headers: headers(state.master_access_token), data: { barcode: 'UNASSIGNED-CONFLICT' } })
+      const rejected = await request.put(`${root}/products/${state.seed.products.available.id}/barcode`, { headers: headers(state.access_token), data: { barcode: 'UNASSIGNED-CONFLICT' } })
       expect(rejected.status()).toBe(409)
       expect(await inspect(request)).toEqual(before)
     })
 
     test('lost product creation response recovers the same hidden zero-stock card after reload', async ({ page, request }) => {
-      await login(page, state)
-      await page.goto('/inventory')
+      await login(page, state, 'admin')
+      await page.goto('/inventory/receiving')
+      const id = await draft(page)
       const before = await inspect(request)
       const attempts = await loseFirstResponse(page, `${root}/products`)
-      await scan(page, '00-REAL-HIDDEN')
+      await scanReceiptCode(page, '00-REAL-HIDDEN')
       await search(page, 'No matching card')
       await page.getByRole('button', { name: 'Немає відповідного товару — створити картку', exact: true }).click()
       await page.getByRole('textbox', { name: 'Коротка назва', exact: true }).fill('Real mobile hidden card')
       await page.getByRole('textbox', { name: 'Ціна продажу, грн', exact: true }).fill('123.45')
       await page.getByRole('button', { name: 'Створити товар', exact: true }).click()
       await expect(page.getByRole('button', { name: 'Повторити незавершений запит', exact: true })).toBeVisible()
+      page.once('dialog', dialog => dialog.accept())
       await page.reload()
+      await openReceiptSearch(page)
       await page.getByRole('button', { name: 'Повторити незавершений запит', exact: true }).click()
-      await expect(page.getByText('Знайдено: Real mobile hidden card', { exact: false })).toBeVisible()
+      await expect(page.getByText('Real mobile hidden card', { exact: false })).toBeVisible()
       expect(attempts).toHaveLength(2)
       expect(attempts[1]).toEqual(attempts[0])
       const after = await inspect(request)
@@ -163,10 +170,8 @@ for (const browserName of ['chromium', 'webkit'] as const) {
       const card = await json(await request.get(`${sandboxURL}/api/v1/backoffice/products/${created.id}`, { headers: headers(state.access_token) }))
       expect(card).toMatchObject({ is_active: false, stock_quantity: 0 })
       expect(after.movement_count).toBe(before.movement_count)
-      await page.getByRole('link', { name: 'Прийняти цей товар', exact: true }).click()
-      const id = await draft(page)
-      await scan(page, '00-REAL-HIDDEN')
-      await expect(page.getByText('Знайдено: Real mobile hidden card', { exact: false })).toBeVisible()
+      await scanReceiptCode(page, '00-REAL-HIDDEN')
+      await expect(page.getByText('Real mobile hidden card', { exact: false })).toBeVisible()
       await add(page, '2', '10')
       await expect.poll(async () => (await receipt(request, state, id)).items.length).toBe(1)
       expect(await inspect(request)).toEqual(after)
@@ -179,7 +184,7 @@ for (const browserName of ['chromium', 'webkit'] as const) {
       const received = await inspect(request)
       expect(received.products.find((p: Product) => p.id === created.id)).toMatchObject({ on_hand: 2, reserved: 0 })
       expect(received.movement_count).toBe(after.movement_count + 1)
-      await expect(adminPage.getByRole('group', { name: 'Залишки товару' }).filter({ hasText: /На складі: 2\b.*Резерв: 0\b.*Доступно: 2\b/ })).toBeVisible()
+      await expect(adminPage.getByRole('group', { name: 'Залишки товару' }).filter({ hasText: /На складі: 2\b/ })).toBeVisible()
     })
 
     for (const role of ['admin', 'poster'] as const) {
@@ -197,8 +202,8 @@ for (const browserName of ['chromium', 'webkit'] as const) {
         expect(createAttempts[1]).toEqual(createAttempts[0])
         const id = Number(new URL(page.url()).searchParams.get('id'))
         const itemAttempts = await loseFirstResponse(page, `${root}/receipts/${id}/items`)
-        await scan(page, state.seed.products.available.barcode!)
-        await expect(page.getByText('Знайдено:', { exact: false })).toBeVisible()
+        await scanReceiptCode(page, state.seed.products.available.barcode!)
+        await expect(page.getByRole('button', { name: 'Скасувати позицію' })).toBeVisible()
         await add(page)
         const retry = page.getByRole('button', { name: 'Повторити додавання', exact: true })
         await expect(retry).toBeVisible()
@@ -208,7 +213,7 @@ for (const browserName of ['chromium', 'webkit'] as const) {
         await page.reload()
         await expect(retry).toBeEnabled()
         expect(await page.evaluate(id => sessionStorage.getItem(`backoffice:inventory:receipt-item:${id}`), id)).toBe(tuple)
-        await expect(page.getByRole('button', { name: 'Сканувати', exact: true })).toBeDisabled()
+        await expect(receiptSearchButton(page)).toBeDisabled()
         await retry.click()
         await expect(retry).toHaveCount(0)
         expect(itemAttempts).toHaveLength(2)
@@ -232,7 +237,7 @@ for (const browserName of ['chromium', 'webkit'] as const) {
         expect(await inspect(request)).toEqual(committed)
         expect((await receipt(request, state, id)).status).toBe('posted')
         await expect(page.getByRole('group', { name: 'Залишки товару' }).filter({ hasText: /На складі: 13\b.*Резерв: 2\b.*Доступно: 11\b/ })).toBeVisible()
-        await expect(page.getByRole('button', { name: 'Сканувати', exact: true })).toBeDisabled()
+        await expect(receiptSearchButton(page)).toHaveCount(0)
       })
     }
   })

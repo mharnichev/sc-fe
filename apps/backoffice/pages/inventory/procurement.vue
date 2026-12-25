@@ -139,7 +139,7 @@ const markOrdered = async () => {
 
     <div v-if="!pending && rows.length" class="space-y-3 sm:space-y-4 md:hidden">
       <BaseCard v-for="row in rows" :key="row.product_id" as="article" padding="sm" class="space-y-3 sm:space-y-4">
-        <div class="flex items-start justify-between gap-3"><h2 class="flex min-w-0 items-start gap-2 text-sm font-semibold text-ui-primary"><ClipboardDocumentListIcon class="h-4 w-4 shrink-0 text-ui-muted" aria-hidden="true" /><span class="min-w-0 break-words [overflow-wrap:anywhere]">{{ row.product_name }}</span></h2><BaseBadge tone="neutral" class="shrink-0">{{ row.total_quantity_required }} шт.</BaseBadge></div>
+        <div class="flex items-start justify-between gap-3"><h2 class="flex min-w-0 items-start gap-2 text-sm font-semibold text-ui-primary"><ClipboardDocumentListIcon class="h-4 w-4 shrink-0 text-ui-muted" aria-hidden="true" /><span class="min-w-0 break-words [overflow-wrap:anywhere]"><ProductPreviewLink :product-id="row.product_id" :name="row.product_name" /></span></h2><BaseBadge tone="neutral" class="shrink-0">{{ row.total_quantity_required }} шт.</BaseBadge></div>
         <p class="break-all text-xs text-ui-muted">SKU: {{ row.sku || '—' }} · {{ row.barcode || 'Без штрихкоду' }}</p>
         <div class="grid grid-cols-2 gap-2"><BaseButton variant="neutral" class="min-h-11" :aria-expanded="expandedProducts.has(row.product_id)" @click="toggleExpanded(row.product_id)"><ChevronDownIcon class="h-4 w-4 shrink-0" :class="expandedProducts.has(row.product_id) ? 'rotate-180' : ''" aria-hidden="true" /><span class="sm:hidden">{{ expandedProducts.has(row.product_id) ? 'Сховати' : 'Позиції' }}</span><span class="hidden sm:inline">{{ expandedProducts.has(row.product_id) ? 'Сховати позиції' : 'Позиції замовлень' }}</span></BaseButton><BaseButton variant="primary" class="min-h-11" @click="startReceiving(row)"><PlusIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Прийняти</BaseButton></div>
         <div v-if="expandedProducts.has(row.product_id)" class="space-y-3 sm:space-y-4 border-t border-ui-border pt-4">
@@ -157,7 +157,7 @@ const markOrdered = async () => {
       <template #head><tr><th>Товар</th><th>Потрібно</th><th>Артикул / штрихкод</th><th>Дії</th></tr></template>
       <template v-for="row in rows" :key="row.product_id">
         <tr>
-          <td data-label="Товар"><BaseButton type="button" variant="unstyled" class="text-left font-medium text-ui-primary hover:underline" :aria-expanded="expandedProducts.has(row.product_id)" @click="toggleExpanded(row.product_id)">{{ row.product_name }}</BaseButton></td>
+          <td data-label="Товар"><ProductPreviewLink :product-id="row.product_id" :name="row.product_name" /></td>
           <td data-label="Потрібно" class="font-medium text-ui-primary">{{ row.total_quantity_required }} шт.</td>
           <td data-label="Артикул / штрихкод" class="text-ui-secondary"><p>{{ row.sku || '—' }}</p><p class="text-xs text-ui-muted">{{ row.barcode || 'Без штрихкоду' }}</p></td>
           <td data-label="Дії" class="flex flex-wrap gap-2"><BaseButton variant="neutral" size="sm" @click="toggleExpanded(row.product_id)"><ChevronDownIcon class="h-4 w-4 shrink-0" :class="expandedProducts.has(row.product_id) ? 'rotate-180' : ''" aria-hidden="true" />{{ expandedProducts.has(row.product_id) ? 'Сховати' : 'Позиції' }}</BaseButton><BaseButton variant="primary" size="sm" @click="startReceiving(row)"><ArrowDownTrayIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Прийняти</BaseButton></td>

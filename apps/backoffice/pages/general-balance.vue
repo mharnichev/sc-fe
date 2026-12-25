@@ -1,4 +1,5 @@
 <script setup lang='ts'>
+import { inventoryBalanceEvent } from '~/utils/inventory'
 import type { BalanceEntry as Entry } from '~/utils/modal-registry'
 import TrashIcon from '~/components/TrashIcon.vue'
 import { ArrowDownRightIcon, ArrowUpRightIcon, ArrowsRightLeftIcon, ArrowsUpDownIcon, CalendarDaysIcon, FunnelIcon, PencilIcon, PlusIcon } from '@heroicons/vue/24/outline'
@@ -24,6 +25,11 @@ const lifetime = new AbortController()
 
 const auth = useAuthStore()
 const granted = ref(false)
+const view = ref<string | number>('journal')
+const views = computed(() => [
+  { value: 'journal', label: 'Журнал' },
+  { value: 'sales', label: 'Продажі товарів', disabled: !granted.value },
+])
 const modal = useModal()
 const confirm = useConfirm()
 let journal = new AbortController()
@@ -157,6 +163,7 @@ function clearJournal() {
   deleting.value = false
   ++loadVersion
   records.value = {}
+  view.value = 'journal'
   granted.value = false
   loading.value = false
   saving.value = false
@@ -302,7 +309,15 @@ watch([() => auth.user?.id, () => canAccessShopBalance(auth.user)], () => {
   void loadEntries()
 }, { flush: 'sync' })
 
-onMounted(loadEntries)
+const inventoryRevision = ref(0)
+onMounted(() => {
+  void loadEntries()
+  window.addEventListener('storage', event => {
+    if (event.key !== inventoryBalanceEvent) return
+    inventoryRevision.value++
+    void loadEntries()
+  }, { signal: lifetime.signal })
+})
 
 onScopeDispose(() => {
   lifetime.abort()
@@ -312,6 +327,10 @@ onScopeDispose(() => {
 
 <template>
   <div v-if="canAccessShopBalance(auth.user)" class="space-y-3 sm:space-y-4">
+    <BaseTabs v-model="view" :tabs="views" aria-label="Загальний баланс" v-slot="{ panelId, tabId }">
+      <div :id="panelId" role="tabpanel" :aria-labelledby="tabId" class="mt-3 min-w-0 space-y-3">
+        <StatisticsProductSales :inventory-revision="inventoryRevision" v-if="view === 'sales' && granted" :key="auth.user?.id" @denied="handleAccessError" />
+        <template v-else>
     <div class="grid grid-cols-2 gap-2 md:grid-cols-1 md:gap-3">
       <header class="contents md:flex md:flex-wrap md:items-center md:justify-between md:gap-3">
         <h1 class="col-span-2 text-lg font-semibold sm:text-2xl">Загальний баланс</h1>
@@ -419,7 +438,8 @@ onScopeDispose(() => {
               </td>
               <td class="hidden break-all sm:table-cell">{{ entry.author_email }}</td>
               <td>
-                <div class="flex justify-end gap-1">
+                <NuxtLink v-if="entry.receipt_id" class="underline" :to="`/inventory/receiving?id=${entry.receipt_id}`">№{{ entry.receipt_id }}</NuxtLink>
+                <div v-else class="flex justify-end gap-1">
                   <BaseButton variant="icon" class="!h-7 !w-7 shrink-0 !rounded-full" :disabled="saving || deleting" aria-label="Редагувати запис" title="Редагувати" @click="openEntryForm(entry)">
                     <PencilIcon class="h-4 w-4" aria-hidden="true" />
                   </BaseButton>
@@ -469,6 +489,9 @@ onScopeDispose(() => {
         </section>
       </template>
     </div>
+        </template>
+      </div>
+    </BaseTabs>
   </div>
 </template>
 

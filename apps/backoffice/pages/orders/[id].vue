@@ -505,7 +505,7 @@ const updateStatus = async () => {
                 <img v-if="photo" :src="photo" alt="" width="48" height="48" loading="lazy" class="h-full w-full object-contain" @error="markPhotoFailed(item.id, photo)">
                 <PhotoIcon v-else class="h-5 w-5" />
               </span>
-              <h3 class="col-span-2 col-start-2 row-start-1 min-w-0 self-end text-sm font-medium leading-snug [overflow-wrap:anywhere] sm:col-span-1">{{ item.product_name || `Товар #${item.product_id}` }}</h3>
+              <h3 class="col-span-2 col-start-2 row-start-1 min-w-0 self-end text-sm font-medium leading-snug [overflow-wrap:anywhere] sm:col-span-1"><ProductPreviewLink :product-id="item.product_id" :name="item.product_name || `Товар #${item.product_id}`" /></h3>
               <p class="col-start-2 row-start-2 text-xs text-ui-secondary">{{ item.quantity }} шт. × {{ snapshotMoney(item.price) }}</p>
               <p class="col-start-3 row-start-2 whitespace-nowrap text-right text-sm font-semibold tabular-nums sm:row-span-2 sm:row-start-1 sm:self-center">{{ snapshotMoney(item.total_price) }}</p>
             </article>
@@ -540,7 +540,7 @@ const updateStatus = async () => {
                       <img v-if="photo" :src="photo" alt="" width="32" height="32" loading="lazy" class="h-8 w-8 shrink-0 rounded-md bg-ui-subtle object-contain" @error="markPhotoFailed(item.id, photo)">
                       <span v-else class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-ui-subtle text-ui-secondary" aria-hidden="true"><PhotoIcon class="h-4 w-4" /></span>
                       <div>
-                        <p class="font-medium text-ui-primary">{{ item.product_name || `Товар #${item.product_id}` }}</p>
+                        <p class="font-medium text-ui-primary"><ProductPreviewLink :product-id="item.product_id" :name="item.product_name || `Товар #${item.product_id}`" /></p>
                         <p class="mt-1 text-xs text-ui-muted">Product ID: {{ item.product_id }}</p>
                       </div>
                     </div>

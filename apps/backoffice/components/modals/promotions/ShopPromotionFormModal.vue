@@ -355,7 +355,7 @@ watch(form, () => {
             <h3 class="font-semibold text-slate-900">Перевірка впливу: {{ preview.affected_products_count }} товарів</h3>
           </div>
           <div v-for="item in preview.products.slice(0, 8)" :key="item.product_id" class="rounded-xl bg-white/70 p-3 text-sm">
-            <p class="font-medium text-slate-900">{{ item.product_name }}</p>
+            <p class="font-medium text-slate-900"><ProductPreviewLink :product-id="item.product_id" :name="item.product_name" /></p>
             <p class="mt-1 text-slate-600">База: {{ formatMoney(item.base_price) }} · Нова ціна: {{ formatMoney(item.new_price) }} · Знижка: {{ formatMoney(item.discount_amount) }}</p>
             <p v-if="item.currently_applied_promotion" class="mt-1 text-slate-600">Поточна акція: {{ item.currently_applied_promotion.name }} ({{ formatMoney(item.currently_applied_promotion.price) }})</p>
             <p v-if="item.applied_promotion" class="mt-1 font-medium text-cyan-800">Переможна акція: {{ item.applied_promotion.name }} ({{ formatMoney(item.applied_promotion.price) }})</p>

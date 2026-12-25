@@ -1,18 +1,8 @@
 <script setup lang="ts">
 import { productDisplayImage, productDisplayImages } from '~/utils/productImages'
 import type { InventoryProduct } from '~/types/inventory'
-const props = withDefaults(defineProps<{ product: InventoryProduct, framed?: boolean, showStock?: boolean }>(), { framed: true, showStock: true })
-const modal = useModalStore()
+const props = withDefaults(defineProps<{ product: InventoryProduct, compact?: boolean, framed?: boolean, showStock?: boolean }>(), { framed: true, showStock: true })
 const photos = computed(() => productDisplayImages(props.product))
-let gallery: AbortController | undefined
-const openPhotos = async () => {
-  if (gallery) return
-  gallery = new AbortController()
-  await modal.open('inventory.photos', { product: props.product }, { signal: gallery.signal })
-  gallery = undefined
-}
-watch(() => props.product.id, () => gallery?.abort())
-onBeforeUnmount(() => gallery?.abort())
 const assetUrl = useAssetUrl()
 const { isAdmin } = useBackofficeAccess()
 const { formatMoney } = useBookingFormatting()
@@ -20,13 +10,25 @@ const { formatMoney } = useBookingFormatting()
 
 <template>
   <article class="inventory-product-card min-w-0" :class="framed ? 'rounded-xl bg-ui-subtle p-3' : 'inventory-product-card--unframed'">
-    <div class="flex min-w-0 gap-3">
-    <BaseButton variant="unstyled" v-if="photos.length" type="button" class="shrink-0 self-start rounded-xl p-1 text-ui-accent focus-visible:outline focus-visible:outline-2" :aria-label="`Переглянути всі фото: ${product.name}`" @click="openPhotos">
+    <div v-if="compact" class="flex min-w-0 items-center gap-2">
+      <div class="min-w-0">
+        <ProductPreviewLink :product-id="product.id" :name="product.name" :product="product" :image="photos[0]" thumbnail />
+        <slot />
+        <div v-if="showStock" role="group" aria-label="Залишки товару" class="flex flex-wrap gap-2 text-xs text-ui-secondary">
+          <span>На складі: {{ product.on_hand }}</span>
+          <span v-if="product.reserved">Резерв: {{ product.reserved }}</span>
+          <span v-if="product.reserved">Доступно: {{ product.available }}</span>
+        </div>
+      </div>
+      <div v-if="$slots.actions" class="ml-auto shrink-0"><slot name="actions" /></div>
+    </div>
+    <div v-else class="flex min-w-0 gap-3">
+    <ProductPreviewLink v-if="photos.length" :product-id="product.id" :name="product.name" :product="product" :photo-index="0" class="shrink-0 self-start rounded-xl p-1 text-ui-accent focus-visible:outline focus-visible:outline-2" :aria-label="`Переглянути всі фото: ${product.name}`">
       <img :src="assetUrl(productDisplayImage(product))" :alt="product.name" class="h-16 w-16 rounded-lg object-contain sm:h-20 sm:w-20" loading="lazy">
       <span class="mt-1 block text-xs font-medium">Фото · {{ photos.length }}</span>
-    </BaseButton>
+    </ProductPreviewLink>
     <div class="min-w-0 flex-1 space-y-1">
-      <p class="break-words font-semibold text-ui-primary">{{ product.name }}</p>
+      <p class="break-words font-semibold text-ui-primary"><ProductPreviewLink :product-id="product.id" :name="product.name" :product="product" /></p>
       <p v-if="product.brand_name || product.model_name" class="text-sm text-ui-secondary">{{ [product.brand_name, product.model_name].filter(Boolean).join(' · ') }}</p>
       <p v-if="product.package_size || product.volume_ml" class="inline-block rounded-lg bg-ui-subtle px-2 py-1 text-sm font-semibold text-ui-primary">Об’єм / упаковка: {{ product.package_size || `${product.volume_ml} мл` }}</p>
       <p class="break-words text-sm text-ui-secondary">Артикул: {{ product.sku || '—' }}</p>
@@ -43,7 +45,7 @@ const { formatMoney } = useBookingFormatting()
       <slot />
     </div>
     </div>
-    <div v-if="$slots.actions" class="mt-3"><slot name="actions" /></div>
+    <div v-if="!compact && $slots.actions" class="mt-3"><slot name="actions" /></div>
   </article>
 </template>
 

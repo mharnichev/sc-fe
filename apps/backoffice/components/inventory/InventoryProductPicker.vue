@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { canManageCatalog } from '~/utils/catalogAccess'
-import { CheckIcon, LinkIcon, PlusIcon, ArrowPathIcon, PencilSquareIcon, TagIcon, CubeIcon, CurrencyDollarIcon } from '@heroicons/vue/24/outline'
+import { MagnifyingGlassIcon, CheckIcon, LinkIcon, PlusIcon, ArrowPathIcon, PencilSquareIcon, TagIcon, CubeIcon, BanknotesIcon, ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/vue/24/outline'
 import type { InventoryProduct, InventoryProductCreate } from '~/types/inventory'
 import { createInventoryIdempotencyKey, inventoryApiErrorMessage, isDefiniteInventoryRejection } from '~/utils/inventory'
 
-const props = defineProps<{ disabled?: boolean, initialBarcode?: string, showSelected?: boolean, savedRevision?: number }>()
+const props = defineProps<{
+  receiving?: boolean
+  disabled?: boolean
+  initialBarcode?: string
+  showSelected?: boolean
+}>()
 const emit = defineEmits<{ select: [product: InventoryProduct, repeat?: boolean], clear: [], 'dirty-change': [dirty: boolean], 'busy-change': [busy: boolean] }>()
 const api = useBackofficeApi()
-const barcode = ref(props.initialBarcode || '')
-const unknownCode = ref('')
+const barcode = ref(props.receiving ? '' : props.initialBarcode || '')
+const unknownCode = ref(props.receiving ? props.initialBarcode || '' : '')
 const selected = ref<InventoryProduct | null>(null)
 const confirmedProductId = ref<number | null>(null)
 const binding = ref<InventoryProduct | null>(null)
@@ -29,9 +34,8 @@ const formSnapshot = () => JSON.stringify([
   barcode.value, search.value, unknownCode.value, binding.value?.id || null,
   createOpen.value ? [name.value, sku.value, packageSize.value, price.value] : null,
 ])
-const savedForm = ref(JSON.stringify(['', '', '', null, null]))
-watch(() => props.savedRevision, () => { savedForm.value = formSnapshot() }, { flush: 'sync' })
-watch(() => Boolean(pending.value) || formSnapshot() !== savedForm.value, dirty => emit('dirty-change', dirty), { immediate: true })
+const savedForm = JSON.stringify(['', '', '', null, null])
+watch(() => Boolean(pending.value) || formSnapshot() !== savedForm, dirty => emit('dirty-change', dirty), { immediate: true })
 watch(busy, value => emit('busy-change', value), { immediate: true })
 const auth = useAuthStore()
 const catalogEditable = computed(() => canManageCatalog(auth.user))
@@ -52,6 +56,14 @@ const persist = () => {
   catch { error.value = 'Не вдалося зберегти повтор запиту. Створення заблоковано; перевірте доступність сховища браузера.'; return false }
 }
 const choose = (product: InventoryProduct, repeat = false) => {
+  if (props.receiving) {
+    results.value = []
+    total.value = 0
+    searched.value = false
+    search.value = ''
+    barcode.value = ''
+    error.value = ''
+  }
   confirmedProductId.value = product.id
   selected.value = product; binding.value = null; unknownCode.value = ''; createOpen.value = false
   emit('select', product, repeat)
@@ -154,18 +166,26 @@ onMounted(() => {
   }
   catch { error.value = 'Не вдалося відновити незавершений запит створення.' }
 })
-watch(() => props.initialBarcode, value => { if (value && !locked.value) barcode.value = value })
+watch(() => props.initialBarcode, value => {
+  if (!value || locked.value) return
+  if (props.receiving) unknownCode.value = value
+  else barcode.value = value
+})
 </script>
 
 <template>
-  <section class="space-y-4">
-    <InventoryBarcodeInput v-model="barcode" :disabled="locked" :loading="busy" :match="selected" :not-found="Boolean(unknownCode)" :show-not-found="false" @submit="scan" @clear="clear" />
+  <section v-if="!receiving || unknownCode || error" class="space-y-4">
+    <InventoryBarcodeInput v-if="!receiving" v-model="barcode" :disabled="locked" :loading="busy" :match="selected" :not-found="Boolean(unknownCode)" :show-not-found="false" @submit="scan" @clear="clear" />
+    <div v-if="receiving && unknownCode" class="flex items-center justify-between gap-2">
+      <span class="break-all text-sm text-ui-secondary">{{ unknownCode || (total ? `Знайдено · ${total}` : '') }}</span>
+      <BaseButton variant="ghost" class="min-h-11" @click="clear" :disabled="locked" :icon="ArrowPathIcon">Скинути</BaseButton>
+    </div>
     <p v-if="unknownCode" class="rounded-xl bg-ui-subtle p-3 text-sm text-ui-primary">Штрихкод не знайдено. {{ catalogEditable ? 'Знайдіть товар за назвою, щоб прив’язати код.' : 'Знайдіть і виберіть наявний товар за назвою або артикулом.' }}<br>Код: <strong class="whitespace-pre-wrap break-all">{{ unknownCode }}</strong></p>
     <p v-if="error" role="alert" class="text-sm text-ui-danger">{{ error }}</p>
     <InventoryProductCard v-if="selected && showSelected !== false" :product="selected">
-      <BaseButton variant="secondary" class="min-h-11" v-if="unknownCode" type="button" :disabled="locked" @click="choose(selected)">Вибрати знайдений товар</BaseButton>
+      <BaseButton variant="secondary" class="min-h-11" v-if="unknownCode" type="button" :disabled="locked" @click="choose(selected)" :icon="CheckIcon">Вибрати знайдений товар</BaseButton>
     </InventoryProductCard>
-    <BaseFindGoodField
+    <BaseFindGoodField v-if="!receiving || unknownCode"
       v-model="search"
       label="Назва або артикул"
       hint="Шукаємо лише у вашій базі товарів."
@@ -180,13 +200,23 @@ watch(() => props.initialBarcode, value => { if (value && !locked.value) barcode
     />
     <div v-for="product in results" :key="product.id" class="space-y-2 rounded-xl p-2" :class="confirmedProductId === product.id ? 'inventory-picker-selected' : 'bg-ui-subtle'">
       <p v-if="confirmedProductId === product.id" role="status" class="flex items-center gap-2 px-3 py-2 text-sm font-semibold text-ui-primary"><CheckIcon class="h-5 w-5" aria-hidden="true" />Товар вибрано · заповніть кількість і закупівлю нижче</p>
-      <InventoryProductCard :product="product" :framed="false"><template #actions><BaseButton :variant="confirmedProductId === product.id ? 'primary' : 'secondary'" :aria-pressed="confirmedProductId === product.id" class="min-h-11 w-full" type="button" :disabled="locked" @click="pick(product)"><component :is="unknownCode && catalogEditable ? LinkIcon : CheckIcon" class="h-4 w-4 shrink-0" aria-hidden="true" />{{ unknownCode && catalogEditable ? 'Прив’язати цей товар' : confirmedProductId === product.id ? 'Вибрано ✓' : 'Вибрати цей товар' }}</BaseButton></template></InventoryProductCard>
+      <InventoryProductCard v-if="receiving" :product="product" compact :show-stock="false" :framed="false">
+        <p v-if="product.sku || product.package_size" class="break-words text-xs text-ui-secondary">
+          {{ [product.sku, product.package_size].filter(Boolean).join(' · ') }}
+        </p>
+        <template #actions>
+          <BaseButton variant="info" icon-only size="lg" :icon="unknownCode && catalogEditable ? LinkIcon : PlusIcon"
+            :disabled="locked" :aria-label="unknownCode && catalogEditable ? 'Прив’язати цей товар' : 'Вибрати цей товар'"
+            @click="pick(product)" />
+        </template>
+      </InventoryProductCard>
+      <InventoryProductCard v-else :product="product" :framed="false"><template #actions><BaseButton :variant="confirmedProductId === product.id ? 'primary' : 'secondary'" :aria-pressed="confirmedProductId === product.id" class="min-h-11 w-full" type="button" :disabled="locked" @click="pick(product)"><component :is="unknownCode && catalogEditable ? LinkIcon : CheckIcon" class="h-4 w-4 shrink-0" aria-hidden="true" />{{ unknownCode && catalogEditable ? 'Прив’язати цей товар' : confirmedProductId === product.id ? 'Вибрано ✓' : 'Вибрати цей товар' }}</BaseButton></template></InventoryProductCard>
     </div>
     <p v-if="searched && !results.length" class="text-sm text-ui-secondary">Товари не знайдено.</p>
     <div v-if="total > 10" class="flex items-center justify-between gap-2">
-      <BaseButton variant="secondary" class="min-h-11" type="button" :disabled="locked || page <= 1" @click="find(page - 1)">Назад</BaseButton>
+      <BaseButton variant="secondary" class="min-h-11" type="button" :disabled="locked || page <= 1" @click="find(page - 1)" :icon="ChevronLeftIcon">Назад</BaseButton>
       <span class="text-sm">{{ page }} / {{ Math.ceil(total / 10) }}</span>
-      <BaseButton variant="secondary" class="min-h-11" type="button" :disabled="locked || page * 10 >= total" @click="find(page + 1)">Далі</BaseButton>
+      <BaseButton variant="secondary" class="min-h-11" type="button" :disabled="locked || page * 10 >= total" @click="find(page + 1)">Далі<ChevronRightIcon class="h-4 w-4" aria-hidden="true" /></BaseButton>
     </div>
     <BaseCard v-if="binding && catalogEditable" padding="sm" variant="subtle" class="space-y-3">
       <div class="flex items-center gap-1"><p class="font-semibold">Підтвердьте прив’язку</p><BaseFieldHelp label="Прив’язка штрихкоду" text="Прив’язка не змінює залишки. Інший наявний штрихкод замінити тут неможливо." /></div>
@@ -194,21 +224,21 @@ watch(() => props.initialBarcode, value => { if (value && !locked.value) barcode
       <p v-if="binding.barcode && binding.barcode !== unknownCode" role="alert" class="text-sm text-ui-danger">Цей товар уже має інший штрихкод. Виберіть інший товар; наявний код не можна замінити тут.</p>
       <p class="whitespace-pre-wrap break-all">Новий код: {{ unknownCode }}</p>
       <BaseButton variant="primary" class="min-h-11 w-full" type="button" :disabled="locked || Boolean(binding.barcode && binding.barcode !== unknownCode)" @click="bind"><LinkIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Підтвердити прив’язку / повторити</BaseButton>
-      <BaseButton variant="secondary" class="min-h-11" type="button" :disabled="locked" @click="binding = null">Скасувати</BaseButton>
+      <BaseButton variant="secondary" class="min-h-11" type="button" :disabled="locked" @click="binding = null" :icon="XMarkIcon">Скасувати</BaseButton>
     </BaseCard>
     <BaseButton variant="secondary" class="min-h-11" v-if="catalogEditable && unknownCode && searched && !createOpen" type="button" :disabled="locked" @click="createOpen = true"><PlusIcon class="h-5 w-5 shrink-0" aria-hidden="true" />Немає відповідного товару — створити картку</BaseButton>
-    <form v-if="createOpen && catalogEditable" class="space-y-3 rounded-2xl border border-ui-border p-4" @submit.prevent="create">
+    <form v-if="createOpen && catalogEditable" class="space-y-3 rounded-2xl border border-ui p-4" @submit.prevent="create">
       <div class="flex items-center gap-1"><p class="font-semibold">Новий товар</p><BaseFieldHelp label="Створення картки товару" text="Картка створюється прихованою, з нульовим залишком. Закупівельну ціну вкажіть у прийманні." /></div>
       <p class="whitespace-pre-wrap break-all text-sm">Штрихкод: {{ pending?.payload.barcode || unknownCode }}</p>
       <template v-if="!pending">
         <BaseInput v-model="name" label="Коротка назва" hint="Назва, за якою майстер впізнає товар." required minlength="2" maxlength="255" :disabled="busy || disabled"><template #icon><PencilSquareIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template></BaseInput>
         <BaseInput v-model="sku" label="Артикул (необов’язково)" hint="Внутрішній код товару або код постачальника." maxlength="100" :disabled="busy || disabled"><template #icon><TagIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template></BaseInput>
         <BaseInput v-model="packageSize" label="Об’єм / упаковка (необов’язково)" hint="Наприклад: 250 мл, 100 г або 1 шт." maxlength="64" :disabled="busy || disabled"><template #icon><CubeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template></BaseInput>
-        <BaseInput v-model="price" label="Ціна продажу, грн" hint="Ціна для покупця. Закупівельну вартість вкажіть у прийманні." inputmode="decimal" required :disabled="busy || disabled"><template #icon><CurrencyDollarIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template></BaseInput>
+        <BaseInput v-model="price" label="Ціна продажу, грн" hint="Ціна для покупця. Закупівельну вартість вкажіть у прийманні." inputmode="decimal" required :disabled="busy || disabled"><template #icon><BanknotesIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template></BaseInput>
       </template>
       <p v-else class="text-sm">Незавершений запит: {{ pending.payload.name }} · {{ pending.payload.sku || 'без артикула' }} · {{ pending.payload.package_size || 'без упаковки' }} · {{ pending.payload.price }} грн. Повтор використовує ті самі дані та ключ.</p>
       <BaseButton variant="primary" class="min-h-11 w-full" type="submit" :loading="busy" :disabled="busy || disabled"><component :is="pending ? ArrowPathIcon : PlusIcon" class="h-5 w-5 shrink-0" aria-hidden="true" />{{ pending ? 'Повторити незавершений запит' : 'Створити товар' }}</BaseButton>
-      <BaseButton variant="secondary" class="min-h-11" v-if="!pending" type="button" :disabled="busy || disabled" @click="createOpen = false">Скасувати</BaseButton>
+      <BaseButton variant="secondary" class="min-h-11" v-if="!pending" type="button" :disabled="busy || disabled" @click="createOpen = false" :icon="XMarkIcon">Скасувати</BaseButton>
     </form>
   </section>
 </template>

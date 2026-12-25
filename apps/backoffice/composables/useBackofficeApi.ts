@@ -2161,8 +2161,16 @@ export const useBackofficeApi = () => {
   const getInventoryReceiptChanges = (receiptId: number, page = 1) =>
     api<PaginatedResponse<InventoryReceiptChange>>(`/backoffice/inventory/receipts/${receiptId}/changes`, { query: { page, page_size: 20 } })
 
-  const postInventoryReceipt = (receiptId: number | string, idempotencyKey = createInventoryIdempotencyKey()) =>
+  const payInventoryReceipt = (receiptId: number, body: { payment_date: string, expected_revision: number }) =>
+    api<InventoryReceipt>(`/backoffice/inventory/receipts/${receiptId}/payment`, { method: 'PUT', body })
+
+  const postInventoryReceipt = (
+    receiptId: number | string,
+    idempotencyKey = createInventoryIdempotencyKey(),
+    body?: { record_payment: boolean, expected_revision: number },
+  ) =>
     api<InventoryReceipt>(`/backoffice/inventory/receipts/${receiptId}/post`, {
+      body,
       method: 'POST',
       headers: idempotencyHeaders(idempotencyKey),
     })
@@ -3375,6 +3383,7 @@ export const useBackofficeApi = () => {
     getInventoryReceipt,
     getInventoryReceipts,
     addInventoryReceiptItem,
+    payInventoryReceipt,
     postInventoryReceipt,
     changeInventoryReceiptItem,
     getInventoryReceiptChanges,

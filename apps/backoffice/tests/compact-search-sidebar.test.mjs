@@ -19,10 +19,10 @@ function mountFixture(compactMobile, api) {
     defineEmits: () => (...args) => events.push(args),
     useBackofficeAccess: () => ({ isAdmin: ref(false) }), useBookingFormatting: () => ({ formatMoney: String }),
     useBackofficeApi: () => api, useRoute: () => ({ fullPath: '/orders/pos' }),
-    useAssetUrl: () => value => value, useId: () => 'fixture-scanner',
+    useModalStore: () => ({}), useId: () => 'fixture-scanner',
     ref, watch: (_, callback) => { closeModal ??= callback }, onBeforeUnmount: () => {}, inventoryApiErrorMessage: () => 'fixture error',
   }
-  const state = new Function(...Object.keys(globals), script + '; return { find, lookup, choose, reset, search, results, busy, unknown, scannerOpen, failedImages, page, total }')(...Object.values(globals))
+  const state = new Function(...Object.keys(globals), script + '; return { find, lookup, choose, reset, search, results, busy, unknown, scannerOpen, page, total }')(...Object.values(globals))
   return { state, events, closeModal }
 }
 
@@ -47,12 +47,10 @@ for (const compact of [false, true]) {
     assert.deepEqual(events, [])
     state.busy.value = false
     state.scannerOpen.value = true
-    state.failedImages.value = [8]
     state.choose(product)
     assert.deepEqual(events, [['resolve', product]])
     closeModal(false)
     assert.equal(state.scannerOpen.value, false)
-    assert.deepEqual(state.failedImages.value, [])
     assert.deepEqual(state.results.value, [])
   })
 
@@ -73,9 +71,9 @@ test('compact and default templates retain distinct scanner/results branches and
   assert.match(modal, /InventoryBarcodeInput v-if="!compactMobile"/)
   assert.match(modal, /v-if="compactMobile"[\s\S]*:aria-expanded="scannerOpen" :aria-controls="scannerId"/)
   assert.match(modal, /v-if="scannerOpen" :id="scannerId"/)
-  assert.match(modal, /v-if="compactMobile" class="space-y-2 sm:hidden"/)
+  assert.match(modal, /v-if="compactMobile && !receiving" class="space-y-2 sm:hidden"/)
   assert.match(modal, /compactMobile \? 'hidden space-y-4 sm:block' : 'space-y-4'/)
-  assert.match(modal, /assetUrl\(productDisplayImage\(product\)\)/)
+  assert.match(modal, /<ProductPreviewLink[^>]+:image="productDisplayImage\(product\)"/)
   assert.match(modal, /<InventoryProductCard v-for="product in results"/)
 })
 

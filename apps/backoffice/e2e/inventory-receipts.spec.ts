@@ -13,6 +13,7 @@ for (const width of [390, 1440]) {
     await page.route('**/*', async route => {
       if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue()
       const url = new URL(route.request().url())
+      if (url.pathname === '/api/v1/public/masters') return route.fulfill({ json: [] })
       if (!url.pathname.includes('/backoffice/')) return route.continue()
       if (url.pathname.endsWith('/auth/me')) return route.fulfill({ json: user })
       if (url.pathname.endsWith('/inventory/receipts')) {
@@ -38,8 +39,8 @@ for (const width of [390, 1440]) {
     await list.getByRole('button', { name: 'Попередня' }).click()
     await list.getByRole('link', { name: /Приймання #21/ }).filter({ visible: true }).click()
     await expect(page).toHaveURL(/id=21/)
-    await expect(page.getByText('Приймання #21 · Поставка 21')).toBeVisible()
-    await page.getByRole('link', { name: '← До списку приймань' }).click()
+    await expect(page.getByRole('heading', { name: 'Поставка 21' })).toBeVisible()
+    await page.getByRole('link', { name: 'До списку приймань', exact: true }).click()
     await expect(page).toHaveURL(/\/inventory\/receiving$/)
     await expect(page.locator('section[aria-labelledby="receipt-list-title"]')).toBeVisible()
     expect(listPages).toContain('2')

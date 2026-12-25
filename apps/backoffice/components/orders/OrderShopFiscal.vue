@@ -125,7 +125,7 @@ const print = async () => {
     <article v-if="preview" aria-label="Точний preview чека магазину" class="space-y-3 rounded-xl bg-violet-50 p-4">
       <h3 class="font-semibold">Тестовий preview #{{ preview.id }} · ще не видано</h3><p>Зміна revision {{ preview.shift_revision }} · дійсний до {{ preview.expires_at }}</p><p class="break-all">Hash {{ preview.snapshot_hash }}</p>
       <p class="font-semibold">Точна сума {{ shopFiscalMoney(preview.snapshot.amount_minor) }}</p>
-      <ul><li v-for="line in preview.snapshot.items" :key="line.order_item_id">{{ line.name || line.product_id }} · {{ line.quantity }} · {{ shopFiscalMoney(line.total_minor) }}</li></ul>
+      <ul><li v-for="line in preview.snapshot.items" :key="line.order_item_id"><ProductPreviewLink :product-id="line.product_id" :name="line.name || `Товар #${line.product_id}`" /> · {{ line.quantity }} · {{ shopFiscalMoney(line.total_minor) }}</li></ul>
       <p v-if="!previewCurrent">Preview застарів або зміна відрізняється. Нове погодження заблоковано; оновіть дані та створіть новий preview.</p>
       <BaseCheckbox v-if="!approve.intent.value" v-model="confirmed" :disabled="busy || unresolved || !previewCurrent" :label="`Погоджую саме тестовий preview #${preview.id} і суму ${shopFiscalMoney(preview.snapshot.amount_minor)}`" />
       <BaseButton v-if="!approve.intent.value" :disabled="!can(approveAction, false) || unresolved || !confirmed || !previewCurrent" @click="submit">Погодити та створити тестовий чек</BaseButton>
