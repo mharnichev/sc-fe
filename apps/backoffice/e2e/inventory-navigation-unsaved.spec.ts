@@ -1,3 +1,4 @@
+import { openReceiptSearch, receiptSearchButton, scanReceiptCode } from './support/receipt-search'
 import { expect, test, type Page } from '@playwright/test'
 
 const user = { id: 5, email: 'inventory-ui@example.test', role: 'admin', is_superuser: true, is_active: true, can_post_inventory: true }
@@ -8,6 +9,7 @@ async function setup(page: Page) {
   await page.route('**/*', async route => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue()
     const url = new URL(route.request().url())
+    if (url.pathname.endsWith('/public/masters')) return route.fulfill({ json: [] })
     if (!url.pathname.includes('/backoffice/')) return route.continue()
     const path = url.pathname
     let body: unknown = { total: 0, page: 1, page_size: 20, items: [] }
@@ -29,19 +31,15 @@ const warning = (page: Page) => page.getByRole('heading', { name: 'Залиши�
 
 test.beforeEach(async ({ page }) => { await setup(page) })
 
-test('mobile tabs scroll horizontally and camera stays beside barcode field', async ({ page }) => {
+test('mobile tabs scroll horizontally and receiving has one product search button', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/inventory/receiving?id=12')
   await expect(nav(page).getByRole('link')).toHaveCount(6)
   await expect(nav(page).getByRole('link', { name: /^Приймання/ })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('button', { name: 'Розділ складу' })).toHaveCount(0)
-  const camera = page.getByRole('button', { name: 'Сканувати', exact: true })
-  await expect(camera).toBeVisible()
-  expect((await camera.innerText()).trim()).toBe('')
-  const [inputBox, cameraBox] = await Promise.all([page.getByRole('textbox', { name: 'Штрихкод', exact: true }).boundingBox(), camera.boundingBox()])
-  expect(inputBox).toBeTruthy(); expect(cameraBox).toBeTruthy()
-  expect(Math.abs(inputBox!.y - cameraBox!.y)).toBeLessThanOrEqual(3)
-  expect(cameraBox!.x).toBeGreaterThan(inputBox!.x)
+  await expect(receiptSearchButton(page)).toBeVisible()
+  await expect(page.getByRole('searchbox')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Сканувати', exact: true })).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   const scrolls = await nav(page).evaluate(el => el.scrollWidth > el.clientWidth)
   expect(scrolls).toBe(true)
@@ -53,16 +51,17 @@ test('mobile tabs scroll horizontally and camera stays beside barcode field', as
 
 test('new receipt warns on tab navigation, Escape/cancel retain fields, confirm leaves', async ({ page }) => {
   await page.goto('/inventory/receiving')
-  await page.getByLabel('Причина', { exact: true }).fill('Незбережена поставка')
+  await page.getByText('Назва та коментар', { exact: true }).click()
+  await page.getByLabel('Назва поставки', { exact: true }).fill('Незбережена поставка')
   await nav(page).getByRole('link', { name: /^Інвентаризація/ }).click()
   await expect(warning(page)).toBeVisible()
   await expect(page).toHaveURL(/\/inventory\/receiving$/)
   await page.keyboard.press('Escape')
   await expect(warning(page)).toBeHidden()
-  await expect(page.getByLabel('Причина', { exact: true })).toHaveValue('Незбережена поставка')
+  await expect(page.getByLabel('Назва поставки', { exact: true })).toHaveValue('Незбережена поставка')
   await nav(page).getByRole('link', { name: /^Інвентаризація/ }).click()
   await page.getByRole('button', { name: 'Залишитися', exact: true }).click()
-  await expect(page.getByLabel('Причина', { exact: true })).toHaveValue('Незбережена поставка')
+  await expect(page.getByLabel('Назва поставки', { exact: true })).toHaveValue('Незбережена поставка')
   await nav(page).getByRole('link', { name: /^Інвентаризація/ }).click()
   await page.getByRole('button', { name: 'Вийти без збереження', exact: true }).click()
   await expect(page).toHaveURL(/\/inventory\/counts$/)
@@ -70,7 +69,8 @@ test('new receipt warns on tab navigation, Escape/cancel retain fields, confirm 
 
 test('creating a receipt permits its ID update and saved draft leaves without warning', async ({ page }) => {
   await page.goto('/inventory/receiving')
-  await page.getByLabel('Причина', { exact: true }).fill('Збережена поставка')
+  await page.getByText('Назва та коментар', { exact: true }).click()
+  await page.getByLabel('Назва поставки', { exact: true }).fill('Збережена поставка')
   await page.getByRole('button', { name: 'Створити чернетку', exact: true }).click()
   await expect(page).toHaveURL(/id=12/)
   await expect(warning(page)).toBeHidden()
@@ -80,18 +80,15 @@ test('creating a receipt permits its ID update and saved draft leaves without wa
 
 test('receipt item edits warn on returning to list; saving the item clears warning', async ({ page }) => {
   await page.goto('/inventory/receiving?id=12')
+  await scanReceiptCode(page, product.barcode)
   await page.getByLabel('Кількість', { exact: true }).fill('2')
-  await page.getByRole('link', { name: '← До списку приймань' }).click()
+  await page.getByRole('link', { name: 'До списку приймань', exact: true }).click()
   await expect(warning(page)).toBeVisible()
   await page.getByRole('button', { name: 'Залишитися', exact: true }).click()
-  await page.getByRole('textbox', { name: 'Штрихкод', exact: true }).fill(product.barcode)
-  await page.getByRole('textbox', { name: 'Штрихкод', exact: true }).press('Enter')
-  await expect(page.getByText('Знайдено:', { exact: false })).toBeVisible()
   await page.getByRole('spinbutton', { name: /Закупівля, грн/ }).fill('10')
-  await page.getByRole('button', { name: 'Перевірити та додати', exact: true }).click()
-  await page.getByRole('dialog', { name: 'Перевірка позиції' }).getByRole('button', { name: 'Додати до приймання', exact: true }).click()
+  await page.getByRole('button', { name: 'Додати до приймання', exact: true }).click()
   await expect(page.getByText('Позицію додано.', { exact: false })).toBeVisible()
-  await page.getByRole('link', { name: '← До списку приймань' }).click()
+  await page.getByRole('link', { name: 'До списку приймань', exact: true }).click()
   await expect(page).toHaveURL(/\/inventory\/receiving$/)
   await expect(warning(page)).toBeHidden()
 })
@@ -124,18 +121,19 @@ test('manual operation warns on unsaved quantity changes and pristine form leave
   await expect(page.getByLabel('Кількість', { exact: true })).toHaveValue('3')
 })
 
-test('typing only in receipt product picker is protected', async ({ page }) => {
+test('open search protects against reload and dismissing it leaves a clean receipt', async ({ page }) => {
   await page.goto('/inventory/receiving?id=12')
-  await page.getByLabel('Назва або артикул', { exact: true }).fill('Незбережений пошук')
-  await nav(page).getByRole('link', { name: /^Залишки/ }).click()
-  await expect(warning(page)).toBeVisible()
-  await page.getByRole('button', { name: 'Залишитися', exact: true }).click()
-  await expect(page.getByLabel('Назва або артикул', { exact: true })).toHaveValue('Незбережений пошук')
+  const finder = await openReceiptSearch(page)
+  await finder.getByLabel('Назва або SKU').fill('Незбережений пошук')
   expect(await page.evaluate(() => {
     const event = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(event)
     return event.defaultPrevented
   })).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(finder).toBeHidden()
+  await nav(page).getByRole('link', { name: /^Залишки/ }).click()
+  await expect(page).toHaveURL(/\/inventory$/)
 })
 
 test('automatically loaded operation product does not mark pristine form dirty', async ({ page }) => {
@@ -149,8 +147,9 @@ test('automatically loaded operation product does not mark pristine form dirty',
 
 test('discarding picker changes returns to a clean receipt list', async ({ page }) => {
   await page.goto('/inventory/receiving?id=12')
-  await page.getByLabel('Назва або артикул', { exact: true }).fill('Незбережений пошук')
-  await page.getByRole('link', { name: '← До списку приймань' }).click()
+  await scanReceiptCode(page, product.barcode)
+  await expect(page.getByLabel('Кількість', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'До списку приймань', exact: true }).click()
   await expect(warning(page)).toBeVisible()
   await page.getByRole('button', { name: 'Вийти без збереження', exact: true }).click()
   await expect(page).toHaveURL(/\/inventory\/receiving$/)
@@ -158,4 +157,3 @@ test('discarding picker changes returns to a clean receipt list', async ({ page 
   await expect(page).toHaveURL(/\/inventory$/)
   await expect(warning(page)).toBeHidden()
 })
-

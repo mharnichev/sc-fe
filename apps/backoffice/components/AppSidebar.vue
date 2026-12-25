@@ -240,6 +240,7 @@ const logout = async () => {
           <p v-if="auth.user" class="mt-1 truncate text-xs text-white/45">{{ auth.user.email }}</p>
         </div>
         <div class="flex shrink-0 items-center gap-2">
+          <InternalNotificationBell />
           <BaseButton
             type="button"
             class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-white/10"
@@ -341,6 +342,7 @@ const logout = async () => {
         </BaseButton>
       </div>
     </div>
+    <div class="mb-4 flex justify-end"><InternalNotificationBell /></div>
     <nav class="space-y-6">
       <section
         v-for="section in menuSections"

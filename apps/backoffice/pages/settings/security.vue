@@ -140,6 +140,8 @@ const dismissRecoveryCodes = () => {
       <p class="mt-1 text-sm text-ui-secondary">Налаштуйте вхід через Google Authenticator. Зміни завершать інші активні сеанси.</p>
     </header>
 
+    <AdminTelegramSettings :key="`${auth.user?.id}:${auth.principalTransitionRevision}:${auth.sessionRevision}`" />
+
     <BaseCard padding="md" class="space-y-4">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>

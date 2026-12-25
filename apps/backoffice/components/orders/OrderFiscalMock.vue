@@ -123,7 +123,7 @@ const print = async (document: FiscalMockDocument) => {
 }
 </script>
 <template>
-  <section :aria-label="returnId ? `Checkbox фіскальне повернення MOCK #${returnId}` : 'Checkbox фіскалізація MOCK'" class="space-y-4 rounded-[1.75rem] border border-violet-200 bg-white p-6">
+  <section :aria-label="returnId ? `Checkbox фіскальне повернення MOCK #${returnId}` : 'Checkbox фіскалізація MOCK'" class="space-y-4 rounded-[1.75rem] border border-ui bg-ui-surface p-6">
     <h2 class="text-xl font-semibold">Checkbox — {{ returnId ? `фіскальне повернення MOCK #${returnId}` : 'фіскалізація MOCK' }}</h2>
     <p>Лише локальна симуляція. Це тестовий MOCK чек, не попередній документ замовлення. До ДПС нічого не надсилається. Оплата, залишки, доставка товару та повідомлення не змінюються.</p>
     <p v-if="!returnId && saleAutomationOwned" role="status">Власник фіскалізації — автоматизація Checkbox ЕТТН / monobank QR MOCK. Ручна продажа заблокована; зміна власника можлива лише після підтвердженої сервером відміни / завершення.</p>
@@ -139,14 +139,14 @@ const print = async (document: FiscalMockDocument) => {
         <BaseButton v-if="canFiscalize" :disabled="busy || (unresolved && !previewPending)" @click="createPreview">{{ prepare.intent.value && !prepare.intent.value.resultId ? 'Повторити MOCK preview' : 'Створити новий MOCK preview' }}</BaseButton>
       </div>
     </template>
-    <article v-if="preview" class="space-y-3 rounded-xl border border-violet-200 bg-violet-50 p-4" aria-label="MOCK preview">
+    <article v-if="preview" class="space-y-3 rounded-xl ui-status-info p-4" aria-label="MOCK preview">
       <h3 class="font-semibold">MOCK preview #{{ preview.id }} · НЕ відправлено</h3>
       <p>Каса {{ preview.cash_register_id }} · revision {{ returnId ? 'повернення' : 'замовлення' }} {{ preview.revision }} · зміни {{ preview.shift_revision }} · дійсний до {{ preview.expires_at }}</p>
       <p class="break-all">Hash snapshot: {{ preview.snapshot_hash }}</p>
       <p class="text-lg font-semibold">Точна сума MOCK: {{ fiscalMoney(preview.snapshot.amount_minor) }}</p>
       <p v-if="preview.snapshot.kind !== 'return'">Підсумок позицій: {{ fiscalMoney(preview.snapshot.subtotal_minor || 0) }} · знижка {{ fiscalMoney(preview.snapshot.discount_minor || 0) }} · додаткова знижка {{ fiscalMoney(preview.snapshot.additional_discount_minor || 0) }}</p>
       <p v-if="preview.snapshot.payment">{{ returnId ? 'Окреме MOCK повернення грошей' : 'Оплата зі snapshot' }} #{{ preview.snapshot.payment.id }}: {{ fiscalMoney(preview.snapshot.payment.amount_minor) }} · {{ fiscalPaymentMethodLabel(preview.snapshot.payment.method) }} · {{ returnId ? 'окремий незмінний факт повернення' : 'тестове підтвердження оператора' }}</p>
-      <ul><li v-for="item in preview.snapshot.items" :key="item.order_item_id">{{ item.name || ('sku' in item && item.sku) || item.product_id }} · {{ item.quantity }}<template v-if="'price_minor' in item"> × {{ fiscalMoney(item.price_minor) }}</template> · разом {{ fiscalMoney(item.total_minor) }}</li></ul>
+      <ul><li v-for="item in preview.snapshot.items" :key="item.order_item_id"><ProductPreviewLink :product-id="item.product_id" :name="item.name || ('sku' in item && item.sku) || `Товар #${item.product_id}`" /> · {{ item.quantity }}<template v-if="'price_minor' in item"> × {{ fiscalMoney(item.price_minor) }}</template> · разом {{ fiscalMoney(item.total_minor) }}</li></ul>
       <p v-if="!returnId">Податковий MOCK snapshot: MOCK_NO_TAX · 0% · 0.00 грн. Це тестове відображення, що не підтверджує юридичний податковий режим.</p>
       <p>{{ preview.snapshot.notice }}</p>
       <details><summary>Повний незмінний MOCK snapshot</summary><pre class="overflow-auto whitespace-pre-wrap">{{ JSON.stringify(preview.snapshot, null, 2) }}</pre></details>
@@ -164,7 +164,7 @@ const print = async (document: FiscalMockDocument) => {
     <label v-if="documents.some(item => item.allowed_actions.includes('process') || item.allowed_actions.includes('delivery'))">Сценарій локального показу / друку<BaseSelect v-model="deliveryOutcome" native :disabled="busy || unresolved"><option value="delivered">Успішний локальний показ / друк</option><option value="failed">Помилка локального показу / друку</option></BaseSelect></label>
     <article v-for="document in documents" :id="`mock-fiscal-document-${document.id}`" :key="document.id" :aria-label="`MOCK фіскальний документ #${document.id}`" class="space-y-3 border-t pt-4">
       <h3 class="font-semibold">MOCK {{ document.kind === 'return' ? 'фіскальне повернення' : 'фіскальний документ' }} #{{ document.id }}</h3>
-      <p :class="document.status === 'unknown' ? 'rounded-xl bg-amber-100 p-3 text-amber-900' : document.status === 'error' ? 'rounded-xl bg-rose-100 p-3 text-rose-900' : 'text-violet-800'">{{ fiscalStatusLabel(document.status) }}</p>
+      <p :class="document.status === 'unknown' ? 'rounded-xl ui-status-warning p-3' : document.status === 'error' ? 'rounded-xl ui-status-danger p-3' : 'text-ui-secondary'">{{ fiscalStatusLabel(document.status) }}</p>
       <p>MOCK · До ДПС не надсилалось · каса {{ document.cash_register_id }} · revision {{ document.revision }}</p>
       <p v-if="document.source === 'qr'">Канонічний MOCK чек monobank QR #{{ document.qr_attempt_id }}. Повторне ручне подання цієї оплати заблоковане.</p>
       <p v-if="document.source === 'automation' && document.automation_id">Канонічний MOCK чек автоматизації ЕТТН #{{ document.automation_id }}. Повторне ручне подання для цього scope заблоковане.</p>

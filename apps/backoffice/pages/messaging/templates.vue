@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { DocumentDuplicateIcon, PencilIcon } from '@heroicons/vue/24/outline'
 import type { MessageTemplate } from '~/types/messaging'
+import ShopNoticeTemplates from '~/components/messaging/ShopNoticeTemplates.vue'
 
 const api = useBackofficeApi()
+const auth = useAuthStore()
 const { campaignTypes, channels, campaignTypeLabel } = useMessagingUi()
 const { canCreateMessagingDrafts, canSendMessagingCampaigns } = useBackofficeAccess()
 
@@ -83,6 +85,8 @@ const deleteTemplate = async (template: MessageTemplate) => {
       </div>
       <BaseButton v-if="canCreateMessagingDrafts" class="rounded-full bg-slate-950 px-5 py-3 text-sm font-medium text-white" @click="openEditor()">Новий шаблон</BaseButton>
     </div>
+
+    <ShopNoticeTemplates v-if="auth.user?.is_superuser" />
 
     <BaseFilterPanel
       :loading="pending"

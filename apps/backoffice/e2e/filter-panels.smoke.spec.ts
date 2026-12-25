@@ -697,8 +697,9 @@ for (const width of [390, 1024]) {
     await page.goto('/products')
     const table = page.getByRole('table')
     const scroll = page.getByRole('region', { name: 'Каталог товарів' })
-    const action = table.getByRole('link', { name: 'Переглянути товар' })
+    const action = table.getByRole('button', { name: 'Переглянути товар', exact: true })
     await expect(action).toBeVisible()
+    await expect(action).toHaveAttribute('aria-haspopup', 'dialog')
     for (const fraction of [0, 0.5, 1]) {
       await scroll.evaluate((element, fraction) => {
         element.scrollLeft = (element.scrollWidth - element.clientWidth) * fraction
@@ -714,6 +715,12 @@ for (const width of [390, 1024]) {
       await action.click({ trial: true })
     }
     await page.screenshot({ path: `/tmp/backoffice-sticky-actions-${width}.png` })
+    await action.click()
+    const preview = page.getByRole('dialog', { name: 'Тестовий товар', exact: true })
+    await expect(preview).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(preview).toBeHidden()
+    await expect(action).toBeFocused()
   })
 }
 

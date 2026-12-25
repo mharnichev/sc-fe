@@ -18,7 +18,7 @@ const { isAdmin } = useBackofficeAccess()
 const modal = useModal()
 const searchProduct = async () => {
   const product = await modal.open('inventory.search', {})
-  if (product) await router.push('/products/' + product.id)
+  if (product) await modal.open('product.details', { productId: product.id, name: product.name, product })
 }
 const page = ref(1)
 const pageSize = 20
@@ -261,11 +261,13 @@ const prev = async () => {
       </template>
           <tr v-for="item in data?.items || []" :key="item.id">
             <td data-label="Фото" class="px-4 py-3">
-              <img v-if="productMainImages.get(item.id)" :src="productMainImages.get(item.id)" :alt="item.name" class="h-12 w-12 rounded-xl object-cover">
+              <ProductPreviewLink v-if="productMainImages.get(item.id)" :product-id="item.id" :name="item.name" :image="productMainImages.get(item.id)" :photo-index="0" :aria-label="`Фото: ${item.name}`">
+                <img :src="productMainImages.get(item.id)" :alt="item.name" class="h-12 w-12 rounded-xl object-cover">
+              </ProductPreviewLink>
               <span v-else class="text-xs text-ui-muted">—</span>
             </td>
             <td data-label="Назва" class="px-4 py-3">
-              <p class="font-medium text-ui-primary">{{ item.name }}</p>
+              <p class="font-medium text-ui-primary"><ProductPreviewLink :product-id="item.id" :name="item.name" /></p>
               <p class="text-xs text-ui-muted">{{ item.slug }}</p>
               <p v-if="item.sku" class="text-xs text-ui-muted">SKU: {{ item.sku }}</p>
             </td>
@@ -274,7 +276,7 @@ const prev = async () => {
             <td data-label="Ціноутворення" class="min-w-56 text-ui-secondary">
               <p>Ціна барбершопу: {{ item.barbershop_price != null ? formatMoney(item.barbershop_price) : 'Ціна недоступна' }}</p>
               <p v-if="isAdmin">Ціна сайту: {{ item.effective_shop_price != null ? formatMoney(item.effective_shop_price) : 'Ціна недоступна' }}</p>
-              <NuxtLink :to="`/shop-promotions?product_id=${item.id}`" class="mt-2 inline-block text-xs font-medium text-cyan-700 hover:underline">Акції товару</NuxtLink>
+              <NuxtLink :to="`/shop-promotions?product_id=${item.id}`" class="mt-2 inline-block text-xs font-medium text-ui-accent hover:underline">Акції товару</NuxtLink>
             </td>
             <td data-label="Рекомендована ціна" class="text-ui-secondary">{{ item.recommended_retail_price }}</td>
             <td data-label="Склад" class="text-ui-secondary">{{ item.stock_quantity }}</td>
@@ -299,15 +301,15 @@ const prev = async () => {
             </td>
             <td data-label="Дії" class="px-4 py-3">
               <div v-if="catalogEditable" class="flex flex-wrap gap-2">
-                <NuxtLink
-                  :to="`/products/${item.id}`"
+                <ProductPreviewLink
+                  :product-id="item.id" :name="item.name" :image="productMainImages.get(item.id)"
                   class="base-button base-button--icon h-8 w-8 p-0"
                   aria-label="Переглянути товар"
                   title="Переглянути"
                 >
                   <EyeIcon class="h-4 w-4" aria-hidden="true" />
                   <span class="sr-only">Переглянути</span>
-                </NuxtLink>
+                </ProductPreviewLink>
                 <NuxtLink
                   :to="`/products/${item.id}`"
                   class="base-button base-button--icon h-8 w-8 p-0"

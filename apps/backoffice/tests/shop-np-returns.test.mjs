@@ -111,7 +111,7 @@ test('R1 inherited NP physical receipt is readonly and refund remains a separate
 })
 
 test('Backoffice labels render exact NP facts and keep unpaid projection independent', async () => {
- const source = (await readFile(new URL('../components/orders/OrderProjections.vue', import.meta.url), 'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*\n/gm, '')
+ const source = (await readFile(new URL('../components/orders/OrderProjections.vue', import.meta.url), 'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0].replace('@heroicons/vue/24/outline', import.meta.resolve('@heroicons/vue/24/outline'))
  for (const base of ['np_return_pending','np_return_received','np_return_fiscalized','np_refusal_closed']) for (const prefix of ['', 'simulated_']) {
   const state = prefix + base; Object.assign(globalThis, vue, { defineProps: () => ({ order: { payment_status: 'unpaid', fulfillment_status: state, fiscal_status: 'not_requested' } }) }); const actual = (await importSource(source + '\nexport { rows };')).rows.value
   assert.equal(actual[0][1], 'Не оплачено'); assert.notEqual(actual[1][1], state); if (prefix) assert.match(actual[1][1], /Тест/); else assert.doesNotMatch(actual[1][1], /Тест/)

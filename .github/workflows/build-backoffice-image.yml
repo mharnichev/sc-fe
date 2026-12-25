@@ -15,7 +15,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ui:
+    uses: ./.github/workflows/backoffice-ui.yml
+    permissions:
+      contents: read
   build:
+    needs: ui
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:

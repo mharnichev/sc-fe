@@ -489,7 +489,7 @@ onBeforeUnmount(() => {
         </template>
       </div>
       <div v-else class="booking-details-content space-y-2 sm:space-y-3">
-        <div v-if="checking || notice || actionError" class="rounded-xl bg-slate-100 p-3 text-sm text-slate-800 dark:bg-slate-800 dark:text-slate-100" aria-live="polite">
+        <div v-if="checking || notice || actionError" class="rounded-xl bg-ui-elevated p-3 text-sm text-ui-primary" aria-live="polite">
           <p v-if="checking" role="status">Перевіряємо актуальність запису…</p>
           <p v-if="notice" role="status">{{ notice }}</p>
           <p v-if="actionError" role="alert" class="mt-1">{{ actionError }}</p>

@@ -4,10 +4,20 @@ import { shopStaticPageLastmod } from '~/utils/shopSeo'
 
 const { runtimeMessage } = useShopRuntimeDisplay()
 const domain = useCatalogDomain()
-const { terms } = useShopLocale()
+const { terms, locale } = useShopLocale()
+const auth = useCustomerAuthStore()
+const verifiedPhone = computed(() => auth.isAuthenticated && auth.customer?.phone_verified_at ? auth.customer.phone : undefined)
+const text = (uk: string, en: string) => locale.value === 'en' ? en : uk
+let submission: { fingerprint: string, key: string } | undefined
 
 const form = reactive({ name: '', email: '', text: '' })
 const state = reactive({ loading: false, done: false, error: '' })
+watch(() => auth.customer?.id ?? null, () => {
+  submission = undefined
+  state.done = false
+  state.error = ''
+  if (!auth.initialSessionBootstrap) { form.name = ''; form.email = ''; form.text = '' }
+}, { flush: 'sync' })
 
 const contacts = computed(() => [
   { icon: 'pin', label: terms.value.footer.location, href: KANATNA_MAP_URL, external: true },
@@ -18,19 +28,24 @@ const contacts = computed(() => [
 
 const submit = async () => {
   if (state.loading) return
+  const revision = auth.sessionRevision
   state.loading = true
   state.done = false
   state.error = ''
   try {
-    await domain.sendFeedback(form)
+    const body = { name: form.name, text: form.text, ...(form.email.trim() ? { email: form.email.trim() } : { phone: verifiedPhone.value }) }
+    const fingerprint = JSON.stringify(body)
+    if (!submission || submission.fingerprint !== fingerprint) submission = { fingerprint, key: crypto.randomUUID() }
+    await domain.sendFeedback(body, submission.key)
+    if (revision !== auth.sessionRevision) return
+    submission = undefined
     form.name = ''
     form.email = ''
     form.text = ''
     state.done = true
   }
-  catch (error) {
-    state.error = terms.value.contacts.feedbackError
-    console.error(error)
+  catch {
+    if (revision === auth.sessionRevision) state.error = terms.value.contacts.feedbackError
   }
   finally {
     state.loading = false
@@ -84,7 +99,8 @@ useSeo(
           <p>{{ terms.contacts.feedbackText }}</p>
         </div>
         <BaseInput v-model="form.name" rule="name" :label="terms.checkout.firstName" required autocomplete="name" />
-        <BaseInput v-model="form.email" type="email" :label="terms.checkout.email" required autocomplete="email" />
+        <BaseInput v-model="form.email" type="email" :label="terms.checkout.email" :required="!verifiedPhone" autocomplete="email" />
+        <p v-if="verifiedPhone">{{ text('Без email відповідь надійде на підтверджений номер вашого кабінету.', 'Without email, replies use the verified phone in your account.') }}</p>
         <BaseTextarea v-model="form.text" :label="terms.contacts.message" required :rows="5" />
         <BaseButton type="submit" :disabled="state.loading">
           {{ state.loading ? terms.checkout.processing : terms.contacts.send }}

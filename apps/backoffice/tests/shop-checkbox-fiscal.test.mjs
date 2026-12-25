@@ -165,7 +165,7 @@ test('known queued operation ID can hydrate original profile after config switch
 })
 
 test('backoffice Checkbox projections distinguish provider/test proof and never claim customer delivery',async()=>{
- const source=(await readFile(new URL('../components/orders/OrderProjections.vue',import.meta.url),'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*\n/gm,'')
+ const source=(await readFile(new URL('../components/orders/OrderProjections.vue',import.meta.url),'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0].replace('@heroicons/vue/24/outline', import.meta.resolve('@heroicons/vue/24/outline'))
  Object.assign(globalThis,vue)
  for(const prefix of ['checkbox_fiscal_','simulated_checkbox_fiscal_'])for(const status of ['queued','unknown','pending','rejected','cancelled','invalid','issued','return_pending','partial_return','returned']){
   globalThis.defineProps=()=>({order:{fiscal_status:prefix+status,receipt_delivery_status:(prefix.startsWith('simulated')?'simulated_checkbox_':'checkbox_')+'local_print_available'}})

@@ -1,3 +1,4 @@
+import type { AttentionFeedback, AttentionPage, AttentionRole, AttentionState } from '~/types/attention'
 import type { MonoPaymentUrlSource } from '~/types/posSale'
 import type { AdminSessionLoginResponse, AdminSessionRenewalResponse, AdminTotpResetResponse, AdminTotpSetupResponse } from '~/types/sessionRenewal'
 import type {
@@ -572,6 +573,7 @@ export interface OrderPaymentFact {
 }
 export interface OrderHandoverFact { id: number, evidence: string, operator_id: number, simulation: boolean, created_at: string }
 export interface OrderResponse extends OrderProjections {
+  created_by_user_id?: number | null
   callback_requested?: boolean | null
   payments?: OrderPaymentFact[]
   handovers?: OrderHandoverFact[]
@@ -1427,6 +1429,16 @@ export interface CalendarBookingFilters extends CalendarRangeFilters {
 
 export const useBackofficeApi = () => {
   const api = useApi()
+  const attentionBase = (role: AttentionRole) => role === 'master' ? '/backoffice/attention/master' : '/backoffice/attention'
+  const getAttentionUnread = (role: AttentionRole) => api<{ unread_count: number }>(`${attentionBase(role)}/unread`, { cache: 'no-store' })
+  const getAttentionEvents = (role: AttentionRole, query: { unread?: boolean, before?: number, limit?: number } = {}) =>
+    api<AttentionPage>(`${attentionBase(role)}/events`, { query, cache: 'no-store' })
+  const readAttentionEvent = (role: AttentionRole, id: number) =>
+    api<{ ok: true }>(`${attentionBase(role)}/events/${id}`, { method: 'PATCH', body: { unread: false } })
+  const getAttentionFeedback = (id: number) => api<AttentionFeedback>(`/backoffice/attention/feedback/${id}`, { cache: 'no-store' })
+  const replyAttentionFeedback = (id: number, text: string) => api<{ ok: true }>(`/backoffice/attention/feedback/${id}/reply`, { method: 'POST', body: { text } })
+  const updateAttentionState = (id: number, state: AttentionState) =>
+    api<{ ok: true }>(`/backoffice/attention/events/${id}`, { method: 'PATCH', body: { state } })
   const sessionApi = useApi({ logoutOnUnauthorized: false })
   const securityApi = useApi({ logoutOnUnauthorized: false, sessionTransitionHeld: true })
   const config = useRuntimeConfig()
@@ -2161,8 +2173,16 @@ export const useBackofficeApi = () => {
   const getInventoryReceiptChanges = (receiptId: number, page = 1) =>
     api<PaginatedResponse<InventoryReceiptChange>>(`/backoffice/inventory/receipts/${receiptId}/changes`, { query: { page, page_size: 20 } })
 
-  const postInventoryReceipt = (receiptId: number | string, idempotencyKey = createInventoryIdempotencyKey()) =>
+  const payInventoryReceipt = (receiptId: number, body: { payment_date: string, expected_revision: number }) =>
+    api<InventoryReceipt>(`/backoffice/inventory/receipts/${receiptId}/payment`, { method: 'PUT', body })
+
+  const postInventoryReceipt = (
+    receiptId: number | string,
+    idempotencyKey = createInventoryIdempotencyKey(),
+    body?: { record_payment: boolean, expected_revision: number },
+  ) =>
     api<InventoryReceipt>(`/backoffice/inventory/receipts/${receiptId}/post`, {
+      body,
       method: 'POST',
       headers: idempotencyHeaders(idempotencyKey),
     })
@@ -3258,6 +3278,12 @@ export const useBackofficeApi = () => {
     })
 
   return {
+    getAttentionFeedback,
+    replyAttentionFeedback,
+    getAttentionUnread,
+    getAttentionEvents,
+    readAttentionEvent,
+    updateAttentionState,
     createSession,
     verifySessionTotp,
     beginSessionTotpSetup,
@@ -3375,6 +3401,7 @@ export const useBackofficeApi = () => {
     getInventoryReceipt,
     getInventoryReceipts,
     addInventoryReceiptItem,
+    payInventoryReceipt,
     postInventoryReceipt,
     changeInventoryReceiptItem,
     getInventoryReceiptChanges,

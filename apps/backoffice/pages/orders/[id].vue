@@ -189,6 +189,8 @@ const orderItems = computed(() => {
   if (currentFulfillment?.id != null && String(currentFulfillment.id) !== orderId.value) return order.value?.items || []
   return currentFulfillment?.items || order.value?.items || []
 })
+const previewItemId = ref<number | null>(null)
+watch(orderId, () => { previewItemId.value = null })
 const orderItemPhotos = computed(() => {
   const snapshots = new Map(order.value?.items.map(item => [item.id, item.product_image_url]))
   return orderItems.value.map(item => {
@@ -367,7 +369,13 @@ const recordPayment = async () => {
   if (!amount || (!paymentEvidence.value.trim() && !paymentCommand.intent.value)) return
   const id = order.value.id, generation = orderContext
   await paymentCommand.execute({ expected_revision: order.value.revision!, amount_minor: amount, method: paymentMethod.value, source: 'operator_confirmation', evidence: paymentEvidence.value.trim() },
-    (body, key) => api.recordOrderPayment(id, body, key), async () => { if (generation !== orderContext) return; paymentCommand.clear(); paymentEvidence.value = ''; await reloadSales() })
+    (body, key) => api.recordOrderPayment(id, body, key), async () => {
+      if (generation !== orderContext) return
+      paymentCommand.clear()
+      paymentEvidence.value = ''
+      if (isPosSale.value) awaitingCompletion.value = true
+      await reloadSales()
+    })
   if (generation === orderContext && !paymentCommand.intent.value && paymentCommand.error.value) await reloadSales()
 }
 const canUseHandover = computed(() => !!order.value && String(order.value.id) === orderId.value && (isBarber.value
@@ -381,6 +389,31 @@ const handover = async () => {
     (body, key) => api.handoverOrder(id, body, key), async () => { if (generation !== orderContext) return; handoverCommand.clear(); handoverEvidence.value = ''; await reloadSales() })
   if (generation === orderContext && !handoverCommand.intent.value && handoverCommand.error.value) await reloadSales()
 }
+
+// Only a transition seen in this order context may start a new command.
+// Opening an already paid order must remain read-only.
+const posCompletionReady = computed(() => isPosSale.value && canUseHandover.value &&
+  order.value?.sales_actions?.can_handover && !order.value.archived &&
+  ['pending', 'confirmed', 'paid'].includes(order.value.status) &&
+  (order.value.simulation ? order.value.payment_status === 'simulated_paid'
+    : order.value.payment_status === 'paid' && masterMonoHandoverAllowed.value))
+const finishSale = async () => {
+  if (commandBusy.value || (!posCompletionReady.value && !handoverCommand.intent.value)) return
+  handoverEvidence.value = 'Автоматичне завершення POS після підтвердження оплати'
+  await handover()
+}
+const awaitingCompletion = ref(false)
+watch([orderId, () => auth.user?.id, () => auth.sessionRevision], () => { awaitingCompletion.value = false }, { flush: 'sync' })
+watch(order, (next, previous) => {
+  if (!next || !previous || next.id !== previous.id || next.channel !== 'backoffice_pos') return
+  if (!previous.sales_actions?.can_handover && next.sales_actions?.can_handover &&
+      (next.revision ?? 0) > (previous.revision ?? 0)) awaitingCompletion.value = true
+}, { flush: 'sync' })
+watch([posCompletionReady, commandBusy, awaitingCompletion], ([ready, busy, active]) => {
+  if (!active || !ready || busy || handoverCommand.intent.value || paymentCommand.intent.value) return
+  awaitingCompletion.value = false
+  void finishSale()
+})
 
 const canUpdateStatus = computed(() => !isBarber.value && !!order.value && String(order.value.id) === orderId.value && !statusLocked.value)
 const canSubmitStatus = computed(() => canUpdateStatus.value && !statusPending.value && statusDraft.value !== order.value?.status &&
@@ -425,7 +458,7 @@ const updateStatus = async () => {
 <template>
   <div class="order-detail mx-auto max-w-7xl space-y-4">
     <header>
-      <NuxtLink :to="archived ? { path: '/orders', query: { archive: 'archived' } } : '/orders'" class="inline-flex min-h-11 items-center gap-2 text-sm text-ui-secondary">
+      <NuxtLink :to="{ path: '/orders', query: { channel: isPosSale ? 'backoffice_pos' : undefined, archive: archived ? 'archived' : undefined } }" class="inline-flex min-h-11 items-center gap-2 text-sm text-ui-secondary">
         <ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />{{ archived ? 'До архіву' : 'До замовлень' }}
       </NuxtLink>
       <BaseCard padding="sm" class="order-heading liquid-glass">
@@ -461,9 +494,9 @@ const updateStatus = async () => {
               @reconcile="openPaymentDetails"
               @focus-fallback="orderHeading?.focus()"
             />
-            <NuxtLink v-if="isPosSale" to="/orders/pos" class="base-button base-button--neutral min-h-11 gap-2 px-4 text-sm">
+            <BaseButton v-if="isPosSale" to="/orders/pos" variant="neutral" size="lg">
               <PlusIcon class="h-5 w-5" aria-hidden="true" />Продати ще товар
-            </NuxtLink>
+            </BaseButton>
           </div>
         </div>
       </BaseCard>
@@ -505,7 +538,12 @@ const updateStatus = async () => {
                 <img v-if="photo" :src="photo" alt="" width="48" height="48" loading="lazy" class="h-full w-full object-contain" @error="markPhotoFailed(item.id, photo)">
                 <PhotoIcon v-else class="h-5 w-5" />
               </span>
-              <h3 class="col-span-2 col-start-2 row-start-1 min-w-0 self-end text-sm font-medium leading-snug [overflow-wrap:anywhere] sm:col-span-1">{{ item.product_name || `Товар #${item.product_id}` }}</h3>
+              <h3 class="col-span-2 col-start-2 row-start-1 min-w-0 self-end text-sm font-medium leading-snug [overflow-wrap:anywhere] sm:col-span-1">
+                <BaseButton variant="ghost" size="sm" aria-haspopup="dialog" @click="previewItemId = item.id"
+                  class="max-w-full text-left">
+                  {{ item.product_name || `Товар #${item.product_id}` }}
+                </BaseButton>
+              </h3>
               <p class="col-start-2 row-start-2 text-xs text-ui-secondary">{{ item.quantity }} шт. × {{ snapshotMoney(item.price) }}</p>
               <p class="col-start-3 row-start-2 whitespace-nowrap text-right text-sm font-semibold tabular-nums sm:row-span-2 sm:row-start-1 sm:self-center">{{ snapshotMoney(item.total_price) }}</p>
             </article>
@@ -540,7 +578,12 @@ const updateStatus = async () => {
                       <img v-if="photo" :src="photo" alt="" width="32" height="32" loading="lazy" class="h-8 w-8 shrink-0 rounded-md bg-ui-subtle object-contain" @error="markPhotoFailed(item.id, photo)">
                       <span v-else class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-ui-subtle text-ui-secondary" aria-hidden="true"><PhotoIcon class="h-4 w-4" /></span>
                       <div>
-                        <p class="font-medium text-ui-primary">{{ item.product_name || `Товар #${item.product_id}` }}</p>
+                        <p class="font-medium text-ui-primary">
+                          <BaseButton variant="ghost" size="sm" aria-haspopup="dialog" @click="previewItemId = item.id"
+                            class="max-w-full text-left">
+                            {{ item.product_name || `Товар #${item.product_id}` }}
+                          </BaseButton>
+                        </p>
                         <p class="mt-1 text-xs text-ui-muted">Product ID: {{ item.product_id }}</p>
                       </div>
                     </div>
@@ -579,7 +622,7 @@ const updateStatus = async () => {
               <p class="mt-1 break-all text-sm">{{ order.customer_email }}</p>
             </details>
           </BaseCard>
-          <BaseCard as="section" padding="sm">
+          <BaseCard v-if="!isPosSale" as="section" padding="sm">
             <h2 class="flex items-center gap-2 font-semibold"><TruckIcon class="h-5 w-5 text-ui-secondary" aria-hidden="true" />Доставка</h2>
             <p v-if="order.fulfillment_method === 'pickup'" class="mt-2 text-sm">Отримання у салоні</p>
             <dl v-if="visibleShippingRows.length" class="mt-2 space-y-1 text-sm">
@@ -609,32 +652,39 @@ const updateStatus = async () => {
         </details>
       </template>
       <div v-if="order.channel !== 'shop' && (isPosSale || !orderUsesNovaPoshta(order))" class="space-y-4">
-      <section v-if="isBarber && order.channel === 'backoffice_pos' && order.simulation" aria-label="Історичний тестовий продаж" class="rounded-2xl border border-amber-200 p-4"><p role="status">Це історичний тестовий запис. Оплата та видача недоступні. Для продажу створіть нове замовлення.</p></section>
+      <section v-if="isBarber && order.channel === 'backoffice_pos' && order.simulation" aria-label="Історичний тестовий продаж">
+        <BaseNotice tone="warning" role="status">Це історичний тестовий запис. Оплата недоступна. Для продажу створіть нове замовлення.</BaseNotice>
+      </section>
       <OrderMasterMono v-if="isBarber && order.channel === 'backoffice_pos' && !order.simulation" :order="order" :refresh-token="fiscalRefresh" :blocked="paymentCommand.busy.value || handoverCommand.busy.value || !!paymentCommand.intent.value || !!handoverCommand.intent.value || legacyQrOwnsSale" @selected="masterMonoSelected = $event" @ready="masterMonoReady = $event" @busy="masterMonoBusy = $event" @handover-allowed="masterMonoHandoverAllowed = $event" @changed="reloadSales" />
       <OrderQrMock v-if="order.channel === 'backoffice_pos' && order.simulation && !isBarber" :order="order" :refresh-token="fiscalRefresh" @owner="legacyQrOwnsSale = $event" @changed="reloadSales" />
-      <section v-if="order.channel !== 'shop' && !orderUsesNovaPoshta(order)" class="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-        <h2 class="flex items-center gap-2 text-lg font-semibold"><CreditCardIcon class="h-5 w-5" aria-hidden="true" />{{ isPosSale ? '3. Передайте товар' : 'Оплата та видача' }}</h2>
-        <p v-if="isPosSale && order.handovers?.length" role="status" class="font-semibold text-emerald-700">Видачу підтверджено. Продаж завершено.</p>
-        <p v-else-if="isPosSale && order.sales_actions?.can_handover && (!isBarber || canUseHandover)" class="text-ui-secondary">Оплата підтверджена. Передайте товар клієнту та окремо зафіксуйте видачу нижче.</p>
-        <p v-else-if="isPosSale" class="text-ui-secondary">Спочатку дочекайтеся підтвердження оплати та чека. Після цього тут з’явиться підтвердження видачі.</p>
-        <p v-if="order.simulation" class="text-amber-700" role="status">Ізольована тестова симуляція. Записи не підтверджують реальний розрахунок або реальну видачу.</p>
-        <p v-else-if="!isBarber || !isPosSale">Лише підготовка замовлення. Реальні оплата та видача заблоковані до дозволеного фіскального сценарію.</p>
-        <details v-if="!isBarber && order.sales_actions?.blocking_reasons?.length" class="text-sm text-ui-secondary"><summary class="cursor-pointer">Чому дія недоступна: технічні причини</summary><p v-for="reason in order.sales_actions.blocking_reasons" :key="reason" class="mt-2 break-words">{{ reason }}</p></details>
+      <div v-if="isPosSale" aria-live="polite">
+        <BaseNotice v-if="order.status === 'completed'" tone="success" role="status">Продаж завершено.</BaseNotice>
+        <BaseLoader v-else-if="handoverCommand.busy.value" inline label="Завершуємо продаж…" />
+        <BaseNotice v-if="handoverCommand.error.value" role="alert" tone="warning">Перевірте стан продажу. Повторно оплачувати не потрібно.</BaseNotice>
+        <BaseButton variant="neutral" v-if="canUseHandover && (handoverCommand.intent.value || (posCompletionReady && handoverCommand.error.value))"
+          :disabled="commandBusy" @click="finishSale">Повторити завершення продажу</BaseButton>
+      </div>
+      <BaseCard as="section" v-if="!orderUsesNovaPoshta(order) && (!isPosSale || (!isBarber && (order.simulation || order.payments?.length)))" class="space-y-4">
+        <h2 class="flex items-center gap-2 text-lg font-semibold"><CreditCardIcon class="h-5 w-5" aria-hidden="true" />{{ isPosSale ? 'Оплата' : 'Оплата та видача' }}</h2>
+        <BaseNotice v-if="order.simulation" tone="warning" role="status">Ізольована тестова симуляція. Записи не підтверджують реальний розрахунок.</BaseNotice>
+        <p v-else-if="!isPosSale">Лише підготовка замовлення. Реальні оплата та видача заблоковані до дозволеного фіскального сценарію.</p>
+        <details v-if="!isPosSale && !isBarber && order.sales_actions?.blocking_reasons?.length" class="text-sm text-ui-secondary"><summary class="cursor-pointer">Чому дія недоступна: технічні причини</summary><p v-for="reason in order.sales_actions.blocking_reasons" :key="reason" class="mt-2 break-words">{{ reason }}</p></details>
         <details v-if="!isBarber && !qrOwnsSale && order.simulation && (order.sales_actions?.can_record_payment || paymentCommand.intent.value)" :open="!isPosSale || !!paymentCommand.intent.value"><summary class="cursor-pointer font-medium">Інший тестовий спосіб оплати</summary><div class="mt-3 grid gap-3 sm:grid-cols-2">
-          <label>Спосіб тестової оплати<BaseSelect v-model="paymentMethod" native :disabled="commandBusy || !!paymentCommand.intent.value"><option value="cash">Готівка</option><option value="card">Картка (без списання)</option></BaseSelect></label>
+          <BaseSelect v-model="paymentMethod" label="Спосіб тестової оплати" :disabled="commandBusy || !!paymentCommand.intent.value"
+            :options="[{ value: 'cash', label: 'Готівка' }, { value: 'card', label: 'Картка (без списання)' }]" />
           <BaseInput v-model="paymentEvidence" label="Підстава тестової оплати" :disabled="commandBusy || !!paymentCommand.intent.value" />
-          <BaseButton :loading="paymentCommand.busy.value" :disabled="commandBusy || (!paymentEvidence.trim() && !paymentCommand.intent.value)" @click="recordPayment">{{ paymentCommand.intent.value ? 'Повторити тестову оплату' : 'Записати тестову оплату' }}</BaseButton>
+          <BaseButton variant="primary" :loading="paymentCommand.busy.value" :disabled="commandBusy || (!paymentEvidence.trim() && !paymentCommand.intent.value)" @click="recordPayment">{{ paymentCommand.intent.value ? 'Повторити тестову оплату' : 'Записати тестову оплату' }}</BaseButton>
         </div></details>
-        <p v-if="paymentCommand.error.value" role="alert" class="text-rose-600">{{ paymentCommand.error.value }}</p>
-        <div v-if="canUseHandover && (order.sales_actions?.can_handover || handoverCommand.intent.value)" class="space-y-3">
+        <BaseNotice v-if="paymentCommand.error.value" role="alert" tone="warning">{{ paymentCommand.error.value }}</BaseNotice>
+        <div v-if="!isPosSale && canUseHandover && (order.sales_actions?.can_handover || handoverCommand.intent.value)" class="space-y-3">
           <BaseInput v-model="handoverEvidence" :label="order.simulation ? 'Підстава тестової видачі' : 'Підстава видачі'" :disabled="commandBusy || !!handoverCommand.intent.value" />
           <BaseButton variant="primary" size="lg" :loading="handoverCommand.busy.value" :disabled="commandBusy || (!handoverEvidence.trim() && !handoverCommand.intent.value)" @click="handover">{{ order.simulation ? (handoverCommand.intent.value ? 'Повторити тестову видачу' : 'Підтвердити тестову видачу') : (handoverCommand.intent.value ? 'Повторити підтвердження видачі' : 'Підтвердити видачу') }}</BaseButton>
         </div>
-        <p v-if="handoverCommand.error.value" role="alert" class="text-rose-600">{{ isBarber ? 'Видачу ще не підтверджено. Перевірте стан або зверніться до адміністратора.' : handoverCommand.error.value }}</p>
-        <details v-if="!isBarber && (order.payments?.length || order.handovers?.length)"><summary class="cursor-pointer py-2 text-sm font-medium">Історія оплати та видачі</summary><div class="mt-2 space-y-2 text-sm">        <ul v-if="!isBarber" class="space-y-2"><li v-for="payment in order.payments || []" :key="payment.id">{{ payment.simulation ? 'Тестова оплата' : 'Оплата' }} · {{ formatMoney((payment.amount_minor / 100).toFixed(2)) }} · {{ payment.method }} · {{ payment.source }} · {{ payment.evidence }} · {{ formatDateTime(payment.created_at) }}</li></ul>
-        <ul v-if="!isBarber" class="space-y-2"><li v-for="fact in order.handovers || []" :key="fact.id">{{ fact.simulation ? 'Тестова видача' : 'Видача' }} · {{ fact.evidence }} · {{ formatDateTime(fact.created_at) }}</li></ul>
+        <BaseNotice v-if="!isPosSale && handoverCommand.error.value" role="alert" tone="warning">{{ isBarber ? 'Видачу ще не підтверджено. Перевірте стан або зверніться до адміністратора.' : handoverCommand.error.value }}</BaseNotice>
+        <details v-if="!isBarber && (order.payments?.length || (!isPosSale && order.handovers?.length))"><summary class="cursor-pointer py-2 text-sm font-medium">{{ isPosSale ? 'Історія оплати' : 'Історія оплати та видачі' }}</summary><div class="mt-2 space-y-2 text-sm">        <ul v-if="!isBarber" class="space-y-2"><li v-for="payment in order.payments || []" :key="payment.id">{{ payment.simulation ? 'Тестова оплата' : 'Оплата' }} · {{ formatMoney((payment.amount_minor / 100).toFixed(2)) }} · {{ payment.method }} · {{ payment.source }} · {{ payment.evidence }} · {{ formatDateTime(payment.created_at) }}</li></ul>
+        <ul v-if="!isPosSale && !isBarber" class="space-y-2"><li v-for="fact in order.handovers || []" :key="fact.id">{{ fact.simulation ? 'Тестова видача' : 'Видача' }} · {{ fact.evidence }} · {{ formatDateTime(fact.created_at) }}</li></ul>
 </div></details>
-      </section>
+      </BaseCard>
 
       </div>
       <OrderMasterMonoRefund v-if="isPosSale && !order.simulation && canManagePosRefund"
@@ -646,7 +696,9 @@ const updateStatus = async () => {
           <p class="text-sm text-ui-secondary" role="status">{{ fiscalProfileError ? 'Фіскальні дії недоступні. Оновіть профіль.' : 'Перевіряємо фіскальний профіль…' }}</p>
           <BaseButton variant="neutral" size="sm" :loading="fiscalProfileLoading" @click="loadFiscalProfile">Оновити фіскальний профіль</BaseButton>
         </BaseCard>
-        <details class="order-disclosure base-card" :open="orderUsesNovaPoshta(order)"><summary><TruckIcon class="order-summary-icon" aria-hidden="true" /><span>Відправлення та ТТН</span><ChevronDownIcon class="order-chevron" aria-hidden="true" /></summary><div class="mt-3 space-y-4"><OrderShopNPDirectReturn v-if="order.channel === 'shop' && (order.payment_channel === 'online_monobank' || order.payment_method === 'onlineCard') && order.fulfillment_method === 'nova_poshta'" :key="order.id" :order="order" :refresh-token="fiscalRefresh" @changed="reloadSales" /><OrderShopNPReturns v-if="(usesCheckbox || usesUnpaidReturnFlow) && order.fulfillment_method === 'nova_poshta'" :profile-ready="usesUnpaidReturnFlow || fiscalProfileReady" :inert="!usesUnpaidReturnFlow && !fiscalProfileReady || undefined" :order="order" :refresh-token="fiscalRefresh" @changed="reloadSales" /><OrderShopCarrierReturns :inert="!fiscalProfileReady || undefined" v-if="usesShopFiscal && shopFiscalProfile !== null && !usesCheckbox && !usesExternalReceipt && order.fulfillment_method === 'nova_poshta'" :order="order" :refresh-token="fiscalRefresh" @changed="reloadSales" /><OrderShipments v-if="legacyShipmentOrder" :order="legacyShipmentOrder" @changed="reloadSales" /></div></details>
+        <BaseCard v-if="!isPosSale" padding="none">
+          <details class="order-disclosure" :open="orderUsesNovaPoshta(order)"><summary><TruckIcon class="order-summary-icon" aria-hidden="true" /><span>Відправлення та ТТН</span><ChevronDownIcon class="order-chevron" aria-hidden="true" /></summary><div class="mt-3 space-y-4"><OrderShopNPDirectReturn v-if="order.channel === 'shop' && (order.payment_channel === 'online_monobank' || order.payment_method === 'onlineCard') && order.fulfillment_method === 'nova_poshta'" :key="order.id" :order="order" :refresh-token="fiscalRefresh" @changed="reloadSales" /><OrderShopNPReturns v-if="(usesCheckbox || usesUnpaidReturnFlow) && order.fulfillment_method === 'nova_poshta'" :profile-ready="usesUnpaidReturnFlow || fiscalProfileReady" :inert="!usesUnpaidReturnFlow && !fiscalProfileReady || undefined" :order="order" :refresh-token="fiscalRefresh" @changed="reloadSales" /><OrderShopCarrierReturns :inert="!fiscalProfileReady || undefined" v-if="usesShopFiscal && shopFiscalProfile !== null && !usesCheckbox && !usesExternalReceipt && order.fulfillment_method === 'nova_poshta'" :order="order" :refresh-token="fiscalRefresh" @changed="reloadSales" /><OrderShipments v-if="legacyShipmentOrder" :order="legacyShipmentOrder" @changed="reloadSales" /></div></details>
+        </BaseCard>
         <details class="order-disclosure base-card"><summary><DocumentTextIcon class="order-summary-icon" aria-hidden="true" /><span>Документи та чеки</span><ChevronDownIcon class="order-chevron" aria-hidden="true" /></summary><div class="mt-3 space-y-4">
       <BaseCard as="section" padding="sm">
         <h2 class="font-semibold">Попередні документи SC</h2>
@@ -700,6 +752,10 @@ const updateStatus = async () => {
           <details v-if="shippingPayloadEntries.length"><summary class="cursor-pointer py-2">Shipping payload</summary><div class="mt-2 grid gap-3 md:grid-cols-2"><article v-for="[key, value] in shippingPayloadEntries" :key="key" class="min-w-0 rounded-xl bg-ui-subtle p-3"><p class="break-all text-xs text-ui-secondary">{{ key }}</p><pre class="mt-2 whitespace-pre-wrap break-all text-xs">{{ typeof value === 'string' ? value : JSON.stringify(value, null, 2) }}</pre></article></div></details>
         </div></details>
       </template>
+      <PosProductDetails
+        :order="previewItemId == null ? undefined : { id: order.id, items: orderItems, initialItemId: previewItemId }"
+        @close="previewItemId = null"
+      />
     </div>
   </div>
 </template>

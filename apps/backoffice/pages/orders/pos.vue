@@ -80,7 +80,7 @@ const openStatuses = {
   awaiting_payment: { text: 'Очікує оплати', tone: 'warning' },
   payment_processing: { text: 'Оплата перевіряється', tone: 'info' },
   paid_receipt_pending: { text: 'Оплачено · очікуємо чек', tone: 'info' },
-  ready_to_handover: { text: 'Можна видати товар', tone: 'success' },
+  ready_to_handover: { text: 'Оплата та чек підтверджені', tone: 'success' },
   completed: { text: 'Завершено', tone: 'success' },
   requires_review: { text: 'Потрібна перевірка', tone: 'warning' },
 } as const
@@ -527,7 +527,7 @@ const ReviewContent = ReviewDialog.Content
                     @verify-invoice="sale.verifyInvoice" @new-sale="startNewFromReview"
                   />
                   <template v-if="!reviewControls && !['completed', 'cancelled'].includes(reviewCheckout.order_status)">
-                    <p v-if="reviewHasOtherSelection" class="text-sm text-ui-secondary">Щоб керувати оплатою чи видачею, спочатку завершіть або відкладіть поточний продаж.</p>
+                    <p v-if="reviewHasOtherSelection" class="text-sm text-ui-secondary">Щоб керувати оплатою, спочатку завершіть або відкладіть поточний продаж.</p>
                     <BaseButton v-else variant="primary" size="lg" block :loading="openPending" :disabled="reviewBusy" @click="activateReview"><ArrowRightIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Продовжити продаж</BaseButton>
                   </template>
                   <div class="space-y-2">

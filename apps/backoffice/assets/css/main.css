@@ -4,6 +4,7 @@
 
 :root {
   color-scheme: dark;
+  background-color: var(--bo-page);
   --bo-page: #0a0a0a;
   --bo-surface: #111111;
   --bo-surface-elevated: rgba(255, 255, 255, 0.08);
@@ -131,8 +132,6 @@
   --stat-card-tone-slate-muted: rgba(255, 255, 255, 0.62);
   --selection-bg: rgba(255, 255, 255, 0.22);
   --selection-color: #fff;
-  --primary-button-bg: #fff;
-  --primary-button-text: #000;
   --success: var(--bo-success);
   --warning: var(--bo-warning);
   --danger: var(--bo-danger);
@@ -167,6 +166,10 @@ body {
 
 .text-ui-muted {
   color: var(--bo-text-muted) !important;
+}
+
+.text-ui-danger {
+  color: var(--bo-danger-text) !important;
 }
 
 .text-ui-accent {
@@ -231,6 +234,7 @@ body {
   color: var(--bo-success-text) !important;
 }
 
+.base-button.base-button--warning,
 .ui-status-warning {
   border-color: color-mix(in srgb, var(--bo-warning) 28%, transparent);
   background: var(--bo-warning-surface);
@@ -243,6 +247,7 @@ body {
   color: var(--bo-danger-text) !important;
 }
 
+.base-button.base-button--info,
 .ui-status-info {
   border-color: color-mix(in srgb, var(--bo-info) 24%, transparent);
   background: var(--bo-info-surface);
@@ -323,6 +328,16 @@ body {
 .base-button--success:hover:not(:disabled),
 .base-button--danger:hover:not(:disabled) {
   filter: brightness(0.92);
+}
+
+.base-button--info:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--bo-info) 58%, transparent);
+  background: color-mix(in srgb, var(--bo-info) 22%, transparent);
+}
+
+.base-button--warning:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--bo-warning) 58%, transparent);
+  background: color-mix(in srgb, var(--bo-warning) 22%, transparent);
 }
 
 .base-button--secondary,
@@ -1382,6 +1397,23 @@ main table:not(.base-table) tbody td:last-child {
   border-radius: 0 1rem 1rem 0;
 }
 
+/* Legacy controls also render in dialogs teleported outside main. */
+:is([class~="hover:bg-white"], [class~="hover:bg-slate-50"], [class~="hover:bg-slate-100"]):hover {
+  background: var(--bo-surface-hover) !important;
+}
+
+:is([class~="disabled:bg-slate-50"], [class~="disabled:bg-slate-100"]):disabled {
+  background: var(--bo-disabled-bg) !important;
+}
+
+[class~="hover:bg-rose-50"]:hover {
+  background: var(--bo-danger-surface) !important;
+}
+
+[class~="hover:bg-amber-50"]:hover {
+  background: var(--bo-warning-surface) !important;
+}
+
 main .bg-emerald-50 {
   background: var(--bo-success-surface) !important;
 }
@@ -1393,13 +1425,13 @@ main .text-emerald-900 {
 }
 
 main .bg-rose-50 {
-  background: rgba(255, 69, 58, 0.13) !important;
+  background: var(--bo-danger-surface) !important;
 }
 
 main .text-rose-600,
 main .text-rose-700,
 main .text-rose-800 {
-  color: #ffb0aa !important;
+  color: var(--bo-danger-text) !important;
 }
 
 main .bg-amber-50 {
@@ -1423,12 +1455,13 @@ main .text-amber-900 {
 }
 
 main .bg-indigo-50 {
-  background: rgba(255, 255, 255, 0.11) !important;
+  background: var(--bo-info-surface) !important;
 }
 
 .bg-cyan-50,
 .bg-cyan-100,
 [class~="bg-cyan-50/50"],
+[class~="focus-visible:bg-cyan-50"]:focus-visible,
 [class~="bg-cyan-500/15"],
 [class~="hover:bg-cyan-50"]:hover,
 [class~="hover:bg-cyan-100"]:hover {
@@ -1829,8 +1862,8 @@ html:root .booking-select-menu [class*="border-b"] {
 }
 
 .backoffice-login .primary-login-button {
-  background: var(--primary-button-bg) !important;
-  color: var(--primary-button-text) !important;
+  background: var(--bo-action) !important;
+  color: var(--bo-on-action) !important;
   border-color: var(--border) !important;
 }
 
@@ -2114,12 +2147,10 @@ html:root .booking-select-menu [class*="border-b"] {
 }
 
 .backoffice-login .primary-login-button:hover:not(:disabled) {
-  background: #e5e7eb !important;
-  border-color: rgba(255, 255, 255, 0.38) !important;
-  color: #000000 !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 12px 30px rgba(0, 0, 0, 0.26) !important;
+  background: var(--bo-action-hover) !important;
+  border-color: var(--bo-border-strong) !important;
+  color: var(--bo-on-action) !important;
+  box-shadow: var(--surface-shadow) !important;
 }
 
 .statistics-stat-card {
@@ -2239,16 +2270,16 @@ html:root .booking-select-menu [class*="border-b"] {
     display: grid;
     gap: 0.75rem;
     padding: 0.75rem;
-    background: #f8fafc;
+    background: var(--bo-page);
   }
 
   main table:not(.base-table) tr {
     display: block;
     overflow: hidden;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--bo-border);
     border-radius: 1rem;
-    background: #fff;
-    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+    background: var(--bo-surface);
+    box-shadow: var(--surface-shadow);
   }
 
   main table:not(.base-table) td {
@@ -2256,7 +2287,7 @@ html:root .booking-select-menu [class*="border-b"] {
     align-items: flex-start;
     justify-content: space-between;
     gap: 1rem;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid var(--bo-border);
     padding: 0.875rem 1rem !important;
     text-align: right;
   }
@@ -2275,7 +2306,7 @@ html:root .booking-select-menu [class*="border-b"] {
     line-height: 1rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #64748b;
+    color: var(--bo-text-secondary);
   }
 
   main table:not(.base-table) td:not([data-label])::before {
@@ -2523,7 +2554,11 @@ html:root .booking-select-menu [class*="border-b"] {
   .inventory-page :is(input:not([type='checkbox']):not([type='radio']), textarea, .base-select__trigger) {
     min-width: 0;
     max-width: 100%;
-    font-size: 1rem;
+    font-size: 1rem !important;
+  }
+
+  .inventory-page :is(.base-button, .base-select__trigger, input:not([type='checkbox'], [type='radio'], [type='hidden'])) {
+    min-height: 2.75rem;
   }
 
   .inventory-page .inventory-receipt-quantity-fields .base-field__label {

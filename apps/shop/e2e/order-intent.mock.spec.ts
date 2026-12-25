@@ -1,4 +1,26 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
+
+// Cookie-session transport matches the current SDK; all data stays synthetic.
+const setCustomerSession = (page: Page) => page.context().addCookies([
+  { name: '__Host-fixture-session', value: 'synthetic-cookie', url: 'https://127.0.0.1', httpOnly: true, secure: true, sameSite: 'Lax' },
+])
+const fulfillSessionRenewal = async (route: Route) => {
+  expect(route.request().headers().authorization).toBeUndefined()
+  if (!new URL(route.request().url()).pathname.endsWith('/public/customers/auth/session/renew')) return false
+  expect(route.request().method()).toBe('POST')
+  expect(await route.request().headerValue('cookie')).toContain('__Host-fixture-session=synthetic-cookie')
+  const now = Date.now()
+  await route.fulfill({ json: {
+    session_generation: 'a'.repeat(32), server_time: new Date(now).toISOString(),
+    access_expires_at: new Date(now + 15 * 60_000).toISOString(),
+    idle_expires_at: new Date(now + 30 * 86400_000).toISOString(),
+    absolute_expires_at: new Date(now + 365 * 86400_000).toISOString(),
+  } })
+  return true
+}
+test.beforeEach(async ({ context }) => {
+  await context.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort('blockedbyclient'))
+})
 
 // Every API request is intercepted. These tests never create backend orders or touch inventory.
 const body = {
@@ -15,6 +37,13 @@ test('uncertain checkout survives reload and retries exact intent without a cart
   let attempts = 0
   const requests: Array<{ key: string | undefined, body: unknown }> = []
   await page.route('**/api/v1/**', async route => {
+    if (await fulfillSessionRenewal(route)) return
+    if (new URL(route.request().url()).pathname.endsWith('/public/shop-status/bootstrap')) {
+      expect(route.request().method()).toBe('POST')
+      expect(route.request().headers()['idempotency-key']).toBe(key)
+      expect(route.request().postDataJSON()).toEqual({ order_id: 987 })
+      await route.fulfill({ json: { status_url: null, sms_eligible: false, sms_state: 'unavailable' } }); return
+    }
     if (route.request().url().endsWith('/public/orders') && route.request().method() === 'POST') {
       requests.push({ key: route.request().headers()['idempotency-key'], body: route.request().postDataJSON() })
       attempts++
@@ -29,9 +58,12 @@ test('uncertain checkout survives reload and retries exact intent without a cart
       expect(route.request().headers().authorization).toBeUndefined()
       await route.fulfill({ contentType: 'text/html', body: '<html><body><h1>SC-987-1</h1><p>Попереднє замовлення. Не є фіскальним чеком</p></body></html>' }); return
     }
+    if (new URL(route.request().url()).pathname.endsWith('/public/customers/me')) {
+      await route.fulfill({ status: 401, json: { detail: 'Not authenticated' } }); return
+    }
     await route.fulfill({ json: { items: [], total: 0 } })
   })
-  await page.goto('/checkout/purchase')
+  await page.goto('/shop/checkout/purchase')
   await page.evaluate(({ key, body }) => {
     sessionStorage.setItem('shop-checkout-intent-v1', JSON.stringify({ key, body, scope: 'guest' }))
     const product = { id: 123, name: 'Fixture', price: '100.00', slug: 'fixture', images: [], brand: { name: 'Fixture' }, stock_quantity: 10, is_available_for_purchase: true, is_effectively_visible: true }
@@ -58,22 +90,27 @@ test('uncertain checkout survives reload and retries exact intent without a cart
 })
 
 
-test('authenticated pending intent restores after persisted auth hydration and survives 401', async ({ page }) => {
+test('authenticated pending intent restores after cookie session hydration and survives 401', async ({ page }) => {
   let attempts = 0
   await page.route('**/api/v1/**', async route => {
+    if (await fulfillSessionRenewal(route)) return
     const path = new URL(route.request().url()).pathname
     if (path.endsWith('/public/orders') && route.request().method() === 'POST') {
       attempts++
       expect(route.request().headers()['idempotency-key']).toBe(key)
       await route.fulfill({ status: 401, json: { detail: 'expired fixture credential' } }); return
     }
-    if (path.endsWith('/public/customers/me')) { await route.fulfill({ json: { id: 42, name: 'Fixture', phone: '+380990000001' } }); return }
+    if (path.endsWith('/public/customers/me')) {
+      expect(await route.request().headerValue('cookie')).toContain('__Host-fixture-session=synthetic-cookie')
+      expect(route.request().headers().authorization).toBeUndefined()
+      await route.fulfill({ json: { id: 42, name: 'Fixture', phone: '+380990000001' } }); return
+    }
     await route.fulfill({ json: { items: [], total: 0 } })
   })
-  await page.goto('/checkout/purchase')
+  await setCustomerSession(page)
+  await page.goto('/shop/checkout/purchase')
   await page.evaluate(({ key, body }) => {
     sessionStorage.setItem('shop-checkout-intent-v1', JSON.stringify({ key, body, scope: 'customer:42' }))
-    localStorage.setItem('shop-customer-auth', JSON.stringify({ accessToken: 'fixture-only', tokenType: 'Bearer', customer: { id: 42, name: 'Fixture', phone: '+380990000001' } }))
   }, { key, body })
   await page.reload()
   const retry = page.getByRole('button', { name: 'Перевірити замовлення' })
@@ -90,12 +127,16 @@ test('authenticated pending intent restores after persisted auth hydration and s
 for (const conclusive of [true, false]) {
   test(`409 ${conclusive ? 'stock rejection allows a corrected intent' : 'idempotency conflict preserves intent'}`, async ({ page }) => {
     await page.route('**/api/v1/**', async route => {
+      if (await fulfillSessionRenewal(route)) return
       if (route.request().url().endsWith('/public/orders') && route.request().method() === 'POST') {
         await route.fulfill({ status: 409, json: { detail: conclusive ? 'Insufficient stock for product 123; backorders are disabled' : { code: 'idempotency_conflict', message: 'Different payload' } } }); return
       }
+      if (new URL(route.request().url()).pathname.endsWith('/public/customers/me')) {
+        await route.fulfill({ status: 401, json: { detail: 'Not authenticated' } }); return
+      }
       await route.fulfill({ json: { items: [], total: 0 } })
     })
-    await page.goto('/checkout/purchase')
+    await page.goto('/shop/checkout/purchase')
     await page.evaluate(({ key, body }) => sessionStorage.setItem('shop-checkout-intent-v1', JSON.stringify({ key, body, scope: 'guest' })), { key, body })
     await page.reload()
     const retry = page.getByRole('button', { name: 'Перевірити замовлення' })

@@ -657,7 +657,7 @@ onBeforeUnmount(() => {
             <p class="mt-1 text-sm leading-6 text-slate-600">Порожні поля використовують наявні назву й опис профілю.</p>
           </div>
           <p v-if="seoLoading" class="text-sm text-slate-600">Завантаження SEO-полів…</p>
-          <p v-if="seoError" class="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{{ seoError }}</p>
+          <p v-if="seoError" class="rounded-xl ui-status-danger px-3 py-2 text-sm" role="alert">{{ seoError }}</p>
           <div class="grid gap-4 md:grid-cols-2">
             <fieldset class="space-y-3">
               <legend class="mb-2 text-sm font-medium text-slate-700">Українська</legend>

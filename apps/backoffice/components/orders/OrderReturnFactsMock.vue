@@ -40,7 +40,7 @@ const runReceipt = async () => {
 <template>
   <article :aria-label="`MOCK повернення #${record.id}`" class="space-y-4 rounded-xl border border-amber-200 p-4">
     <h3 class="font-semibold">MOCK повернення #{{ record.id }} · продаж #{{ record.parent_sale_id }} · {{ fiscalMoney(record.amount_minor) }}</h3>
-    <p>{{ record.reason }} · {{ record.created_at }}</p><ul><li v-for="item in record.items" :key="item.order_item_id">{{ item.name }} · {{ item.quantity }} · {{ fiscalMoney(item.total_minor) }}</li></ul>
+    <p>{{ record.reason }} · {{ record.created_at }}</p><ul><li v-for="item in record.items" :key="item.order_item_id"><ProductPreviewLink :product-id="item.product_id" :name="item.name || `Товар #${item.product_id}`" /> · {{ item.quantity }} · {{ fiscalMoney(item.total_minor) }}</li></ul>
     <p>Гроші: {{ record.refund ? `MOCK підтверджено ${fiscalMoney(record.refund.amount_minor)} · ${record.refund.evidence}` : 'повернення коштів не підтверджено' }}</p>
     <p>Фіскальні MOCK документи: {{ record.fiscal_document_ids.join(', ') || 'ще немає' }}. Стан документа показано нижче.</p>
     <p>Фізичне приймання: {{ record.receipt ? `зафіксовано · ${record.receipt.evidence}` : 'ще не зафіксовано; склад не змінено' }}</p>
@@ -55,7 +55,7 @@ const runReceipt = async () => {
     <BaseButton v-else-if="refundPermission && refund.intent.value" :disabled="busy" @click="runRefund">Повторити те саме підтвердження грошей MOCK</BaseButton>
     <div v-if="(canReceive || (receivePermission && receipt.intent.value)) && !record.receipt" class="space-y-3">
       <p>Одне незмінне приймання охоплює всі кількості цього повернення. Рішення щодо складу оберіть для кожної позиції.</p>
-      <label v-for="item in record.items" :key="item.order_item_id">{{ item.name }} · {{ item.quantity }}<BaseSelect v-model="dispositions[item.order_item_id]" native :disabled="busy || unresolved"><option value="">Оберіть рішення</option><option value="restock">Оприбуткувати в тестову БД</option><option value="not_restock">Прийняти без оприбуткування</option></BaseSelect></label>
+      <label v-for="item in record.items" :key="item.order_item_id"><ProductPreviewLink :product-id="item.product_id" :name="item.name || `Товар #${item.product_id}`" /> · {{ item.quantity }}<BaseSelect v-model="dispositions[item.order_item_id]" native :disabled="busy || unresolved"><option value="">Оберіть рішення</option><option value="restock">Оприбуткувати в тестову БД</option><option value="not_restock">Прийняти без оприбуткування</option></BaseSelect></label>
       <BaseInput v-model="receiptEvidence" label="Доказ фізичного приймання MOCK" :maxlength="500" :disabled="busy || unresolved" />
       <BaseCheckbox v-model="goodsFit" :disabled="busy || unresolved" label="Перевірено стан товару: придатний до оприбуткування в тестову БД" />
       <BaseCheckbox v-model="receiptConfirmed" :disabled="busy || unresolved || !receiptValid" label="Підтверджую фізичне приймання всіх зазначених кількостей та кожне рішення щодо складу MOCK" />

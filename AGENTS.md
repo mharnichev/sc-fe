@@ -18,6 +18,13 @@ Rules:
 - After a release or a broad cross-repo change, run `/Users/markgarnicev/sc/sc-spellbook/scripts/graphify-sync.sh release` from any shell.
 - During development, query graph context before wide source searches: `graphify query "<question>"`, `graphify explain "<node>"`, or `graphify path "<A>" "<B>"`.
 
+## Reuse existing UI first
+
+- Before creating or changing UI, read the target app’s `AGENTS.md` and UI guide when present. List its existing base components with `rg --files apps/<app>/components -g 'Base*.vue'`. Check the live list even for small changes to existing screens.
+- Search the same app for a domain component, registered modal and a nearby screen that already handle the interaction. Read their props, events, slots and usage before choosing an implementation.
+- Reuse the existing component first. If a variant is missing, prefer a backward-compatible prop or slot. Only add a component when existing ones cannot cover the requirement. Explain the gap and follow the app's exception rules.
+- For backoffice, consult [the component guide](apps/backoffice/UI_FOUNDATION.md#base-components) and [local instructions](apps/backoffice/AGENTS.md). Use `BaseFilterPanel` even for a single filter, `BaseTable` for tables, and the existing modal registry for dialogs. Use `ProductPreviewLink` and `product.details` for product previews.
+
 ## App-local implementation policy
 
 - Do not extract components, styles, animations, composables, utilities, or other implementation details into shared packages or common folders unless the user explicitly requests that extraction.

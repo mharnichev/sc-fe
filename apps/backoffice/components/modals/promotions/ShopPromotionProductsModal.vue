@@ -36,7 +36,7 @@ onMounted(async () => {
     </template>
     <template #body>
       <BaseLoader v-if="productsPending" label="Завантаження товарів…" />
-      <p v-else-if="productsError" class="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{{ productsError }}</p>
+      <p v-else-if="productsError" class="rounded-2xl ui-status-danger px-4 py-3 text-sm" role="alert">{{ productsError }}</p>
       <template v-else>
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cyan-50 px-4 py-3 text-sm text-cyan-900">
           <span>Backend визначив товарів: <strong>{{ affectedProductsCount }}</strong></span>
@@ -48,7 +48,7 @@ onMounted(async () => {
           </template>
           <tr v-for="item in affectedProducts" :key="item.product_id">
             <td class="text-ui-muted">#{{ item.product_id }}</td>
-            <td><NuxtLink class="font-medium text-ui-primary hover:text-ui-accent" :to="`/products/${item.product_id}`">{{ item.product_name }}</NuxtLink></td>
+            <td><NuxtLink class="font-medium text-ui-primary hover:text-ui-accent" :to="`/products/${item.product_id}`"><ProductPreviewLink :product-id="item.product_id" :name="item.product_name" /></NuxtLink></td>
             <td class="text-ui-secondary">{{ item.sku || '—' }}</td>
             <td class="text-ui-secondary">{{ formatMoney(item.base_price) }}</td>
             <td><BaseBadge :tone="item.is_effectively_visible ? 'success' : 'neutral'">{{ item.is_effectively_visible ? 'Видимий' : `Прихований${item.hidden_reason ? ` · ${item.hidden_reason}` : ''}` }}</BaseBadge></td>

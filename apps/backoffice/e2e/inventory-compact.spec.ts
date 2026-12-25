@@ -1,3 +1,4 @@
+import { findReceiptProduct } from './support/receipt-search'
 import { expect, test } from '@playwright/test'
 
 // The local dev server compiles inventory routes on first access.
@@ -13,6 +14,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/*', async route => {
     if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.continue()
     const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/public/masters')) return route.fulfill({ json: [] })
     if (!path.includes('/backoffice/')) return route.continue()
     let body: unknown = { total: 0, items: [] }
     if (path.endsWith('/auth/me')) body = user
@@ -39,7 +41,15 @@ for (const width of [320, 390]) {
         await page.getByRole('button', { name: 'Позиції', exact: true }).click()
         await expect(page.getByText('Замовлення #1', { exact: false }).first()).toBeVisible()
       }
-      if (path === '/inventory/receiving?id=12') await page.locator('summary').filter({ hasText: 'Партія та термін придатності' }).click()
+      if (path === '/inventory/receiving?id=12') {
+        await findReceiptProduct(page, 'Шампунь')
+        await page.getByRole('dialog', { name: 'Швидкий пошук товару' }).getByRole('button', { name: `Додати: ${product.name}` }).click()
+        await page.locator('summary').filter({ hasText: 'Партія та термін придатності' }).click()
+        const labels = page.locator('.inventory-page form .base-field__label label')
+        for (const field of ['Кількість', 'Закупівля', 'Партія', 'Термін придатності']) {
+          await expect(labels.filter({ hasText: field }).locator('svg[aria-hidden="true"]')).toBeVisible()
+        }
+      }
       if (path === '/inventory/operations') await page.locator('summary').filter({ hasText: 'Зв’язок із замовленням' }).click()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       const metrics = await page.locator('.inventory-page').evaluate(root => {
@@ -80,9 +90,10 @@ test('desktop inventory keeps its spacious sizing', async ({ page }) => {
 test('inventory field help opens by tap, preserves labels, closes on Escape and outside press', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/inventory/receiving')
-  const field = page.getByRole('textbox', { name: 'Причина', exact: true })
+  await page.getByText('Назва та коментар', { exact: true }).click()
+  const field = page.getByRole('textbox', { name: 'Назва поставки', exact: true })
   await expect(field).toBeVisible()
-  const help = page.getByRole('button', { name: 'Пояснення: Причина', exact: true })
+  const help = page.getByRole('button', { name: 'Пояснення: Назва поставки', exact: true })
   await help.click()
   const tooltip = page.getByRole('tooltip')
   await expect(tooltip).toContainText('Назва поставки')
@@ -100,7 +111,7 @@ test('inventory field help opens by tap, preserves labels, closes on Escape and 
   const describedBy = await field.getAttribute('aria-describedby')
   expect(describedBy).toBeTruthy()
   await expect(page.locator(`[id="${describedBy}"]`)).toHaveClass(/sr-only/)
-  expect(await field.inputValue()).toBe('Поставка товару')
+  expect(await field.inputValue()).toMatch(/^Поставка · \d{2}\.\d{2}\.\d{4}$/)
   await page.screenshot({ path: '/tmp/inventory-field-help-mobile.png', fullPage: true })
 })
 
@@ -117,4 +128,3 @@ test('inventory help supports mouse hover and keyboard focus on desktop', async 
   await page.keyboard.press('Escape')
   await expect(page.getByRole('tooltip')).toBeHidden()
 })
-

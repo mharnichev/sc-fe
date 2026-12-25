@@ -16,6 +16,7 @@ export default defineNuxtConfig({
       title: 'Soul Cuts Backoffice',
       viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
       meta: [
+        { name: 'color-scheme', content: 'dark' },
         { name: 'theme-color', content: '#171717' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-title', content: 'Soul Cuts' },

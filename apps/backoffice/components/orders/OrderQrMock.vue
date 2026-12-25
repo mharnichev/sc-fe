@@ -19,6 +19,21 @@ const attempt = shallowRef<QrMockAttempt | null>(null), readiness = shallowRef<Q
 const sandboxReadiness = shallowRef<ProviderSandboxReadiness | null>(null), selectedSource = ref<'mock_only' | 'provider_sandbox'>('mock_only')
 const providerSandbox = computed(() => create.intent.value?.body.mode === 'provider_sandbox' || (qrMockOwnsSale(attempt.value) ? attempt.value?.mode === 'provider_sandbox' : selectedSource.value === 'provider_sandbox'))
 const loading = ref(false), stateReadFailed = ref(false), readError = ref(''), printError = ref('')
+const sourceOptions = computed(() => [
+  { value: 'mock_only', label: 'Локальний MOCK' },
+  ...(sandboxReadiness.value?.available ? [{ value: 'provider_sandbox', label: 'Тестове середовище mono + тестова каса Checkbox' }] : []),
+])
+const outcomeOptions = [
+  { value: 'success', label: 'Успішна оплата і чек' },
+  { value: 'decline', label: 'Відмова' },
+  { value: 'expiry', label: 'Серверне завершення строку' },
+  { value: 'processing', label: 'Затримана обробка' },
+  { value: 'hold', label: 'HOLD — без оплати' },
+  { value: 'timeout_after_acceptance', label: 'Втрачена відповідь після прийняття' },
+  { value: 'success_receipt_error', label: 'Оплачено, помилка чека' },
+  { value: 'success_receipt_pending', label: 'Оплачено, чек очікується' },
+  { value: 'receipt_issued', label: 'Відновити лише чек' },
+]
 const confirmed = ref(false), outcome = ref<QrMockOutcome>('success')
 const busy = computed(() => create.busy.value || transition.busy.value)
 const unresolved = computed(() => !!create.intent.value || !!transition.intent.value)
@@ -127,9 +142,8 @@ const print = async () => {
     <p v-if="!permission" role="status">Потрібні права на продажі та приймання QR-оплати.</p>
     <p v-else-if="!local" role="status">QR MOCK доступний лише на localhost.</p>
     <template v-else>
-      <label v-if="!simulator && !qrMockOwnsSale(attempt) && !unresolved" class="block space-y-2 text-sm font-medium">Середовище QR
-        <BaseSelect v-model="selectedSource" native :disabled="busy || loading || !!readError"><option value="mock_only">Локальний MOCK</option><option v-if="sandboxReadiness?.available" value="provider_sandbox">Тестове середовище mono + тестова каса Checkbox</option></BaseSelect>
-      </label>
+      <BaseSelect v-if="!simulator && !qrMockOwnsSale(attempt) && !unresolved" v-model="selectedSource"
+        label="Середовище QR" :disabled="busy || loading || !!readError" :options="sourceOptions" />
       <p v-if="providerSandbox && !sandboxReadiness?.available" role="status" class="rounded-2xl bg-amber-50 p-4 text-amber-900">Тестове підключення провайдерів недоступне. Нові sandbox QR заблоковано; звірте наявну спробу з адміністратором.</p>
       <p v-if="loading" role="status" class="text-sm text-ui-secondary">Перевіряємо стан оплати…</p>
       <p v-if="!providerSandbox && readiness && !readiness.available" role="status" class="rounded-2xl bg-amber-50 p-4 text-amber-900">QR-оплата зараз недоступна. Попросіть адміністратора перевірити тестовий режим і касу.</p>
@@ -146,8 +160,8 @@ const print = async () => {
           <div class="rounded-2xl bg-ui-subtle p-4"><p class="mb-1 text-xs font-semibold uppercase tracking-wide text-ui-secondary">Оплата</p><p role="status" class="font-medium">{{ qrMockPaymentLabel(attempt.payment_status) }}</p></div>
           <div class="rounded-2xl bg-ui-subtle p-4"><p class="mb-1 text-xs font-semibold uppercase tracking-wide text-ui-secondary">Чек</p><p :role="attempt.receipt_status === 'error' ? 'alert' : 'status'" class="font-medium">{{ attempt.mode === 'provider_sandbox' ? qrProviderSandboxReceiptLabel(attempt.receipt_status) : qrMockReceiptLabel(attempt.receipt_status) }}</p></div>
         </div>
-        <p v-if="attempt.payment_status === 'paid' && !canHandover" class="rounded-2xl bg-amber-50 p-4 font-semibold text-amber-800">Оплачено, чек ще не видано. Нову оплату не запитуйте. Видача заблокована до відновлення чека. Натисніть «Перевірити статус QR».</p>
-        <p v-if="canHandover" class="rounded-2xl bg-emerald-50 p-4 font-semibold text-emerald-800">{{ attempt.mode === 'provider_sandbox' ? 'Тестова оплата і тестовий чек Checkbox підтверджені.' : 'Оплата і MOCK чек підтверджені.' }} Фізичну видачу підтвердіть окремо{{ simulator ? ' на сторінці замовлення' : ' нижче в блоці «3. Передайте товар»' }}.</p>
+        <BaseNotice v-if="attempt.payment_status === 'paid' && !canHandover" role="status" tone="warning">Оплачено, чек ще не видано. Нову оплату не запитуйте. Натисніть «Перевірити статус QR».</BaseNotice>
+        <BaseNotice v-if="canHandover" role="status" tone="success">{{ attempt.mode === 'provider_sandbox' ? 'Тестова оплата і тестовий чек Checkbox підтверджені.' : 'Оплата і MOCK чек підтверджені.' }}</BaseNotice>
         <p v-if="attempt.mode === 'provider_sandbox' && attempt.payment_status === 'unknown'" role="alert" class="rounded-2xl bg-amber-50 p-4 text-amber-900">Результат створення або оплати невідомий. Потрібна звірка тієї самої спроби. Новий рахунок не створюйте.</p>
         <p v-if="attempt.mode === 'provider_sandbox' && attempt.payment_url && !paymentUrl" role="alert" class="text-ui-danger">Платіжне посилання не пройшло перевірку. QR приховано; зверніться до адміністратора.</p>
         <p v-if="qrMockTerminal(attempt.payment_status)" class="text-sm text-ui-secondary">Цей QR завершено. Для нової спроби повторно погодьте суму та створіть новий QR.</p>
@@ -161,9 +175,9 @@ const print = async () => {
           <BaseButton v-if="attempt.mode === 'mock_only' && attempt.allowed_actions.includes('cancel') && !transition.intent.value" variant="neutral" :disabled="busy || unresolved" @click="run('cancel')">Скасувати очікування QR</BaseButton>
           <BaseButton v-if="attempt.receipt_status === 'issued'" variant="neutral" @click="print">{{ attempt.mode === 'provider_sandbox' ? 'Відкрити тестовий чек Checkbox' : 'Відкрити QR MOCK чек' }}</BaseButton>
         </div>
-        <details v-if="isAdmin" class="rounded-2xl border border-ui p-3 text-sm text-ui-secondary"><summary class="cursor-pointer font-medium">Технічні деталі QR</summary><div class="mt-3 space-y-2"><p>Замовлення #{{ attempt.order_id }} · QR #{{ attempt.id }} · до {{ attempt.expires_at }}</p><p class="break-all">{{ attempt.mode === 'provider_sandbox' ? 'Локальний correlation ID' : 'Invoice' }}: {{ attempt.provider_invoice_id }}</p><p v-if="attempt.mode === 'provider_sandbox'" class="break-all">Тестовий чек Checkbox: {{ attempt.checkbox_receipt_id }}</p><ul><li v-for="item in attempt.snapshot.items || []" :key="item.order_item_id">{{ item.name || item.product_id }} · {{ item.quantity }} · {{ qrMockMoney(item.total_minor) }}</li></ul><p v-for="reason in attempt.blocking_reasons" :key="reason">{{ reason }}</p></div></details>
+        <details v-if="isAdmin" class="rounded-2xl border border-ui p-3 text-sm text-ui-secondary"><summary class="cursor-pointer font-medium">Технічні деталі QR</summary><div class="mt-3 space-y-2"><p>Замовлення #{{ attempt.order_id }} · QR #{{ attempt.id }} · до {{ attempt.expires_at }}</p><p class="break-all">{{ attempt.mode === 'provider_sandbox' ? 'Локальний correlation ID' : 'Invoice' }}: {{ attempt.provider_invoice_id }}</p><p v-if="attempt.mode === 'provider_sandbox'" class="break-all">Тестовий чек Checkbox: {{ attempt.checkbox_receipt_id }}</p><ul><li v-for="item in attempt.snapshot.items || []" :key="item.order_item_id"><ProductPreviewLink :product-id="item.product_id" :name="item.name || `Товар #${item.product_id}`" /> · {{ item.quantity }} · {{ qrMockMoney(item.total_minor) }}</li></ul><p v-for="reason in attempt.blocking_reasons" :key="reason">{{ reason }}</p></div></details>
         <div v-if="simulator && attempt.mode === 'mock_only' && !isBarber && attempt.allowed_actions.includes('simulate') && readiness?.available" class="space-y-3 border-t border-ui pt-3">
-          <label>Локальний сценарій QR<BaseSelect v-model="outcome" native :disabled="busy || unresolved"><option value="success">Успішна оплата і чек</option><option value="decline">Відмова</option><option value="expiry">Серверне завершення строку</option><option value="processing">Затримана обробка</option><option value="hold">HOLD — без оплати</option><option value="timeout_after_acceptance">Втрачена відповідь після прийняття</option><option value="success_receipt_error">Оплачено, помилка чека</option><option value="success_receipt_pending">Оплачено, чек очікується</option><option value="receipt_issued">Відновити лише чек</option></BaseSelect></label>
+          <BaseSelect v-model="outcome" label="Локальний сценарій QR" :disabled="busy || unresolved" :options="outcomeOptions" />
           <BaseButton variant="primary" :disabled="busy || unresolved" @click="run('simulate')">Виконати локальний сценарій</BaseButton>
         </div>
       </article>

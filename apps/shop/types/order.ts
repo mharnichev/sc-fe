@@ -152,3 +152,9 @@ export interface OnlinePayment {
     payment_method: string | null
   } | null
 }
+
+export interface CheckoutStatusBootstrap {
+  status_url: string | null
+  sms_eligible: boolean
+  sms_state: 'unavailable' | 'pending' | 'queued' | 'accepted' | 'delivered' | 'failed' | 'uncertain'
+}

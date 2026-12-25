@@ -16,12 +16,46 @@ async function fixture(page: Page, options: { available?: boolean, timeout?: boo
   let currentPreview = structuredClone(initialPreview)
   const mutations: Array<{ path: string, key?: string, body: any }> = []
   const readiness = () => ({ mode: 'mock_only', available: options.available !== false, blocking_reasons: options.available === false ? ['mock_only_disabled'] : [], cash_registers: [{ id: 'MOCK-KASA-1', label: 'Тестова каса', credential_kind: 'mock', shift_status: opened ? 'open' : 'closed', shift_revision: shiftRevision }] })
-  await page.addInitScript(actor => localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'fixture-only', user: actor })), actor)
+  const { baseURL } = test.info().project.use
+  if (!baseURL) throw new Error('Expected a local Backoffice base URL')
+  const { origin, hostname } = new URL(baseURL)
+  const name = '__Host-sc-backoffice'
+  const value = 'f'.repeat(43)
+  await page.context().addCookies([{
+    name, value, domain: hostname, path: '/', secure: true, httpOnly: true, sameSite: 'Lax',
+  }])
   await page.route('**/api/v1/**', async route => {
-    const req = route.request(), path = new URL(req.url()).pathname
+    const req = route.request()
+    const { origin: requestOrigin, pathname: path } = new URL(req.url())
+    if (path.startsWith('/api/v1/backoffice/')) {
+      const headers = await req.allHeaders()
+      expect(requestOrigin).toBe(origin)
+      expect(headers.authorization).toBeUndefined()
+      expect(headers.cookie?.split(/;\s*/)).toContain(`${name}=${value}`)
+      const bootstrap = path === '/api/v1/backoffice/auth/me' && req.method() === 'GET'
+      if (!bootstrap || headers['x-expected-principal'] !== undefined) {
+        expect(headers['x-expected-principal']).toBe(`admin:${actor.id}`)
+      }
+      if (bootstrap) return route.fulfill({ json: actor })
+      if (req.method() !== 'GET') expect(headers.origin).toBe(origin)
+      // Session renewal is independent of fiscal commands and their idempotency keys.
+      if (path === '/api/v1/backoffice/auth/session/renew' && req.method() === 'POST') {
+        expect(typeof req.postDataJSON().recent_user_activity).toBe('boolean')
+        const now = Date.now()
+        return route.fulfill({
+          headers: { 'cache-control': 'no-store, private' },
+          json: {
+            session_generation: 'a'.repeat(32),
+            server_time: new Date(now).toISOString(),
+            access_expires_at: new Date(now + 4 * 60_000).toISOString(),
+            idle_expires_at: new Date(now + 24 * 60 * 60_000).toISOString(),
+            absolute_expires_at: new Date(now + 7 * 24 * 60 * 60_000).toISOString(),
+          },
+        })
+      }
+    }
     if (req.method() === 'GET' && path.endsWith('/qr-payment-attempts')) return route.fulfill({ json: [] })
     if (req.method() !== 'GET') mutations.push({ path, key: req.headers()['idempotency-key'], body: req.postDataJSON() })
-    if (path.endsWith('/auth/me')) return route.fulfill({ json: actor })
     if (path.endsWith('/integrations/readiness')) return route.fulfill({ json: readiness() })
     if (path.endsWith('/open-shift') || path.endsWith('/close-shift')) {
       if (options.rejectShift && mutations.filter(item => item.path.endsWith('/open-shift')).length === 1) { shiftRevision++; return route.fulfill({ status: 409, json: { detail: { code: 'shift_revision_conflict', message: 'Reload register state' } } }) }
@@ -42,7 +76,10 @@ async function fixture(page: Page, options: { available?: boolean, timeout?: boo
     }
     if (path.endsWith('/fiscal-documents/9/cancel')) { document = { ...document, status: 'cancelled', revision: 2, allowed_actions: [] }; return route.fulfill({ json: document }) }
     if (path.endsWith('/fiscal-documents/9/delivery')) { document.delivery = { ...document.delivery, status: 'delivered', attempts: 2, last_error: null }; document.revision++; return route.fulfill({ json: document }) }
-    if (path.endsWith('/fiscal-documents/9/print')) { expect(req.headers().authorization).toBe('Bearer fixture-only'); return route.fulfill({ contentType: 'text/html', body: '<h1>MOCK чек — до ДПС не надсилалось</h1>' }) }
+    if (path === '/api/v1/backoffice/fiscal-documents/9/print') {
+      expect(req.method()).toBe('GET')
+      return route.fulfill({ contentType: 'text/html', body: '<h1>MOCK чек — до ДПС не надсилалось</h1>' })
+    }
     if (path.endsWith('/fiscal-documents')) return route.fulfill({ json: document ? [document] : [] })
     if (/\/orders\/\d+$/.test(path)) return route.fulfill({ json: { ...order, id: Number(path.split('/').at(-1)) } })
     return route.fulfill({ json: { items: [], total: 0 } })

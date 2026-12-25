@@ -337,14 +337,28 @@ export const usePosSale = () => {
     })()
     readFlight = request; return request
   }
+  // Keep the payment transition and its one completion command under the
+  // same checkout lock. Merely restoring an old selection must not post.
+  const advancePayment = (work: () => Promise<void>) => withSaleLock(async () => {
+    const before = checkout.value
+    const version = generation
+    await work()
+    const after = checkout.value
+    if (!current(version) || !before || !after || before.checkout_id !== after.checkout_id ||
+        before.intent_id !== after.intent_id || before.order_id !== after.order_id ||
+        before.status === 'ready_to_handover' || before.status === 'completed' ||
+        after.order_status === 'cancelled' || after.order_status === 'completed' ||
+        !canHandover.value || saved.value?.command) return
+    await command('handover')
+  })
   const poll = async () => {
     const v = generation
-    await withSaleLock(pollState)
+    await advancePayment(pollState)
     if (current(v)) schedule()
   }
   const readSaved = async () => {
     let readOk = false
-    await withSaleLock(async () => {
+    await advancePayment(async () => {
       if (!access.value || !checkout.value || busy.value || loading.value) return
       const v = generation
       loading.value = true
@@ -704,5 +718,5 @@ export const usePosSale = () => {
   const storageChanged = (event: StorageEvent) => { if (event.key === scope.value) reset() }
   if (import.meta.client) window.addEventListener('storage', storageChanged)
   onScopeDispose(() => { generation++; stopTimer(); if (import.meta.client) window.removeEventListener('storage', storageChanged) })
-  return { capabilities, checkout, offers, active, activeSales, activePage, searchActiveSales, activeLoading, activeError, moreActive, loadMoreActive, refreshActive, reconcileClosedActive, otherSelection, openOtherSelection: () => withSaleLock(openOtherSelection, () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), canDefer, canStartSeparate, deferCurrent, priceOffer, priceQuote, cartLimits, saved, busy, loading, searchBusy, error, searchError, storageFault, access, allowed, canQuoteCart, paymentUrl, canHandover, canStartNew, startNewIssue, init, search, getCartQuote, startCart, confirmPrice: () => withSaleLock(confirmPrice), resumeActive: (c: Parameters<typeof resumeActive>[0]) => withSaleLock(() => resumeActive(c), () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), recover: () => withSaleLock(() => recover()), readSelection: () => withSaleLock(() => recover(false)), readSaved, poll, resume: () => withSaleLock(() => command('resume')), canVerifyInvoice, verifyInvoice: () => withSaleLock(() => command('verify-invoice')), handover: () => withSaleLock(() => command('handover')), refresh: () => withSaleLock(() => command('refresh')), startNew }
+  return { capabilities, checkout, offers, active, activeSales, activePage, searchActiveSales, activeLoading, activeError, moreActive, loadMoreActive, refreshActive, reconcileClosedActive, otherSelection, openOtherSelection: () => withSaleLock(openOtherSelection, () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), canDefer, canStartSeparate, deferCurrent, priceOffer, priceQuote, cartLimits, saved, busy, loading, searchBusy, error, searchError, storageFault, access, allowed, canQuoteCart, paymentUrl, canHandover, canStartNew, startNewIssue, init, search, getCartQuote, startCart, confirmPrice: () => withSaleLock(confirmPrice), resumeActive: (c: Parameters<typeof resumeActive>[0]) => withSaleLock(() => resumeActive(c), () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), recover: () => withSaleLock(() => recover()), readSelection: () => withSaleLock(() => recover(false)), readSaved, poll, resume: () => advancePayment(() => command('resume')), canVerifyInvoice, verifyInvoice: () => advancePayment(() => command('verify-invoice')), handover: () => withSaleLock(() => command('handover')), refresh: () => advancePayment(() => command('refresh')), startNew }
 }

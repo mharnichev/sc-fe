@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ArrowLeftIcon, ArrowPathIcon, CheckIcon, XMarkIcon, BanknotesIcon, ChatBubbleBottomCenterTextIcon, CubeIcon, ShoppingBagIcon } from '@heroicons/vue/24/outline'
+import TrashIcon from '~/components/TrashIcon.vue'
 import type { ReceiptAllocation } from '~/types/inventory'
 import type { ModalEvents } from '../../../utils/modal-registry'
 import type { InventoryReceiptEditInput, ReceiptEditAction } from './receiptTypes'
@@ -61,7 +63,7 @@ const save = () => {
     <template #body>
       <div v-if="item" class="space-y-4">
         <InventoryProductCard v-if="product" :product="product" :framed="false" :show-stock="false" />
-        <p v-else class="font-semibold">Товар #{{ item.product_id }} · {{ item.barcode || 'Без штрихкоду' }}</p>
+        <p v-else class="font-semibold"><ProductPreviewLink :product-id="item.product_id" :name="`Товар #${item.product_id}`" /> · {{ item.barcode || 'Без штрихкоду' }}</p>
         <p class="rounded-xl bg-ui-subtle p-3 text-sm text-ui-secondary">Зараз: {{ item.effective_quantity ?? item.quantity }} од. × {{ item.effective_purchase_unit_cost ?? item.purchase_unit_cost }} грн</p>
         <p v-if="posted" class="text-sm text-ui-secondary">Коригування зберігає оригінал та історію. Зменшення кількості можливе лише за наявності вільного залишку та без подальших витрат чи резервів. 0 — сторнувати позицію.</p>
         <p v-if="posted && item.allocations.length" class="text-sm text-ui-secondary">У замовлення вже розподілено {{ item.allocations.reduce((sum, a) => sum + a.quantity, 0) }} од. Кількість не може бути меншою; розподіли проведеного документа не змінюються.</p>
@@ -69,28 +71,42 @@ const save = () => {
         <template v-if="locked">
           <p class="text-sm text-ui-secondary">Результат попереднього запиту невідомий. Повторіть його з тими самими даними.</p>
           <footer class="backoffice-modal-actions">
-            <BaseButton variant="primary" type="button" class="min-h-11 w-full" :loading="pending" @click="submit({ kind: 'retry' })">Повторити запит</BaseButton>
-            <BaseButton variant="neutral" class="min-h-11 w-full" :disabled="pending" @click="close">Повернутися</BaseButton>
+            <BaseButton variant="primary" type="button" size="lg" block :loading="pending" @click="submit({ kind: 'retry' })" :icon="ArrowPathIcon">Повторити запит</BaseButton>
+            <BaseButton variant="neutral" size="lg" block :disabled="pending" @click="close" :icon="ArrowLeftIcon">Повернутися</BaseButton>
           </footer>
         </template>
         <template v-else-if="confirmingRemove">
           <p class="font-medium">Видалити цю позицію з чернетки?</p>
           <footer class="backoffice-modal-actions">
-            <BaseButton variant="danger" type="button" class="min-h-11 w-full" :loading="pending" @click="submit({ kind: 'remove' })">Так, видалити</BaseButton>
-            <BaseButton variant="neutral" type="button" class="min-h-11 w-full" :disabled="pending" @click="confirmingRemove = false">Скасувати</BaseButton>
+            <BaseButton variant="danger" type="button" size="lg" block :loading="pending" @click="submit({ kind: 'remove' })" :icon="TrashIcon">Так, видалити</BaseButton>
+            <BaseButton variant="neutral" type="button" size="lg" block :disabled="pending" @click="confirmingRemove = false" :icon="XMarkIcon">Скасувати</BaseButton>
           </footer>
         </template>
         <form v-else class="space-y-4" @submit.prevent="save">
-          <BaseInput v-model="quantity" type="number" :min="posted ? 0 : 1" max="1000000" step="1" inputmode="numeric" label="Кількість, од." required :disabled="disabled" />
-          <BaseInput v-model="cost" inputmode="decimal" label="Собівартість за одиницю, грн" required :disabled="disabled" />
-          <fieldset v-if="!posted && allocations.length" :disabled="disabled" class="space-y-2 rounded-xl bg-ui-subtle p-3"><legend class="text-sm font-medium">Розподіл на замовлення</legend><div v-for="allocation in allocations" :key="allocation.order_item_id"><BaseInput v-model.number="allocation.quantity" type="number" min="0" step="1" :label="`Позиція замовлення #${allocation.order_item_id}`" inputmode="numeric" /></div><p class="text-xs text-ui-secondary">0 — прибрати розподіл. Сума не може перевищувати кількість товару.</p></fieldset>
-          <BaseInput v-if="posted" v-model="reason" label="Причина зміни" maxlength="255" required :disabled="disabled" />
+          <BaseInput v-model="quantity" type="number" :min="posted ? 0 : 1" max="1000000" step="1" inputmode="numeric" label="Кількість, од." required :disabled="disabled">
+            <template #icon><CubeIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+          </BaseInput>
+          <BaseInput v-model="cost" inputmode="decimal" label="Собівартість за одиницю, грн" required :disabled="disabled">
+            <template #icon><BanknotesIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+          </BaseInput>
+          <fieldset v-if="!posted && allocations.length" :disabled="disabled" class="space-y-2 rounded-xl bg-ui-subtle p-3">
+            <legend class="text-sm font-medium">Розподіл на замовлення</legend>
+            <div v-for="allocation in allocations" :key="allocation.order_item_id">
+              <BaseInput v-model.number="allocation.quantity" type="number" min="0" step="1" :label="`Позиція замовлення #${allocation.order_item_id}`" inputmode="numeric">
+                <template #icon><ShoppingBagIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+              </BaseInput>
+            </div>
+            <p class="text-xs text-ui-secondary">0 — прибрати розподіл. Сума не може перевищувати кількість товару.</p>
+          </fieldset>
+          <BaseInput v-if="posted" v-model="reason" label="Причина зміни" maxlength="255" required :disabled="disabled">
+            <template #icon><ChatBubbleBottomCenterTextIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
+          </BaseInput>
           <p class="font-semibold">Нова сума рядка: {{ lineTotal === null ? '—' : `${lineTotal} грн` }}</p>
           <p v-if="validationError" role="alert" class="text-sm text-ui-danger">{{ validationError }}</p>
-          <BaseButton v-if="!posted" variant="danger-outline" type="button" class="min-h-11 w-full" :disabled="disabled" @click="confirmingRemove = true">Видалити позицію</BaseButton>
+          <BaseButton v-if="!posted" variant="danger-outline" type="button" size="lg" block :disabled="disabled" @click="confirmingRemove = true" :icon="TrashIcon">Видалити позицію</BaseButton>
           <footer class="backoffice-modal-actions">
-            <BaseButton variant="neutral" type="button" class="min-h-11" :disabled="disabled" @click="close">Повернутися</BaseButton>
-            <BaseButton variant="primary" type="submit" class="min-h-11" :loading="pending">Зберегти зміни</BaseButton>
+            <BaseButton variant="neutral" type="button" size="lg" :disabled="disabled" @click="close" :icon="ArrowLeftIcon">Повернутися</BaseButton>
+            <BaseButton variant="primary" type="submit" size="lg" :loading="pending" :icon="CheckIcon">Зберегти зміни</BaseButton>
           </footer>
         </form>
       </div>

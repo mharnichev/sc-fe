@@ -131,16 +131,16 @@ const print = async () => {
 </script>
 <template>
   <section v-if="selected" aria-label="mono → Checkbox" class="space-y-4 rounded-[1.75rem] border border-cyan-200 bg-ui-surface p-4 sm:p-6">
-    <header><h2 class="text-xl font-semibold">2. Оплата через mono</h2><p class="mt-2 text-sm text-ui-secondary">Покажіть клієнту QR. Дочекайтеся підтвердження оплати та фіскального чека.</p></header>
-    <p v-if="state" class="text-lg font-semibold">До сплати: {{ amount }}</p>
+    <header><h2 class="text-xl font-semibold">2. Оплата через mono</h2><p v-if="!state?.paid" class="mt-2 text-sm text-ui-secondary">Покажіть клієнту QR. Дочекайтеся підтвердження оплати та фіскального чека.</p></header>
+    <p v-if="state" class="text-lg font-semibold">{{ state.paid ? 'Сума' : 'До сплати' }}: {{ amount }}</p>
     <figure v-if="paymentQr" class="mx-auto w-fit max-w-full text-center"><svg role="img" aria-label="QR для оплати mono" :viewBox="`0 0 ${paymentQr.size} ${paymentQr.size}`" class="h-60 w-60 max-w-full rounded-2xl border border-ui bg-white p-3" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white" /><path :d="paymentQr.path" fill="black" /></svg><figcaption class="mt-2 text-sm">Відскануйте QR у банківському застосунку</figcaption></figure>
     <a v-if="paymentUrl" :href="paymentUrl" target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 items-center text-sm underline">Відкрити платіжне посилання</a>
     <p v-if="canVerifyInvoice" role="status" class="font-semibold text-amber-800">Рахунок mono очікує перевірки. Не просіть клієнта платити повторно.</p>
     <p v-else-if="creationUnknown" role="status" class="font-semibold text-amber-800">Перевіряємо створення рахунку. Не створюйте повторну оплату; зверніться до адміністратора.</p>
     <p v-else-if="state?.invoice_id && !state.paid" role="status">Очікуємо підтвердження оплати.</p>
     <div v-if="state" class="grid gap-3 sm:grid-cols-2"><p role="status">Оплата: <strong>{{ state.paid ? 'Підтверджена' : 'Очікує підтвердження' }}</strong></p><p role="status">Чек: <strong>{{ state.receipt_accepted ? 'Прийнятий' : 'Ще не прийнятий' }}</strong></p></div>
-    <p v-if="state?.paid && !state.receipt_accepted" role="status" class="font-semibold text-amber-800">Оплату підтверджено. Очікуємо чек; нову оплату не створюйте. Видача ще недоступна.</p>
-    <p v-if="handoverAllowed" role="status" class="font-semibold text-emerald-700">Оплату та чек підтверджено. Передайте товар і окремо підтвердьте видачу нижче.</p>
+    <BaseNotice v-if="state?.paid && !state.receipt_accepted" role="status" tone="warning">Оплату підтверджено. Очікуємо чек; нову оплату не створюйте.</BaseNotice>
+    <BaseNotice v-if="state?.paid && state.receipt_accepted" role="status" tone="success">Оплату та чек підтверджено.</BaseNotice>
     <p v-if="state && !state.enabled" role="status" class="text-amber-800">Оплату через mono тимчасово вимкнено. Зверніться до адміністратора.</p>
     <p v-if="loading" role="status" class="text-sm text-ui-secondary">Перевіряємо стан…</p>
     <div class="flex flex-wrap gap-3">

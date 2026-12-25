@@ -46,7 +46,7 @@ const acknowledge = async () => {
 }
 </script>
 <template>
-  <section aria-label="Звірка та X Z звіти MOCK" class="space-y-4 rounded-[1.75rem] border border-violet-200 bg-white p-6">
+  <section aria-label="Звірка та X Z звіти MOCK" class="space-y-4 rounded-[1.75rem] border border-ui bg-ui-surface p-6">
     <h2 class="text-xl font-semibold">Поточна звірка та X/Z MOCK</h2>
     <p>Звіти не надсилаються до ДПС. Підтвердження розбіжності додає незмінний аудит і не усуває саму розбіжність.</p>
     <BaseButton :disabled="loading || busy" variant="neutral" @click="load">Оновити MOCK звірку та звіти</BaseButton>

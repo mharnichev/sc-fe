@@ -147,7 +147,7 @@ for (const image of ['legacy', 'processed'] as const) {
   })
 }
 
-test('live master transport fixture: validated QR → pending receipt → authenticated PDF → explicit handover', async ({ page }) => {
+test('live master transport fixture: validated QR → pending receipt → authenticated PDF → automatic completion', async ({ page }) => {
   const fixture = await setup(page)
   await page.goto('/orders/321')
   const panel = page.getByRole('region', { name: 'mono → Checkbox', exact: true })
@@ -166,8 +166,8 @@ test('live master transport fixture: validated QR → pending receipt → authen
   await expect(panel.getByRole('button', { name: 'Перевірити статус', exact: true })).toBeEnabled()
   fixture.setTruth('receipt_issued')
   await expect(panel.getByText('Оплату та чек підтверджено.', { exact: false })).toBeVisible()
-  await expect(page.getByLabel('Підстава видачі')).toBeVisible()
-  expect(fixture.snapshot().handovers).toBe(0)
+  await expect(page.getByLabel('Підстава видачі')).toHaveCount(0)
+  await expect.poll(() => fixture.snapshot().handovers).toBe(1)
   const popup = page.waitForEvent('popup')
   await panel.getByRole('button', { name: 'Відкрити PDF-чек', exact: true }).click()
   const preview = await popup
@@ -179,10 +179,7 @@ test('live master transport fixture: validated QR → pending receipt → authen
   expect(pdfRequest.authorization).toBeUndefined()
   await expect.poll(() => page.evaluate(() => (window as any).__masterMonoPdfArtifacts)).toEqual([{ type: 'application/pdf', bytes: Array.from(new TextEncoder().encode(pdfFixture)) }])
   await preview.close()
-  await page.getByLabel('Підстава видачі').fill('fixture explicit handover')
-  await expect(page.getByRole('button', { name: 'Підтвердити видачу', exact: true })).toBeEnabled()
-  await page.getByRole('button', { name: 'Підтвердити видачу', exact: true }).click()
-  await expect(page.getByText('Видачу підтверджено. Продаж завершено.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Продаж завершено.', { exact: true })).toBeVisible()
   expect(fixture.snapshot().handovers).toBe(1)
   expect(fixture.commands.map(item => item.operation)).toEqual(['start', 'refresh'])
   for (const command of fixture.commands) { expect(command.key).toBeTruthy(); expect(command.body.expected_revision).toBeGreaterThan(0) }
@@ -262,14 +259,11 @@ test('committed handover with lost reply retries the exact saved command after G
   const panel = page.getByRole('region', { name: 'mono → Checkbox', exact: true })
   await panel.getByRole('button', { name: 'Створити QR для оплати', exact: true }).click()
   fixture.setTruth('receipt_issued')
-  await expect(page.getByLabel('Підстава видачі')).toBeVisible()
-  await page.getByLabel('Підстава видачі').fill('explicit handover before lost reply')
-  await page.getByRole('button', { name: 'Підтвердити видачу', exact: true }).click()
-  await expect(page.getByText('Видачу підтверджено. Продаж завершено.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Продаж завершено.', { exact: true })).toBeVisible()
   expect(fixture.snapshot().handovers).toBe(1)
-  const retry = page.getByRole('button', { name: 'Повторити підтвердження видачі', exact: true })
+  const retry = page.getByRole('button', { name: 'Повторити завершення продажу', exact: true })
   await expect(retry).toBeEnabled()
-  await expect(page.getByLabel('Підстава видачі')).toBeDisabled()
+  await expect(page.getByLabel('Підстава видачі')).toHaveCount(0)
   await retry.click()
   await expect(retry).toHaveCount(0)
   expect(fixture.handoverCommands).toHaveLength(2)

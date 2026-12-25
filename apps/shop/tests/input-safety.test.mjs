@@ -180,3 +180,12 @@ test('checkout keeps both explicit callback choices and leaves old pending inten
  }
  assert.equal(Object.hasOwn(safeRequestBody('/public/orders', 'POST', order), 'callbackRequested'), false)
 })
+
+
+test('feedback accepts validated phone fallback and retains channel validation', () => {
+  const body = { name: 'Synthetic', phone: '+380501112230', text: 'Synthetic delivery question.' }
+  assert.deepEqual(plain(safeRequestBody('/public/feedback/email', 'POST', body)), body)
+  assert.throws(() => safeRequestBody('/public/feedback/email', 'POST', { ...body, phone: 'bad' }))
+  assert.throws(() => safeRequestBody('/public/feedback/email', 'POST', { name: body.name, text: body.text }))
+  assert.throws(() => safeRequestBody('/public/feedback/email', 'POST', { ...body, email: 'invalid' }))
+})

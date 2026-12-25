@@ -117,7 +117,7 @@ const applyMovementFilters = () => updateQuery({
       <div v-else-if="pending || productPending" class="grid gap-4"><div v-for="index in 5" :key="index" class="h-16 animate-pulse rounded-2xl bg-ui-subtle" /></div>
       <BaseEmptyState v-else-if="!data?.items.length" title="Рухів ще немає" :description="selectedProduct ? `Для «${selectedProduct.name}» ще не зафіксовано операцій.` : 'Історія операцій порожня.'" />
       <template v-else>
-        <BaseCard v-if="selectedProduct" padding="sm"><p class="text-xs uppercase tracking-[0.16em] text-ui-muted">Вибраний товар</p><p class="mt-1 text-lg font-semibold text-ui-primary">{{ selectedProduct.name }} <span class="text-ui-muted">#{{ selectedProduct.id }}</span></p></BaseCard>
+        <BaseCard v-if="selectedProduct" padding="sm"><p class="text-xs uppercase tracking-[0.16em] text-ui-muted">Вибраний товар</p><p class="mt-1 text-lg font-semibold text-ui-primary"><ProductPreviewLink :product-id="selectedProduct.id" :name="selectedProduct.name" /> <span class="text-ui-muted">#{{ selectedProduct.id }}</span></p></BaseCard>
         <div v-if="filteredMovements.length" class="space-y-2 md:hidden">
           <BaseCard v-for="movement in filteredMovements" :key="movement.id" as="article" padding="sm">
             <div class="flex items-start justify-between gap-4"><p class="text-sm font-medium text-ui-primary">{{ inventoryMovementLabel(movement.movement_type) }}</p><span :class="movementDirection(movement.on_hand_delta)" class="shrink-0 font-semibold">{{ movement.on_hand_delta > 0 ? '+' : '' }}{{ movement.on_hand_delta }}</span></div>

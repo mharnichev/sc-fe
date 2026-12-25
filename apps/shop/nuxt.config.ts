@@ -15,6 +15,7 @@ export default defineNuxtConfig({
     ...publicI18n,
     customRoutes: 'config',
     pages: {
+      status: false,
       cabinet: false,
       checkout: false,
       favorites: false,
@@ -84,6 +85,7 @@ export default defineNuxtConfig({
     ],
   },
   routeRules: {
+    '/shop/status': { headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } },
     '/shop/cabinet': {
       ssr: false,
       prerender: false,

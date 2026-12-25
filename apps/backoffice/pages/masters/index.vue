@@ -4,6 +4,13 @@ import type { Master } from '~/composables/useBackofficeApi'
 import type { MasterRatingStatistics } from '~/types/reviews'
 import { formatRating } from '~/utils/reviews'
 
+const route = useRoute()
+const registrationId = computed(() => {
+  const value = route.query.registration
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return null
+  const id = Number(value)
+  return Number.isSafeInteger(id) ? id : null
+})
 const api = useBackofficeApi()
 const auth = useAuthStore()
 const toast = useBaseToastNotification()
@@ -198,6 +205,7 @@ const clearFilters = () => {
     <MasterRegistrationSection
       v-if="canReviewMasterRegistrations"
       :can-manage-masters="canManageMasters"
+      :registration-id="registrationId"
       @open-master="openApprovedMaster"
       @approved="canManageMasters && refresh()"
     />

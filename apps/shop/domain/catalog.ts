@@ -1,4 +1,4 @@
-import type { CheckoutOrderRequest, CheckoutOrder } from '~/types/order'
+import type { CheckoutOrderRequest, CheckoutOrder, CheckoutStatusBootstrap } from '~/types/order'
 import type { PublicShopRedirectResolutionDto } from '~/types/shopRedirect'
 import type {
   BrandDto,
@@ -858,13 +858,22 @@ export const useCatalogDomain = () => {
 
   const createOrder = (body: CheckoutOrderRequest, idempotencyKey: string, reminderKey?: string) => api<CheckoutOrder>('/public/orders', { method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey, ...(reminderKey ? { 'X-Checkout-Key': reminderKey } : {}) }, retry: 0 })
 
+  const bootstrapOrderStatus = (orderId: number, idempotencyKey: string, guestTrackingToken?: string) => {
+    const options = { method: 'POST' as const, body: { order_id: orderId, ...(guestTrackingToken ? { guest_tracking_token: guestTrackingToken } : {}) },
+      headers: { 'Idempotency-Key': idempotencyKey }, retry: 0, timeout: 8000 }
+    // Guest proof must never be combined with another customer's browser session.
+    return guestTrackingToken
+      ? $fetch<CheckoutStatusBootstrap>('/public/shop-status/bootstrap', { ...options, baseURL: config.public.apiBase, credentials: 'omit' })
+      : api<CheckoutStatusBootstrap>('/public/shop-status/bootstrap', options)
+  }
+
   const recoverCheckout = async (token: string) => {
     const result = await api<{ locale: 'uk' | 'en', checkout_key: string, changes: string[], items: Array<{ product_id: number, quantity: number, variant?: string, product: PublicProductDto }> }>('/public/checkout-reminders/recover', { method: 'POST', body: { token }, retry: 0 })
     return { ...result, items: result.items.map(item => ({ ...item, product: mapProduct(item.product, resolveAssetUrl) })) }
   }
 
-  const sendFeedback = (body: ShopFeedbackRequestDto) =>
-    api<ShopFeedbackResponseDto>('/public/feedback/email', { method: 'POST', body })
+  const sendFeedback = (body: Omit<ShopFeedbackRequestDto, 'email'> & { email?: string, phone?: string }, idempotencyKey: string) =>
+    api<ShopFeedbackResponseDto>('/public/feedback/email', { method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey }, retry: 0 })
 
   return {
     getProducts,
@@ -896,6 +905,7 @@ export const useCatalogDomain = () => {
     getNovaPoshtaWarehouseTypes,
     createOrder,
     recoverCheckout,
+    bootstrapOrderStatus,
     sendFeedback,
   }
 }

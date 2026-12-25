@@ -315,17 +315,18 @@ const dayLabel = (day: typeof availabilityRows.value[number]) =>
             aria-label="Як працює кабінет майстра"
             src="/onboarding/master-guide.mp4"
           />
-          <button
+          <BaseButton
             v-if="!playerStarted"
-            type="button"
-            class="absolute inset-0 flex items-center justify-center bg-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
+            variant="ghost"
+            block
+            class="absolute inset-0 h-full focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current"
             aria-label="Відтворити відео: Як працює кабінет майстра"
             @click="startOnboarding"
           >
-            <span class="flex h-14 w-14 items-center justify-center rounded-full bg-[#f4fff8] text-[#101a14] shadow-lg">
+            <span class="flex h-14 w-14 items-center justify-center rounded-full bg-ui-success text-[var(--bo-on-action)] shadow-lg">
               <PlayIcon class="ml-1 h-6 w-6 fill-current" aria-hidden="true" />
             </span>
-          </button>
+          </BaseButton>
         </div>
       </div>
     </BaseCard>
