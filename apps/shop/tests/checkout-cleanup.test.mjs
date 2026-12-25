@@ -32,6 +32,8 @@ function fixture({ navigation = () => Promise.resolve(), sync = () => Promise.re
     autoPayOrderId, promo: { clearSaved() {} },
     cart: { items: [], syncFromServer: sync }, route: { query: {} }, router: { replace: navigation },
     saveCheckoutConfirmation() {}, readCheckoutConfirmation: () => null,
+    // This lifecycle slice excludes the independent status-link implementation above it.
+    clearStatusLink() {}, loadStatusLink: async () => {},
     commerceBreadcrumb() {}, reportCommerceError: (step, error, data) => signals.push({ step, data }),
     terms: { value: { checkout: { failed: 'failed' } } },
     domain: { createOrder: async (body, key) => {

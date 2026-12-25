@@ -79,6 +79,8 @@ function wireCheckout(f, { total = '10.00', navigationOutcome } = {}) {
     sessionStorage: { getItem: key => f.stored.get(key) ?? null, setItem: (key, value) => f.stored.set(key, value), removeItem: key => f.stored.delete(key) },
     route: { query: {} }, router: { replace: query => { navigationCalls.push(query); f.navigate(); return navigation } },
     readCheckoutConfirmation: () => null, saveCheckoutConfirmation() {},
+    // This lifecycle slice excludes the independent status-link implementation above it.
+    clearStatusLink() {}, loadStatusLink: async () => {},
     promo: { clearSaved() {} }, reminderOrderStorageKey: scope => `reminder-order:${scope}`, reminderStorageKey: scope => `reminder:${scope}`,
     cart: { items: [], syncFromServer: async () => {} }, terms: { value: { checkout: { failed: 'failed' } } },
     commerceBreadcrumb() {}, reportCommerceError() {},
