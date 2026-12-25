@@ -23,6 +23,8 @@ const load = (storage, send) => {
     promo: { quote: { value: null }, clearSaved() {} },
     route: { query: {} }, router: { replace: () => Promise.resolve() },
     readCheckoutConfirmation: () => null, saveCheckoutConfirmation() {},
+    // This lifecycle slice excludes the independent status-link implementation above it.
+    clearStatusLink() {}, loadStatusLink: async () => {},
     sessionStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) }, crypto: { randomUUID: () => 'new-intent' },
     cart: { items: [{ product: { id: 1 }, quantity: 1 }], clear() {} }, form: { firstName: 'Fixture', lastName: 'Buyer', phoneNumber: '+380501234567', email: '', shippingStreet: '' }, selectedCity: { value: null }, selectedBranch: { value: null }, selectedStreet: { value: null }, unavailableItems: { value: [] }, canSubmit: { value: true }, unavailableMessage: { value: '' }, terms: { value: { checkout: { failed: 'failed' } } }, domain: { createOrder: send } })
   vm.runInContext(code + '\nglobalThis.checkout = { sendIntent, submit, pendingIntent }', context)
