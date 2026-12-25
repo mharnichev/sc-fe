@@ -96,6 +96,8 @@ export interface InventoryReceiptItem {
 }
 
 export interface InventoryReceipt {
+  record_payment?: boolean
+  payment_date?: string | null
   revision?: number
   original_purchase_value?: string
   effective_purchase_value?: string

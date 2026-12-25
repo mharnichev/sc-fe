@@ -135,7 +135,7 @@ watch(
           </template>
         </BaseTextarea>
 
-        <p v-if="formError" class="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <p v-if="formError" class="rounded-xl ui-status-danger px-4 py-3 text-sm">
           {{ formError }}
         </p>
 

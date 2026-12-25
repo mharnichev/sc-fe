@@ -3,6 +3,7 @@ import type { AdminDelegablePermission, AdminUser } from '~/composables/useBacko
 
 const api = useBackofficeApi()
 const auth = useAuthStore()
+const telegramApi = useAdminTelegramApi()
 const toast = useBaseToastNotification()
 const { apiErrorMessage } = useBookingFormatting()
 const canManageUsers = computed(() => Boolean(auth.user?.is_superuser || auth.user?.can_manage_admin_users))
@@ -35,6 +36,12 @@ const { data: users, pending, error, refresh } = await useAsyncData(
   'backoffice-admin-users',
   () => canManageUsers.value ? api.listAdminUsers() : Promise.resolve([] as AdminUser[]),
 )
+
+const { data: telegramUsers, error: telegramError } = await useAsyncData(
+  'backoffice-admin-telegram-users',
+  () => canManageUsers.value ? telegramApi.listUsers() : Promise.resolve([]),
+)
+const telegramFor = (adminId: number) => telegramUsers.value?.find(item => item.admin_id === adminId)
 
 const canGrantPermission = (permission: AdminDelegablePermission) =>
   isSuperuser.value || Boolean(auth.user?.[permission])
@@ -208,6 +215,7 @@ const totpStatus = (user: AdminUser) => user.role === 'barber'
               <th>Роль і стан</th>
               <th>Права</th>
               <th>Двоетапна перевірка</th>
+              <th>Telegram адміністратора</th>
               <th>Дії</th>
             </tr>
           </template>
@@ -226,6 +234,14 @@ const totpStatus = (user: AdminUser) => user.role === 'barber'
               <td class="align-top text-ui-secondary">
                 <p>{{ user.totp_enabled ? 'Google Authenticator підключено' : 'Не налаштовано' }}</p>
                 <p class="mt-1">{{ totpStatus(user) }}</p>
+              </td>
+              <td class="align-top">
+                <div v-if="telegramFor(user.id)" class="flex flex-col items-start gap-2">
+                  <BaseBadge :tone="telegramFor(user.id)?.connected ? 'success' : 'neutral'">{{ telegramFor(user.id)?.connected ? 'Підключено' : 'Не підключено' }}</BaseBadge>
+                  <BaseBadge :tone="telegramFor(user.id)?.new_orders ? 'info' : 'neutral'">{{ telegramFor(user.id)?.new_orders ? 'Замовлення: увімкнено' : 'Замовлення: вимкнено' }}</BaseBadge>
+                </div>
+                <span v-else class="text-sm text-ui-muted">{{ telegramError ? 'Статус недоступний' : 'Немає даних' }}</span>
+                <NuxtLink v-if="user.id === auth.user?.id" to="/settings/security" class="mt-2 block text-sm text-ui-accent underline">Мої налаштування</NuxtLink>
               </td>
               <td class="align-top">
                 <div class="flex flex-wrap justify-end gap-2">

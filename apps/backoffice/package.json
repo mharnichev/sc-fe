@@ -8,6 +8,7 @@
     "build": "nuxt build",
     "start": "nuxt start",
     "lint": "nuxt typecheck --checker golar",
+    "check:ui": "node scripts/check-base-ui.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:e2e": "playwright test"
   },

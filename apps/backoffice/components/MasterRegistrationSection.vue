@@ -14,7 +14,7 @@ interface Registration {
 }
 
 type ImageKind = 'photo' | 'avatar'
-defineProps<{ canManageMasters: boolean }>()
+const props = defineProps<{ canManageMasters: boolean, registrationId?: number | null }>()
 
 const emit = defineEmits<{ 'open-master': [id: number], approved: [] }>()
 const api = useApi()
@@ -61,6 +61,15 @@ async function loadRegistrations() {
 }
 
 onMounted(loadRegistrations)
+
+watch([() => props.registrationId, registrations], async ([id]) => {
+  if (!id) return
+  selection.value = registrations.value.find(item => item.id === id) ?? null
+  if (!selection.value) return
+  await nextTick()
+  document.getElementById(`registration-review-${id}`)?.focus({ preventScroll: true })
+  document.getElementById('master-registrations')?.scrollIntoView({ block: 'start' })
+}, { flush: 'post' })
 
 watch([selection, photoAttempt], ([item], _, onCleanup) => {
   if (!item) return
@@ -118,8 +127,9 @@ async function approve() {
 </script>
 
 <template>
-  <BaseCard as="section" padding="lg" class="space-y-5" aria-labelledby="master-registration-heading">
+  <BaseCard id="master-registrations" as="section" padding="lg" class="space-y-5" aria-labelledby="master-registration-heading">
     <h2 id="master-registration-heading" class="text-xl font-semibold text-ui-primary">Реєстрація майстрів</h2>
+    <BaseNotice v-if="registrationId && !loading && !listError && !registrations.some(item => item.id === registrationId)" tone="info" role="status">Ця заявка вже опрацьована або недоступна. Оновіть список заявок.</BaseNotice>
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="font-semibold text-ui-primary">Заявки на розгляді</h3>
       <BaseButton variant="neutral" :loading="loading" :disabled="approving" @click="loadRegistrations">Оновити заявки</BaseButton>
@@ -153,6 +163,7 @@ async function approve() {
             <p class="text-sm text-ui-secondary">{{ item.email }} · {{ dateTime.format(new Date(item.submitted_at)) }}</p>
           </div>
           <BaseButton
+            :id="`registration-review-${item.id}`"
             variant="neutral"
             :disabled="approving || loading"
             :aria-expanded="selection?.id === item.id"

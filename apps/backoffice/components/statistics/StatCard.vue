@@ -18,7 +18,7 @@ const toneClass = (tone?: string) => `statistics-stat-card--${tone || 'slate'}`
       <div class="h-3 w-24 max-w-full rounded bg-current/10" />
     </div>
     <template v-else>
-      <p class="statistics-stat-card__label text-xs xl:text-sm">{{ label }}</p>
+      <p class="statistics-stat-card__label flex items-center gap-2 text-xs xl:text-sm"><slot name="icon" />{{ label }}</p>
       <p class="statistics-stat-card__value mt-1.5 break-words text-lg sm:text-3xl font-semibold leading-tight xl:mt-3 xl:text-4xl">{{ value }}</p>
       <p v-if="hint" class="statistics-stat-card__hint mt-1.5 text-xs leading-4 xl:mt-3 xl:text-sm xl:leading-5">{{ hint }}</p>
     </template>

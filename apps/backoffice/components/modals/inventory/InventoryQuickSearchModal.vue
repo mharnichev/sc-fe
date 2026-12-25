@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import type { ModalEvents } from '../../../utils/modal-registry'
+import type { ModalEvents, InventorySearchInput } from '../../../utils/modal-registry'
 import { productDisplayImage } from '~/utils/productImages'
-import { MagnifyingGlassIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, QrCodeIcon, PhotoIcon } from '@heroicons/vue/24/outline'
+import { MagnifyingGlassIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, CameraIcon, QrCodeIcon } from '@heroicons/vue/24/outline'
 import type { InventoryProduct } from '~/types/inventory'
 import { inventoryApiErrorMessage } from '~/utils/inventory'
 
-const props = defineProps<{ modelValue: boolean, compactMobile?: boolean }>()
+const props = defineProps<InventorySearchInput & { modelValue: boolean }>()
 const emit = defineEmits<ModalEvents<'inventory.search'>>()
 const api = useBackofficeApi()
 const route = useRoute()
 const { isAdmin } = useBackofficeAccess()
 const { formatMoney } = useBookingFormatting()
-const assetUrl = useAssetUrl()
 const scannerOpen = ref(false)
+const modal = useModalStore()
+let camera: AbortController | undefined
+onBeforeUnmount(() => camera?.abort())
 const scannerId = useId()
-const failedImages = ref<number[]>([])
 const barcode = ref('')
 const search = ref('')
 const results = ref<InventoryProduct[]>([])
@@ -22,6 +23,9 @@ const matched = ref<InventoryProduct | null>(null)
 const busy = ref(false)
 const error = ref('')
 const unknown = ref(false)
+const bindingActive = ref(false)
+const bindingBusy = ref(false)
+const unfinishedLine = 'Спочатку додайте або скасуйте вибрану позицію.'
 const searched = ref(false)
 const page = ref(1)
 const total = ref(0)
@@ -29,12 +33,12 @@ let generation = 0
 
 const reset = () => {
   generation++
-  scannerOpen.value = false; failedImages.value = []
+  scannerOpen.value = false; camera?.abort()
   barcode.value = ''; search.value = ''; results.value = []; matched.value = null
   busy.value = false; error.value = ''; unknown.value = false; searched.value = false
   page.value = 1; total.value = 0
 }
-const close = () => { reset(); emit('update:modelValue', false) }
+const close = () => { if (bindingBusy.value) return; reset(); emit('update:modelValue', false) }
 watch(() => props.modelValue, reset)
 watch(() => route.fullPath, close)
 onBeforeUnmount(() => { generation++ })
@@ -47,16 +51,38 @@ const lookup = async (code: string) => {
   try {
     const product = await api.lookupInventoryProductByBarcode(code)
     if (request !== generation) return
+    if (props.receiving) {
+      if (props.activeProductId && props.activeProductId !== product.id) {
+        error.value = unfinishedLine
+        return
+      }
+      emit('resolve', product)
+      return
+    }
     matched.value = product; results.value = [product]; searched.value = true; total.value = 1
   }
   catch (cause) {
     if (request !== generation) return
     barcode.value = code
     const failure = cause as { status?: number, statusCode?: number, response?: { status?: number } }
-    if ((failure.response?.status ?? failure.statusCode ?? failure.status) === 404) unknown.value = true
+    if ((failure.response?.status ?? failure.statusCode ?? failure.status) === 404) {
+      if (props.activeProductId) error.value = unfinishedLine
+      else unknown.value = true
+    }
     else error.value = inventoryApiErrorMessage(cause, 'Не вдалося знайти товар. Спробуйте ще раз.')
   }
   finally { if (request === generation) busy.value = false }
+}
+const openCamera = async () => {
+  if (camera) return
+  camera = new AbortController()
+  const { signal } = camera
+  const code = await modal.open('inventory.camera', {}, { signal })
+  camera = undefined
+  if (signal.aborted) return
+  if (!code || !props.modelValue) return
+  barcode.value = code
+  await lookup(code)
 }
 const find = async (nextPage = 1) => {
   if (busy.value) return
@@ -73,20 +99,30 @@ const find = async (nextPage = 1) => {
 }
 const choose = (product: InventoryProduct) => {
   if (busy.value) return
+  if (props.activeProductId && props.activeProductId !== product.id) {
+    error.value = unfinishedLine
+    return
+  }
   emit('resolve', product)
 }
 </script>
 
 <template>
-  <BaseModal @after-leave="emit('after-leave')" :model-value="modelValue" aria-label="Швидкий пошук товару" max-width-class="max-w-2xl" @close="close">
+  <BaseModal :model-value="modelValue" :close-disabled="bindingBusy" @after-leave="emit('after-leave')" aria-label="Швидкий пошук товару" max-width-class="max-w-2xl" @close="close">
     <template #head>
-      <ModalHeading close-label="Закрити пошук" @close="close">
+      <ModalHeading :disabled="bindingBusy" close-label="Закрити пошук" @close="close">
         Знайти товар
         <template #leading><MagnifyingGlassIcon class="h-5 w-5 shrink-0" aria-hidden="true" /></template>
       </ModalHeading>
     </template>
     <template #body>
-      <div class="space-y-4">
+      <InventoryProductPicker v-if="receiving && !activeProductId" receiving :initial-barcode="unknown ? barcode : undefined"
+        :show-selected="false" @dirty-change="bindingActive = $event" @busy-change="bindingBusy = $event"
+        @select="choose" @clear="reset" />
+      <div v-if="!bindingActive" class="space-y-4">
+        <BaseButton v-if="compactMobile && receiving" variant="primary" size="lg" block :disabled="busy" @click="openCamera">
+          <CameraIcon class="h-6 w-6 shrink-0" aria-hidden="true" />Сканувати камерою
+        </BaseButton>
         <InventoryBarcodeInput v-if="!compactMobile" v-model="barcode" :loading="busy" :match="matched" :not-found="unknown" :show-not-found="false" :auto-focus="true" @submit="lookup" @clear="reset" />
         <BaseFindGoodField
           v-model="search"
@@ -94,7 +130,7 @@ const choose = (product: InventoryProduct) => {
           placeholder="Наприклад, шампунь"
           :maxlength="255"
           :disabled="busy"
-          :show-scan="!!compactMobile && !scannerOpen"
+          :show-scan="!!compactMobile && !receiving && !scannerOpen"
           show-submit
           submit-label="Пошук"
           @submit="find()"
@@ -106,26 +142,33 @@ const choose = (product: InventoryProduct) => {
             <InventoryBarcodeInput v-model="barcode" :loading="busy" :match="matched" :not-found="unknown" :show-not-found="false" :auto-focus="true" @submit="lookup" @clear="reset" />
           </div>
         </div>
-        <p v-if="unknown" role="status" class="ui-status-warning rounded-xl p-3 text-sm">Штрихкод не знайдено. Спробуйте пошук за назвою або SKU.</p>
+        <p v-if="unknown && !receiving" role="status" class="ui-status-warning rounded-xl p-3 text-sm">Штрихкод не знайдено. Спробуйте пошук за назвою або SKU.</p>
         <p v-if="error" role="alert" class="text-sm text-ui-danger">{{ error }}</p>
         <p v-if="searched && !results.length && !busy" role="status" class="text-sm text-ui-secondary">Товарів не знайдено. Змініть назву або SKU.</p>
-        <div v-if="compactMobile" class="space-y-2 sm:hidden">
-          <p v-if="results.length" class="text-sm text-ui-secondary">Натисніть на товар, щоб додати.</p>
-          <BaseButton variant="unstyled" v-for="product in results" :key="product.id" type="button"
-            class="flex min-h-16 w-full items-center gap-3 rounded-xl border border-ui bg-ui-subtle p-3 text-left transition hover:bg-ui-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current disabled:opacity-50"
-            :aria-label="`Додати: ${product.name}`" :disabled="busy" @click="choose(product)">
-            <img v-if="productDisplayImage(product) && !failedImages.includes(product.id)" :src="assetUrl(productDisplayImage(product))" alt="" class="h-14 w-14 shrink-0 rounded-lg bg-white object-contain" loading="lazy" @error="failedImages.push(product.id)">
-            <span v-else class="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-ui-surface text-ui-secondary" aria-hidden="true"><PhotoIcon class="h-7 w-7" /></span>
-            <span class="min-w-0 flex-1"><span class="block break-words font-semibold">{{ product.name }}</span><span class="mt-1 block text-sm text-ui-secondary">Доступно: {{ product.available }} шт.</span>
-              <span class="mt-1 block text-sm">Ціна барбершопу: <strong>{{ product.barbershop_price != null ? formatMoney(product.barbershop_price) : 'Ціна недоступна' }}</strong></span>
-              <span v-if="isAdmin" class="mt-1 block text-sm">Ціна сайту: <strong>{{ product.effective_shop_price != null ? formatMoney(product.effective_shop_price) : 'Ціна недоступна' }}</strong></span>
-            </span>
-            <PlusIcon class="h-6 w-6 shrink-0" aria-hidden="true" />
-          </BaseButton>
+        <div v-if="compactMobile && !receiving" class="space-y-2 sm:hidden">
+          <div v-for="product in results" :key="product.id" class="flex items-center gap-2 rounded-xl border border-ui bg-ui-subtle p-3">
+            <div class="min-w-0 flex-1 space-y-1">
+              <ProductPreviewLink :product-id="product.id" :name="product.name" :product="product" thumbnail :image="productDisplayImage(product)" />
+              <p class="text-sm text-ui-secondary">Доступно: {{ product.available }} шт.</p>
+              <p class="text-sm">Ціна барбершопу: <strong>{{ product.barbershop_price != null ? formatMoney(product.barbershop_price) : 'Ціна недоступна' }}</strong></p>
+              <p v-if="isAdmin" class="text-sm">Ціна сайту: <strong>{{ product.effective_shop_price != null ? formatMoney(product.effective_shop_price) : 'Ціна недоступна' }}</strong></p>
+            </div>
+            <BaseButton variant="primary" class="min-h-11 min-w-11 shrink-0" :aria-label="`Додати: ${product.name}`" :disabled="busy" @click="choose(product)">
+              <PlusIcon class="size-5" aria-hidden="true" />
+            </BaseButton>
+          </div>
         </div>
-        <div :class="compactMobile ? 'hidden space-y-4 sm:block' : 'space-y-4'">
-          <InventoryProductCard v-for="product in results" :key="product.id" :product="product">
-            <BaseButton variant="primary" class="mt-2 min-h-11 w-full sm:w-auto" :disabled="busy" @click="choose(product)"><CheckIcon class="h-4 w-4" aria-hidden="true" />Вибрати товар</BaseButton>
+        <div :class="receiving ? 'space-y-2' : compactMobile ? 'hidden space-y-4 sm:block' : 'space-y-4'">
+          <InventoryProductCard v-for="product in results" :key="product.id" :product="product" :compact="receiving" :show-stock="!receiving">
+            <div v-if="receiving" class="mt-1 flex flex-wrap gap-x-3 text-sm text-ui-secondary">
+              <span v-if="product.sku" class="break-all">{{ product.sku }}</span>
+              <span v-if="product.purchase_unit_cost != null">Закупівля · {{ formatMoney(product.purchase_unit_cost) }}</span>
+            </div>
+            <BaseButton v-else variant="primary" class="mt-2 min-h-11 w-full sm:w-auto" :disabled="busy" @click="choose(product)"><CheckIcon class="h-4 w-4" aria-hidden="true" />Вибрати товар</BaseButton>
+            <template v-if="receiving" #actions>
+              <BaseButton variant="info" size="lg" icon-only :icon="PlusIcon" :aria-label="`Додати: ${product.name}`"
+                title="Вибрати товар" :disabled="busy" @click="choose(product)" />
+            </template>
           </InventoryProductCard>
         </div>
         <div v-if="total > 10" class="flex items-center justify-between gap-2">

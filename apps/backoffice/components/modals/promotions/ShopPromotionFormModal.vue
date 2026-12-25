@@ -303,7 +303,7 @@ watch(form, () => {
 
     <template #body>
       <form class="space-y-5" @submit.prevent="submit">
-        <div v-if="formError" class="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{{ formError }}</div>
+        <div v-if="formError" class="rounded-2xl ui-status-danger px-4 py-3 text-sm" role="alert">{{ formError }}</div>
 
         <div class="grid gap-4 md:grid-cols-2">
           <BaseInput v-model="form.name" label="Назва" required placeholder="Літній sale" />
@@ -349,20 +349,20 @@ watch(form, () => {
           </p>
         </div>
 
-        <section v-if="preview" class="space-y-3 rounded-2xl border border-cyan-200 bg-cyan-50/60 p-4" aria-live="polite">
+        <section v-if="preview" class="space-y-3 rounded-2xl ui-status-info p-4" aria-live="polite">
           <div class="flex items-center gap-2">
             <CheckCircleIcon class="h-5 w-5 text-cyan-700" aria-hidden="true" />
             <h3 class="font-semibold text-slate-900">Перевірка впливу: {{ preview.affected_products_count }} товарів</h3>
           </div>
-          <div v-for="item in preview.products.slice(0, 8)" :key="item.product_id" class="rounded-xl bg-white/70 p-3 text-sm">
-            <p class="font-medium text-slate-900">{{ item.product_name }}</p>
+          <div v-for="item in preview.products.slice(0, 8)" :key="item.product_id" class="rounded-xl bg-ui-elevated p-3 text-sm">
+            <p class="font-medium text-slate-900"><ProductPreviewLink :product-id="item.product_id" :name="item.product_name" /></p>
             <p class="mt-1 text-slate-600">База: {{ formatMoney(item.base_price) }} · Нова ціна: {{ formatMoney(item.new_price) }} · Знижка: {{ formatMoney(item.discount_amount) }}</p>
             <p v-if="item.currently_applied_promotion" class="mt-1 text-slate-600">Поточна акція: {{ item.currently_applied_promotion.name }} ({{ formatMoney(item.currently_applied_promotion.price) }})</p>
             <p v-if="item.applied_promotion" class="mt-1 font-medium text-cyan-800">Переможна акція: {{ item.applied_promotion.name }} ({{ formatMoney(item.applied_promotion.price) }})</p>
             <p v-if="item.conflicts.length" class="mt-1 text-amber-700">Конфлікти backend: {{ conflictSummary(item) }}</p>
           </div>
         </section>
-        <p v-if="previewMessage" class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" aria-live="polite">{{ previewMessage }}</p>
+        <p v-if="previewMessage" class="rounded-2xl ui-status-warning px-4 py-3 text-sm" aria-live="polite">{{ previewMessage }}</p>
 
         <footer class="backoffice-modal-actions border-t border-ui pt-5">
           <BaseButton type="button" variant="neutral" :disabled="saving || previewing" @click="runPreview">

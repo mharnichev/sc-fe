@@ -1,16 +1,39 @@
 /** Synthetic API fixtures only. No carrier calls, backend orders or inventory writes. */
 import { expect, test, type Page, type Route } from '@playwright/test'
-const artifacts = decodeURIComponent(new URL('../../../output/shop-order-tracking-audit/', import.meta.url).pathname)
+
+// Cookie-session transport matches the current SDK; all data stays synthetic.
+const setCustomerSession = (page: Page) => page.context().addCookies([
+  { name: '__Host-fixture-session', value: 'synthetic-cookie', url: 'https://127.0.0.1', httpOnly: true, secure: true, sameSite: 'Lax' },
+])
+const fulfillSessionRenewal = async (route: Route) => {
+  expect(route.request().headers().authorization).toBeUndefined()
+  if (!new URL(route.request().url()).pathname.endsWith('/public/customers/auth/session/renew')) return false
+  expect(route.request().method()).toBe('POST')
+  expect(await route.request().headerValue('cookie')).toContain('__Host-fixture-session=synthetic-cookie')
+  const now = Date.now()
+  await route.fulfill({ json: {
+    session_generation: 'a'.repeat(32), server_time: new Date(now).toISOString(),
+    access_expires_at: new Date(now + 15 * 60_000).toISOString(),
+    idle_expires_at: new Date(now + 30 * 86400_000).toISOString(),
+    absolute_expires_at: new Date(now + 365 * 86400_000).toISOString(),
+  } })
+  return true
+}
+test.beforeEach(async ({ context }) => {
+  await context.route(url => !['127.0.0.1', 'localhost'].includes(url.hostname), route => route.abort('blockedbyclient'))
+})
+
+const artifacts = '/tmp/sc-fe-shop-order-tracking-audit'
 const item = { id: 42, product_id: 5, product_name: 'Історичний товар / Historical product', product_sku: 'HIST-1', quantity: 3, price: '100.00', total_price: '300.00', discount_amount: '0' }
 const parcel = { id: 71, tracking_number: '20450000000001', status: 'delivered', simulation: false, carrier: 'nova_poshta', last_checked_at: '2026-10-17T12:00:00Z', last_successful_check_at: '2026-10-17T12:00:00Z', delivery_status: 'in_transit', stale: false, last_attempt_status: 'success', items: [{ order_item_id: 42, quantity: 1 }], events: [{ raw_status: 'INTERNAL-CODE', normalized_status: 'in_transit', event_at: '2026-10-17T11:00:00Z', observed_at: '2026-10-17T12:00:00Z' }] }
 const order = { id: 321, status: 'completed', created_at: '2026-10-17T12:00:00Z', subtotal_amount: '300.00', total_amount: '300.00', discount_amount: '0', item_count: 3, items: [item], payment_status: 'unpaid', payment_method: 'cashOnDelivery', delivery_address: 'Fixture address / Історична адреса', shipments: [parcel], delivery_summary: { in_transit: 1 } }
 async function setup(page: Page, detail: () => Record<string, unknown> = () => order, extra?: (route: Route) => Promise<boolean>) {
-  await page.addInitScript(() => localStorage.setItem('shop-customer-auth', JSON.stringify({ accessToken: 'fixture-first', tokenType: 'Bearer', customer: { id: 42, phone: '+380990000001' } })))
+  await setCustomerSession(page)
   await page.route('**/api/v1/**', async route => {
+    if (await fulfillSessionRenewal(route)) return
     if (extra && await extra(route)) return
     const path = new URL(route.request().url()).pathname
-    const second = route.request().headers().authorization === 'Bearer fixture-second'
-    const json = path.endsWith('/public/orders/me/321') ? detail() : path.endsWith('/public/orders/me') ? { items: [detail()], total: 1, page: 1, page_size: 10 } : path.endsWith('/public/customers/me') ? { id: second ? 43 : 42, phone: '+380990000001' } : { items: [], total: 0 }
+    const json = path.endsWith('/public/orders/me/321') ? detail() : path.endsWith('/public/orders/me') ? { items: [detail()], total: 1, page: 1, page_size: 10 } : path.endsWith('/public/customers/me') ? { id: 42, phone: '+380990000001' } : { items: [], total: 0 }
     await route.fulfill({ json })
   })
 }
@@ -152,7 +175,7 @@ test('switching accounts discards a late successful response from the previous o
     if (path.endsWith('/public/customers/me')) { await route.fulfill({ json: { id: currentCustomerId, phone: currentCustomerId === 42 ? '+380990000001' : '+380990000002' } }); return true }
     if (path.endsWith('/public/orders/me/322')) { await route.fulfill({ json: { ...order, id: 322, items: [{ ...item, product_name: 'CURRENT_CUSTOMER_PRODUCT' }], shipments: [], delivery_summary: {} } }); return true }
     if (!path.endsWith('/public/orders/me/321')) return false
-    if (route.request().headers().authorization === 'Bearer fixture-second') { await route.fulfill({ status: 404, json: { detail: 'not found' } }); return true }
+    if (currentCustomerId === 43) { await route.fulfill({ status: 404, json: { detail: 'not found' } }); return true }
     pending = true
     await gate
     await route.fulfill({ json: { ...order, items: [{ ...item, product_name: 'PRIVATE_OLD_CUSTOMER_PRODUCT' }] } }); return true
@@ -198,8 +221,15 @@ for (const width of [320, 360, 390, 430]) test(`mobile confirmation visibility a
   await page.setViewportSize({ width, height: 844 })
   const body = { firstName: 'Fixture', lastName: 'Customer', phoneNumber: '+380990000001', shippingCompany: 'novaPost', shippingMethod: 'warehouse', shippingCity: 'Fixture', shippingWarehouseNumber: '1', paymentMethod: 'cashOnDelivery', items: [{ product_id: 5, quantity: 3 }] }
   await page.addInitScript(({ body }) => sessionStorage.setItem('shop-checkout-intent-v1', JSON.stringify({ key: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', body, scope: 'guest' })), { body })
-  await page.route('**/api/v1/**', route => {
+  await page.route('**/api/v1/**', async route => {
+    if (await fulfillSessionRenewal(route)) return
     const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/public/shop-status/bootstrap')) {
+      expect(route.request().method()).toBe('POST')
+      expect(route.request().headers()['idempotency-key']).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+      expect(route.request().postDataJSON()).toEqual({ order_id: 987 })
+      return route.fulfill({ json: { status_url: null, sms_eligible: false, sms_state: 'unavailable' } })
+    }
     if (path.endsWith('/public/customers/me')) return route.fulfill({ status: 401, json: { detail: 'Not authenticated' } })
     return route.fulfill({ json: path.endsWith('/public/orders') && route.request().method() === 'POST' ? { ...order, id: 987, status: 'pending', fulfillment_status: 'reserved', fiscal_status: 'not_requested' } : { items: [], total: 0 } })
   })
@@ -306,11 +336,15 @@ test('history and detail show catalog photo with a safe fallback for missing/bro
 })
 
 
-test('backend media photos use the API origin when shop runs on another port', async ({ page }) => {
-  await page.route('http://127.0.0.1:9/media/demo-photo.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="tan"/></svg>' }))
+test('backend media photos use the configured API origin', async ({ page }) => {
+  await page.route('**/media/demo-photo.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="tan"/></svg>' }))
   await setup(page, () => ({ ...order, items: [{ ...item, product_image_url: '/media/demo-photo.svg' }] }))
+  const apiRead = page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/public/customers/me'))
   await page.goto('/shop/cabinet/purchase-history')
-  await expect(page.locator('.order-item-image img')).toHaveAttribute('src', 'http://127.0.0.1:9/media/demo-photo.svg')
+  const apiOrigin = new URL((await apiRead).url()).origin
+  const image = page.locator('.order-item-image img')
+  await expect(image).toHaveJSProperty('src', `${apiOrigin}/media/demo-photo.svg`)
+  await expect(image).toHaveJSProperty('naturalWidth', 64)
 })
 
 

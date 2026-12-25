@@ -36,3 +36,16 @@ test('callback preference survives receipt reload without inventing a historical
   assert.equal(readCheckoutConfirmation(storage, 'guest', 987).callback_requested, typeof callback_requested === 'boolean' ? callback_requested : null)
  }
 })
+
+test('new SMS status capability never enters or survives receipt persistence', () => {
+ const capability = 'X'.repeat(32)
+ const url = `https://soulcuts.com.ua/shop/status#${capability}`
+ const storage = memory()
+ saveCheckoutConfirmation(storage, 'guest', { ...order, status_url: url, statusLink: url, checkout_status: { status_url: url } })
+ const raw = [...storage.values.values()][0]
+ assert.ok(!raw.includes(capability))
+ assert.ok(!raw.includes('status_url'))
+ const contaminated = JSON.stringify({ ...order, status_url: url, statusLink: url })
+ const restored = readCheckoutConfirmation({ getItem: () => contaminated }, 'guest', order.id)
+ assert.ok(!JSON.stringify(restored).includes(capability))
+})

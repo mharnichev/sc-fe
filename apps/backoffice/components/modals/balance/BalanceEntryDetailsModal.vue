@@ -32,10 +32,11 @@ const timeFormat = new Intl.DateTimeFormat('uk-UA', { timeZone: 'Europe/Kyiv', d
           </p>
         </div>
         <footer class="backoffice-modal-actions border-t border-ui pt-4 mt-4">
-          <BaseButton block variant="primary" :disabled="busy" @click="emit('resolve', 'edit')">
+          <NuxtLink v-if="entry.receipt_id" class="underline" :to="`/inventory/receiving?id=${entry.receipt_id}`" @click="close">Приймання №{{ entry.receipt_id }}</NuxtLink>
+          <BaseButton v-else block variant="primary" :disabled="busy" @click="emit('resolve', 'edit')">
             <PencilIcon class="h-4 w-4" aria-hidden="true" /> Редагувати
           </BaseButton>
-          <BaseButton block variant="danger" :disabled="busy" @click="emit('resolve', 'delete')">
+          <BaseButton v-if="!entry.receipt_id" block variant="danger" :disabled="busy" @click="emit('resolve', 'delete')">
             <TrashIcon class="h-4 w-4" aria-hidden="true" /> Видалити
           </BaseButton>
           <BaseButton block variant="secondary" @click="close">Закрити</BaseButton>

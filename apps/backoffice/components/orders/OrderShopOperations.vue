@@ -196,15 +196,15 @@ const send = async (operation: Operation) => {
 </template>
 
 <style scoped>
-.shop-operations { display: grid; gap: 1rem; border: 1px solid var(--ui-border, #e2e8f0); border-radius: 1.75rem; padding: 1.5rem; background: var(--bo-surface); color: var(--bo-text-primary); }
+.shop-operations { display: grid; gap: 1rem; border: 1px solid var(--bo-border); border-radius: 1.75rem; padding: 1.5rem; background: var(--bo-surface); color: var(--bo-text-primary); }
 .shop-operations__heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; }
 .shop-operations h2 { font-size: 1.15rem; font-weight: 700; }
 .shop-operations h3 { font-size: 1rem; font-weight: 600; }
 .shop-operations__stage { font-weight: 700; }
 .shop-operations__group, .shop-operations__fields, .shop-operations__facts { display: grid; gap: .8rem; }
-.shop-operations__group { border-top: 1px solid var(--ui-border, #e2e8f0); padding-top: 1rem; }
-.shop-operations__test { border-radius: .75rem; background: #fffbeb; color: #92400e; padding: .8rem; font-weight: 700; }
-.shop-operations__error { color: #be123c; }
+.shop-operations__group { border-top: 1px solid var(--bo-border); padding-top: 1rem; }
+.shop-operations__test { border-radius: .75rem; background: var(--bo-warning-surface); color: var(--bo-warning-text); padding: .8rem; font-weight: 700; }
+.shop-operations__error { color: var(--bo-danger-text); }
 .shop-operations__reasons { padding-left: 1.25rem; list-style: disc; font-size: .9rem; }
 .shop-operations__facts { font-size: .9rem; overflow-wrap: anywhere; }
 </style>

@@ -147,7 +147,7 @@ const labels: Record<EttnMockProject['status'], string> = {
       <label v-if="state?.items.some(item => item.allowed_actions.includes('cancel'))">Сценарій відміни ЕТТН MOCK<BaseSelect v-model="cancelOutcome" native :disabled="busy || unresolved"><option value="confirmed">MOCK підтверджено</option><option value="timeout_before_acceptance">MOCK timeout до прийняття</option><option value="timeout_after_acceptance">MOCK timeout після прийняття</option></BaseSelect></label>
       <article v-for="project in state?.items || []" :key="project.id" :aria-label="`ЕТТН MOCK проект #${project.id}`" class="space-y-3 border-t pt-4">
         <h3 class="font-semibold">ЕТТН MOCK проект #{{ project.id }}</h3>
-        <p :class="['unknown','cancel_pending','cancel_unknown'].includes(project.status) ? 'rounded-xl bg-amber-100 p-3' : ''">{{ labels[project.status] }}</p>
+        <p :class="['unknown','cancel_pending','cancel_unknown'].includes(project.status) ? 'rounded-xl ui-status-warning p-3' : ''">{{ labels[project.status] }}</p>
         <p>ТТН {{ project.tracking_number }} · {{ fiscalMoney(project.snapshot.amount_minor) }} · {{ project.cash_register_id }} · {{ project.condition }}</p>
         <p class="break-all">MOCK external ID: {{ project.external_id || 'ще не підтверджений' }} · UUID: {{ project.provider_uuid }} · hash: {{ project.snapshot_hash }}</p>
         <p v-if="project.cancellation_confirmed_at">Підтвердження відміни: {{ project.cancellation_confirmed_at }}</p>

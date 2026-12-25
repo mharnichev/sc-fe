@@ -339,7 +339,7 @@ const label = async (shipment: Shipment) => {
           </div>
           <div v-if="form && settlementAllowed(shipment.id, 'receive_return') && !returnReceipt.intent.value" class="space-y-3">
             <p>Приймання всієї поверненої посилки. Перевірте кількості та стан кожної позиції.</p>
-            <label v-for="item in settlement.items" :key="item.order_item_id">{{ item.name || `Позиція #${item.order_item_id}` }} · {{ item.quantity }}<BaseSelect v-model="form.dispositions[item.order_item_id]" native :disabled="busy || unresolved"><option value="">Оберіть рішення</option><option value="restock">Оприбуткувати в тестову БД</option><option value="not_restock">Прийняти без оприбуткування</option></BaseSelect></label>
+            <label v-for="item in settlement.items" :key="item.order_item_id"><ProductPreviewLink :product-id="item.product_id" :name="item.name || `Позиція #${item.order_item_id}`" /> · {{ item.quantity }}<BaseSelect v-model="form.dispositions[item.order_item_id]" native :disabled="busy || unresolved"><option value="">Оберіть рішення</option><option value="restock">Оприбуткувати в тестову БД</option><option value="not_restock">Прийняти без оприбуткування</option></BaseSelect></label>
             <BaseInput v-model="form.receiptEvidence" label="Доказ приймання поверненої MOCK посилки" :maxlength="500" :disabled="busy || unresolved" />
             <BaseCheckbox v-model="form.goodsFit" :disabled="busy || unresolved" label="Товар для оприбуткування перевірено та придатний до продажу MOCK" />
             <BaseCheckbox v-model="form.receiptConfirmed" :disabled="busy || unresolved || !receiptReady(shipment.id)" label="Підтверджую фізичне приймання всієї посилки та рішення для кожної позиції MOCK" />

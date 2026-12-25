@@ -229,6 +229,7 @@ test('startup and navigation stay dark with a legacy light preference', async ({
   await page.addInitScript(() => localStorage.setItem('soulcuts-backoffice-theme', 'light'))
   const response = await page.goto('/login')
   expect(await response!.text()).toContain('bo-startup__logo')
+  await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark')
   await expect(page.locator('.login-card')).toBeVisible()
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
   await expect(page.locator('.login-theme-toggle')).toHaveCount(0)

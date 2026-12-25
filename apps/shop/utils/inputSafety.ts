@@ -69,7 +69,8 @@ export function safeRequestBody(path: string, method: string, body: unknown): un
     if (data.birthday !== undefined && data.birthday !== null) data.birthday = checkedBirthday(data.birthday)
   }
   if (path === '/public/feedback/email' && method === 'POST') {
-    field('name', 'name', true); field('email', 'email', true); field('text', 'message', true)
+    field('name', 'name', true); field('email', 'email', !data.phone); field('text', 'message', true)
+    if (data.phone != null) field('phone', 'phone', true)
     if (String(data.name).length < 2) throw new Error('Ім’я має містити щонайменше 2 символи.')
   }
   if (/^\/public\/products\/\d+\/reviews$/.test(path) && method === 'POST') {

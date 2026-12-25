@@ -34,7 +34,7 @@ function harness(add, storage = memoryStorage(), getReceipt = async () => draft,
       })
     },
   }
-  const globals = { useConfirm: () => ({ cancel() {} }), useModalStore: () => modal,
+  const globals = { nextTick: noop, useBookingFormatting: () => ({ todayInput: () => '2026-12-23', formatMoney: String }), useConfirm: () => ({ cancel() {} }), useModalStore: () => modal,
     provide: () => {},
     ...utils, ref, shallowRef: ref, computed, watch: (target, callback) => { if (!Array.isArray(target)) watchers.push(callback) }, onMounted: noop, onBeforeUnmount: noop,
     sessionStorage: storage, window: {},
@@ -44,7 +44,7 @@ function harness(add, storage = memoryStorage(), getReceipt = async () => draft,
     useBaseToastNotification: () => ({ success: noop }),
     useBackofficeApi: () => ({ addInventoryReceiptItem: add, lookupInventoryProductByBarcode: async () => product, getInventoryReceipt: getReceipt, ...overrides.api }),
   }
-  const state = new Function(...Object.keys(globals), `${script}\nreturn { receipt, reviewItem, selectedProduct, quantity, unitCost, batchNumber, allocationQuantities, pendingAdd, adding, addLocked, errorMessage, addItem, loadReceipt, selectProduct, postReceipt, posting, confirmPosting, postedBalances, guards: null };`)(...Object.values(globals))
+  const state = new Function(...Object.keys(globals), `${script}\nreturn { receipt, clearSelectedProduct, expirationDate, selectedProduct, quantity, unitCost, batchNumber, allocationQuantities, pendingAdd, adding, addLocked, errorMessage, addItem, loadReceipt, selectProduct, postReceipt, posting, confirmPosting, postedBalances, guards: null };`)(...Object.values(globals))
   state.receipt.value = structuredClone(draft)
   state.selectedProduct.value = product
   state.unitCost.value = 5
@@ -97,10 +97,11 @@ test('ambiguous committed response retries the SAME immutable payload and key; r
   assert.equal(state.pendingAdd.value, null)
   assert.equal(state.quantity.value, 1)
   assert.ok(state.guards.every(guard => guard() === true))
-  await state.selectProduct(product, true)
+  assert.equal(state.selectedProduct.value, null)
+  await state.selectProduct({ ...product, purchase_unit_cost: 5 })
   await state.addItem()
   assert.notEqual(calls[2].key, calls[1].key, 'a new intentional scan/add gets a fresh key')
-  assert.equal(calls[2].payload.quantity, 2)
+  assert.equal(calls[2].payload.quantity, 1)
 })
 
 test('manual reselection preserves quantity while an explicit repeat scan adds one', () => {
@@ -125,7 +126,8 @@ test('late draft balances cannot overwrite confirmed posted balances for the sam
     },
   })
   await state.loadReceipt()
-  await state.postReceipt()
+  state.clearSelectedProduct()
+  await state.postReceipt(state.receipt.value, false)
   assert.equal(balanceResponses.length, 2)
   balanceResponses[1]({ ...product, on_hand: 3 })
   await new Promise(resolve => setImmediate(resolve))
@@ -273,7 +275,7 @@ test('timeout and server errors remain uncertain; allocations are deeply snapsho
   payload.allocations[0].quantity = 3
   assert.equal(request.payload.allocations[0].quantity, 1)
   assert.throws(() => { request.payload.allocations[0].quantity = 3 }, TypeError)
-  assert.match(page, /<fieldset :disabled="isPosted \|\| addLocked"/)
+  assert.match(page, /<fieldset :disabled="addLocked \|\| posting \|\| pickerBusy"/)
   assert.match(page, /beforeunload/)
 })
 
@@ -281,7 +283,7 @@ test('timeout and server errors remain uncertain; allocations are deeply snapsho
 test('master without effective posting permission never calls post API', async () => {
   let calls = 0
   const state = harness(async () => draft, memoryStorage(), async () => draft, { api: { postInventoryReceipt: async () => { calls++; return { ...draft, status: 'posted' } } } })
-  await state.postReceipt()
+  await state.postReceipt(state.receipt.value, false)
   assert.equal(calls, 0)
   assert.equal(state.receipt.value.status, 'draft')
 })
@@ -297,11 +299,13 @@ test('posting keeps draft until confirmed and uses same durable key after networ
       return { ...draft, status: 'posted', items: [] }
     } },
   })
-  await state.postReceipt()
+  state.clearSelectedProduct()
+  state.receipt.value.items = [{ id: 1, product_id: 7, quantity: 3, allocations: [] }]
+  await state.postReceipt(state.receipt.value, false)
   assert.equal(state.receipt.value.status, 'draft')
-  await state.postReceipt()
+  await state.postReceipt(state.receipt.value, false)
   assert.equal(state.receipt.value.status, 'draft', 'draft API response must not announce posting')
-  await state.postReceipt()
+  await state.postReceipt(state.receipt.value, false)
   assert.equal(state.receipt.value.status, 'posted')
   assert.equal(new Set(keys).size, 1)
 })
@@ -330,30 +334,36 @@ test('reselecting or rescanning the same product preserves the edited purchase c
   assert.equal(state.quantity.value, 2)
 })
 
-test('receipt review keeps draft changes on cancel and validates before committing', async () => {
+test('a different product clears batch, dates and order allocations while a repeat keeps them', () => {
+  const state = harness(async () => draft)
+  state.batchNumber.value = 'LOT'
+  state.expirationDate.value = '2028-01-01'
+  state.allocationQuantities.value = { 11: 1 }
+  state.selectProduct(product, true)
+  assert.equal(state.batchNumber.value, 'LOT')
+  assert.equal(state.quantity.value, 4)
+  state.selectProduct({ ...product, id: 10 })
+  assert.equal(state.batchNumber.value, '')
+  assert.equal(state.expirationDate.value, '')
+  assert.deepEqual(state.allocationQuantities.value, {})
+  assert.equal(state.quantity.value, 1)
+})
+
+test('unfinished line blocks review and posting even when a draft already has items', async () => {
   const calls = []
-  const state = harness(async (...args) => { calls.push(args); return draft })
-  const first = state.reviewItem()
-  const dialog = state.dialogs[0]
-  assert.equal(dialog.key, 'inventory.receiptReview')
-  assert.equal(dialog.props.product.id, product.id)
-  dialog.onProgress({ quantity: 2, unitCost: 7.5 })
-  dialog.close()
-  await first
+  const state = harness(async () => draft, memoryStorage(), async () => draft, {
+    user: { can_post_inventory: true }, api: { postInventoryReceipt: async () => calls.push(true) },
+  })
+  state.receipt.value.items = [{ id: 1, product_id: 7, quantity: 3, purchase_unit_cost: '5', allocations: [] }]
+  state.confirmPosting()
+  assert.equal(state.dialogs.length, 0)
+  await state.postReceipt(state.receipt.value, false)
   assert.equal(calls.length, 0)
-  const second = state.reviewItem()
-  const review = state.dialogs[1]
-  assert.equal(review.props.quantity, 2)
-  assert.equal(review.props.unitCost, 7.5)
-  review.onProgress({ quantity: 0, unitCost: 7.5 })
-  assert.equal(await review.beforeResolve(), false)
-  assert.ok(review.props.errorMessage)
+  state.clearSelectedProduct()
+  state.confirmPosting()
+  assert.equal(state.dialogs[0].key, 'inventory.receiptReview')
+  assert.equal(state.dialogs[0].props.total, '15.00')
+  state.selectProduct(product)
+  await state.dialogs[0].beforeResolve()
   assert.equal(calls.length, 0)
-  review.onProgress({ quantity: 4, unitCost: 7.5 })
-  assert.equal(await review.beforeResolve(), true)
-  review.close(true)
-  await second
-  assert.equal(calls.length, 1)
-  assert.equal(calls[0][1].quantity, 4)
-  assert.equal(calls[0][1].purchase_unit_cost, '7.50')
 })

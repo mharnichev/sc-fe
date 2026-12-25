@@ -295,7 +295,7 @@ const productMetadata = computed(() => product.value ? [
         <BaseCard v-if="!editMode || !catalogEditable" as="section" padding="sm" class="min-w-0 space-y-2">
           <h2 class="flex items-center gap-2 text-base font-semibold text-ui-primary"><PhotoIcon class="h-4 w-4" aria-hidden="true" />Зображення</h2>
           <div v-if="galleryImages.length" class="flex gap-2 overflow-x-auto">
-            <a v-for="image in galleryImages" :key="image.url" :href="image.url" target="_blank" rel="noreferrer" class="shrink-0 rounded-xl border border-ui"><img :src="image.url" :alt="image.alt" class="h-28 w-28 object-contain" loading="lazy"></a>
+            <ProductPreviewLink v-for="(image, index) in galleryImages" :key="image.url" :product-id="product.id" :name="product.name" :image="image.url" :photo-index="index" :aria-label="`Фото ${index + 1}: ${product.name}`" class="shrink-0 rounded-xl border border-ui"><img :src="image.url" :alt="image.alt" class="h-28 w-28 object-contain" loading="lazy"></ProductPreviewLink>
           </div>
           <p v-else class="text-xs text-ui-muted">Для цього товару немає доступних зображень.</p>
         </BaseCard>

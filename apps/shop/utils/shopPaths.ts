@@ -1,7 +1,7 @@
 import type { RouteLocationRaw } from 'vue-router'
 
 const section = /^\/(?:en\/)?shop(?=\/|[?#]|$)/
-const privateRoute = /^\/(?:cabinet|checkout|favorites|general-balance|mock-fiscal-documents|payment|tracking|products\/id)(?:\/|[?#]|$)/
+const privateRoute = /^\/(?:cabinet|checkout|favorites|general-balance|mock-fiscal-documents|payment|tracking|status|products\/id)(?:\/|[?#]|$)/
 
 export const shopRoutePath = (path: string) => path.replace(section, '') || '/'
 export const isPrivateShopPath = (path: string) => privateRoute.test(shopRoutePath(path))

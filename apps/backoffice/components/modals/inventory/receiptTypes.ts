@@ -14,15 +14,11 @@ export type ReceiptEditAction =
   | { kind: 'remove' }
   | { kind: 'retry' }
 
-export interface ReceiptReviewDraft {
-  quantity: number | null
-  unitCost: number | null
-}
-
-export interface InventoryReceiptReviewInput extends ReceiptReviewDraft {
-  product: InventoryProduct
-  adding: boolean
-  addLocked: boolean
+export interface InventoryReceiptReviewInput {
+  receiptId: number
+  lines: { id: number, name: string, quantity: number, total: string }[]
+  total: string
+  allowPayment: boolean
   posting: boolean
   errorMessage: string
 }

@@ -60,7 +60,7 @@ const createQr = async (page: Page) => {
   await page.getByRole('button', { name: 'Створити QR (MOCK)', exact: true }).click()
 }
 
-test('POS search/cart → exact local QR recovery → paid receipt → explicit existing handover', async ({ page }) => {
+test('POS search/cart → exact local QR recovery → paid receipt → read-only order', async ({ page }) => {
   const fixture = await setup(page, { lostCreate: true })
   await page.goto('/orders/pos')
   await page.getByLabel('Тестовий режим (без реальної оплати)').check()
@@ -87,22 +87,32 @@ test('POS search/cart → exact local QR recovery → paid receipt → explicit 
   await expect(page.getByText('Оплата і MOCK чек підтверджені.', { exact: false })).toBeVisible()
   expect(fixture.state().handovers).toBe(0)
   await page.goto('/orders/321')
-  await page.getByLabel('Підстава тестової видачі').fill('synthetic handover')
-  await page.getByRole('button', { name: 'Підтвердити тестову видачу' }).click()
-  await expect(page.getByText('Видачу підтверджено. Продаж завершено.', { exact: true })).toBeVisible()
-  expect(fixture.state().handovers).toBe(1)
+  await expect(page.getByLabel('Підстава тестової видачі')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Підтвердити тестову видачу' })).toHaveCount(0)
+  expect(fixture.state().handovers).toBe(0)
 })
 for (const outcome of ['decline', 'expiry', 'processing', 'hold', 'timeout_after_acceptance', 'success_receipt_error', 'success_receipt_pending']) test(`explicit simulator ${outcome} does not grant handover or confirm a second payment`, async ({ page }) => {
   const fixture = await setup(page)
   await page.goto('/orders/321'); await createQr(page)
   await expect(page.getByRole('img', { name: 'QR локального симулятора' })).toBeVisible()
   await page.goto('/orders/qr-simulator/7')
-  await page.getByLabel('Локальний сценарій QR').selectOption(outcome)
+  const labels: Record<string, string> = {
+    decline: 'Відмова',
+    expiry: 'Серверне завершення строку',
+    processing: 'Затримана обробка',
+    hold: 'HOLD — без оплати',
+    timeout_after_acceptance: 'Втрачена відповідь після прийняття',
+    success_receipt_error: 'Оплачено, помилка чека',
+    success_receipt_pending: 'Оплачено, чек очікується',
+  }
+  await page.getByRole('button', { name: /Локальний сценарій QR/ }).click()
+  await page.getByRole('option', { name: labels[outcome], exact: true }).click()
   await page.getByRole('button', { name: 'Виконати локальний сценарій' }).click()
   await expect.poll(() => fixture.state().simulationEvents).toBe(1)
   if (outcome.startsWith('success_receipt')) {
     await expect(page.getByText('Оплачено, чек ще не видано.', { exact: false })).toBeVisible()
-    await page.getByLabel('Локальний сценарій QR').selectOption('receipt_issued')
+    await page.getByRole('button', { name: /Локальний сценарій QR/ }).click()
+    await page.getByRole('option', { name: 'Відновити лише чек' }).click()
     await page.getByRole('button', { name: 'Виконати локальний сценарій' }).click()
     await expect(page.getByText('Оплата і MOCK чек підтверджені.', { exact: false })).toBeVisible()
     expect(fixture.state().order.payments).toHaveLength(1)
@@ -213,12 +223,9 @@ test('master sees only the simple sale, cannot synthesize payment and explicitly
   await page.goto('/orders/321')
   await expect(page.getByText('Оплата і MOCK чек підтверджені.', { exact: false })).toBeVisible()
   expect(fixture.state().handovers).toBe(0)
-  const handover = page.getByRole('button', { name: 'Підтвердити тестову видачу', exact: true })
-  await expect(handover).toBeDisabled()
-  await page.getByLabel('Підстава тестової видачі').fill('Передано клієнту · локальний тест')
-  await handover.click()
-  await expect(page.getByText('Видачу підтверджено. Продаж завершено.', { exact: true })).toBeVisible()
-  expect(fixture.state().handovers).toBe(1)
+  await expect(page.getByLabel('Підстава тестової видачі')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Підтвердити тестову видачу' })).toHaveCount(0)
+  expect(fixture.state().handovers).toBe(0)
   expect(fixture.created).toHaveLength(1)
 })
 
@@ -284,12 +291,8 @@ for (const fault of ['declined', 'expired', 'processing', 'unknown', 'receipt_pe
     await page.getByRole('button', { name: 'Перевірити статус QR', exact: true }).click()
     await expect(page.getByText('Оплата і MOCK чек підтверджені.', { exact: false })).toBeVisible()
     await page.reload()
-    const handover = page.getByRole('button', { name: 'Підтвердити тестову видачу', exact: true })
-    await expect(handover).toBeDisabled()
-    await page.getByLabel('Підстава тестової видачі').fill('Isolated master receipt recovery')
-    await handover.dblclick()
-    await expect(page.getByText('Видачу підтверджено. Продаж завершено.', { exact: true })).toBeVisible()
-    expect(fixture.state().handovers).toBe(1)
+    await expect(page.getByLabel('Підстава тестової видачі')).toHaveCount(0)
+    expect(fixture.state().handovers).toBe(0)
     expect(fixture.state().order.payments).toHaveLength(1)
   }
   await expect.poll(() => fixture.created.length).toBe(2)

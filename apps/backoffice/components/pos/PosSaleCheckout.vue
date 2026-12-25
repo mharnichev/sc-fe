@@ -80,15 +80,14 @@ const showReceipt = computed(() => canPrint.value && (props.inDialog || props.ch
         <div v-if="checkout.payment.status === 'paid'" class="flex justify-center"><BaseBadge tone="success" size="md"><CheckCircleIcon class="h-6 w-6" aria-hidden="true" />Оплачено</BaseBadge></div>
       </Transition>
       <p v-if="checkout.payment.status !== 'paid' && !waitingForPayment && !expiredClosed && !refundClosed" class="font-medium">{{ paymentLabels[checkout.payment.status] || 'Стан не підтверджено' }}</p>
-      <p v-if="checkout.status === 'completed' && checkout.handover.status === 'handed_over'" role="status" class="font-semibold">Продаж завершено. Товар видано.</p>
+      <p v-if="checkout.status === 'completed' && checkout.handover.status === 'handed_over'" role="status" class="font-semibold">Продаж завершено.</p>
       <BaseNotice v-else-if="closedConflict" role="status" tone="warning">Продаж скасовано. Нові дані про оплату потребують звірки.</BaseNotice>
       <template v-else-if="waitingForReceipt">
         <BaseLoader v-if="checkout.receipt.status === 'pending'" inline size="sm" label="Очікуємо чек" label-class="font-medium text-ui-primary" />
         <p v-else role="status" class="font-medium">{{ checkout.receipt.status === 'failed' ? 'Чек затримується' : 'Очікуємо чек' }}</p>
-        <p class="text-sm text-ui-secondary">Повторно платити не потрібно. Видача поки недоступна.</p>
+        <p class="text-sm text-ui-secondary">Повторно платити не потрібно.</p>
       </template>
-      <p v-else-if="canHandover" role="status" class="text-sm font-medium">Можна видати товар</p>
-      <BaseNotice v-else-if="review && checkout.payment.status === 'paid'" role="status" tone="warning">Продаж потребує перевірки. Повторно платити не потрібно. Видача поки недоступна.</BaseNotice>
+      <BaseNotice v-else-if="review && checkout.payment.status === 'paid'" role="status" tone="warning">Продаж потребує перевірки. Повторно платити не потрібно.</BaseNotice>
       <BaseNotice v-else-if="review && !expiredClosed && !refundClosed" role="status" tone="warning">{{ canVerifyInvoice ? 'Рахунок mono очікує перевірки' : unconfirmedInvoice ? 'Не вдалося підтвердити рахунок mono' : 'Оплату не підтверджено' }}. Не просіть клієнта платити повторно.</BaseNotice>
       <BaseNotice v-else-if="showUnavailableQr" role="status" tone="warning">QR для оплати поки недоступний. Оновіть дані продажу.</BaseNotice>
     </BaseCard>
@@ -140,7 +139,7 @@ const showReceipt = computed(() => canPrint.value && (props.inDialog || props.ch
         </li>
       </ul>
     </details>
-    <BaseButton v-if="canHandover" variant="primary" size="lg" block :loading="busy" @click="emit('handover')"><CheckCircleIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Товар видано</BaseButton>
+    <BaseButton v-if="canHandover" variant="primary" size="lg" block :loading="busy" @click="emit('handover')"><CheckCircleIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Завершити продаж</BaseButton>
     <div v-if="showRefresh || showReceipt" class="grid gap-2" :class="{ 'grid-cols-2': showRefresh && showReceipt }">
       <BaseButton v-if="showRefresh" variant="primary" size="lg" block class="!px-2" :loading="busy" @click="emit('refresh')"><ArrowPathIcon class="h-4 w-4" aria-hidden="true" />Оновити стан</BaseButton>
       <BaseButton v-if="showReceipt" variant="neutral" size="lg" block class="!px-2" :loading="printBusy" @click="print"><DocumentTextIcon class="h-5 w-5" aria-hidden="true" />Відкрити чек</BaseButton>

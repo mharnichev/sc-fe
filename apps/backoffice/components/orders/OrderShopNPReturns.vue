@@ -154,7 +154,7 @@ const reload = async () => { if (await read.load() && pendingId.value && !state.
           <BaseInput v-model="manualDocument" label="Номер документа зв’язку ТТН" :maxlength="100" :disabled="locked" />
           <BaseInput v-model="manualLine" label="Рядок документа зв’язку ТТН" :maxlength="100" :disabled="locked" />
         </div>
-        <div v-for="line in shownAttachLines" :key="line.order_item_id"><p>{{ line.name || `Позиція #${line.order_item_id}` }} · {{ attach.intent.value ? 'Збережена кількість' : 'Доступно' }} {{ line.quantity }}</p><BaseInput v-if="state.financial_mode === 'paid' || attach.intent.value" v-model="quantities[line.order_item_id]" type="number" :min="0" :max="line.quantity" :step="1" :label="`Кількість у зворотній ТТН ${line.name || line.order_item_id}`" :disabled="locked" /></div>
+        <div v-for="line in shownAttachLines" :key="line.order_item_id"><p><ProductPreviewLink :product-id="line.product_id" :name="line.name || `Позиція #${line.order_item_id}`" /> · {{ attach.intent.value ? 'Збережена кількість' : 'Доступно' }} {{ line.quantity }}</p><BaseInput v-if="state.financial_mode === 'paid' || attach.intent.value" v-model="quantities[line.order_item_id]" type="number" :min="0" :max="line.quantity" :step="1" :label="`Кількість у зворотній ТТН ${line.name || line.order_item_id}`" :disabled="locked" /></div>
         <BaseInput v-model="reason" label="Причина прив’язки зворотної ТТН" :maxlength="500" :disabled="locked" />
         <BaseCheckbox v-if="!attach.intent.value" v-model="attachConfirmed" :disabled="!attachValid || busy || loading">{{ linkage === 'manual_document' ? 'Особисто звірив/звіряла документ, рядок, замовлення, обидві ТТН та кількості посилки.' : 'Підтверджую прив’язку існуючої зворотної ТТН та обраних кількостей для серверної перевірки.' }}</BaseCheckbox>
         <BaseButton variant="primary" :disabled="!canAttach || (!attach.intent.value && (!attachValid || !attachConfirmed))" @click="attachCase">{{ attach.intent.value ? 'Повторити ту саму прив’язку ТТН' : 'Прив’язати існуючу зворотну ТТН' }}</BaseButton>
@@ -174,7 +174,7 @@ const reload = async () => { if (await read.load() && pendingId.value && !state.
           <summary>Деталі відправлення</summary>
           <p>{{ record.linkage_authority === 'manual' ? 'Зв’язок ТТН підтверджено документом співробітника.' : record.linkage_authority === 'test' ? 'Зв’язок ТТН підтверджено у тесті.' : 'Зв’язок ТТН підтверджено сервером.' }}</p>
           <p v-if="record.manual_link">{{ record.manual_link.source }} · {{ record.manual_link.document_id }} · рядок {{ record.manual_link.line_id }}</p>
-          <ul><li v-for="line in record.lines" :key="line.order_item_id">{{ line.name || `Позиція #${line.order_item_id}` }} · {{ line.quantity }} шт.</li></ul>
+          <ul><li v-for="line in record.lines" :key="line.order_item_id"><ProductPreviewLink :product-id="line.product_id" :name="line.name || `Позиція #${line.order_item_id}`" /> · {{ line.quantity }} шт.</li></ul>
           <template v-if="record.observation">
             <p>Вихідна ТТН · {{ shopNPObservationStatus(record.observation.proof.original.status) }}</p>
             <p>Зворотна ТТН · {{ shopNPObservationStatus(record.observation.proof.reverse.status) }}</p>

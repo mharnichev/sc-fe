@@ -193,7 +193,7 @@ test('redacted register exposes lightweight shift state without inventing reconc
 
 
 test('Backoffice Shop fiscal projections label every new status explicitly as test while retaining legacy values', async () => {
-  const source = (await readFile(new URL('../components/orders/OrderProjections.vue', import.meta.url), 'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*\n/gm, '')
+  const source = (await readFile(new URL('../components/orders/OrderProjections.vue', import.meta.url), 'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0].replace('@heroicons/vue/24/outline', import.meta.resolve('@heroicons/vue/24/outline'))
   for (const status of ['simulated_fiscal_queued', 'simulated_fiscal_unknown', 'simulated_fiscal_issued', 'simulated_fiscal_cancelled', 'simulated_fiscal_error', 'simulated_fiscal_invalid', 'simulated_fiscal_return_pending', 'simulated_fiscal_partial_return', 'simulated_fiscal_returned', 'simulated_pending_document', 'simulated_local_print_available']) {
     Object.assign(globalThis, vue, { defineProps: () => ({ order: { fiscal_status: status, receipt_delivery_status: status } }) })
     const component = await importSource(source + '\nexport { rows };')
@@ -292,7 +292,7 @@ test('zero-total financial claim clears its rejected intent and permits a combin
 test('BO unknown carrier return projection states creation uncertainty without parcel-transit claim', async () => {
   const props = { order: { payment_status: 'unpaid', fulfillment_status: 'simulated_carrier_return_unknown', fiscal_status: 'not_requested', receipt_delivery_status: 'pending_document' } }
   Object.assign(globalThis, vue, { defineProps: () => props })
-  const source = (await readFile(new URL('../components/orders/OrderProjections.vue', import.meta.url), 'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*\n/gm, '')
+  const source = (await readFile(new URL('../components/orders/OrderProjections.vue', import.meta.url), 'utf8')).split('<script setup lang="ts">')[1].split('</script>')[0].replace('@heroicons/vue/24/outline', import.meta.resolve('@heroicons/vue/24/outline'))
   const actual = (await importSource(source + '\nexport { rows };')).rows.value
   assert.deepEqual(actual[0], ['Оплата', 'Не оплачено'])
   assert.deepEqual(actual[1], ['Виконання', 'Тестове повернення НП: результат створення невідомий; зворотну ТТН не підтверджено'])

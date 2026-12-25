@@ -63,7 +63,7 @@ async function openWithSalesSession(page: Page, path: string) {
   expect(renewal.request().postDataJSON()).toEqual({ recent_user_activity: false })
 }
 
-test('existing anonymous simulated order recovers payment exactly then records separate handover', async ({ page }) => {
+test('existing anonymous simulated order recovers payment exactly then completes automatically', async ({ page }) => {
   let current: any = order(true)
   const preparations: Array<{ key?: string, body: any }> = []
   const payments: Array<{ key?: string, body: any }> = []
@@ -112,9 +112,8 @@ test('existing anonymous simulated order recovers payment exactly then records s
   expect(payments).toHaveLength(2)
   expect(payments[0]).toEqual(payments[1])
   expect(payments[0]?.body.amount_minor).toBe(12345)
-  await page.getByLabel('Підстава тестової видачі').fill('fixture handover')
-  await page.getByRole('button', { name: 'Підтвердити тестову видачу' }).click()
-  await expect(page.getByText('Тестова видача (симуляція)', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Підстава тестової видачі')).toHaveCount(0)
+  await expect(page.getByText('Продаж завершено.', { exact: true })).toBeVisible()
   expect(handovers).toBe(1)
 })
 
@@ -132,7 +131,7 @@ test('default local mode and lack of permissions expose no real settlement contr
   await expect(page.getByText('Продаж через mono зараз недоступний. Зверніться до адміністратора.', { exact: true })).toBeVisible()
   await expect(page.getByRole('checkbox')).toHaveCount(0)
   await page.goto('/orders/321')
-  await expect(page.getByText('Лише підготовка замовлення.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Замовлення #321', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /тестову оплату|тестову видачу/ })).toHaveCount(0)
   expect(mutations).toBe(0)
 })
@@ -259,7 +258,7 @@ test('desktop order keeps essentials visible and technical data collapsed', asyn
   await page.route('**/api/v1/**', route => {
     const path = new URL(route.request().url()).pathname
     if (path.endsWith('/auth/me')) return route.fulfill({ json: user })
-    if (path.endsWith('/products/8')) return route.fulfill({ json: { id: 8, display_image_urls: ['/order-item-missing.svg', '/order-item-demo.svg'] } })
+    if (path.endsWith('/products/8')) return route.fulfill({ json: { id: 8, description: 'Щоденний догляд за волоссям', display_image_urls: ['/order-item-missing.svg', '/order-item-demo.svg'] } })
     if (path.endsWith('/products/10')) snapshotCatalogReads++
     if (path.endsWith('/products/9')) return route.fulfill({ status: 403, json: { detail: 'Catalog unavailable' } })
     if (path.endsWith('/orders/3')) return route.fulfill({ json: current })
@@ -283,6 +282,17 @@ test('desktop order keeps essentials visible and technical data collapsed', asyn
   const snapshotItem = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Товар зі збереженим фото', exact: true }) })
   await expect.poll(() => snapshotItem.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   expect(snapshotCatalogReads).toBe(0)
+  const trigger = itemWithoutPhoto.getByRole('button', { name: 'Помада Reuzel Blue' })
+  await trigger.click()
+  const productDialog = page.getByRole('dialog', { name: 'Деталі товару' })
+  await expect(productDialog.getByRole('heading', { name: 'Помада Reuzel Blue' })).toBeVisible()
+  await expect(productDialog).toContainText('Опис недоступний.')
+  await productDialog.getByRole('button', { name: /Шампунь Reuzel/ }).click()
+  await expect(productDialog.getByRole('region', { name: 'Опис товару' })).toHaveText('Щоденний догляд за волоссям')
+  await page.keyboard.press('Escape')
+  await expect(productDialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  expect(snapshotCatalogReads).toBe(0)
   await page.getByText('Склад, ціни та знижки', { exact: true }).click()
   await expect(page.getByRole('table', { name: 'Позиції замовлення' })).toBeVisible()
   await page.getByText('Склад, ціни та знижки', { exact: true }).click()
@@ -305,6 +315,13 @@ test('desktop order keeps essentials visible and technical data collapsed', asyn
     expect(payment!.y).toBeLessThan(receiptBox.y + receiptBox.height)
     expect((await summary.boundingBox())!.height).toBeLessThan(100)
     await expect(picturedItem.locator('img')).toBeVisible()
+    await trigger.click()
+    await expect(productDialog.locator('select')).toHaveCount(0)
+    await productDialog.getByRole('button', { name: /Товари замовлення/ }).click()
+    await productDialog.getByRole('option', { name: /Шампунь Reuzel/ }).click()
+    await expect(productDialog.getByRole('region', { name: 'Опис товару' })).toHaveText('Щоденний догляд за волоссям')
+    await page.keyboard.press('Escape')
+    await expect(productDialog).toHaveCount(0)
   }
   await expect(fiscal).not.toBeVisible()
   await receipt.press('Enter')

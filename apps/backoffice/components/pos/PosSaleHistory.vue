@@ -93,11 +93,6 @@ const receipt = {
   failed: { label: 'Помилка', tone: 'danger', icon: XCircleIcon },
   requires_review: { label: 'Потрібна звірка', tone: 'warning', icon: ExclamationTriangleIcon },
 } satisfies Record<PosSaleSummary['receipt_status'], StateMark>
-const handover = {
-  not_ready: { label: 'Не готово', tone: 'neutral', icon: MinusCircleIcon },
-  ready: { label: 'Можна видати', tone: 'info', icon: ShoppingBagIcon },
-  handed_over: { label: 'Видано', tone: 'success', icon: CheckCircleIcon },
-} satisfies Record<PosSaleSummary['handover_status'], StateMark>
 const unknown: StateMark = { label: 'Немає даних', tone: 'neutral', icon: MinusCircleIcon }
 
 const terminal = (entry: PosSaleSummary) => entry.order_status === 'completed' || entry.order_status === 'cancelled'
@@ -120,9 +115,7 @@ const outcome = (entry: PosSaleSummary): StateMark => {
   if (entry.payment_status === 'paid') {
     if (entry.receipt_status === 'pending') return { label: 'Оплачено · очікуємо чек', tone: 'warning', icon: ClockIcon }
     if (entry.receipt_status === 'not_requested') return { label: 'Оплачено · чек не запитано', tone: 'warning', icon: ExclamationTriangleIcon }
-    if (entry.handover_status === 'ready') return handover.ready
-    if (entry.handover_status === 'handed_over') return handover.handed_over
-    return { label: 'Оплачено · очікуємо видачу', tone: 'info', icon: ClockIcon }
+    return payment.paid
   }
   if (entry.status === 'prepared' || entry.status === 'creating_invoice') return { label: 'Готується рахунок', tone: 'info', icon: ClockIcon }
   return { label: 'Очікуємо оплату', tone: 'info', icon: ClockIcon }
@@ -134,7 +127,6 @@ const cards = computed(() => rows.value.map(entry => ({
   stages: [
     { ...(payment[entry.payment_status] ?? unknown), categoryIcon: BanknotesIcon, title: 'Оплата' },
     { ...(receipt[entry.receipt_status] ?? unknown), categoryIcon: ReceiptPercentIcon, title: 'Фіскальний чек' },
-    { ...(handover[entry.handover_status] ?? unknown), categoryIcon: ShoppingBagIcon, title: 'Видача' },
   ],
 })))
 const date = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' })
@@ -281,7 +273,7 @@ onScopeDispose(() => { generation++; detailGeneration++ })
         <span class="min-w-0 break-words">{{ entry.items.map(item => item.name + ' × ' + item.quantity).join(', ') }}</span>
       </p>
       <BaseBadge :tone="mark.tone" class="max-w-full !whitespace-normal">{{ mark.label }}</BaseBadge>
-      <dl class="grid gap-1 min-[520px]:grid-cols-3 min-[520px]:gap-1.5">
+      <dl class="grid gap-1 min-[520px]:grid-cols-2 min-[520px]:gap-1.5">
         <div v-for="stage in stages" :key="stage.title" class="flex min-w-0 items-center justify-between gap-1.5 rounded-lg border border-ui px-2 py-1.5 min-[520px]:block">
           <dt class="flex min-w-0 items-center gap-1 text-xs text-ui-secondary">
             <component :is="stage.categoryIcon" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{{ stage.title }}

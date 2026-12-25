@@ -43,14 +43,16 @@ Nuxt auto-imports components from `components/`.
 <BaseTabs v-model="activeTab" :tabs="tabs" aria-label="Розділи сторінки" />
 ```
 
-- `BaseButton`: use `primary`, `secondary`, `neutral`, `outline`, `ghost`, `icon`, `success`, `danger`, or `danger-outline`. Prefer `loading` over replacing the label manually.
-- `BaseInput`, `BaseSelect`, `BaseTextarea`: pass `label`, `hint`, and `error` where applicable. They wire labels, description IDs, invalid state, disabled state, and visible focus automatically.
+- Use `BaseButton` for form and row actions. Pass a Heroicon with `:icon="PencilSquareIcon"` beside the label. Compact actions use `icon-only size="lg"` with an explicit `aria-label` for a 44 px touch target. Use `loading` while saving.
+- Choose `primary` for the main action, `info` for editing, `warning` for corrections to posted records and `danger-outline` or `danger` for removal. Keep navigation and cancellation neutral. Other variants include `secondary`, `outline`, `ghost`, `icon`, `success` and `danger-icon`.
+- `BaseInput`, `BaseSelect`, `BaseTextarea`: pass `label`, `hint`, and `error` where applicable. They wire labels, description IDs, invalid state, disabled state, and visible focus automatically. Add a decorative 16 px icon beside each label through the existing `#icon` slot with `aria-hidden="true"`. Keep the text label and avoid duplicating icons already provided by the control.
 - `BaseCheckbox`: use for multi-select lists, filter criteria, and explicit confirmations such as consent; use its label prop or default slot so the full label remains clickable.
 - `BaseToggle`: use for binary status and settings such as active, visible, or enabled; pass `loading` while persisting the value so the fixed-size loader overlay blocks repeated changes without shifting surrounding UI. It exposes native checkbox semantics with `role="switch"`.
 - `BaseTabs`: use to switch between peer page views. It provides `tablist`/`tab` semantics, arrow-key navigation, and IDs for the active `tabpanel` through its default slot.
 - `BaseModal`: use `v-model`, the `head`/`body` slots, and `ModalCloseButton`. It locks scroll, restores focus, traps Tab navigation, closes on Escape/backdrop, and exposes `close` to slots.
 - `BaseBadge`: use semantic `tone` values; do not construct status color classes in the feature.
 - `BaseCard`: use `surface`, `elevated`, or `subtle`; keep grid and spacing concerns in the caller.
+- Use `BaseFilterPanel` for page and section filters, including single-field filters. Bind fields to a draft, restore applied values on `open`, reset the draft on `clear`, and commit on `apply`. Pass `active-count` from the applied values and `loading` from the request. The panel already includes `BaseFilterFields`, `BaseFilterActions` and a mobile dialog. See `pages/general-balance.vue`.
 - `BaseTable`: provide the `head` slot and body rows. Always set a meaningful `caption`; use `loading`, `empty`, and their labels instead of custom placeholders. Tables stay tables on narrow screens and scroll horizontally. Choose `min-width` from the number and content of columns, for example `min-width="64rem"` (do not add a separate mobile card view); `BaseTable` exposes the scroll region to keyboard and screen-reader users.
 - `BaseEmptyState`: use for zero-data/search results. Put recovery actions in the `actions` slot.
 - `BaseLoader`: use for page, section, and table loading. Always supply a specific Ukrainian label when context helps.

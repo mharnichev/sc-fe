@@ -63,7 +63,7 @@ const SaleContent = SaleDialog.Content
     <template #body>
       <div v-if="detail" class="space-y-4">
         <div class="flex items-center gap-4">
-          <img v-if="detail.product_image_url" :src="detail.product_image_url" alt="" class="h-24 w-24 shrink-0 rounded-xl bg-white object-contain p-1">
+          <img v-if="detail.product_image_url" :src="detail.product_image_url" alt="" class="h-24 w-24 shrink-0 rounded-xl bg-ui-surface object-contain p-1">
           <div><h3 class="font-semibold">{{ detail.product_name }}</h3><p v-if="detail.product_description" class="mt-1 text-sm text-ui-secondary">{{ detail.product_description }}</p></div>
         </div>
         <dl class="grid grid-cols-2 gap-3 rounded-xl bg-ui-subtle p-4 text-sm">
@@ -96,7 +96,7 @@ const SaleContent = SaleDialog.Content
 :deep(.sales-table :is(th, td):last-child) { text-align: right; }
 :deep(.sales-table tbody td) { color: var(--bo-text-primary); }
 .product-thumb { width: 2.5rem; height: 2.5rem; flex: none; border-radius: 0.5rem; object-fit: contain; }
-img.product-thumb { background: white; padding: 0.125rem; }
+img.product-thumb { background: var(--bo-surface); padding: 0.125rem; }
 @media (min-width: 640px) {
   .sales-totals { grid-template-columns: repeat(4, minmax(0, 11rem)); }
 }

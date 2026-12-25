@@ -12,6 +12,7 @@ export default defineNuxtPlugin(nuxtApp => {
   const config = useRuntimeConfig().public
   const router = useRouter()
   const auth = useCustomerAuthStore()
+  if (router.currentRoute.value.path === '/shop/status') return
   if (!config.sentryDsn || config.sentryEnvironment !== 'production') return
   try {
     Sentry.init({
@@ -25,6 +26,7 @@ export default defineNuxtPlugin(nuxtApp => {
       sampleRate: 1,
       maxBreadcrumbs: 30,
       beforeSend(event) {
+        if (router.currentRoute.value.path === '/shop/status') return null
         if (event.tags?.critical !== 'true' || !isCommerceFlow(event.tags?.flow)) return null
         const step = safeCommerceLabel(event.tags.step)
         if (!step) return null
@@ -55,6 +57,7 @@ export default defineNuxtPlugin(nuxtApp => {
       },
     })
     const capture: Parameters<typeof configureCommerceTelemetry>[0] = ({ step, data, error }) => {
+      if (router.currentRoute.value.path === '/shop/status') return
       if (!error) { Sentry.addBreadcrumb({ category: 'commerce', message: step, data, level: 'info' }); return }
       Sentry.withScope(scope => {
         scope.setTags({ app: 'shop', critical: 'true', flow: data.flow || 'checkout', step, provider: data.flow === 'payment' ? 'monobank' : 'storefront', ...(data.payment_method ? { payment_method: data.payment_method } : {}), ...(data.http_status ? { http_status: String(data.http_status) } : {}) })

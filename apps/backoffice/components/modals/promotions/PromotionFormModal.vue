@@ -262,7 +262,7 @@ watch(
 
     <template #body>
       <form class="space-y-5" @submit.prevent="submit">
-        <div v-if="formError" class="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600">
+        <div v-if="formError" class="rounded-2xl ui-status-danger px-4 py-3 text-sm">
           {{ formError }}
         </div>
 

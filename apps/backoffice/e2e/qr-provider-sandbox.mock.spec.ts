@@ -34,7 +34,8 @@ const setup = async (page: Page, options: { available?: boolean, lostCreate?: bo
   return { created, refreshes, forbidden, order, attempt: () => attempt }
 }
 const create = async (page: Page) => {
-  await page.getByLabel('Середовище QR').selectOption('provider_sandbox')
+  await page.getByRole('button', { name: /Середовище QR/ }).click()
+  await page.getByRole('option', { name: 'Тестове середовище mono + тестова каса Checkbox' }).click()
   await page.getByRole('checkbox', { name: 'Погоджую QR для серверної суми замовлення 123.45 грн' }).check()
   await page.getByRole('button', { name: 'Створити QR (SANDBOX)', exact: true }).click()
 }
@@ -93,7 +94,7 @@ test('provider paid receipt pending blocks handover until a separate test receip
   Object.assign(fixture.attempt(), { receipt_status: 'issued', revision: 3 })
   Object.assign(fixture.order, { revision: 3, sales_actions: { can_record_payment: false, can_handover: true, blocking_reasons: [] } })
   await page.reload(); await expect(page.getByText('Тестова оплата і тестовий чек Checkbox підтверджені.', { exact: false })).toBeVisible()
-  await page.getByLabel('Підстава тестової видачі').fill('Тестова видача sandbox'); await page.getByRole('button', { name: 'Підтвердити тестову видачу', exact: true }).click()
-  await expect(page.getByText('Видачу підтверджено. Продаж завершено.', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Підстава тестової видачі')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Підтвердити тестову видачу' })).toHaveCount(0)
   expect(fixture.created).toHaveLength(1); expect(fixture.forbidden).toEqual([])
 })

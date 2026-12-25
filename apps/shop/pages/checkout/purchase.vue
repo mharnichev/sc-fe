@@ -4,7 +4,7 @@ import { readCheckoutConfirmation, saveCheckoutConfirmation } from '~/utils/chec
 import { readReminderOrderKey, reminderOrderStorageKey, reminderStorageKey } from '~/utils/checkoutReminder'
 import { safeRequestBody } from '~/utils/inputSafety'
 import { guestShipmentPath } from '~/utils/shipmentStatus'
-import type { CheckoutOrder, CheckoutOrderRequest } from '~/types/order'
+import type { CheckoutOrder, CheckoutOrderRequest, CheckoutStatusBootstrap } from '~/types/order'
 import type { NpSettlement, NpBranch, NpStreet } from '~/types/nova-poshta'
 import { isProductUnavailable } from '~/utils/product-visibility'
 const { runtimeText, runtimeMessage } = useShopRuntimeDisplay()
@@ -162,6 +162,38 @@ const state = reactive<{ loading: boolean, order: CheckoutOrder | null, error: s
   error: '',
 })
 
+// The new read-only status capability is deliberately separate from persisted receipts.
+const statusLink = ref('')
+const creationSmsState = ref<CheckoutStatusBootstrap['sms_state']>('unavailable')
+let statusLinkVersion = 0
+const clearStatusLink = () => { statusLinkVersion++; statusLink.value = ''; creationSmsState.value = 'unavailable' }
+const loadStatusLink = async (order: CheckoutOrder, key: string, guest: boolean, sessionCurrent: () => boolean) => {
+  clearStatusLink()
+  const version = statusLinkVersion
+  const trackingPath = guestShipmentPath(order.guest_tracking_url)
+  const proof = guest && trackingPath ? trackingPath.slice('/tracking/'.length) : undefined
+  if (guest && !proof) return
+  try {
+    const result = await domain.bootstrapOrderStatus(order.id, key, proof)
+    if (!checkoutActive || version !== statusLinkVersion || !sessionCurrent() || state.order?.id !== order.id) return
+    const match = /^https:\/\/soulcuts\.com\.ua\/shop\/status#([A-Za-z0-9_-]{32})$/.exec(result.status_url || '')
+    statusLink.value = match ? `/shop/status#${match[1]}` : ''
+    if (result.sms_eligible === true && ['pending', 'queued', 'accepted', 'delivered', 'failed', 'uncertain'].includes(result.sms_state)) creationSmsState.value = result.sms_state
+  } catch { /* Order creation and payment remain usable if this optional read is unavailable. */ }
+}
+const creationSmsMessage = computed(() => {
+  const copy = {
+    pending: ['SMS із посиланням готується до надсилання.', 'The SMS with your status link is being prepared.'],
+    queued: ['SMS із посиланням у черзі.', 'The SMS with your status link is queued.'],
+    accepted: ['SMS із посиланням передано оператору.', 'The SMS with your status link was accepted by the provider.'],
+    delivered: ['SMS із посиланням доставлено.', 'The SMS with your status link was delivered.'],
+    failed: ['Не вдалося надіслати SMS. Перевірте статус за посиланням нижче.', 'The SMS could not be sent. Check your order using the link below.'],
+    uncertain: ['Доставку SMS ще не підтверджено. Перевірте статус за посиланням нижче.', 'SMS delivery is not yet confirmed. Check your order using the link below.'],
+    unavailable: ['', ''],
+  }
+  return copy[creationSmsState.value][locale.value === 'uk' ? 0 : 1]
+})
+
 const confirmation = ref<HTMLElement | null>(null)
 watch(() => state.order, order => {
   if (!order) return
@@ -249,7 +281,7 @@ const otherScopePending = ref(false)
 const cartMayClear = ref(false)
 const cartPreserved = ref(false)
 let checkoutActive = true
-onBeforeUnmount(() => { checkoutActive = false })
+onBeforeUnmount(() => { checkoutActive = false; clearStatusLink() })
 watch(() => cart.items, () => { if (pendingIntent.value) cartMayClear.value = false }, { deep: true, flush: 'sync' })
 const restoreIntent = () => {
   pendingIntent.value = null
@@ -278,6 +310,7 @@ watch(sessionReady, ready => {
   if (!pendingIntent.value && !otherScopePending.value) restoreConfirmation()
 }, { immediate: true })
 watch([customerScope, () => auth.sessionRevision], ([_scope], [previousScope]) => {
+  clearStatusLink()
   state.order = null
   autoPayOrderId.value = null
   state.error = ''
@@ -323,6 +356,7 @@ const sendIntent = async (intent: PendingCheckout, freshCheckout = false) => {
     autoPayOrderId.value = null
     promo.clearSaved()
     state.order = result
+    void loadStatusLink(result, intent.key, intent.scope === 'guest', sessionCurrent)
     createdOrderId = result.id
     commerceBreadcrumb('checkout.order_created', { flow: 'checkout', order_id: result.id, payment_method: result.payment_method })
     try {
@@ -436,6 +470,8 @@ useSeo(
       </div>
       <p v-if="cartPreserved" role="status">{{ runtimeText.cartPreserved }}</p>
       <OrderProjections :order="state.order" />
+      <p v-if="creationSmsMessage && statusLink" role="status" data-testid="creation-sms-state">{{ creationSmsMessage }}</p>
+      <BaseButton v-if="statusLink" :href="statusLink" rel="noreferrer" data-testid="checkout-status-link">{{ locale === 'uk' ? 'Статус замовлення' : 'Order status' }}</BaseButton>
       <BaseButton v-if="state.order.payment_method === 'onlineCard'" :to="`/payment/${state.order.id}`" variant="borderless">{{ paymentText.statusPage }}</BaseButton>
       <OrderDocuments :order-id="state.order.id" :documents="state.order.preliminary_documents" :guest="!auth.isAuthenticated" />
       <BaseButton v-if="!auth.isAuthenticated && guestShipmentPath(state.order.guest_tracking_url)" :to="guestShipmentPath(state.order.guest_tracking_url)!">{{ runtimeText.trackingTitle }}</BaseButton>

@@ -36,9 +36,9 @@ const send = async (operation: Operation) => {
 }
 </script>
 <template>
-  <section aria-label="Зміна та X/Z магазину" class="space-y-4 rounded-[1.75rem] border border-violet-200 bg-white p-6">
+  <section aria-label="Зміна та X/Z магазину" class="space-y-4 rounded-[1.75rem] border border-ui bg-ui-surface p-6">
     <h2 class="text-xl font-semibold">Зміна та X/Z магазину</h2>
-    <p class="rounded-xl bg-amber-100 p-3 font-semibold text-amber-950" role="status">ТЕСТОВА КАСА · документи та звіти не надсилаються до ДПС.</p>
+    <p class="rounded-xl ui-status-warning p-3 font-semibold" role="status">ТЕСТОВА КАСА · документи та звіти не надсилаються до ДПС.</p>
     <BaseButton variant="neutral" :disabled="loading || busy" @click="read.load">Оновити зміну та звіти</BaseButton>
     <template v-if="state">
       <p>{{ state.id }} · зміна {{ state.shift_status === 'open' ? 'відкрита' : 'закрита' }} · revision {{ state.shift_revision }}</p>

@@ -26,7 +26,7 @@ function harness(change, getReceipt) {
       })
     },
   }
-  const globals = { useConfirm: () => ({ cancel() {} }), useModalStore: () => modal, ...helper, ...inventory, ref, shallowRef: ref, computed: get => ({ get value() { return get() } }),
+  const globals = { nextTick: noop, useBookingFormatting: () => ({ todayInput: () => '2026-12-23', formatMoney: String }), useConfirm: () => ({ cancel() {} }), useModalStore: () => modal, ...helper, ...inventory, ref, shallowRef: ref, computed: get => ({ get value() { return get() } }),
     provide: noop, watch: (target, callback) => { if (!Array.isArray(target)) watchers.push(callback) }, onMounted: noop, onBeforeUnmount: noop, onBeforeRouteUpdate: noop,
     useAuthStore: () => auth, useRoute: () => route, useRouter: () => ({}), useBaseToastNotification: () => ({ success: noop }),
     sessionStorage: { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key) },
@@ -90,7 +90,7 @@ test('draft delete sends only revision/reason; posting and additions block while
   assert.equal(calls[0][2], 'remove')
   assert.deepEqual(Object.keys(calls[0][3]).sort(), ['expected_revision', 'reason'])
   await state.addItem()
-  await state.postReceipt()
+  await state.postReceipt(state.receipt.value, false)
   assert.equal(calls.length, 1)
   assert.equal(state.hasUnsavedChanges.value, true)
 })
