@@ -211,6 +211,7 @@ export interface Brand {
 }
 
 export interface Product {
+  purchase_unit_cost?: string | number | null
   barbershop_price?: string | null
   barbershop_price_override?: string | null
   effective_shop_price?: string | null
@@ -2096,7 +2097,7 @@ export const useBackofficeApi = () => {
     })
 
   const getInventoryProduct = async (productId: number | string): Promise<InventoryProduct> => {
-    const product = await api<Product & { purchase_unit_cost?: string | number | null }>(`/backoffice/products/${productId}`)
+    const product = await getProduct(productId)
     return {
       id: product.id,
       name: product.name,
