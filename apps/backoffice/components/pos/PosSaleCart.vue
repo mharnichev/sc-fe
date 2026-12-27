@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
 import type { ComponentPublicInstance } from 'vue'
-import { ArrowPathIcon, ArrowRightIcon, MinusIcon, PhotoIcon, PlusIcon, ShoppingBagIcon } from '@heroicons/vue/24/outline'
+import { BanknotesIcon, QrCodeIcon, ArrowPathIcon, ArrowRightIcon, MinusIcon, PhotoIcon, PlusIcon, ShoppingBagIcon } from '@heroicons/vue/24/outline'
 import TrashIcon from '~/components/TrashIcon.vue'
 import type { PosCartQuote, PosOffer } from '~/types/posSale'
 import { posMoney } from '~/composables/usePosSale'
@@ -10,6 +10,7 @@ const props = defineProps<{
   rows: { offer: PosOffer; quantity: number }[]
   busy: boolean
   canPay: boolean
+  cashAvailable: boolean
   editable: boolean
   quote: PosCartQuote | null
   maxQuantity: number
@@ -22,6 +23,12 @@ const emit = defineEmits<{
   pay: []
 }>()
 
+const cash = defineModel<boolean>('cash', { default: false })
+const methods = computed(() => [
+  { value: false, label: 'Карткою (QR)', icon: QrCodeIcon, disabled: props.paying },
+  { value: true, label: 'Готівкою', icon: BanknotesIcon, disabled: props.paying },
+])
+watch(() => props.cashAvailable, available => { if (!available) cash.value = false })
 const CartDialog = useCommerceDialog('pos.cart')
 const CartContent = CartDialog.Content
 const bar = ref<ComponentPublicInstance | null>(null)
@@ -79,8 +86,12 @@ function changeQuantity(event: MouseEvent, offer: PosOffer, quantity: number) {
         <BaseLoader v-if="!quote && busy && !CartDialog.active.value" inline size="sm" label="Рахуємо суму" />
       </div>
       <BaseNotice v-if="error && !CartDialog.active.value" role="alert" tone="danger">{{ error }}</BaseNotice>
+      <BaseSegmentedControl v-if="cashAvailable" :model-value="cash" :options="methods" aria-label="Спосіб оплати"
+        class="grid-cols-2" option-class="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-medium transition min-[360px]:gap-2 min-[360px]:text-sm"
+        @update:model-value="cash = $event === true" />
+      <p v-if="cash" class="text-xs text-ui-secondary">Підтвердьте отримання повної суми та видачу товару. Фіскальний чек не створюється.</p>
       <BaseButton variant="primary" size="lg" block :loading="paying" :disabled="!canPay" @click="emit('pay')">
-        Перейти до оплати <ArrowRightIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
+        {{ cash ? 'Готівку отримано, товар видано' : 'Перейти до оплати' }} <ArrowRightIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
       </BaseButton>
     </BaseCard>
   </Transition>
@@ -128,10 +139,14 @@ function changeQuantity(event: MouseEvent, offer: PosOffer, quantity: number) {
           </dl>
         </BaseCard>
         <BaseNotice v-if="error" role="alert" tone="danger">{{ error }}</BaseNotice>
+        <BaseSegmentedControl v-if="cashAvailable" :model-value="cash" :options="methods" aria-label="Спосіб оплати"
+          class="grid-cols-2" option-class="inline-flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-medium transition min-[360px]:gap-2 min-[360px]:text-sm"
+          @update:model-value="cash = $event === true" />
+        <p v-if="cash" class="text-xs text-ui-secondary">Підтвердьте отримання повної суми та видачу товару. Фіскальний чек не створюється.</p>
         <footer class="backoffice-modal-actions">
           <BaseButton v-if="error && !quote" variant="neutral" size="lg" :disabled="busy || !editable" @click="emit('retry')"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Повторити розрахунок</BaseButton>
           <BaseButton variant="primary" size="lg" block :loading="paying" :disabled="!canPay" @click="emit('pay')">
-            Перейти до оплати <ArrowRightIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
+            {{ cash ? 'Готівку отримано, товар видано' : 'Перейти до оплати' }} <ArrowRightIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
           </BaseButton>
         </footer>
       </div>

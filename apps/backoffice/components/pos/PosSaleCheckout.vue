@@ -80,7 +80,7 @@ const showReceipt = computed(() => canPrint.value && (props.inDialog || props.ch
         <div v-if="checkout.payment.status === 'paid'" class="flex justify-center"><BaseBadge tone="success" size="md"><CheckCircleIcon class="h-6 w-6" aria-hidden="true" />Оплачено</BaseBadge></div>
       </Transition>
       <p v-if="checkout.payment.status !== 'paid' && !waitingForPayment && !expiredClosed && !refundClosed" class="font-medium">{{ paymentLabels[checkout.payment.status] || 'Стан не підтверджено' }}</p>
-      <p v-if="checkout.status === 'completed' && checkout.handover.status === 'handed_over'" role="status" class="font-semibold">Продаж завершено.</p>
+      <p v-if="checkout.status === 'completed' && checkout.handover.status === 'handed_over'" role="status" class="font-semibold">{{ checkout.payment.provider === 'cash' ? 'Оплачено готівкою · Товар видано' : 'Продаж завершено.' }}</p>
       <BaseNotice v-else-if="closedConflict" role="status" tone="warning">Продаж скасовано. Нові дані про оплату потребують звірки.</BaseNotice>
       <template v-else-if="waitingForReceipt">
         <BaseLoader v-if="checkout.receipt.status === 'pending'" inline size="sm" label="Очікуємо чек" label-class="font-medium text-ui-primary" />
