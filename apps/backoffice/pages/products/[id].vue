@@ -184,6 +184,12 @@ const submit = async (payload: ProductPayload) => {
   }
 }
 const productMetrics = computed(() => product.value ? [
+  ...(isAdmin.value ? [{
+    label: 'Ціна постачальника',
+    value: product.value.purchase_unit_cost != null ? formatPrice(product.value.purchase_unit_cost) : '—',
+    hint: 'Ціна за одиницю з прайсу постачальника. Якщо її немає, показуємо закупівельну ціну з приймання.',
+    icon: CurrencyDollarIcon,
+  }] : []),
   { label: 'Ціна барбершопу', value: product.value.barbershop_price != null ? formatPrice(product.value.barbershop_price) : 'Ціна недоступна', hint: 'Серверна ціна товару для продажу майстром у салоні.', icon: CurrencyDollarIcon },
   ...(isAdmin.value ? [{ label: 'Ціна сайту', value: product.value.effective_shop_price != null ? formatPrice(product.value.effective_shop_price) : 'Ціна недоступна', hint: 'Ціна сайту, яку повернув сервер.', icon: TagIcon }] : []),
   ...(!isBarber.value ? [{ label: 'Рекомендована', value: product.value.recommended_retail_price != null ? formatPrice(product.value.recommended_retail_price) : '—', hint: 'Рекомендована роздрібна ціна виробника.', icon: CurrencyDollarIcon }] : []),
