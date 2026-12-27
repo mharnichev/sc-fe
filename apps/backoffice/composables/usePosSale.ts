@@ -103,6 +103,9 @@ export const usePosSale = () => {
   const session = computed(() => JSON.stringify([scope.value, auth.sessionRevision, auth.user?.is_superuser, auth.user?.can_record_sales, auth.user?.can_accept_qr_payments]))
   const access = computed(() => !!scope.value && capabilities.value?.mode === 'mono_checkbox' && capabilities.value.can_search && !!auth.user?.is_active && (auth.user.is_superuser || (auth.user.can_record_sales === true && auth.user.can_accept_qr_payments === true)) && !storageFault.value)
   const allowed = computed(() => access.value && capabilities.value?.can_start === true && !otherSelection.value)
+  const cashAllowed = computed(() => access.value && capabilities.value?.can_start_cash === true && !otherSelection.value)
+  const savedCash = computed(() => !!saved.value && 'items' in saved.value.body && saved.value.body.cash_received_and_handed_over_minor !== undefined)
+  const canSubmit = computed(() => savedCash.value ? cashAllowed.value : allowed.value)
   const canQuoteCart = computed(() => access.value && !!cartLimits.value)
   const selectionKey = () => `${scope.value}:selection`
   const invoiceAttachmentKey = (actor: number, orderId: number) => salesIntentStorageKey(actor, 'pos-attach-invoice', String(orderId))
@@ -137,7 +140,7 @@ export const usePosSale = () => {
   }
   const canStartNew = computed(() => {
     const c = checkout.value, record = saved.value
-    if (!allowed.value || error.value || !c?.actions.can_start_new || !record
+    if ((!allowed.value && !cashAllowed.value) || error.value || !c?.actions.can_start_new || !record
       || record.checkout_id !== c.checkout_id || record.command) return false
     if (c.status === 'completed' && c.handover.status === 'handed_over') return true
     return canExitExpired(c) || posRefundClosed(c)
@@ -215,7 +218,11 @@ export const usePosSale = () => {
     if (scope.value && capabilities.value?.automatic_reconciliation_enabled && c && c.status !== 'completed' && !busy.value && c.poll_after_ms > 0) timer = setTimeout(() => { void poll() }, Math.max(1000, c.poll_after_ms))
   }
   const validateCheckout = (c: PosCheckout) => {
-    if (!uuid(c.checkout_id) || !uuid(c.intent_id) || !positive(c.order_id) || !positive(c.revision) || !positive(c.amount_minor) || c.currency !== 'UAH' || !Array.isArray(c.items) || !c.items.length || !c.items.every(item => positive(item.product_id) && positive(item.quantity) && Number.isSafeInteger(item.total_minor) && item.total_minor >= 0) || c.employee.user_id !== auth.user?.id || !c.payment || !c.receipt || !c.handover || !c.actions || c.payment.provider !== 'monobank' || c.receipt.issuer !== 'checkbox' || !['can_resume','can_refresh','can_handover','can_recover_invoice','can_start_new'].every(key => typeof c.actions[key as keyof PosCheckout['actions']] === 'boolean')) throw new Error('invalid state')
+    const validPayment = c.payment?.provider === 'cash'
+      ? c.receipt?.issuer === null && c.receipt.status === 'not_requested' && c.status === 'completed'
+        && c.payment.status === 'paid' && c.handover?.status === 'handed_over' && !c.payment.qr_payload
+      : c.payment?.provider === 'monobank' && c.receipt?.issuer === 'checkbox'
+    if (!uuid(c.checkout_id) || !uuid(c.intent_id) || !positive(c.order_id) || !positive(c.revision) || !positive(c.amount_minor) || c.currency !== 'UAH' || !Array.isArray(c.items) || !c.items.length || !c.items.every(item => positive(item.product_id) && positive(item.quantity) && Number.isSafeInteger(item.total_minor) && item.total_minor >= 0) || c.employee.user_id !== auth.user?.id || !c.payment || !c.receipt || !c.handover || !c.actions || !validPayment || !['can_resume','can_refresh','can_handover','can_recover_invoice','can_start_new'].every(key => typeof c.actions[key as keyof PosCheckout['actions']] === 'boolean')) throw new Error('invalid state')
     if (saved.value && (c.intent_id !== saved.value.body.intent_id || (saved.value.checkout_id && c.checkout_id !== saved.value.checkout_id))) throw new Error('foreign intent')
   }
   const accept = (c: PosCheckout, v: number) => {
@@ -263,7 +270,7 @@ export const usePosSale = () => {
     finally { if (current(v)) { busy.value = false; schedule() } }
   }
   const create = async () => {
-    if (busy.value || !allowed.value || !saved.value || priceOffer.value || priceQuote.value) return
+    if (busy.value || !canSubmit.value || !saved.value || priceOffer.value || priceQuote.value) return
     const v = generation, intent = saved.value
     if (!intent.key || 'selection_only' in intent.body || intent.checkout_id) return
     busy.value = true; error.value = ''; stopTimer()
@@ -311,8 +318,8 @@ export const usePosSale = () => {
       if (!current(v)) return
       if ((cause as { response?: { status?: number } }).response?.status === 404 && !saved.value?.checkout_id) {
         loading.value = false
-        if (allowed.value && retryMissing) await create()
-        else error.value = allowed.value ? 'Рахунок ще не знайдено. Відновіть той самий запит.' : 'Нові рахунки призупинено. Збережений запит не створює нову оплату.'
+        if (canSubmit.value && retryMissing) await create()
+        else error.value = canSubmit.value ? 'Рахунок ще не знайдено. Відновіть той самий запит.' : 'Нові рахунки призупинено. Збережений запит не створює нову оплату.'
         return
       }
       error.value = message(cause); return
@@ -447,25 +454,26 @@ export const usePosSale = () => {
       throw cause
     }
   }
-  const startCart = (cart: PosCartRequest, quote: PosCartQuote, itemNames: Record<number, string>, options?: { separate?: boolean; onSubmitted?: (intentId: string) => void }) => withSaleLock(async () => {
-    if (!allowed.value || !cartLimits.value || busy.value || loading.value || !matchesQuote(quote, cart)) return
+  const startCart = (cart: PosCartRequest, quote: PosCartQuote, itemNames: Record<number, string>, options?: { cash?: boolean; separate?: boolean; onSubmitted?: (intentId: string) => void }) => withSaleLock(async () => {
+    const permitted = options?.cash ? cashAllowed : allowed
+    if (!permitted.value || !cartLimits.value || busy.value || loading.value || !matchesQuote(quote, cart)) return
     const v = generation
     if (options?.separate && canStartSeparate(cart)) await parkCurrent()
-    if (!current(v) || !allowed.value || saved.value || checkout.value) return
+    if (!current(v) || !permitted.value || saved.value || checkout.value) return
     const intentId = crypto.randomUUID()
     persist({
       key: crypto.randomUUID(), itemNames,
-      body: { ...cart, intent_id: intentId, currency: 'UAH', quote_revision: quote.quote_revision },
+      body: { ...cart, ...(options?.cash ? { cash_received_and_handed_over_minor: quote.amount_minor } : {}), intent_id: intentId, currency: 'UAH', quote_revision: quote.quote_revision },
     })
     options?.onSubmitted?.(intentId)
     await create()
   })
   const confirmPrice = async () => {
-    if (!saved.value || busy.value || !allowed.value) return
+    if (!saved.value || busy.value || !canSubmit.value) return
     if ('items' in saved.value.body) {
       if (!priceQuote.value) return
       try {
-        persist({ ...saved.value, body: { ...saved.value.body, quote_revision: priceQuote.value.quote_revision }, proposedQuote: undefined })
+        persist({ ...saved.value, body: { ...saved.value.body, ...(savedCash.value ? { cash_received_and_handed_over_minor: priceQuote.value.amount_minor } : {}), quote_revision: priceQuote.value.quote_revision }, proposedQuote: undefined })
         await create()
       } catch (cause) { error.value = message(cause) }
       return
@@ -718,5 +726,5 @@ export const usePosSale = () => {
   const storageChanged = (event: StorageEvent) => { if (event.key === scope.value) reset() }
   if (import.meta.client) window.addEventListener('storage', storageChanged)
   onScopeDispose(() => { generation++; stopTimer(); if (import.meta.client) window.removeEventListener('storage', storageChanged) })
-  return { capabilities, checkout, offers, active, activeSales, activePage, searchActiveSales, activeLoading, activeError, moreActive, loadMoreActive, refreshActive, reconcileClosedActive, otherSelection, openOtherSelection: () => withSaleLock(openOtherSelection, () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), canDefer, canStartSeparate, deferCurrent, priceOffer, priceQuote, cartLimits, saved, busy, loading, searchBusy, error, searchError, storageFault, access, allowed, canQuoteCart, paymentUrl, canHandover, canStartNew, startNewIssue, init, search, getCartQuote, startCart, confirmPrice: () => withSaleLock(confirmPrice), resumeActive: (c: Parameters<typeof resumeActive>[0]) => withSaleLock(() => resumeActive(c), () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), recover: () => withSaleLock(() => recover()), readSelection: () => withSaleLock(() => recover(false)), readSaved, poll, resume: () => advancePayment(() => command('resume')), canVerifyInvoice, verifyInvoice: () => advancePayment(() => command('verify-invoice')), handover: () => withSaleLock(() => command('handover')), refresh: () => advancePayment(() => command('refresh')), startNew }
+  return { capabilities, checkout, offers, active, activeSales, activePage, searchActiveSales, activeLoading, activeError, moreActive, loadMoreActive, refreshActive, reconcileClosedActive, otherSelection, openOtherSelection: () => withSaleLock(openOtherSelection, () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), canDefer, canStartSeparate, deferCurrent, priceOffer, priceQuote, cartLimits, saved, busy, loading, searchBusy, error, searchError, storageFault, access, allowed, cashAllowed, savedCash, canSubmit, canQuoteCart, paymentUrl, canHandover, canStartNew, startNewIssue, init, search, getCartQuote, startCart, confirmPrice: () => withSaleLock(confirmPrice), resumeActive: (c: Parameters<typeof resumeActive>[0]) => withSaleLock(() => resumeActive(c), () => { error.value = 'POS зайнятий в іншій вкладці. Спробуйте ще раз.' }), recover: () => withSaleLock(() => recover()), readSelection: () => withSaleLock(() => recover(false)), readSaved, poll, resume: () => advancePayment(() => command('resume')), canVerifyInvoice, verifyInvoice: () => advancePayment(() => command('verify-invoice')), handover: () => withSaleLock(() => command('handover')), refresh: () => advancePayment(() => command('refresh')), startNew }
 }

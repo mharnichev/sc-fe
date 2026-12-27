@@ -1,7 +1,7 @@
 export interface PosCapabilities {
   mode: 'mono_checkbox'; currency: 'UAH'; max_quantity: 1
   cart_limits?: { max_items: number; max_quantity: number }
-  can_search: boolean; can_start: boolean; can_view_admin_sales: boolean
+  can_start_cash?: boolean; can_search: boolean; can_start: boolean; can_view_admin_sales: boolean
   automatic_reconciliation_enabled: boolean; poll_after_ms: number; blocking_reasons: string[]
 }
 export interface PosOffer {
@@ -19,6 +19,7 @@ export interface PosCartRequest {
   promotion_id?: number | null
 }
 export interface PosCartCreate extends PosCartRequest {
+  cash_received_and_handed_over_minor?: number
   intent_id: string
   quote_revision: string
   currency: 'UAH'
@@ -54,8 +55,8 @@ export interface PosCheckout {
   order_status: 'pending' | 'confirmed' | 'paid' | 'completed' | 'cancelled'
   amount_minor: number; currency: 'UAH'
   status: 'prepared' | 'creating_invoice' | 'awaiting_payment' | 'payment_processing' | 'paid_receipt_pending' | 'ready_to_handover' | 'completed' | 'requires_review'
-  payment: { provider: 'monobank'; status: 'not_started' | 'pending' | 'processing' | 'paid' | 'failed' | 'expired' | 'reversed' | 'unknown'; invoice_id: string | null; confirmed_at: string | null; qr_payload: string | null; payment_url_source?: MonoPaymentUrlSource | null; payment_url_expires_at?: string | null }
-  receipt: { issuer: 'checkbox'; status: 'not_requested' | 'pending' | 'accepted' | 'failed' | 'requires_review'; recorded_at: string | null; pdf_url: string | null }
+  payment: { provider: 'monobank' | 'cash'; status: 'not_started' | 'pending' | 'processing' | 'paid' | 'failed' | 'expired' | 'reversed' | 'unknown'; invoice_id: string | null; confirmed_at: string | null; qr_payload: string | null; payment_url_source?: MonoPaymentUrlSource | null; payment_url_expires_at?: string | null }
+  receipt: { issuer: 'checkbox' | null; status: 'not_requested' | 'pending' | 'accepted' | 'failed' | 'requires_review'; recorded_at: string | null; pdf_url: string | null }
   handover: { status: 'not_ready' | 'ready' | 'handed_over'; actor_user_id: number | null; handed_over_at: string | null }
   actions: { can_resume: boolean; can_refresh: boolean; can_handover: boolean; can_recover_invoice: boolean; can_start_new: boolean; can_verify_invoice?: boolean; can_close?: boolean }
   poll_after_ms: number; blocking_reasons: string[]

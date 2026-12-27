@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test'
 import type { PosCheckout } from '../types/posSale'
 const offer = {barbershop_price:'310.00',effective_shop_price:'720.00',id:101,name:'Reuzel Blue',brand_name:'Reuzel',sku:'R-001',barcode:'00000101',image_url:'/media/pos-test.svg',display_image_urls:['/media/pos-test.svg?front','/media/pos-test.svg?side'],variant_label:'113 г',amount_minor:31000,currency:'UAH',available_quantity:2,can_sell:true,blocking_reasons:[]}
 const uuid='22222222-2222-4222-8222-222222222222'
-async function setup(page:Page, options:{role?:'master'|'admin';rolePrices?:boolean;unlinkedMaster?:boolean;lostCreate?:boolean;priceChange?:boolean;lostHandover?:boolean;manualRefresh?:boolean; secondOffer?:boolean; lostBeforeCommit?:boolean; promotions?:boolean; projectCheckout?: (checkout: PosCheckout) => PosCheckout; verifyCheckout?: (checkout: PosCheckout) => PosCheckout | null}={}) {
+async function setup(page:Page, options:{role?:'master'|'admin';cash?:boolean;rolePrices?:boolean;unlinkedMaster?:boolean;lostCreate?:boolean;priceChange?:boolean;lostHandover?:boolean;manualRefresh?:boolean; secondOffer?:boolean; lostBeforeCommit?:boolean; promotions?:boolean; projectCheckout?: (checkout: PosCheckout) => PosCheckout; verifyCheckout?: (checkout: PosCheckout) => PosCheckout | null}={}) {
  const role=options.role || 'master', user={id:role==='admin'?18:17,is_active:true,is_superuser:role==='admin',role:role==='admin'?'admin':options.unlinkedMaster?'master':'barber',master_id:role==='admin'||options.unlinkedMaster?null:42,can_record_sales:true,can_accept_qr_payments:true,email:'synthetic@example.test'}
  let current:any=null, revoked=false, paused=false, handovers=0, creates=0
  const firstRevision='1'.repeat(64), changedRevision='2'.repeat(64)
@@ -50,7 +50,7 @@ async function setup(page:Page, options:{role?:'master'|'admin';rolePrices?:bool
   const body = req.postData() ? req.postDataJSON() : null
   requests.push({path,method:req.method(),body,key:req.headers()['idempotency-key'],query:url.searchParams})
   if(revoked)return route.fulfill({status:403,json:{detail:{code:'permission_denied'}}})
-  if(path==='/capabilities')return route.fulfill({json:{mode:'mono_checkbox',currency:'UAH',max_quantity:1,cart_limits:{max_items:100,max_quantity:100},can_search:true,can_start:!paused,can_view_admin_sales:role==='admin',automatic_reconciliation_enabled:options.manualRefresh !== true,poll_after_ms:30000,blocking_reasons:[]}})
+  if(path==='/capabilities')return route.fulfill({json:{mode:'mono_checkbox',currency:'UAH',max_quantity:1,cart_limits:{max_items:100,max_quantity:100},can_search:true,can_start:!paused,can_start_cash:options.cash === true,can_view_admin_sales:role==='admin',automatic_reconciliation_enabled:options.manualRefresh !== true,poll_after_ms:30000,blocking_reasons:[]}})
   if(path==='/products')return route.fulfill({json:{items:[{...offer,...(options.rolePrices ? {barbershop_price:'499.00',effective_shop_price:role==='admin'?'720.00':null,amount_minor:role==='admin'?65000:44900} : {})},{...offer,id:102,name:'Reuzel Green',sku:'R-002',barcode:'00000102',available_quantity:options.secondOffer?4:0,can_sell:!!options.secondOffer}],total:2,page:1,page_size:20}})
   if(path==='/checkouts/active')return route.fulfill({json:{items:current&&current.status!=='completed'?[current]:[],total:current?1:0,page:1,page_size:20}})
   if(path.startsWith('/checkouts/by-intent/'))return current?route.fulfill({json:current}):route.fulfill({status:404,json:{detail:{code:'missing'}}})
@@ -249,7 +249,7 @@ test('the saved invoice can be verified after reload without creating another ch
 })
 
 for(const role of ['master','admin'] as const)test(`${role}: same cart sale, QR, backend receipt then one automatic completion`,async({page})=>{
- await page.clock.install();const f=await setup(page,{role,lostHandover:true});await page.goto('/orders/pos')
+ await page.clock.install();const f=await setup(page,{role,cash:true,lostHandover:true});await page.goto('/orders/pos')
  expect(f.requests.filter(r=>r.path==='/checkouts'&&r.method==='POST')).toHaveLength(0)
  await select(page);await expect(page.getByRole('img',{name:'QR для оплати mono'})).toBeVisible();expect(f.requests.find(r=>r.path==='/products')?.query.get('q')).toBe('00000101')
  const create=f.requests.find(r=>r.path==='/checkouts')!;expect(Object.keys(create.body).sort()).toEqual(['currency','intent_id','items','promo_code','promotion_id','quote_revision']);expect(create.body.items).toEqual([{product_id:101,quantity:1}]);expect(f.current.employee.user_id).toBe(role==='admin'?18:17)
@@ -1927,4 +1927,35 @@ test('paid sale under review never asks for payment or allows handover', async (
   await expect(page.getByRole('button', { name: 'Товар видано' })).toHaveCount(0)
   expect(fixture.requests.filter(request => request.path === '/checkouts')).toHaveLength(1)
   await page.screenshot({ path: info.outputPath('paid-review-390.png'), animations: 'disabled' })
+})
+
+test('cash checkout with QR offline completes once and recovers after reload', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  const f = await setup(page, { cash: true, projectCheckout: c => ({
+    ...c, status: 'completed', order_status: 'completed',
+    payment: { provider: 'cash', status: 'paid', invoice_id: null, confirmed_at: c.created_at, qr_payload: null },
+    receipt: { issuer: null, status: 'not_requested', recorded_at: null, pdf_url: null },
+    handover: { status: 'handed_over', actor_user_id: c.employee.user_id, handed_over_at: c.created_at },
+    actions: { ...c.actions, can_refresh: false, can_start_new: true },
+  }) })
+  f.pause()
+  await page.goto('/orders/pos')
+  await page.getByLabel('Знайти товар', { exact: true }).fill('00000101')
+  await page.getByLabel('Знайти товар', { exact: true }).press('Enter')
+  await page.getByRole('button', { name: /Додати: Reuzel Blue/ }).click()
+  await expect(page.getByRole('radio', { name: 'Карткою (QR)' }).locator('svg')).toBeVisible()
+  await page.getByRole('button', { name: /Відкрити кошик/ }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('radio', { name: 'Готівкою' }).press('Space')
+  await expect(dialog.getByRole('radio', { name: 'Готівкою' })).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: 'Готівку отримано, товар видано' }).click()
+  await expect(page.getByText('Оплачено готівкою · Товар видано')).toBeVisible()
+  await page.reload()
+  await openCurrent(page)
+  await expect(page.getByText('Оплачено готівкою · Товар видано')).toBeVisible()
+  expect(f.requests.filter(r => r.method === 'POST' && r.path !== '/cart/quote').map(r => r.path)).toEqual(['/checkouts'])
+  expect(f.requests.find(r => r.path === '/checkouts')?.body.cash_received_and_handed_over_minor).toBe(31000)
+  expect(f.external).toEqual([])
 })

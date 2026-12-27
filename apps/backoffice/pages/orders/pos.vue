@@ -263,6 +263,8 @@ const quoteBusy = ref(false)
 const quoteError = ref('')
 const retry = ref(0)
 const paying = ref(false)
+const cash = ref(false)
+watch(() => auth.user?.id, () => { cash.value = false })
 let submittedDraftIntent: string | undefined
 const request = computed(() => ({
   items: rows.value.map(({ offer, quantity }) => ({ product_id: offer.id, quantity })),
@@ -270,7 +272,7 @@ const request = computed(() => ({
   promotion_id: null,
 }))
 const canEditCart = computed(() => sale.canQuoteCart.value && !openPending.value)
-const canPay = computed(() => !!quote.value && canEditCart.value && sale.allowed.value
+const canPay = computed(() => !!quote.value && canEditCart.value && (cash.value ? sale.cashAllowed.value : sale.allowed.value)
   && (!hasCurrent.value || sale.canStartSeparate(request.value)))
 watch([() => auth.user?.id, () => auth.sessionRevision], clearCart, { flush: 'sync' })
 watch(() => sale.checkout.value?.intent_id, intentId => {
@@ -346,6 +348,7 @@ async function pay() {
   paying.value = true
   try {
     await sale.startCart(request.value, quote.value, Object.fromEntries(rows.value.map(row => [row.offer.id, row.offer.name])), {
+      cash: cash.value,
       separate: sale.canStartSeparate(request.value),
       onSubmitted: intentId => {
         submittedDraftIntent = intentId
@@ -419,7 +422,7 @@ const ReviewContent = ReviewDialog.Content
         <div class="flex justify-between gap-2 font-semibold"><dt>До оплати</dt><dd>{{ posMoney(sale.priceQuote.value.amount_minor) }}</dd></div>
       </dl>
       </BaseCard>
-      <BaseButton variant="primary" size="lg" block :loading="sale.busy.value" :disabled="!sale.allowed.value" @click="sale.confirmPrice"><CheckIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Погоджуюсь на нову суму</BaseButton>
+      <BaseButton variant="primary" size="lg" block :loading="sale.busy.value" :disabled="!sale.canSubmit.value" @click="sale.confirmPrice"><CheckIcon class="h-4 w-4 shrink-0" aria-hidden="true" />{{ sale.savedCash.value ? 'Нову суму отримано готівкою, товар видано' : 'Погоджуюсь на нову суму' }}</BaseButton>
       <BaseNotice v-if="sale.error.value" role="alert" tone="danger">{{ sale.error.value }}</BaseNotice>
     </BaseCard>
     <BaseCard v-else-if="sale.priceOffer.value" class="space-y-4"><BaseBadge tone="warning" dot>Нова сума</BaseBadge><h2 class="text-lg font-semibold">Ціна товару змінилася</h2><p class="break-words">{{ sale.priceOffer.value.name }}</p><p class="text-sm text-ui-secondary">Було {{ posMoney(sale.saved.value?.offer?.amount_minor || 0) }}. Рахунок ще не створено.</p><p class="text-2xl font-semibold">Нова ціна: {{ posMoney(sale.priceOffer.value.amount_minor) }}</p><BaseButton variant="primary" size="lg" block :loading="sale.busy.value" :disabled="!sale.allowed.value" @click="sale.confirmPrice"><CheckIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Погоджуюсь на нову ціну</BaseButton><p class="text-xs text-ui-secondary">QR з’явиться лише після вашого підтвердження.</p><BaseNotice v-if="sale.error.value" role="alert" tone="danger">{{ sale.error.value }}</BaseNotice></BaseCard>
@@ -452,7 +455,7 @@ const ReviewContent = ReviewDialog.Content
           : 'Можна зібрати наступний кошик. Щоб перейти до оплати, спочатку перевірте або завершіть поточний продаж.' }}</BaseNotice>
       <BaseNotice v-if="sale.error.value && !hasCurrent && !rows.length" role="alert" tone="warning">{{ sale.error.value }}</BaseNotice>
       <BaseCard v-if="!sale.loading.value && !sale.access.value" class="space-y-3"><p role="status" class="text-sm">Продаж через mono зараз недоступний. Зверніться до адміністратора.</p><BaseButton variant="neutral" size="lg" @click="sale.init"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Перевірити доступність</BaseButton></BaseCard>
-      <BaseNotice v-if="sale.access.value && !sale.allowed.value && !hasCurrent" role="status" tone="warning">Оплата тимчасово недоступна. Товари можна додавати в кошик.</BaseNotice>
+      <BaseNotice v-if="sale.access.value && !sale.allowed.value && !hasCurrent" role="status" tone="warning">{{ sale.cashAllowed.value ? 'Оплата карткою недоступна. Можна прийняти готівку.' : 'Оплата тимчасово недоступна. Товари можна додавати в кошик.' }}</BaseNotice>
       <BaseNotice v-if="deferredNotice" tone="info" role="status">Продаж #{{ deferredNotice }} відкладено. Можна додати товари для іншої покупки.</BaseNotice>
       <PosSaleSearch
         v-if="sale.access.value || sale.loading.value" ref="searchPanel"
@@ -467,7 +470,7 @@ const ReviewContent = ReviewDialog.Content
       <PosSaleCart
         v-if="sale.cartLimits.value" :rows="rows" :quote="quote"
         :max-quantity="sale.cartLimits.value.max_quantity" :busy="quoteBusy" :paying="paying"
-        :can-pay="canPay" :editable="canEditCart" :error="quoteError || sale.error.value"
+        v-model:cash="cash" :cash-available="sale.cashAllowed.value" :can-pay="canPay" :editable="canEditCart" :error="quoteError || sale.error.value"
         @quantity="setQuantity" @retry="retry++" @pay="pay"
       />
     </template>
