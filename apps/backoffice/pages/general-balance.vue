@@ -484,12 +484,12 @@ onScopeDispose(() => {
               </td>
               <td>
                 <NuxtLink v-if="entry.order_id" :to="`/orders/${entry.order_id}`" class="break-words underline">{{ entry.description }}</NuxtLink>
-                <BaseButton v-else
-                  class="block w-full min-w-0 truncate text-left underline decoration-dotted underline-offset-2"
+                <BaseButton v-else variant="ghost" size="sm"
+                  class="w-full min-w-0 !justify-start !px-0 text-left underline decoration-dotted underline-offset-2"
                   aria-haspopup="dialog"
                   @click="showEntry(entry)"
                 >
-                  {{ entry.description }}
+                  <span class="truncate">{{ entry.description }}</span>
                 </BaseButton>
                 <p v-if="entry.capital" class="text-xs text-ui-secondary">{{ entry.kind === 'income' ? 'Внесок власника' : 'Повернення капіталу' }}</p>
                 <p v-if="entry.scheduled" class="text-xs text-ui-secondary">За графіком · сума розрахункова</p>
