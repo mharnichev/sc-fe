@@ -80,7 +80,7 @@ for (const { name, width, income, expense } of [
     await expect(monthly.getByRole('heading', { name: '2026-12' })).toBeVisible()
     const cards = monthly.locator('.base-card')
     await expect(cards).toHaveCount(3)
-    for (const [label, amount] of [['Доходи', income], ['Витрати', expense], ['Різниця', income - expense]] as const) {
+    for (const [label, amount] of [['Доходи', income], ['Витрати', expense], ['Зміна грошей', income - expense]] as const) {
       const card = cards.filter({ hasText: label })
       await expect(card.locator('dd')).toHaveText(hryvnia(amount))
       await expect(card.locator('svg')).toHaveCount(1)

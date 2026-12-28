@@ -30,6 +30,14 @@ export interface BookingCalendarActionInput {
 
 type Kind = 'income' | 'expense'
 export type BalanceEntry = {
+  capital?: boolean
+  automatic?: boolean
+  scheduled?: boolean
+  order_id?: number | null
+  decision?: boolean | null
+  review_reason?: string | null
+  fee_pending?: boolean
+  refund_conflict?: boolean
   receipt_id?: number | null
   id: string
   kind: Kind
@@ -43,6 +51,7 @@ export type BalanceEntry = {
 }
 
 export interface BalanceDraft {
+  capital: boolean
   editingId: string | null
   entryDate: string
   isIncome: boolean

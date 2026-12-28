@@ -4,7 +4,7 @@ import { ArrowDownRightIcon, ArrowUpRightIcon, BanknotesIcon, CheckIcon, Documen
 
 const props = defineProps<{ modelValue: boolean, draft: BalanceDraft }>()
 const emit = defineEmits<ModalEvents<'balance.form'>>()
-const { editingId, isIncome, entryDate, description, amount, formError, saving, loading } = toRefs(props.draft)
+const { editingId, capital, isIncome, entryDate, description, amount, formError, saving, loading } = toRefs(props.draft)
 const entryFormTitle = computed(() => editingId.value ? 'Редагування запису' : 'Новий запис')
 </script>
 
@@ -39,6 +39,8 @@ const entryFormTitle = computed(() => editingId.value ? 'Редагування 
             </span>
           </BaseRadioButton>
         </fieldset>
+        <BaseCheckbox v-model="capital" :disabled="saving" :label="isIncome ? 'Внесок власника в капітал' : 'Повернення капіталу власнику'" />
+        <p v-if="capital" class="text-sm text-ui-secondary">Змінює залишок грошей і вкладений капітал. Не впливає на виторг або прибуток.</p>
         <div class="grid gap-3">
           <BaseCalendar v-model="entryDate" label="Дата операції" min="2000-01-01" max="2099-12-31"
             input-class="base-control w-full py-2 pr-2 text-sm" required :disabled="saving" />

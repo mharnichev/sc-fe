@@ -1,4 +1,5 @@
 <script setup lang='ts'>
+import BalanceExpenses from '~/components/balance/BalanceExpenses.vue'
 import { inventoryBalanceEvent } from '~/utils/inventory'
 import type { BalanceEntry as Entry } from '~/utils/modal-registry'
 import TrashIcon from '~/components/TrashIcon.vue'
@@ -14,7 +15,7 @@ useHead({ title: 'Загальний баланс' })
 useSeoMeta({ robots: 'noindex, nofollow, noarchive' })
 
 type Kind = 'income' | 'expense'
-type Totals = Record<Kind, bigint>
+type Totals = Record<Kind | 'capital', bigint>
 
 const timeZone = 'Europe/Kyiv'
 const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -57,6 +58,7 @@ function applyFilters() {
   sort.value = draft.sort
   if (periodsChanged) return loadEntries()
 }
+const capital = ref(false)
 const isIncome = ref(false)
 const description = ref('')
 const entryDate = ref('')
@@ -72,10 +74,12 @@ const entries = computed(() => (records.value[month.value] ?? []).map(entry => (
   ...entry,
   day: effectiveDate(entry),
 })))
+const reviewEntries = computed(() => entries.value.filter(e => e.review_reason || e.decision != null))
+const pendingCount = computed(() => reviewEntries.value.filter(e => e.decision == null).length)
 const visibleEntries = computed(() => {
-  const selected = entries.value.filter(entry =>
+  const selected = entries.value.filter(entry => !entry.review_reason &&
     (!day.value || entry.day === day.value)
-    && (!filterKind.value || entry.kind === filterKind.value),
+    && (!filterKind.value || (entry.capital ? 'capital' : entry.kind) === filterKind.value),
   )
   return sort.value === 'oldest' ? selected.reverse() : selected
 })
@@ -89,12 +93,17 @@ const days = computed(() => {
   return Array.from({ length: count }, (_, index) => draft.month + '-' + String(index + 1).padStart(2, '0'))
 })
 const monthlyTotals = computed(() => Object.entries(records.value).map(([period, rows]) => {
-  const totals: Totals = { income: BigInt(0), expense: BigInt(0) }
-  for (const row of rows) totals[row.kind] += BigInt(row.amount_minor)
+  const totals: Totals = { income: BigInt(0), expense: BigInt(0), capital: BigInt(0) }
+  for (const row of rows) {
+    if (row.review_reason) continue
+    if (row.capital) totals.capital += BigInt(row.kind === 'income' ? row.amount_minor : -row.amount_minor)
+    else totals[row.kind] += BigInt(row.amount_minor)
+  }
   return [period, totals] as const
 }))
 
-function netTone({ income, expense }: Totals) {
+function netTone({ income, expense, capital }: Totals) {
+  income += capital
   if (income > expense) return 'balance-income'
   if (income < expense) return 'balance-expense'
 }
@@ -126,6 +135,7 @@ function effectiveDate(entry: Entry) {
 function clearDraft() {
   editingId.value = null
   entryDate.value = dayFormat.format(new Date())
+  capital.value = false
   isIncome.value = false
   description.value = ''
   amount.value = ''
@@ -137,11 +147,12 @@ function openEntryForm(entry?: Entry) {
   if (entry) {
     editingId.value = entry.id
     entryDate.value = effectiveDate(entry)
+    capital.value = !!entry.capital
     isIncome.value = entry.kind === 'income'
     description.value = entry.description
     amount.value = (entry.amount_minor / 100).toFixed(2)
   }
-  const form = reactive({ editingId, isIncome, entryDate, description, amount, formError, saving, loading })
+  const form = reactive({ editingId, capital, isIncome, entryDate, description, amount, formError, saving, loading })
   void modal.open('balance.form', { draft: form }, { signal: journal.signal, beforeResolve: saveEntry })
 }
 
@@ -199,7 +210,7 @@ async function loadEntries() {
     const results = await Promise.all(periods.map(async period => [
       period,
       await request<Entry[]>({
-        query: { month: period },
+        query: { month: period, include_review: true },
       }).catch((error: unknown) => {
         if (version === loadVersion && !lifetime.signal.aborted) handleAccessError(error)
         throw error
@@ -238,7 +249,7 @@ async function saveEntry() {
     return false
   }
 
-  const payload = { kind: isIncome.value ? 'income' : 'expense', description: text, amount_minor: minor, entry_date: entryDate.value }
+  const payload = { capital: capital.value, kind: isIncome.value ? 'income' : 'expense', description: text, amount_minor: minor, entry_date: entryDate.value }
   const editId = editingId.value
   const key = editId ? null : JSON.stringify(payload)
   const id = key === null ? editId : (pendingIds.get(key) ?? crypto.randomUUID())
@@ -273,6 +284,36 @@ async function saveEntry() {
   } finally {
     if (auth.user?.id === adminId) saving.value = false
   }
+}
+
+function reviewEntry(entry: Entry, include: boolean) {
+  const signal = journal.signal
+  const title = include ? 'Врахувати окремо в журналі?' : 'Уже враховано вручну?'
+  void confirm({
+    title,
+    message: [entry.description, money(entry.amount_minor), include
+      ? 'Переконайтеся, що сума не входить до ручних записів за цей період.'
+      : 'У балансі залишиться лише ручний запис.'].join(' · '),
+    confirmLabel: include ? 'Врахувати окремо' : 'Уже враховано',
+    onConfirm: async () => {
+      if (signal.aborted || saving.value || deleting.value || !granted.value) return false
+      saving.value = true
+      try {
+        await request({ method: 'POST', body: {
+          include, previous: entry.decision ?? null, amount_minor: entry.amount_minor,
+        } }, `${entriesPath}/${entry.id}/review`)
+        if (!signal.aborted) await loadEntries()
+      } catch (error) {
+        if (!signal.aborted) {
+          handleAccessError(error)
+          loadError.value = 'Не вдалося зберегти рішення. Оновіть журнал і перевірте суму.'
+        }
+      } finally {
+        saving.value = false
+      }
+      return true
+    },
+  })
 }
 
 function confirmDeletion(entry: Entry) {
@@ -366,7 +407,7 @@ onScopeDispose(() => {
         </BaseSelect>
         <BaseSelect return-focus-on-tab menu-class="z-[310]" :model-value="draft.kind" @update:model-value="draft.kind = String($event ?? '')" label="Тип" :options="[
           { value: '', label: 'Усі типи' },
-          { value: 'income', label: 'Дохід' }, { value: 'expense', label: 'Витрата' },
+          { value: 'income', label: 'Дохід' }, { value: 'expense', label: 'Витрата' }, { value: 'capital', label: 'Капітал' },
         ]">
           <template #icon><FunnelIcon class="h-4 w-4 shrink-0" aria-hidden="true" /></template>
         </BaseSelect>
@@ -388,9 +429,26 @@ onScopeDispose(() => {
       </div>
 
       <template v-else-if="granted">
-        <BalanceMovement v-if="visibleEntries.length" :key="[month, day, filterKind].join('-')"
-          :entries="visibleEntries" :month="month" :day="day" :kind="filterKind" :money="money" />
+        <BalanceMovement v-if="visibleEntries.some(entry => !entry.capital)" :key="[month, day, filterKind].join('-')"
+          :entries="visibleEntries.filter(entry => !entry.capital)" :month="month" :day="day" :kind="filterKind" :money="money" />
+        <BalanceExpenses :key="month" :month="month" @changed="loadEntries" @denied="handleAccessError" />
         <BaseCard as="section" padding="sm" class="space-y-2">
+          <details v-if="reviewEntries.length" class="space-y-3" :open="pendingCount > 0">
+            <summary class="cursor-pointer font-semibold">Звірка за місяць · очікують {{ pendingCount }}</summary>
+            <p class="text-sm text-ui-secondary">Неперевірені операції не входять до балансу. Перевірте також підсумкові записи за день.</p>
+            <div v-for="entry in reviewEntries" :key="entry.id" class="space-y-2 border-b border-ui pb-3 text-sm">
+              <span v-if="!entry.order_id && !entry.receipt_id">{{ entry.day }} · {{ entry.description }}</span>
+              <NuxtLink v-else class="underline" :to="entry.order_id ? `/orders/${entry.order_id}` : `/inventory/receiving?id=${entry.receipt_id}`">
+                {{ entry.day }} · {{ entry.description }}
+              </NuxtLink>
+              <p class="font-semibold">{{ money(entry.kind === 'income' ? entry.amount_minor : -entry.amount_minor) }}</p>
+              <p class="break-words text-ui-secondary">{{ entry.review_reason || 'Враховано окремо' }}</p>
+              <div class="flex flex-wrap gap-2">
+                <BaseButton v-if="entry.decision !== false" variant="outline" :disabled="saving || deleting" @click="reviewEntry(entry, false)">Уже враховано вручну</BaseButton>
+                <BaseButton v-if="entry.decision !== true" variant="secondary" :disabled="saving || deleting" @click="reviewEntry(entry, true)">Врахувати окремо</BaseButton>
+              </div>
+            </div>
+          </details>
           <h2 class="text-base font-semibold">Історія записів</h2>
           <BaseTable
             caption="Історія записів"
@@ -421,17 +479,22 @@ onScopeDispose(() => {
               <td class="whitespace-nowrap">
                 <span class="inline-flex items-center gap-1.5 font-medium" :class="entry.kind === 'income' ? 'balance-income' : 'balance-expense'">
                   <component :is="entry.kind === 'income' ? ArrowUpRightIcon : ArrowDownRightIcon" class="h-4 w-4" aria-hidden="true" />
-                  <span class="sr-only sm:not-sr-only">{{ entry.kind === 'income' ? 'Дохід' : 'Витрата' }}</span>
+                  <span class="sr-only sm:not-sr-only">{{ entry.capital ? 'Капітал' : entry.kind === 'income' ? 'Дохід' : 'Витрата' }}</span>
                 </span>
               </td>
               <td>
-                <BaseButton
+                <NuxtLink v-if="entry.order_id" :to="`/orders/${entry.order_id}`" class="break-words underline">{{ entry.description }}</NuxtLink>
+                <BaseButton v-else
                   class="block w-full min-w-0 truncate text-left underline decoration-dotted underline-offset-2"
                   aria-haspopup="dialog"
                   @click="showEntry(entry)"
                 >
                   {{ entry.description }}
                 </BaseButton>
+                <p v-if="entry.capital" class="text-xs text-ui-secondary">{{ entry.kind === 'income' ? 'Внесок власника' : 'Повернення капіталу' }}</p>
+                <p v-if="entry.scheduled" class="text-xs text-ui-secondary">За графіком · сума розрахункова</p>
+                <p v-if="entry.fee_pending" class="text-xs text-ui-secondary">Очікуємо комісію банку</p>
+                <p v-if="entry.refund_conflict" class="text-xs text-ui-secondary">Перевірте суми повернень у банку та касі</p>
               </td>
               <td class="balance-amount break-words tabular-nums">
                 {{ money(entry.kind === 'income' ? entry.amount_minor : -entry.amount_minor) }}
@@ -439,6 +502,7 @@ onScopeDispose(() => {
               <td class="hidden break-all sm:table-cell">{{ entry.author_email }}</td>
               <td>
                 <NuxtLink v-if="entry.receipt_id" class="underline" :to="`/inventory/receiving?id=${entry.receipt_id}`">№{{ entry.receipt_id }}</NuxtLink>
+                <span v-else-if="entry.order_id || entry.automatic" class="text-xs text-ui-muted">Авто</span>
                 <div v-else class="flex justify-end gap-1">
                   <BaseButton variant="icon" class="!h-7 !w-7 shrink-0 !rounded-full" :disabled="saving || deleting" aria-label="Редагувати запис" title="Редагувати" @click="openEntryForm(entry)">
                     <PencilIcon class="h-4 w-4" aria-hidden="true" />
@@ -461,6 +525,7 @@ onScopeDispose(() => {
                 <CalendarDaysIcon class="h-4 w-4 text-ui-muted" aria-hidden="true" />
                 {{ period }}
               </h3>
+              <p v-if="totals.capital" class="text-sm">Внески мінус повернення капіталу · {{ money(totals.capital) }}</p>
               <dl class="balance-month-grid grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <BaseCard padding="sm" class="balance-month-card balance-month-card--income">
                   <span class="balance-month-icon"><ArrowUpRightIcon class="h-5 w-5" aria-hidden="true" /></span>
@@ -479,8 +544,8 @@ onScopeDispose(() => {
                 <BaseCard padding="sm" class="balance-month-card balance-month-card--net">
                   <span class="balance-month-icon"><ArrowsRightLeftIcon class="h-5 w-5" aria-hidden="true" /></span>
                   <div class="w-full min-w-0">
-                    <dt class="text-xs text-ui-secondary">Різниця</dt>
-                    <dd class="mt-1 break-words font-semibold tabular-nums sm:text-lg" :class="netTone(totals)">{{ money(totals.income - totals.expense) }}</dd>
+                    <dt class="text-xs text-ui-secondary">Зміна грошей</dt>
+                    <dd class="mt-1 break-words font-semibold tabular-nums sm:text-lg" :class="netTone(totals)">{{ money(totals.income - totals.expense + totals.capital) }}</dd>
                   </div>
                 </BaseCard>
               </dl>
