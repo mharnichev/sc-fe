@@ -13,6 +13,8 @@ export interface SalesAmounts {
 }
 export interface ProductSalesReport {
   as_of: string
+  owner_capital_minor?: number
+  replenishment?: { product_id: number, name: string, units: number, amount_minor: number | null, estimate: boolean }[]
   journal_balance_minor?: number | null
   total: SalesAmounts
   channels: (SalesAmounts & { channel: Channel })[]

@@ -21,6 +21,11 @@ const inventory = computed(() => {
   return stock && !stock.missing_cost_units ? stock.cost_minor : null
 })
 const capital = computed(() => cash.value == null || inventory.value == null ? null : cash.value + inventory.value)
+const restock = computed(() => {
+  const lines = report.value?.replenishment
+  if (!lines || lines.some(line => line.amount_minor == null)) return null
+  return lines.reduce((sum, line) => sum + (line.amount_minor ?? 0), 0)
+})
 const stockShare = computed(() => {
   if (capital.value == null || capital.value <= 0 || cash.value == null || cash.value < 0 || inventory.value == null) return null
   return Math.round(inventory.value / capital.value * 1000) / 10
@@ -117,23 +122,42 @@ onScopeDispose(() => active?.abort())
           :hint="'Продажі ' + money(report.total.gross_minor) + ' − повернення ' + money(report.total.refunds_minor)" tone="cyan">
           <template #icon><BanknotesIcon class="size-5 shrink-0" /></template>
         </StatisticsStatCard>
-        <StatisticsStatCard label="Оборотні кошти зараз" :value="money(capital)"
-          :hint="cash == null ? 'Немає залишку з журналу' : inventory == null ? 'Бракує закупівельних цін' : 'Залишок грошей + товар за собівартістю'">
+        <StatisticsStatCard label="Гроші й товар зараз" :value="money(capital)"
+          :hint="cash == null ? 'Немає залишку з журналу' : inventory == null ? 'Бракує закупівельних цін' : 'Гроші за журналом + товар за собівартістю'">
           <template #icon><ChartPieIcon class="size-5 shrink-0" /></template>
         </StatisticsStatCard>
         <StatisticsStatCard label="У товарі зараз" :value="money(inventory)" :hint="stockHint" :tone="inventory == null ? 'amber' : 'slate'">
           <template #icon><CubeIcon class="size-5 shrink-0" /></template>
         </StatisticsStatCard>
-        <StatisticsStatCard label="Вільно на закупівлю" :value="money(cash == null ? null : Math.max(0, cash))"
-          :hint="cash == null ? 'Немає залишку з журналу' : cash < 0 ? 'Дефіцит за журналом ' + money(-cash) : 'Усі надходження мінус витрати за журналом'"
+        <StatisticsStatCard label="Залишок грошей" :value="money(cash)"
+          :hint="cash == null ? 'Немає залишку з журналу' : cash < 0 ? 'Дефіцит за журналом ' + money(-cash) : 'За журналом, включно з нерозподіленим прибутком'"
           :tone="cash == null ? 'amber' : cash < 0 ? 'rose' : 'emerald'">
           <template #icon><WalletIcon class="size-5 shrink-0" /></template>
         </StatisticsStatCard>
       </div>
+      <BaseCard v-if="report.replenishment" padding="sm" class="space-y-3">
+        <div class="grid gap-3 text-sm sm:grid-cols-2">
+          <div>Капітал власника <b class="block text-lg">{{ money(report.owner_capital_minor ?? null) }}</b>
+            <p class="text-ui-secondary">Внески мінус повернення за весь час. Позначте попередні внески в журналі.</p>
+          </div>
+          <div>На поповнення запасів <b class="block text-lg">{{ money(restock) }}</b>
+            <p class="text-ui-secondary">За продані одиниці, які ще не замінили. Враховано надходження та повернення на склад.</p>
+          </div>
+        </div>
+        <details v-if="report.replenishment.length">
+          <summary class="cursor-pointer">Що докупити · {{ report.replenishment.length }} поз.</summary>
+          <ul class="mt-2 divide-y text-sm">
+            <li v-for="line in report.replenishment" :key="line.product_id" class="flex flex-wrap justify-between gap-2 py-2">
+              <span>{{ line.name }} · {{ line.units }} шт.</span>
+              <b>{{ line.amount_minor == null ? 'Немає ціни' : money(line.amount_minor) + (line.estimate ? ' · остання закупівля' : '') }}</b>
+            </li>
+          </ul>
+        </details>
+      </BaseCard>
       <BaseCard v-if="stockShare != null" padding="sm" class="space-y-2">
         <div class="flex flex-wrap justify-between gap-2 text-sm font-medium tabular-nums">
           <span>У товарі · {{ stockShare.toLocaleString('uk-UA') }}%</span>
-          <span>Вільно · {{ (100 - stockShare).toLocaleString('uk-UA') }}%</span>
+          <span>У грошах · {{ (100 - stockShare).toLocaleString('uk-UA') }}%</span>
         </div>
         <div aria-hidden="true" class="flex h-3 overflow-hidden rounded-full bg-[var(--bo-success)]">
           <div class="bg-[var(--bo-info)]" :style="{ width: stockShare + '%' }" />
@@ -143,9 +167,11 @@ onScopeDispose(() => active?.abort())
       <BaseBadge v-if="report.stock.missing_cost_units" tone="warning">Без собівартості {{ report.stock.missing_cost_units }} шт.</BaseBadge>
       <StatisticsSalesChannelsChart :channels="report.channels" />
       <BaseCard padding="sm" class="grid gap-3 text-sm sm:grid-cols-3 [&_b]:block">
+        <span>Собівартість проданого товару <b>{{ money(report.total.cost_minor) }}</b></span>
         <span>Початкові комісії <b>{{ money(report.total.original_fee_minor) }}</b></span>
         <span>Комісії після повернень <b>{{ money(report.total.fees_minor) }}</b></span>
         <span>Чистий прибуток <b>{{ money(report.net_profit_minor) }}</b></span>
+        <p class="text-ui-secondary sm:col-span-3">Собівартість проданого товару показує, скільки вкладено в ці продажі. Нова закупівля переводить гроші в товар. На прибуток її собівартість вплине під час продажу.</p>
       </BaseCard>
       <BaseCard v-if="report.total.after_bank_minor == null && beforeFeeReview(report.total) != null" padding="sm">
         <p class="text-sm">Після закупки та початкових комісій · до звірки повернень</p>
