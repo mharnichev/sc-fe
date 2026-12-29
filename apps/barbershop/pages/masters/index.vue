@@ -84,7 +84,7 @@ onBeforeRouteLeave((to) => {
     </section>
     <TeamSection booking-target="/#booking" />
     <ClientOnly>
-      <LazyReviewRequestModal
+      <RegisteredModal name="reviewRequest"
         v-if="reviewToken"
         :token="reviewToken"
         @closed="clearReviewToken"

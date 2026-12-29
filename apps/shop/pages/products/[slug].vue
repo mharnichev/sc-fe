@@ -1086,7 +1086,7 @@ useHead(() => {
       <RecentlyViewedProducts :exclude-product-id="product.id" />
     </div>
 
-    <BaseModal
+    <RegisteredModal name="gallery"
       v-model="isGalleryModalOpen"
       type="fullscreen"
       root-class="product-gallery-modal"
@@ -1169,7 +1169,7 @@ useHead(() => {
           <BaseIcon name="chevron-right" size="xxs" />
         </BaseButton>
       </div>
-    </BaseModal>
+    </RegisteredModal>
   </section>
 
   <section

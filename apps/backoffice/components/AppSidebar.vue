@@ -26,7 +26,6 @@ import {
   Bars3Icon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  XMarkIcon,
   ShieldCheckIcon,
 } from '@heroicons/vue/24/outline'
 
@@ -44,11 +43,22 @@ const toast = useBaseToastNotification()
 const catalogEditable = computed(() => canManageCatalog(auth.user))
 const route = useRoute()
 const api = useBackofficeApi()
-const menuOpen = ref(false)
+const modal = useModal()
+const menu = computed(() => modal.stack.find(entry => entry.key === 'navigation.menu' && !entry.closing))
+const menuOpen = computed(() => Boolean(menu.value))
+const closeMenu = () => {
+  if (menu.value) modal.close(menu.value.id)
+}
 function openMenu(event: MouseEvent) {
   // WebKit does not focus tapped buttons. BaseModal restores the active element on close.
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
-  menuOpen.value = true
+  void modal.open('navigation.menu', {
+    get menuSections() { return menuSections.value },
+    get profileName() { return profileName.value },
+    get profilePosition() { return profilePosition.value },
+    get linkedMaster() { return linkedMaster.value },
+    isActive, logout,
+  })
 }
 
 const bottomNavHidden = ref(false)
@@ -56,7 +66,7 @@ const lastScrollY = ref(0)
 let desktopMedia: MediaQueryList | undefined
 
 const closeDesktopMenu = () => {
-  if (desktopMedia?.matches) menuOpen.value = false
+  if (desktopMedia?.matches) closeMenu()
 }
 const { data: publicMasters } = await useAsyncData('sidebar-public-masters', () => api.getPublicMasters())
 const masterList = computed(() => publicMasters.value || [])
@@ -193,7 +203,7 @@ watch(inStore, active => {
 watch(
   () => route.fullPath,
   () => {
-    menuOpen.value = false
+    closeMenu()
     bottomNavHidden.value = false
   },
 )
@@ -217,6 +227,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  closeMenu()
   window.removeEventListener('scroll', handleScroll)
   desktopMedia?.removeEventListener('change', closeDesktopMenu)
 })
@@ -225,7 +236,7 @@ const logout = async () => {
   if (!auth.user) return
   try {
     await auth.logout()
-    menuOpen.value = false
+    closeMenu()
   }
   catch (cause: unknown) {
     const message = typeof cause === 'object' && cause && 'name' in cause && cause.name === 'SessionTransitionLockUnavailableError' && 'message' in cause
@@ -262,67 +273,6 @@ const logout = async () => {
       </div>
     </header>
   </div>
-
-  <!-- Release the closing menu when the order table is ready. -->
-  <template v-if="menuOpen || route.path !== '/orders'">
-  <BaseModal v-model="menuOpen" bottom-sheet max-width-class="max-w-2xl" aria-label="Навігація">
-    <template #head="{ close }">
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold">Навігація</h2>
-        <BaseButton type="button" variant="secondary" class="min-h-11 min-w-11" aria-label="Закрити меню" @click="close">
-          <XMarkIcon class="h-5 w-5" aria-hidden="true" />
-        </BaseButton>
-      </div>
-    </template>
-    <template #body>
-      <div v-if="auth.user" class="mb-4 flex min-w-0 items-center gap-3">
-        <MasterProfileAvatar v-if="linkedMaster" :master-id="linkedMaster.id" :master="linkedMaster" :name="profileName">
-          <template #fallback><UserIcon class="h-5 w-5 text-ui-secondary" aria-hidden="true" /></template>
-        </MasterProfileAvatar>
-        <UserIcon v-else class="h-9 w-9 text-ui-secondary" aria-hidden="true" />
-        <div class="min-w-0">
-          <p class="break-words text-sm font-semibold text-ui-primary">{{ profileName }}</p>
-          <p class="text-xs text-ui-secondary">{{ profilePosition }}</p>
-        </div>
-      </div>
-      <nav class="grid gap-4">
-        <section
-          v-for="section in menuSections"
-          :key="section.title"
-          class="border-t border-[var(--bo-border)] pt-4 first:border-t-0 first:pt-0"
-        >
-          <p class="type-eyebrow mb-2 px-3 text-[0.7rem] text-[var(--bo-text-muted)]">
-            {{ section.title }}
-          </p>
-          <div class="grid gap-2">
-            <NuxtLink
-              v-for="link in section.links"
-              :key="link.to"
-              :to="link.to"
-              @click="menuOpen = false"
-              class="flex min-h-11 items-center gap-3 rounded-2xl px-3 py-2 text-sm transition"
-              :class="isActive(link.to) ? 'bg-[var(--bo-control)] font-semibold' : 'text-[var(--bo-text-secondary)] hover:bg-[var(--bo-control)]'"
-              :aria-current="route.path === link.to ? 'page' : undefined"
-            >
-              <component :is="link.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span>{{ link.label }}</span>
-            </NuxtLink>
-          </div>
-        </section>
-      </nav>
-      <BaseButton
-        v-if="auth.user"
-        variant="secondary"
-        class="mt-4 min-h-11 w-full"
-        @click="logout"
-      >
-        <ArrowRightOnRectangleIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
-        <span>Вийти</span>
-      </BaseButton>
-      <AppInstallHelp v-if="auth.user" />
-    </template>
-  </BaseModal>
-  </template>
 
   <aside
     class="backoffice-shell-surface hidden border-r border-white/10 bg-black/35 py-5 text-white backdrop-blur-2xl transition-[padding] duration-200 xl:block"

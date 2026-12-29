@@ -152,7 +152,7 @@ test('floating actions include an accessible calendar shortcut and yield to the 
   assert.doesNotMatch(floating, /CalendarDaysIcon/)
   assert.doesNotMatch(floating, /to="\/booking\/manage"/)
   assert.match(floating, /<button[\s\S]*?type="button"[\s\S]*?@click="openCustomerActivity"/)
-  assert.match(floating, /<CustomerActivityModal[\s\S]*?v-if="isCustomerActivityOpen"[\s\S]*?@closed="closeCustomerActivity"/)
+  assert.match(floating, /<RegisteredModal name="customerActivity"[\s\S]*?v-if="isCustomerActivityOpen"[\s\S]*?@closed="closeCustomerActivity"/)
   assert.match(floating, /aria-label="Мої записи"/)
   const actionClasses = floating.match(/class="my-appointments-button ([^"]+)"/)?.[1] ?? ''
   const imageClasses = floating.match(/:src="myAppointmentsCalendarImage"[\s\S]*?class="([^"]+)"/)?.[1] ?? ''

@@ -20,6 +20,7 @@
 </template>
 
 <script setup lang="ts">
+provideScopedModals()
 const auth = useCustomerAuthStore()
 if (useRuntimeConfig().public.searchIndexingEnabled !== true) {
   useSeoMeta({ robots: 'noindex, follow' })

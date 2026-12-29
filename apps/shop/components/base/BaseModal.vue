@@ -77,7 +77,7 @@ watch(() => props.modelValue, value => {
   }
 }, { immediate: true })
 
-watch(() => props.manageFocus && props.modelValue, (open, _previous, onCleanup) => {
+watch(() => props.manageFocus && props.modelValue && modalElement.value, (open, _previous, onCleanup) => {
   if (!import.meta.client || !open) return
   const opener = document.activeElement
   const getTabStops = () => {

@@ -314,7 +314,7 @@ useCategorySeo(
       <RecentlyViewedProducts class="category__recently-viewed" />
     </div>
 
-    <BaseModal
+    <RegisteredModal name="categoryFilters"
       v-model="isFilterDrawerOpen"
       full-height
       type="bottom"
@@ -339,7 +339,7 @@ useCategorySeo(
           @clear="clearFilters"
         />
       </div>
-    </BaseModal>
+    </RegisteredModal>
   </section>
 </template>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{ modelValue: boolean, embedUrl: string | null, frameKey: number, busy: boolean, redirectUrl: string | null }>()
-const emit = defineEmits<{ 'update:modelValue': [value: boolean], fallback: [], unavailable: [code: 'iframe_load_failed' | 'iframe_layout_unavailable'], closed: [] }>()
+const emit = defineEmits<{ 'update:modelValue': [value: boolean], fallback: [], unavailable: [code: 'iframe_load_failed' | 'iframe_layout_unavailable'], closed: [], 'after-leave': [] }>()
 const { paymentText } = usePaymentDisplay()
 const frame = ref<HTMLIFrameElement | null>(null)
 const fallbackRequested = ref(false)
@@ -44,7 +44,7 @@ onBeforeUnmount(() => window.removeEventListener('message', message))
 </script>
 
 <template>
-  <BaseModal :model-value="modelValue" type="right" root-class="mono-payment-modal" manage-focus @update:model-value="emit('update:modelValue', $event)" @after-leave="emit('closed')">
+  <BaseModal :model-value="modelValue" type="right" root-class="mono-payment-modal" manage-focus @update:model-value="emit('update:modelValue', $event)" @after-leave="emit('closed'); emit('after-leave')">
     <template #header-title>{{ paymentText.widgetTitle }}</template>
     <div v-if="busy && !embedUrl" class="mono-payment-modal__loading" role="status">{{ paymentText.loading }}</div>
     <iframe v-else-if="modelValue && embedUrl" :key="frameKey" ref="frame" :data-frame-key="frameKey"

@@ -6,7 +6,6 @@ const { initialEmail, isOpen } = useSubscribeModal()
 const { localizedPath, terms } = useBlogLocale()
 const { subscribeToBlog, subscriptionError, confirmationToken } = useBlogSubscription()
 const { trackBlogEvent } = useBlogAnalytics()
-const isModalVisible = ref(false)
 const email = ref('')
 const message = ref('')
 const status = ref<'idle' | 'error' | 'success'>('idle')
@@ -20,7 +19,6 @@ const resetMessage = () => {
 }
 
 const closeModal = () => {
-  isModalVisible.value = false
   isOpen.value = false
 }
 
@@ -75,25 +73,6 @@ const handleDocumentClose = (event: MouseEvent | PointerEvent) => {
   }
 }
 
-watch(isOpen, (nextIsOpen) => {
-  isModalVisible.value = nextIsOpen
-
-  if (!import.meta.client) {
-    return
-  }
-
-  if (nextIsOpen) {
-    email.value = initialEmail.value
-    resetMessage()
-  }
-}, { immediate: true })
-
-watch(isModalVisible, (nextIsVisible) => {
-  if (import.meta.client) {
-    document.documentElement.style.overflow = nextIsVisible ? 'hidden' : ''
-  }
-})
-
 onBeforeUnmount(() => {
   if (import.meta.client) {
     document.removeEventListener('click', handleDocumentClose, true)
@@ -103,22 +82,15 @@ onBeforeUnmount(() => {
 })
 
 onMounted(() => {
+  email.value = initialEmail.value
+  document.documentElement.style.overflow = 'hidden'
   document.addEventListener('click', handleDocumentClose, true)
   document.addEventListener('pointerdown', handleDocumentClose, true)
 })
 </script>
 
 <template>
-  <Transition
-    enter-active-class="transition duration-300 ease-out"
-    enter-from-class="opacity-0"
-    enter-to-class="opacity-100"
-    leave-active-class="transition duration-200 ease-in"
-    leave-from-class="opacity-100"
-    leave-to-class="opacity-0"
-  >
     <div
-      v-if="isModalVisible"
       class="fixed inset-0 z-[2147483647] flex items-center justify-center bg-black px-5 text-center text-white"
       role="dialog"
       aria-modal="true"
@@ -203,5 +175,4 @@ onMounted(() => {
         </button>
       </div>
     </div>
-  </Transition>
 </template>

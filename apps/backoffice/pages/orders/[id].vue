@@ -364,7 +364,7 @@ const confirmCancellationFromStatus = async () => {
 }
 
 const recordPayment = async () => {
-  if (qrOwnsSale.value || !order.value?.simulation || (!order.value.sales_actions?.can_record_payment && !paymentCommand.intent.value) || commandBusy.value) return
+  if (isBarber.value || qrOwnsSale.value || !order.value?.simulation || (!order.value.sales_actions?.can_record_payment && !paymentCommand.intent.value) || commandBusy.value) return
   const amount = orderAmountMinor(order.value.total_amount)
   if (!amount || (!paymentEvidence.value.trim() && !paymentCommand.intent.value)) return
   const id = order.value.id, generation = orderContext

@@ -33,8 +33,7 @@ test('WIP payment status and errors react UK → EN → UK without mutating prov
     app.component('PaymentStatusIllustration', { props: ['tone'], setup: props => () => vue.h('span', { 'data-payment-tone': props.tone }) })
     app.component('BaseRadio', { props: ['label'], setup: props => () => vue.h('label', props.label) })
     app.component('CustomerAuthDialog', { props: ['label'], setup: props => () => vue.h('button', props.label) })
-    app.component('MonoPaymentModal', { setup: () => () => null })
-    app.component('BaseModal', { props: ['modelValue'], setup: (props, { slots }) => () => props.modelValue ? vue.h('dialog', slots.default?.()) : null })
+    app.component('RegisteredModal', { props: ['modelValue'], setup: (props, { slots }) => () => props.modelValue ? vue.h('dialog', slots.default?.()) : null })
     return renderToString(app)
   }
   const statuses = {

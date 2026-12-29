@@ -799,10 +799,10 @@ useSeo(
     </div>
   </section>
 
-  <BaseModal v-model="paymentTermsOpen" type="bottom" full-height>
+  <RegisteredModal name="paymentTerms" v-model="paymentTermsOpen" type="bottom" full-height>
     <template #header-title>{{ terms.checkout.paymentTerms }}</template>
     <CheckoutPaymentTerms />
-  </BaseModal>
+  </RegisteredModal>
 </template>
 
 <style scoped>

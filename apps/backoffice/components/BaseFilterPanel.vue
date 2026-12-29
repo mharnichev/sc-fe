@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FunnelIcon, XMarkIcon } from '@heroicons/vue/24/outline'
+import { FunnelIcon } from '@heroicons/vue/24/outline'
 import { useId } from 'vue'
 
 defineOptions({ inheritAttrs: false })
@@ -64,14 +64,23 @@ const actionProps = computed(() => ({
   loading: props.loading, applyDisabled: unavailable.value || props.applyDisabled,
   disabled: unavailable.value, showClear: props.showClear, applyLabel: props.applyLabel, clearLabel: props.clearLabel,
 }))
-const open = ref(false)
+const modal = useModal()
+const entry = computed(() => modal.stack.find(item =>
+  item.key === 'common.filters' && item.identity === formId && !item.closing,
+))
+const open = computed(() => Boolean(entry.value))
+const target = shallowRef<HTMLElement | null>(null)
+const setTarget = (element: HTMLElement | null) => { target.value = element }
+const closePanel = () => {
+  if (entry.value) modal.close(entry.value.id)
+}
 const desktop = ref(false)
 let viewport: MediaQueryList | undefined
 
 const syncViewport = () => {
   desktop.value = Boolean(viewport?.matches)
   if (desktop.value && !open.value) emit('open')
-  open.value = false
+  closePanel()
 }
 
 onBeforeMount(() => {
@@ -79,7 +88,10 @@ onBeforeMount(() => {
   syncViewport()
   viewport.addEventListener('change', syncViewport)
 })
-onBeforeUnmount(() => viewport?.removeEventListener('change', syncViewport))
+onBeforeUnmount(() => {
+  viewport?.removeEventListener('change', syncViewport)
+  closePanel()
+})
 const hasActiveFilters = computed(() => props.active ?? props.activeCount > 0)
 const mobileStatusLabel = computed(() => {
   return props.activeCount > 0 ? `Активні: ${props.activeCount}` : 'Активні'
@@ -89,9 +101,11 @@ const mobileAccessibleLabel = computed(() =>
 )
 
 const openPanel = () => {
-  if (unavailable.value) return
+  if (unavailable.value || open.value) return
   emit('open')
-  open.value = !desktop.value
+  if (!desktop.value) {
+    void modal.open('common.filters', { formId, dialogId, get title() { return props.mobileTitle }, setTarget })
+  }
 }
 
 defineExpose({ openPanel })
@@ -99,13 +113,13 @@ defineExpose({ openPanel })
 const handleSubmit = () => {
   if (unavailable.value || props.applyDisabled) return
   emit('apply')
-  open.value = false
+  closePanel()
 }
 
 const handleClear = () => {
   if (unavailable.value) return
   emit('clear')
-  if (!props.clearKeepsOpen) open.value = false
+  if (!props.clearKeepsOpen) closePanel()
 }
 </script>
 
@@ -147,64 +161,54 @@ const handleClear = () => {
       </span>
     </BaseButton>
 
-    <BaseModal v-model="open" :dialog-id="dialogId" :inline="desktop" :aria-label="mobileTitle" body-class="flex min-h-0 flex-1 flex-col">
-      <template #head="{ close }">
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="text-lg font-semibold text-ui-primary">{{ mobileTitle }}</h2>
-          <BaseButton type="button" variant="icon" aria-label="Закрити фільтри" @click="close">
-            <XMarkIcon class="h-5 w-5" aria-hidden="true" />
-          </BaseButton>
+    <Teleport v-if="desktop || target" :disabled="desktop" :to="target || 'body'">
+      <form :id="formId" class="base-filter-panel relative w-full min-w-0" :class="[rootClass, { 'base-filter-panel--modal': !desktop }]" :aria-label="ariaLabel"
+        :aria-busy="loading || undefined" :aria-disabled="disabled || undefined"
+        data-testid="base-filter-panel" @submit.prevent="handleSubmit">
+        <div v-if="!desktop" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+          <fieldset :disabled="unavailable" class="min-w-0">
+            <div class="base-filter-panel__fields grid min-w-0 gap-3">
+              <slot :loading="loading" :disabled="unavailable" :apply="handleSubmit" />
+            </div>
+            <div v-if="$slots.summary" class="mt-3"><slot name="summary" :loading="loading" :disabled="unavailable" /></div>
+            <div v-if="$slots.after" class="mt-3"><slot name="after" :loading="loading" :disabled="unavailable" /></div>
+          </fieldset>
         </div>
-      </template>
-      <template #body>
-        <form :id="formId" class="base-filter-panel relative w-full min-w-0" :class="[rootClass, { 'base-filter-panel--modal': !desktop }]" :aria-label="ariaLabel"
-          :aria-busy="loading || undefined" :aria-disabled="disabled || undefined"
-          data-testid="base-filter-panel" @submit.prevent="handleSubmit">
-          <div v-if="!desktop" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
-            <fieldset :disabled="unavailable" class="min-w-0">
-              <div class="base-filter-panel__fields grid min-w-0 gap-3">
+        <fieldset v-else :disabled="unavailable" class="m-0 min-w-0 border-0 p-0">
+          <BaseCard v-bind="attrs" :variant="variant" :padding="padding" class="base-filter-panel__card" :class="cardClass">
+            <div
+              class="base-filter-panel__layout flex flex-wrap items-end gap-4"
+              :class="layoutClass"
+            >
+              <div
+                class="base-filter-panel__fields flex min-w-0 flex-wrap items-end gap-4"
+                :class="fieldsClass"
+              >
                 <slot :loading="loading" :disabled="unavailable" :apply="handleSubmit" />
               </div>
-              <div v-if="$slots.summary" class="mt-3"><slot name="summary" :loading="loading" :disabled="unavailable" /></div>
-              <div v-if="$slots.after" class="mt-3"><slot name="after" :loading="loading" :disabled="unavailable" /></div>
-            </fieldset>
-          </div>
-          <fieldset v-else :disabled="unavailable" class="m-0 min-w-0 border-0 p-0">
-            <BaseCard v-bind="attrs" :variant="variant" :padding="padding" class="base-filter-panel__card" :class="cardClass">
-              <div
-                class="base-filter-panel__layout flex flex-wrap items-end gap-4"
-                :class="layoutClass"
-              >
-                <div
-                  class="base-filter-panel__fields flex min-w-0 flex-wrap items-end gap-4"
-                  :class="fieldsClass"
-                >
-                  <slot :loading="loading" :disabled="unavailable" :apply="handleSubmit" />
-                </div>
 
-                <BaseFilterActions v-bind="actionProps" class="ml-auto max-w-full" :class="actionsClass" @clear="handleClear">
-                  <template v-if="$slots.actions" #default><slot name="actions" :loading="loading" :disabled="unavailable" :apply="handleSubmit" :clear="handleClear" /></template>
-                </BaseFilterActions>
-              </div>
+              <BaseFilterActions v-bind="actionProps" class="ml-auto max-w-full" :class="actionsClass" @clear="handleClear">
+                <template v-if="$slots.actions" #default><slot name="actions" :loading="loading" :disabled="unavailable" :apply="handleSubmit" :clear="handleClear" /></template>
+              </BaseFilterActions>
+            </div>
 
-              <div v-if="$slots.summary" class="base-filter-panel__summary mt-4">
-                <slot name="summary" :loading="loading" :disabled="unavailable" />
-              </div>
+            <div v-if="$slots.summary" class="base-filter-panel__summary mt-4">
+              <slot name="summary" :loading="loading" :disabled="unavailable" />
+            </div>
 
-              <div v-if="$slots.after" class="base-filter-panel__after mt-4">
-                <slot name="after" :loading="loading" :disabled="unavailable" />
-              </div>
-            </BaseCard>
-          </fieldset>
-          <footer v-if="!desktop" class="base-filter-panel__footer shrink-0 border-t px-4 pt-3">
-            <BaseFilterActions v-bind="actionProps" :compact="compactMobileActions" @clear="handleClear">
-              <template v-if="$slots.actions" #default><slot name="actions" :loading="loading" :disabled="unavailable" :apply="handleSubmit" :clear="handleClear" /></template>
-            </BaseFilterActions>
-          </footer>
-          <BaseLoader v-if="loadingOverlayLabel && loading" overlay :label="loadingOverlayLabel" />
-        </form>
-      </template>
-    </BaseModal>
+            <div v-if="$slots.after" class="base-filter-panel__after mt-4">
+              <slot name="after" :loading="loading" :disabled="unavailable" />
+            </div>
+          </BaseCard>
+        </fieldset>
+        <footer v-if="!desktop" class="base-filter-panel__footer shrink-0 border-t px-4 pt-3">
+          <BaseFilterActions v-bind="actionProps" :compact="compactMobileActions" @clear="handleClear">
+            <template v-if="$slots.actions" #default><slot name="actions" :loading="loading" :disabled="unavailable" :apply="handleSubmit" :clear="handleClear" /></template>
+          </BaseFilterActions>
+        </footer>
+        <BaseLoader v-if="loadingOverlayLabel && loading" overlay :label="loadingOverlayLabel" />
+      </form>
+    </Teleport>
   </BaseFilterFields>
 </template>
 

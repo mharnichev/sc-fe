@@ -74,6 +74,7 @@ else {
       console.log(`Loaded ${viewport.width}px homepage`)
       // Floating actions intentionally mount only after the first user interaction.
       await page.keyboard.press('Shift')
+      await page.locator('.cookie-consent-banner button').first().click()
       await page.locator('.booking-trigger-button').click()
       const drawer = page.locator('#floating-booking-drawer')
       await expect(drawer).toBeVisible()

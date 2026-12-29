@@ -38,14 +38,14 @@ export const useBlogSubscription = () => {
   // Capabilities are only sent in dedicated request fields, never attribution.
   const unsubscribeToken = capability.token || ''
   const confirmationToken = computed(() => capability.confirmation
-    || (capability.path === '/newsletter/unsubscribe' ? capability.token : undefined))
+    || (['/blog/newsletter/unsubscribe', '/newsletter/unsubscribe'].includes(capability.path) ? capability.token : undefined))
   useHead({ meta: [
     { name: 'referrer', content: 'no-referrer' },
     ...(unsubscribeToken || confirmationToken.value ? [{ name: 'robots', content: 'noindex,nofollow' }] : []),
   ] })
   onMounted(() => {
     if (!unsubscribeToken && !confirmationToken.value) return
-    window.history.replaceState(window.history.state, '', route.path)
+    window.history.replaceState({ ...window.history.state, current: route.path }, '', route.path)
     void router.replace({ path: route.path, query: {}, hash: '' })
   })
 

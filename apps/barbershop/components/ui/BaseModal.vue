@@ -16,6 +16,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
+  'after-leave': []
 }>()
 
 const dialog = ref<HTMLElement | null>(null)
@@ -132,7 +133,7 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <Transition name="base-modal" appear>
+    <Transition name="base-modal" appear @after-leave="emit('after-leave')">
       <div
         v-if="modelValue"
         :class="[

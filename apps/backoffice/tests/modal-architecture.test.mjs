@@ -32,7 +32,7 @@ const templates = new Map(files.map(filename => {
   assert.deepEqual(errors, [], filename)
   return [filename, [...elements(descriptor.template?.ast)]]
 }))
-const localPanels = new Set(['components/AppSidebar.vue', 'components/BaseFilterPanel.vue', 'components/PrincipalChangeGuard.vue'])
+const localPanels = new Set(['components/PrincipalChangeGuard.vue'])
 const dialogs = [...templates].filter(([, nodes]) => nodes.some(node => normalize(node.tag) === 'basemodal'))
 
 test('a single application host renders the Pinia stack', () => {

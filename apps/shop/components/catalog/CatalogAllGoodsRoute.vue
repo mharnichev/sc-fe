@@ -566,7 +566,7 @@ useCatalogItemList(products, listingUrl)
       <RecentlyViewedProducts class="catalog-route__recently-viewed" />
     </div>
 
-    <BaseModal v-model="isSortOpen" type="right" manage-focus>
+    <RegisteredModal name="catalogSort" v-model="isSortOpen" type="right" manage-focus>
       <template #header-title>{{ terms.catalog.sort }}</template>
       <div class="catalog-route__sort-options">
         <BaseRadio
@@ -579,9 +579,9 @@ useCatalogItemList(products, listingUrl)
           @update:model-value="isSortOpen = false; setOrdering(String($event))"
         />
       </div>
-    </BaseModal>
+    </RegisteredModal>
 
-    <BaseModal
+    <RegisteredModal name="catalogFilters"
       v-model="isFilterDrawerOpen"
       full-height
       manage-focus
@@ -621,7 +621,7 @@ useCatalogItemList(products, listingUrl)
           />
         </div>
       </template>
-    </BaseModal>
+    </RegisteredModal>
   </section>
 </template>
 
