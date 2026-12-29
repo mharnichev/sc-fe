@@ -19,21 +19,18 @@ const active = computed(() => ranked.value.find(item => item.row.master_id === p
 </script>
 
 <template>
-  <div v-if="active" class="reward-distribution space-y-3 rounded-xl bg-ui-disabled p-3">
+  <BaseCard v-if="active" variant="subtle" padding="sm" class="reward-distribution space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-sm font-semibold">Винагороди за майстрами</h3>
-      <div class="flex rounded-xl border border-ui p-1 text-xs">
-        <button v-for="item in [false, true]" :key="String(item)" type="button" :aria-pressed="item === outstanding"
-          class="min-h-8 rounded-lg px-3 text-ui-secondary"
-          @click="outstanding = item">{{ item ? 'Залишок' : 'Нараховано' }}</button>
-      </div>
+      <BaseSegmentedControl v-model="outstanding" aria-label="Показник винагороди" class="grid-cols-2"
+        :options="[{ value: false, label: 'Нараховано' }, { value: true, label: 'Залишок' }]" />
     </div>
     <div class="flex flex-wrap gap-3 text-xs text-ui-secondary">
       <span v-for="part in visible" :key="part.key"><i :style="{ background: part.color }" />{{ part.label }}</span>
     </div>
     <div class="max-h-72 overflow-y-auto">
-      <button v-for="{ row, amount } in ranked" :key="row.master_id" type="button"
-        class="grid w-full grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 rounded-lg px-2 py-2.5 text-left text-sm hover:bg-ui-disabled md:grid-cols-[10rem_1fr_8rem]"
+      <BaseButton variant="unstyled" v-for="{ row, amount } in ranked" :key="row.master_id" type="button"
+        class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg px-2 py-2.5 text-left text-sm hover:bg-ui-disabled md:grid-cols-[10rem_1fr_8rem]"
         :aria-pressed="active.master_id === row.master_id"
         @click="picked = row.master_id" @focus="picked = row.master_id" @pointerenter="picked = row.master_id">
         <span class="break-words">{{ row.master_name }}</span>
@@ -41,17 +38,17 @@ const active = computed(() => ranked.value.find(item => item.row.master_id === p
           <span v-for="part in visible" :key="part.key" :style="{ width: maximum > 0 ? row[part.key] / maximum * 100 + '%' : '0%', background: part.color }" />
         </span>
         <strong class="text-right tabular-nums">{{ rewardMoney(amount) }}</strong>
-      </button>
+      </BaseButton>
     </div>
-    <p v-if="!maximum" class="text-sm text-ui-muted">{{ outstanding ? 'Немає залишку за цей період.' : 'Нарахувань немає.' }}</p>
+    <BaseEmptyState v-if="!maximum" compact :title="outstanding ? 'Немає залишку за цей період.' : 'Нарахувань немає.'" />
     <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs tabular-nums" aria-live="polite">
       <strong>{{ active.master_name }}</strong>
       <span v-for="part in visible" :key="part.key"><i :style="{ background: part.color }" />{{ part.label }} {{ rewardMoney(active[part.key]) }}</span>
     </div>
-  </div>
+  </BaseCard>
 </template>
 
 <style scoped>
-button[aria-pressed="true"] { background: var(--bo-success-surface); color: var(--bo-text-primary); box-shadow: inset 0 0 0 1px var(--bo-accent); }
+.reward-distribution [aria-pressed="true"] { background: var(--bo-success-surface); color: var(--bo-text-primary); box-shadow: inset 0 0 0 1px var(--bo-accent); }
 i { display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.375rem; border-radius: 50%; }
 </style>

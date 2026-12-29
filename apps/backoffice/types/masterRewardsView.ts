@@ -1,6 +1,7 @@
 // App-local presentation models. API responses are mapped at the page boundary.
 export interface RewardEntryView {
   id: number
+  master: string
   orderId: number
   product: string
   soldAt: string

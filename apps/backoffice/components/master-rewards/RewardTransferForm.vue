@@ -14,14 +14,14 @@ const TransferContent = TransferDialog.Content
     <template #head><ModalHeading hide-close>Підтвердити передачу</ModalHeading></template>
     <template #body>
       <form class="space-y-4" @submit.prevent="submit">
-        <p class="ui-status-warning rounded-xl p-3 text-sm font-medium">Гроші передаються вручну поза системою. Ця дія лише записує факт передачі.</p>
+        <BaseNotice tone="warning">Гроші передаються вручну поза системою. Ця дія лише записує факт передачі.</BaseNotice>
         <p class="font-semibold">{{ masterName }}</p>
-        <ul class="max-h-64 space-y-2 overflow-y-auto text-sm"><li v-for="entry in entries" :key="entry.id" class="flex justify-between gap-3 rounded-xl border border-ui p-3"><span class="min-w-0 break-words">#{{ entry.id }} · {{ entry.product }}<span class="mt-1 block text-xs text-ui-secondary">{{ rewardDate(entry.soldAt) }} · Замовлення #{{ entry.orderId }}</span></span><strong class="shrink-0">{{ rewardMoney(entry.rewardMinor) }}</strong></li></ul>
+        <ul class="max-h-64 space-y-2 overflow-y-auto text-sm"><li v-for="entry in entries" :key="entry.id"><BaseCard variant="subtle" padding="sm" class="flex justify-between gap-3"><span class="min-w-0 break-words">#{{ entry.id }} · {{ entry.product }}<span class="mt-1 block text-xs text-ui-secondary">{{ rewardDate(entry.soldAt) }} · Замовлення #{{ entry.orderId }}</span></span><strong class="shrink-0">{{ rewardMoney(entry.rewardMinor) }}</strong></BaseCard></li></ul>
         <p class="flex justify-between gap-2 border-t border-ui pt-3 font-semibold"><span>Разом до передачі</span><span>{{ rewardMoney(amountMinor) }}</span></p>
         <BaseInput v-model="actualDate" type="datetime-local" label="Дата та час фактичної передачі" required :disabled="pending || recoverable" />
         <BaseInput v-model="reason" label="Підстава запису про передачу" required maxlength="1000" :disabled="pending || recoverable" />
         <BaseCheckbox v-model="confirmed" :disabled="pending || recoverable">Я фактично передав/передала цю суму майстру за перелічені нарахування.</BaseCheckbox>
-        <p v-if="error" role="alert" class="break-words text-sm text-ui-danger">{{ error }}</p>
+        <BaseNotice v-if="error" role="alert" tone="danger">{{ error }}</BaseNotice>
         <footer class="backoffice-modal-actions"><BaseButton variant="neutral" size="lg" :disabled="pending" @click="emit('close')">Закрити</BaseButton><BaseButton type="submit" variant="primary" size="lg" :loading="pending" :disabled="!recoverable && (!confirmed || !actualDate || !reason.trim() || !entries.length)">{{ recoverable ? 'Відновити той самий запит' : 'Підтвердити передачу' }}</BaseButton></footer>
       </form>
     </template>
