@@ -47,6 +47,13 @@ function setup() {
   return { router, hooks, visible, tick, navigate, route, page }
 }
 
+test('opening order history from the storefront never covers the list', async () => {
+  const app = setup()
+  await app.navigate('/shop/cabinet/purchase-history?page=2')
+  await app.tick(500)
+  assert.equal(app.visible.value, false)
+})
+
 test('skips the overlay when the destination finishes before the show delay', async () => {
   const app = setup()
   await app.navigate('/brands')

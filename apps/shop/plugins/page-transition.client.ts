@@ -34,7 +34,8 @@ export default defineNuxtPlugin((nuxtApp) => {
     // releasing that page while its Suspense is still pending.
     if (to.path === from.path && pendingRoute?.path === from.path) return
     clearShowTimer()
-    if (to.path === from.path || (isCabinetPath(from.path) && isCabinetPath(to.path))) {
+    const history = /^\/shop\/cabinet\/purchase-history\/?$/.test(to.path)
+    if (history || to.path === from.path || (isCabinetPath(from.path) && isCabinetPath(to.path))) {
       pendingRoute = null
       isVisible.value = false
       return

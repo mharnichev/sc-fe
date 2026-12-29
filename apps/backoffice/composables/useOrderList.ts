@@ -1,4 +1,5 @@
-import type { OrderItemResponse, OrderSummary } from '~/composables/useBackofficeApi'
+import type { RouteMeta } from 'vue-router'
+import type { OrderItemResponse, OrderSummary, PaginatedResponse } from '~/composables/useBackofficeApi'
 
 type Channel = 'shop' | 'backoffice_pos' | 'unknown'
 type Archive = 'active' | 'archived'
@@ -9,6 +10,22 @@ const classify = ({ channel }: OrderSummary): Channel =>
 
 const initial = () => ({ archive: 'active' as Archive, page: 1, search: '', draft: '' })
 const pageSize = 20
+
+// Hand off one in-flight request from the authenticated navigation only.
+const initialReads = new WeakMap<RouteMeta, {
+  owner: number
+  revision: number
+  request: Promise<PaginatedResponse<OrderSummary>>
+}>()
+
+export function startOrderList(meta: RouteMeta, archive: Archive) {
+  const auth = useAuthStore()
+  if (!auth.user || auth.pendingPrincipalChange) return
+  const request = useBackofficeApi().getOrders(1, 100, { archive })
+  // A cancelled navigation may never mount the page.
+  void request.catch(() => {})
+  initialReads.set(meta, { owner: auth.user.id, revision: auth.sessionRevision, request })
+}
 
 export function useOrderList() {
   const api = useBackofficeApi()
@@ -74,7 +91,11 @@ export function useOrderList() {
     const orders = groups[target]
     try {
       while (!exhausted && orders.length <= end) {
-        const result = await api.getOrders(next, 100, { archive, search })
+        const first = initialReads.get(route.meta)
+        initialReads.delete(route.meta)
+        const result = first && next === 1 && !search && first.owner === auth.user?.id && first.revision === auth.sessionRevision
+          ? await first.request
+          : await api.getOrders(next, 100, { archive, search })
         if (stale) return
         for (const order of result.items) {
           if (seen.has(order.id)) continue
@@ -94,8 +115,13 @@ export function useOrderList() {
       if (!stale) pending.value = false
     }
 
-    // Only the detail endpoint supplies product snapshots and the POS operator.
-    const queue = [...rows.value]
+    // During a rolling release older API instances may still omit snapshots.
+    const queue = rows.value.filter(order => {
+      if (!Array.isArray(order.items)) return true
+      details.value[order.id] = { items: order.items, seller: order.created_by_user_id }
+      return false
+    })
+    if (!queue.length) return
     const worker = async () => {
       while (!stale && queue.length) {
         const order = queue.shift()!

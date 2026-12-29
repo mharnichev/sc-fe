@@ -529,6 +529,8 @@ export interface OrderProjections {
 }
 
 export interface OrderSummary extends OrderProjections {
+  items?: OrderItemResponse[]
+  created_by_user_id?: number | null
   id: number
   status: string
   customer_name: string

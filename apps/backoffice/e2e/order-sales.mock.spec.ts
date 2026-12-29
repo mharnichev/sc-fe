@@ -622,3 +622,39 @@ for (const width of [390, 1440]) {
     await expect(queue).toHaveCount(0)
   })
 }
+
+for (const width of [390, 1440]) test(`order list reads previews once and supports older servers at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  const reads: string[] = []
+  await page.route('**/api/v1/**', async route => {
+    const url = new URL(route.request().url())
+    const path = url.pathname
+    if (path.endsWith('/backoffice/orders')) {
+      reads.push('list')
+      const snapshot = { ...order(), channel: 'shop', created_at: '2026-11-10T12:00:00Z' }
+      const legacy = { ...snapshot, id: 322, items: undefined }
+      return route.fulfill({ json: { items: [snapshot, legacy], page: 1, page_size: 100, total: 2 } })
+    }
+    if (/\/orders\/\d+$/.test(path)) {
+      reads.push(path.split('/').pop()!)
+      return route.fulfill({ json: { ...order(), id: 322 } })
+    }
+    if (path.endsWith('/masters')) return route.fulfill({ json: [] })
+    return route.fulfill({ json: { items: [], total: 0, page: 1, page_size: 20 } })
+  })
+  await openWithSalesSession(page, '/brands')
+  const navigate = async (path: string) => {
+    if (width < 1280) await page.getByRole('button', { name: 'Відкрити меню' }).click()
+    await page.locator(`a[href="${path}"]:visible`).first().click()
+    await expect(page).toHaveURL(new RegExp(path + '$'))
+  }
+  await expect(page.locator('main h1')).toBeVisible()
+  expect(reads).toEqual([])
+  await navigate('/orders')
+  await expect(page.locator('main tbody').getByText(product.name, { exact: true })).toHaveCount(2)
+  expect(reads).toEqual(['list', '322'])
+  await navigate('/brands')
+  await navigate('/orders')
+  await expect(page.locator('main tbody').getByText(product.name, { exact: true })).toHaveCount(2)
+  expect(reads).toEqual(['list', '322', 'list', '322'])
+})
