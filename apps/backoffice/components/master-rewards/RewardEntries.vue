@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import { ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import type { OrderItemResponse } from '~/composables/useBackofficeApi'
 import type { RewardEntryView } from '~/types/masterRewardsView'
 import { rewardDate, rewardMoney, rewardPercent } from '~/utils/masterRewardsView'
 const props = defineProps<{ entries: RewardEntryView[], loading?: boolean, selected?: number[], admin?: boolean, disabled?: boolean, selectionMasterId?: number }>()
 const emit = defineEmits<{ toggle: [id: number], review: [entry: RewardEntryView] }>()
-const stateLabel = (entry: RewardEntryView) => entry.state === 'transferred' ? (entry.needsReview ? 'Передано · потребує рішення' : 'Передано') : entry.needsReview ? 'Потребує рішення' : 'Очікується'
-const reviewLabel = (entry: RewardEntryView) => entry.needsReview ? 'Розглянути позначку' : 'Позначити спір / повернення'
 
 const { getOrder } = useBackofficeApi()
 const order = shallowRef<{ id: number, items: OrderItemResponse[], initialItemId: number }>()
@@ -45,7 +42,7 @@ async function openProduct(entry: RewardEntryView) {
   <BaseNotice v-if="orderError" tone="danger" role="alert">{{ orderError }}</BaseNotice>
   <BaseTable
     caption="Нарахування за товари"
-    min-width="58rem"
+    min-width="50rem"
     dense
     :loading="loading"
     loading-label="Завантаження нарахувань…"
@@ -60,7 +57,6 @@ async function openProduct(entry: RewardEntryView) {
         <th scope="col">Майстер</th>
         <th scope="col" class="!text-right">База × ставка</th>
         <th scope="col">Статус</th>
-        <th v-if="admin" scope="col" class="w-16 !text-center">Дії</th>
       </tr>
     </template>
     <tr v-for="entry in entries" :key="entry.id" :class="{ 'is-selected': selected?.includes(entry.id) }">
@@ -90,18 +86,14 @@ async function openProduct(entry: RewardEntryView) {
         <span class="block text-xs text-ui-secondary">× {{ rewardPercent(entry.rateBps) }}</span>
       </td>
       <td>
-        <BaseBadge dot :tone="entry.needsReview ? 'warning' : entry.state === 'transferred' ? 'success' : 'info'">
-          {{ stateLabel(entry) }}
+        <BaseBadge dot :tone="entry.state === 'transferred' ? 'success' : 'info'">
+          {{ entry.state === 'transferred' ? 'Передано' : 'Очікується' }}
         </BaseBadge>
-        <p v-if="entry.reason" class="text-xs text-ui-secondary">{{ entry.reason }}</p>
-      </td>
-      <td v-if="admin" class="!text-center">
-        <BaseButton
-          variant="ghost" icon-only size="lg" :icon="ExclamationTriangleIcon"
-          :aria-label="`${reviewLabel(entry)} · #${entry.id} · ${entry.product}`"
-          :title="reviewLabel(entry)" :disabled="disabled"
-          @click="emit('review', entry)"
-        />
+        <div v-if="admin && entry.needsReview && entry.state !== 'transferred'">
+          <BaseButton variant="ghost" size="sm" :disabled="disabled" @click="emit('review', entry)">
+            Зняти блокування
+          </BaseButton>
+        </div>
       </td>
     </tr>
   </BaseTable>

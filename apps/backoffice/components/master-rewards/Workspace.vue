@@ -157,8 +157,8 @@ const transfer = (actualDate: string, reason: string) => {
 const review = (reason: string) => {
   if (command.saved.value) return recover()
   const e = entries.value.find(e => e.id === reviewEntry.value?.id)
-  if (locked.value || !e || !reason.trim()) return
-  return run({ kind: 'review', method: 'POST', path: `/entries/${e.id}/review`, body: { expected_revision: e.revision, needs_review: !e.needs_review, reason: reason.trim() } })
+  if (locked.value || !e?.needs_review || !reason.trim()) return
+  return run({ kind: 'review', method: 'POST', path: `/entries/${e.id}/review`, body: { expected_revision: e.revision, needs_review: false, reason: reason.trim() } })
 }
 const recover = async () => { if (await command.execute(undefined, true)) { notice.value = 'Результат збереженої операції підтверджено.'; reviewEntry.value = null; preview.value = null; await load() } }
 const historyDraft = reactive({ from: '', to: '' })
@@ -234,9 +234,9 @@ const applyHistory = () => {
       <BaseCard v-if="admin && !error" as="section" class="space-y-4">
         <h2 class="font-semibold">Підсумки за датами продажів</h2>
         <RewardDistribution v-if="!loading && summaries.length" :key="masterId" :rows="summaries" :profiles="profiles" />
-        <BaseTable caption="Винагороди майстрів за період" min-width="54rem" :loading="loading" :empty="!summaries.length" empty-title="За вибраний період даних немає.">
+        <BaseTable caption="Винагороди майстрів за період" min-width="46rem" :loading="loading" :empty="!summaries.length" empty-title="За вибраний період даних немає.">
           <template #head>
-            <tr><th>Майстер</th><th>Продажі</th><th>Нараховано</th><th>Передано</th><th>Очікується</th><th>Залишок</th></tr>
+            <tr><th>Майстер</th><th>Продажі</th><th>Нараховано</th><th>Передано</th><th>Залишок</th></tr>
           </template>
           <tr v-for="s in summaries" :key="s.master_id">
             <td class="min-w-[15rem]">
@@ -250,11 +250,12 @@ const applyHistory = () => {
             <td>{{ rewardMoney(s.sales_net_minor) }}<span class="block text-xs text-ui-secondary">{{ s.sales_count }} продажів · {{ s.units }} шт.</span></td>
             <td>{{ rewardMoney(s.accrued_minor) }}</td>
             <td>{{ rewardMoney(s.transferred_minor) }}</td>
-            <td>{{ rewardMoney(s.pending_minor) }}</td>
-            <td>{{ rewardMoney(s.balance_minor) }}<div v-if="s.held_minor"><BaseBadge tone="warning">На розгляді: {{ rewardMoney(s.held_minor) }}</BaseBadge></div></td>
+            <td>
+              {{ rewardMoney(s.balance_minor) }}
+              <span v-if="s.held_minor" class="block text-xs text-ui-secondary">Доступно до виплати: {{ rewardMoney(s.pending_minor) }}</span>
+            </td>
           </tr>
         </BaseTable>
-        <p v-if="!loading && summaries.some(s => s.held_minor)" class="text-xs text-ui-secondary">Сума на розгляді входить до залишку. Це не борг і не утримання.</p>
       </BaseCard>
       <section v-if="admin && !error" class="space-y-3">
         <h2 class="font-semibold">Нарахування за товари</h2>

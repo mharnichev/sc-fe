@@ -13,7 +13,6 @@ const tiles = computed(() => [
   { label: 'Очікується', amount: props.summary?.pending_minor, icon: ClockIcon, color: 'pending' },
 ])
 const statusLabel = (entry: RewardEntry) => {
-  if (entry.needs_review || entry.status === 'needs_review') return entry.status === 'transferred' ? 'Передано · на розгляді' : 'На розгляді'
   return entry.status === 'transferred' ? 'Передано' : 'Очікується'
 }
 const SaleDialog = useCommerceDialog('rewards.detail')
