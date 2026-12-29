@@ -86,7 +86,7 @@ async function openProduct(entry: RewardEntryView) {
         <span class="block text-xs text-ui-secondary">× {{ rewardPercent(entry.rateBps) }}</span>
       </td>
       <td>
-        <BaseBadge dot :tone="entry.state === 'transferred' ? 'success' : 'info'">
+        <BaseBadge dot :tone="entry.state === 'transferred' ? 'success' : 'warning'">
           {{ entry.state === 'transferred' ? 'Передано' : 'Очікується' }}
         </BaseBadge>
         <div v-if="admin && entry.needsReview && entry.state !== 'transferred'">

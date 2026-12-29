@@ -7,7 +7,7 @@ const props = defineProps<{ rows: RewardSummary[], profiles: Map<number, Master>
 const outstanding = ref(false)
 const statuses = [
   { key: 'transferred_minor', label: 'Передано', color: 'var(--bo-accent)' },
-  { key: 'balance_minor', label: 'Очікується', color: 'var(--bo-info)' },
+  { key: 'balance_minor', label: 'Очікується', color: 'var(--bo-warning)' },
 ] as const
 const visible = computed(() => outstanding.value ? statuses.slice(1) : statuses)
 const ranked = computed(() => props.rows.map(row => ({
