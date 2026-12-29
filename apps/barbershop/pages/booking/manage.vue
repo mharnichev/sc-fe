@@ -19,5 +19,5 @@ useHead({
 </script>
 
 <template>
-  <CustomerActivityModal v-if="mounted" :token="token" @closed="navigateTo('/')" />
+  <RegisteredModal name="customerActivity" v-if="mounted" :token="token" @closed="navigateTo('/')" />
 </template>

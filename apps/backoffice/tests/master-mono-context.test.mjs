@@ -10,6 +10,7 @@ const vue = await import(pathToFileURL(nuxtRequire.resolve('vue')).href)
 const compiler = await import(pathToFileURL(nuxtRequire.resolve('@vue/compiler-sfc')).href)
 let sequence = 0
 const importSource = source => import(`data:text/javascript;base64,${Buffer.from(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64')}#${sequence++}`)
+Object.assign(globalThis, await importSource((await readFile(new URL('../composables/useOrderSalesCommand.ts', import.meta.url), 'utf8')).replace(/^import .*\n/gm, '').replace(/import\.meta\.client/g, 'true')))
 const monoUtils = await importSource(await readFile(new URL('../utils/masterMono.ts', import.meta.url), 'utf8'))
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
 const fixture = extra => ({ order_id: 321, revision: 1, mode: 'mono_checkbox', enabled: true, paid: false, receipt_accepted: false, status: 'not_started', amount_minor: 12345, invoice_id: null, payment_url: null, receipt_pdf_path: null, can_handover: false, blocking_reasons: [], ...extra })
@@ -41,7 +42,6 @@ const setup = async (api, values = new Map(), hasPaymentDeadline = false) => {
     localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) },
   })
   Object.assign(globalThis, monoUtils)
-  Object.assign(globalThis, await importSource((await readFile(new URL('../composables/useOrderSalesCommand.ts', import.meta.url), 'utf8')).replace(/^import .*\n/gm, '').replace(/import\.meta\.client/g, 'true')))
   const script = source.split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*\n/gm, '').replace(/import\.meta\.client/g, 'true')
   const scope = vue.effectScope()
   const page = await scope.run(() => importSource(script + '\nexport { state, selected, start, refresh, verify, canStart, canVerifyInvoice, run, load, accept, print, readError, ready, paymentUrl, paymentQr, canPrint, handoverAllowed, creationUnknown };'))
@@ -277,7 +277,10 @@ const setupHandoverPage = async ({ lostReply = false } = {}) => {
     useCommerceDialog: () => ({ show() {}, dismiss() {} }),
     useAuthStore: () => auth, useAssetUrl: () => String, useRoute: () => route,
     useBackofficeAccess: () => ({ isBarber: vue.computed(() => auth.user?.role === 'barber'), isAdmin: vue.computed(() => auth.user?.role === 'admin') }),
-    useBackofficeApi: () => ({ getOrder: async () => order, getOrderFulfillment: async () => ({ items: [] }), handoverOrder: async (_id, body, key) => {
+    useBackofficeApi: () => ({ getOrder: async () => order, recordOrderPayment: async (id, body, key) => {
+      calls.push({ id, body, key })
+      return { id }
+    }, getOrderFulfillment: async () => ({ items: [] }), handoverOrder: async (_id, body, key) => {
       calls.push({ id: _id, body, key })
       if (lostReply && calls.length === 1) {
         order = { ...order, revision: 3, status: 'completed', sales_actions: { can_handover: false } }
@@ -293,9 +296,28 @@ const setupHandoverPage = async ({ lostReply = false } = {}) => {
   })
   const source = await readFile(new URL('../pages/orders/[id].vue', import.meta.url), 'utf8')
   const script = source.split('<script setup lang="ts">')[1].split('</script>')[0].replace(/^import .*\n/gm, '').replace(/import\.meta\.client/g, 'true')
-  const scope = vue.effectScope(), page = await scope.run(() => importSource(script + '\nexport { order, masterMonoHandoverAllowed, handoverEvidence, handover, handoverCommand, canUseHandover, reloadSales };'))
+  const scope = vue.effectScope(), page = await scope.run(() => importSource(script + '\nexport { order, qrOwnsSale, masterMonoReady, recordPayment, paymentEvidence, masterMonoHandoverAllowed, handoverEvidence, handover, handoverCommand, canUseHandover, reloadSales };'))
   return { page, auth, route, calls, values, stop: () => { unmount.forEach(fn => fn()); scope.stop() } }
 }
+test('historical simulation payments remain read-only for barbers even after QR releases the sale', async t => {
+  const { page, auth, calls, stop } = await setupHandoverPage()
+  t.after(stop)
+  const order = page.order.value
+  order.simulation = true
+  order.total_amount = '120.00'
+  order.sales_actions.can_record_payment = true
+  page.masterMonoReady.value = true
+  page.paymentEvidence.value = 'test payment'
+  assert.equal(page.qrOwnsSale.value, false)
+  await page.recordPayment()
+  assert.equal(calls.length, 0)
+  auth.user.role = 'admin'
+  await page.recordPayment()
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].body.amount_minor, 12000)
+  assert.ok(calls[0].key)
+})
+
 test('actual order handover ignores stale sales flags until the live panel confirms both facts', async () => {
   const { page, auth, calls, stop } = await setupHandoverPage()
   page.handoverEvidence.value = 'explicit handover'

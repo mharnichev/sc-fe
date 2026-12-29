@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env || {}
 const port = Number(env.PLAYWRIGHT_PORT || 6060)
-const baseURL = env.PLAYWRIGHT_BASE_URL || `http://localhost:${port}`
+const baseURL = env.PLAYWRIGHT_BASE_URL || `http://127.0.0.1:${port}`
 
 export default defineConfig({
   testDir: './e2e',
@@ -32,9 +32,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `NUXT_PUBLIC_API_BASE=http://127.0.0.1:8000/api/v1 TMPDIR=/tmp pnpm --filter @apps/shop exec nuxt dev --host localhost --port ${port}`,
+    command: `NUXT_PUBLIC_API_BASE=/api/v1 TMPDIR=/tmp pnpm --filter @apps/shop exec nuxt dev --host 127.0.0.1 --port ${port}`,
     cwd: '../..',
-    url: baseURL,
+    url: new URL('/shop/contacts', baseURL).href,
     reuseExistingServer: true,
     timeout: 120_000,
   },

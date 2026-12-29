@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <LazyBaseModal
+    <RegisteredModal name="googleReviews"
       v-if="reviewsDialogMounted"
       v-model="reviewsDialogOpen"
       type="right"
@@ -363,7 +363,7 @@ onBeforeUnmount(() => {
           {{ locale === 'uk' ? 'Текстові відгуки поки недоступні.' : 'Written reviews are not available yet.' }}
         </p>
       </div>
-    </LazyBaseModal>
+    </RegisteredModal>
   </section>
 </template>
 

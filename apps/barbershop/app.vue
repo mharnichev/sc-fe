@@ -1,4 +1,5 @@
 <script setup lang="ts">
+provideScopedModals()
 import favicon from '~/assets/sc-ico.ico'
 
 useHead({
@@ -37,4 +38,5 @@ useHead({
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
+  <ClientOnly><GlobalModals /></ClientOnly>
 </template>

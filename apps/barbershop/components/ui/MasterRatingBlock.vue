@@ -303,7 +303,7 @@ const reviewPreview = (review: PublicMasterReviewDto) => {
         </Transition>
       </div>
     </template>
-    <BaseModal v-if="reviewsDialog" v-model="dialogOpen" type="right" :dialog-label="labels.reviews" :close-label="labels.close">
+    <RegisteredModal name="ratingReviews" v-if="reviewsDialog" v-model="dialogOpen" type="right" :dialog-label="labels.reviews" :close-label="labels.close">
       <template #header><h2 class="pr-10 text-xl font-semibold">{{ labels.reviews }}</h2></template>
       <div class="space-y-5 p-5 text-neutral-950 sm:p-8">
         <article v-for="review in dialogReviews" :key="review.id" class="border-b border-neutral-200 pb-5">
@@ -322,7 +322,7 @@ const reviewPreview = (review: PublicMasterReviewDto) => {
         <p v-else-if="!dialogReviews.length" class="text-sm">{{ labels.empty }}</p>
         <button v-else-if="dialogReviews.length < dialogTotal" type="button" class="underline" @click="loadDialogReviews">{{ labels.more }}</button>
       </div>
-    </BaseModal>
+    </RegisteredModal>
   </div>
 </template>
 

@@ -790,7 +790,7 @@ useBarberStructuredData(() => ({
       </div>
     </section>
 
-    <BaseModal v-model="reviewsDialogOpen" type="right" :dialog-label="pageLabels.reviews" :close-label="locale === 'en' ? 'Close reviews' : 'Закрити відгуки'">
+    <RegisteredModal name="masterReviews" v-model="reviewsDialogOpen" type="right" :dialog-label="pageLabels.reviews" :close-label="locale === 'en' ? 'Close reviews' : 'Закрити відгуки'">
       <template #header><h2 class="section-title pr-10 text-xl font-semibold">{{ pageLabels.reviews }}</h2></template>
       <div class="space-y-5 p-5 text-neutral-950 sm:p-8">
         <article v-for="review in dialogReviews" :key="review.id" class="border-b border-neutral-200 pb-5">
@@ -809,6 +809,6 @@ useBarberStructuredData(() => ({
         <p v-else-if="!dialogReviews.length" class="text-sm">{{ pageLabels.reviewsUnavailable }}</p>
         <button v-else-if="dialogReviews.length < dialogTotal" type="button" class="underline" @click="loadDialogReviews">{{ pageLabels.moreReviews }}</button>
       </div>
-    </BaseModal>
+    </RegisteredModal>
   </div>
 </template>

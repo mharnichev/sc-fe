@@ -1,0 +1,70 @@
+// Use the local fixture API and Nuxt server from master-rating-browser.smoke.mjs.
+import assert from 'node:assert/strict'
+import { chromium, expect } from '../../backoffice/node_modules/@playwright/test/index.mjs'
+
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route('**/*', route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    if (!['localhost', '127.0.0.1'].includes(url.hostname)) return route.abort()
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    if (request.method() !== 'GET') return route.fulfill({ status: 405, json: {} })
+    if (url.pathname.endsWith('/customer-activity')) return route.fulfill({ json: { bookings: [], waitlist: [] } })
+    if (url.pathname.endsWith('/reviews/request')) return route.fulfill({ json: { state: 'submitted' } })
+    if (url.pathname.endsWith('/reviews')) return route.fulfill({ json: { total_review_count: 1, items: [] } })
+    return route.continue()
+  })
+  const visit = async path => {
+    await page.goto('http://127.0.0.1:4180' + path, { waitUntil: 'networkidle' })
+  }
+  const dialog = page.getByRole('dialog')
+  const dismiss = async () => {
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    assert.notEqual(await page.evaluate(() => document.body.style.overflow), 'hidden')
+  }
+  await visit('/')
+  await page.keyboard.press('Shift')
+  await page.locator('.cookie-consent-banner button').first().click()
+  await page.locator('.phone-action-bar button[aria-haspopup="dialog"]').click()
+  await expect(dialog.locator('.support-chat-frame')).toBeVisible()
+  await dismiss()
+  await page.locator('.phone-action-bar button').last().click()
+  await expect(page.locator('.customer-activity-modal')).toBeVisible()
+  await dismiss()
+  await visit('/#booking')
+  await page.locator('#booking .booking-service__item button[aria-pressed]').first().click()
+  const tabs = page.locator('#booking .booking-step-tab')
+  await tabs.nth(1).click()
+  await page.locator('#booking button.col-span-2[aria-pressed]').first().click()
+  await tabs.nth(2).click()
+  await page.locator('[aria-controls="booking-calendar-mobile"]').click()
+  await expect(dialog.locator('[data-availability]')).toHaveCount(42)
+  await dismiss()
+  await page.locator('#booking .booking-recovery-action').first().click()
+  await dismiss()
+  await visit('/znyzhka-dlia-zsu')
+  await page.locator('main button[aria-haspopup="dialog"]').first().click()
+  await expect(dialog.locator('.booking-step-tab').first()).toBeVisible()
+  await dismiss()
+  await visit('/masters#synthetic-review-fixture')
+  await dismiss()
+  assert.equal(new URL(page.url()).hash, '')
+  await visit('/booking/cancel#synthetic-activity-fixture')
+  await expect(page.locator('.customer-activity-modal')).toBeVisible()
+  assert.equal(new URL(page.url()).hash, '')
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL('http://127.0.0.1:4180/')
+  await expect(dialog).toHaveCount(0)
+  await page.locator('#reviews button[aria-haspopup="dialog"]').click()
+  await expect(dialog).toContainText('Google')
+  await dismiss()
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}

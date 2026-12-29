@@ -4,7 +4,6 @@ import bookEngImage from '~/assets/images/booking/booking-en.webp'
 import bookUaImage from '~/assets/images/booking/booking-ua.webp'
 import { isDobrodeskEnabled, isDobrodeskPublicRoute } from '~/utils/dobrodesk'
 import { ChatBubbleBottomCenterTextIcon } from '@heroicons/vue/24/outline'
-import { acquireBodyScrollLock, releaseBodyScrollLock } from '~/utils/bodyScrollLock'
 
 const supportRoute = useRoute()
 const supportConfig = useRuntimeConfig()
@@ -19,12 +18,11 @@ const showSupport = computed(() => isDobrodeskEnabled(supportConfig.public.dobro
   && !!supportConfig.public.dobrodeskIntegrationId
   && isDobrodeskPublicRoute(supportRoute, supportConfig.app.baseURL)
   && !isPrivateReviewRoute.value)
-const { locale, terms } = useTerms()
+const { locale } = useTerms()
 const { trackEvent } = useAnalytics()
 const {
   isOpen,
   open: openBookingDrawer,
-  close: closeBookingDrawer,
 } = useFloatingBookingDrawer()
 
 const isCustomerActivityOpen = ref(false)
@@ -34,13 +32,10 @@ const phoneBar = ref<HTMLElement | null>(null)
 const isBarCompact = ref(false)
 const isBarOnDark = ref(false)
 let lastScrollY = 0
-let bodyScrollLock: symbol | null = null
 let triggerPositionFrame = 0
 let phoneViewport: MediaQueryList
 let pageResizeObserver: ResizeObserver
 
-const closeLabel = computed(() => locale.value === 'en' ? 'Close booking' : 'Закрити запис')
-const loadingLabel = computed(() => locale.value === 'en' ? 'Loading booking...' : 'Завантажуємо запис...')
 const triggerImage = computed(() => locale.value === 'en' ? bookEngImage : bookUaImage)
 const triggerImageAlt = computed(() => locale.value === 'en' ? 'Book appointment' : 'Записатися')
 const supportLabel = computed(() => locale.value === 'en' ? 'Open support chat' : 'Відкрити чат підтримки')
@@ -108,10 +103,6 @@ const openDrawer = () => {
   })
 }
 
-const closeDrawer = () => {
-  closeBookingDrawer()
-}
-
 const openCustomerActivity = () => {
   isCustomerActivityOpen.value = true
 }
@@ -121,31 +112,14 @@ const closeCustomerActivity = () => {
   nextTick(scheduleTriggerPositionUpdate)
 }
 
-const updateOverlayCloseCursor = (event: PointerEvent) => {
-  const overlay = event.currentTarget
-  if (!(overlay instanceof HTMLElement)) return
-
-  overlay.style.setProperty('--overlay-close-cursor-x', `${event.clientX}px`)
-  overlay.style.setProperty('--overlay-close-cursor-y', `${event.clientY}px`)
-}
-
-const handleKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape') {
-    closeDrawer()
-  }
-}
-
 watch(isOpen, (open) => {
   if (!import.meta.client) return
 
   if (open) {
-    bodyScrollLock ??= acquireBodyScrollLock()
     if (!phoneViewport.matches) isTriggerOverBooking.value = false
     return
   }
 
-  releaseBodyScrollLock(bodyScrollLock)
-  bodyScrollLock = null
   nextTick(scheduleTriggerPositionUpdate)
 })
 
@@ -155,7 +129,6 @@ onMounted(() => {
   const main = document.querySelector('main')
   if (main) pageResizeObserver.observe(main)
   lastScrollY = window.scrollY
-  window.addEventListener('keydown', handleKeydown)
   window.addEventListener('scroll', scheduleTriggerPositionUpdate, { passive: true })
   window.addEventListener('resize', scheduleTriggerPositionUpdate)
   nextTick(scheduleTriggerPositionUpdate)
@@ -167,7 +140,6 @@ onBeforeUnmount(() => {
   supportModalOpen.value = false
   if (supportContainer.value) $supportModal.setContainer(null)
   pageResizeObserver.disconnect()
-  window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('scroll', scheduleTriggerPositionUpdate)
   window.removeEventListener('resize', scheduleTriggerPositionUpdate)
 
@@ -175,10 +147,6 @@ onBeforeUnmount(() => {
     window.cancelAnimationFrame(triggerPositionFrame)
   }
 
-  if (import.meta.client) {
-    releaseBodyScrollLock(bodyScrollLock)
-    bodyScrollLock = null
-  }
 })
 </script>
 
@@ -262,7 +230,7 @@ onBeforeUnmount(() => {
     </button>
   </div>
 
-  <BaseModal
+  <RegisteredModal name="support"
     v-model="supportModalOpen"
     :dialog-label="supportTitle"
     :close-label="locale === 'en' ? 'Close support' : 'Закрити підтримку'"
@@ -282,71 +250,14 @@ onBeforeUnmount(() => {
         </template>
       </p>
     </div>
-  </BaseModal>
+  </RegisteredModal>
 
-  <CustomerActivityModal
+  <RegisteredModal name="customerActivity"
     v-if="isCustomerActivityOpen"
     @closed="closeCustomerActivity"
   />
 
-  <Transition name="booking-drawer-overlay">
-    <div
-      v-if="isOpen"
-      class="booking-drawer-overlay fixed inset-0 z-[90] bg-neutral-950/72 backdrop-blur-sm"
-      aria-hidden="true"
-      @click="closeDrawer"
-      @pointermove="updateOverlayCloseCursor"
-    />
-  </Transition>
-
-  <Transition name="booking-drawer-panel">
-    <aside
-      v-if="isOpen"
-      id="floating-booking-drawer"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="floating-booking-drawer-title"
-      class="fixed inset-x-0 bottom-0 z-[100] flex h-[calc(100svh-60px)] max-h-[calc(100svh-60px)] flex-col rounded-t-lg bg-neutral-950 text-white md:inset-y-0 md:left-auto md:right-0 md:h-full md:max-h-none md:w-[min(45rem,92vw)] md:rounded-none"
-    >
-      <div class="flex shrink-0 items-start justify-between gap-3 px-3 py-2.5 sm:px-4 sm:py-3 md:px-5">
-        <div>
-          <p class="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-white/45 sm:text-xs sm:tracking-[0.22em]">{{ terms.home.booking.label }}</p>
-          <h2 id="floating-booking-drawer-title" class="mt-0.5 text-xl font-semibold leading-tight text-white sm:mt-1 sm:text-2xl md:text-3xl">
-            {{ terms.common.bookAppointment }}
-          </h2>
-        </div>
-        <BaseButton
-          type="button"
-          class="modal-close-button shrink-0"
-          variant="light"
-          shape="circle"
-          size="xs"
-          :aria-label="closeLabel"
-          @click="closeDrawer"
-        >
-          <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="m5.5 5.5 9 9M14.5 5.5l-9 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
-          </svg>
-        </BaseButton>
-      </div>
-
-      <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <Suspense>
-          <LazyBookingSection
-            analytics-source="floating_booking"
-            id-prefix="floating-booking"
-            :listen-for-external-select="false"
-            mode="drawer"
-          />
-          <template #fallback>
-            <div class="bg-white/[0.03] p-6 text-sm text-white/60">
-              {{ loadingLabel }}
-            </div>
-          </template>
-        </Suspense>
-      </div>
-    </aside>
-  </Transition>
+  <RegisteredModal name="bookingDrawer" v-model="isOpen" />
 </template>
 
 <style scoped>
@@ -519,74 +430,6 @@ onBeforeUnmount(() => {
   }
 }
 
-.booking-drawer-overlay-enter-active,
-.booking-drawer-overlay-leave-active {
-  transition: opacity 220ms ease;
-}
-
-.booking-drawer-overlay {
-  cursor: pointer;
-}
-
-.modal-close-button {
-  border: 0;
-  box-shadow: none;
-}
-
-@media (pointer: fine) {
-  .booking-drawer-overlay {
-    cursor: none;
-  }
-
-  .booking-drawer-overlay::after {
-    position: fixed;
-    top: var(--overlay-close-cursor-y, -3rem);
-    left: var(--overlay-close-cursor-x, -3rem);
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none'%3E%3Cpath d='M13.5 4.5L4.5 13.5' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M4.5 4.5L13.5 13.5' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px 18px no-repeat,
-      #101010;
-    box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
-    content: '';
-    opacity: 0;
-    pointer-events: none;
-    transform: translate(-50%, -50%) scale(0);
-    transition:
-      opacity 176ms ease,
-      transform 242ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform, opacity;
-  }
-
-  .booking-drawer-overlay:hover::after {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-
-.booking-drawer-overlay-enter-from,
-.booking-drawer-overlay-leave-to {
-  opacity: 0;
-}
-
-.booking-drawer-panel-enter-active,
-.booking-drawer-panel-leave-active {
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.booking-drawer-panel-enter-from,
-.booking-drawer-panel-leave-to {
-  transform: translateY(100%);
-}
-
-@media (min-width: 768px) {
-  .booking-drawer-panel-enter-from,
-  .booking-drawer-panel-leave-to {
-    transform: translateX(100%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .phone-action-bar,
   .floating-booking-actions,
@@ -600,11 +443,5 @@ onBeforeUnmount(() => {
     animation: none;
   }
 
-  .booking-drawer-overlay-enter-active,
-  .booking-drawer-overlay-leave-active,
-  .booking-drawer-panel-enter-active,
-  .booking-drawer-panel-leave-active {
-    transition: none;
-  }
 }
 </style>

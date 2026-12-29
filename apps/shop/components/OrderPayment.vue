@@ -296,9 +296,9 @@ const amount = computed(() => {
     </div>
     <p v-if="!methodChanged && !cancelled && (pageUrl || payment?.status === 'not_started')" class="order-payment__security">{{ paymentText.protected }}</p>
     <p v-if="error" class="order-payment__error" role="alert">{{ paymentError }}</p>
-    <MonoPaymentModal :model-value="widgetOpen" :embed-url="widgetUrl" :frame-key="widgetFrameKey"
+    <RegisteredModal name="monoPayment" :model-value="widgetOpen" :embed-url="widgetUrl" :frame-key="widgetFrameKey"
       :busy="busy" :redirect-url="pageUrl" @update:model-value="updateWidgetOpen" @fallback="widgetFallback" @unavailable="widgetUnavailable" @closed="widgetClosed" />
-    <BaseModal v-model="changeOpen" type="bottom">
+    <RegisteredModal name="paymentMethod" v-model="changeOpen" type="bottom">
       <template #header-title>{{ paymentText.changeTitle }}</template>
       <div class="order-payment__method-form">
         <p>{{ paymentText.changeHint }}</p>
@@ -308,8 +308,8 @@ const amount = computed(() => {
         <BaseButton :disabled="busy || !canChange || !availableMethods.includes(selectedMethod)" @click="confirmChange">{{ paymentText.confirmChange }}</BaseButton>
         <BaseButton variant="text" :disabled="busy" @click="changeOpen = false">{{ paymentText.cancel }}</BaseButton>
       </div>
-    </BaseModal>
-    <BaseModal v-model="cancelOpen" type="bottom" manage-focus :block-close="cancelling" @after-leave="restoreCancellationFocus">
+    </RegisteredModal>
+    <RegisteredModal name="paymentCancellation" v-model="cancelOpen" type="bottom" manage-focus :block-close="cancelling" @after-leave="restoreCancellationFocus">
       <template #header-title>{{ paymentText.refusePayment }}</template>
       <div class="order-payment__method-form">
         <p>{{ paymentText.refuseHint }}</p>
@@ -318,7 +318,7 @@ const amount = computed(() => {
         <BaseButton variant="borderless" :disabled="cancelling" @click="cancelOpen = false">{{ paymentText.cancel }}</BaseButton>
         <BaseButton :disabled="busy || cancelling || !sameVersion" @click="confirmCancellation">{{ paymentText.confirmRefusal }}</BaseButton>
       </div>
-    </BaseModal>
+    </RegisteredModal>
   </section>
 </template>
 

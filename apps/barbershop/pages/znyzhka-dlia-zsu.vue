@@ -125,7 +125,7 @@ useFaqStructuredData(() => page.value.faq)
         </BaseAccordion>
       </div>
     </section>
-    <BaseModal v-model="bookingOpen" type="right" :dialog-label="page.bookingTitle" :close-label="terms.common.close">
+    <RegisteredModal name="discountBooking" v-model="bookingOpen" type="right" :dialog-label="page.bookingTitle" :close-label="terms.common.close">
       <template #header>
         <h2 class="text-lg font-semibold">{{ page.bookingTitle }}</h2>
       </template>
@@ -137,6 +137,6 @@ useFaqStructuredData(() => page.value.faq)
           </template>
         </Suspense>
       </div>
-    </BaseModal>
+    </RegisteredModal>
   </div>
 </template>

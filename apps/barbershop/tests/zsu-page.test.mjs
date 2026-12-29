@@ -41,7 +41,7 @@ test('military page provides both locales, matching FAQ data and in-page booking
     assert.doesNotMatch(attrs, /(?:to|href)=/)
   }
   assert.match(script, /bookingOpen = ref\(false\)/)
-  const modal = source.match(/<BaseModal\b([^>]*)>([\s\S]*?)<\/BaseModal>/)
+  const modal = source.match(/<RegisteredModal name="discountBooking"([^>]*)>([\s\S]*?)<\/RegisteredModal>/)
   assert.ok(modal)
   assert.match(modal[1], /v-model="bookingOpen"/)
   assert.match(modal[1], /:dialog-label="page.bookingTitle"/)

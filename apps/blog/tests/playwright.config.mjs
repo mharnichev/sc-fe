@@ -10,7 +10,7 @@ export default defineConfig({
   webServer: {
     command: 'TMPDIR=/tmp pnpm --filter @apps/blog exec nuxt dev --host localhost --port 5050',
     cwd: '../../..',
-    url: 'http://localhost:5050',
+    url: 'http://localhost:5050/blog/',
     reuseExistingServer: true,
     timeout: 120000,
   },

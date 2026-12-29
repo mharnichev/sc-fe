@@ -2741,7 +2741,7 @@ onBeforeUnmount(() => {
           </FormStatusOverlay>
         </form>
 
-        <BaseModal
+        <RegisteredModal name="waitlist"
           v-model="waitlistOpen"
           :dialog-label="recoveryCopy.waitlistTitle"
           :close-label="recoveryCopy.close"
@@ -2861,7 +2861,7 @@ onBeforeUnmount(() => {
               </BaseButton>
             </div>
           </form>
-        </BaseModal>
+        </RegisteredModal>
       </div>
     </div>
   </component>

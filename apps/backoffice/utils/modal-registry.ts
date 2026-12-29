@@ -1,3 +1,4 @@
+import type { Component } from 'vue'
 import type { ProductSale } from '~/utils/productSales'
 import type { CatalogAttribute, CatalogAttributeValue } from '~/composables/useBackofficeApi'
 import type { CatalogAttributeModalResult } from '~/types/catalogAttribute'
@@ -85,6 +86,22 @@ export interface InventorySearchInput {
 
 export type CommerceKey = 'order.status' | 'order.cancel' | 'order.monoCancel' | 'pos.review' | 'pos.product' | 'pos.defer' | 'pos.cart' | 'sale.adminDetail' | 'rewards.detail' | 'rewards.filters' | 'rewards.transfer' | 'rewards.review'
 
+export interface NavigationMenuInput {
+  menuSections: { title: string, links: { label: string, to: string, icon: Component }[] }[]
+  profileName: string
+  profilePosition: string
+  linkedMaster?: Master | null
+  logout: () => Promise<void>
+  isActive: (to: string) => boolean
+}
+
+export interface FilterPanelInput {
+  formId: string
+  dialogId: string
+  title: string
+  setTarget: (element: HTMLElement | null) => void
+}
+
 type ModalInputs = Record<CommerceKey, CommerceDialogInput> & {
   'catalog.attribute': { mode: 'attribute' | 'value', attribute?: CatalogAttribute | null, value?: CatalogAttributeValue | null, defaultName?: string, requireFirstValue?: boolean }
   'catalog.redirect': { redirect?: SeoRedirect }
@@ -111,6 +128,8 @@ type ModalInputs = Record<CommerceKey, CommerceDialogInput> & {
   'booking.calendarAction': BookingCalendarActionInput
   'booking.details': BookingDetailsInput
   'booking.blockDetails': { block: TimeBlock }
+  'navigation.menu': NavigationMenuInput
+  'common.filters': FilterPanelInput
   'common.confirm': {
     title: string
     message: string
@@ -141,7 +160,7 @@ type ModalInputs = Record<CommerceKey, CommerceDialogInput> & {
 
 export type ModalKey = keyof ModalInputs
 export type ModalInput<K extends ModalKey> = ModalInputs[K]
-export type ModalResult<K extends ModalKey> = K extends CommerceKey | 'attention.list' | 'app.install' | 'schedule.availability' | 'booking.details' | 'promotion.products' | 'product.details' | 'messaging.recipients' | 'master.identity' | 'master.profile' | 'master.preview' ? never
+export type ModalResult<K extends ModalKey> = K extends 'common.filters' | 'navigation.menu' | CommerceKey | 'attention.list' | 'app.install' | 'schedule.availability' | 'booking.details' | 'promotion.products' | 'product.details' | 'messaging.recipients' | 'master.identity' | 'master.profile' | 'master.preview' ? never
   : K extends 'catalog.attribute' ? CatalogAttributeModalResult
   : K extends 'master.crop' ? File
   : K extends 'balance.details' ? 'edit' | 'delete'
@@ -205,6 +224,8 @@ export const modalIdentity: { [K in ModalKey]: (props: ModalInput<K>) => string 
   'booking.calendarAction': ({ masterId, selection }) => JSON.stringify([masterId, selection.startAt, selection.endAt]),
   'booking.details': ({ bookingId }) => bookingId,
   'booking.blockDetails': ({ block }) => block.id,
+  'navigation.menu': () => 'navigation.menu',
+  'common.filters': ({ formId }) => formId,
   'common.confirm': ({ title, message, confirmLabel, cancelLabel, destructive, contextItems }) =>
     JSON.stringify([title, message, confirmLabel, cancelLabel, destructive, contextItems]),
   'schedule.availability': ({ admin, initialMasterId, initialDate, initialStartTime, initialEndTime }) =>
@@ -258,6 +279,8 @@ export const modalRegistry = {
   'booking.calendarAction': () => import('~/components/modals/bookings/BookingCalendarActionModal.vue'),
   'booking.details': () => import('~/components/modals/bookings/BookingDetailsHost.vue'),
   'booking.blockDetails': () => import('~/components/modals/bookings/BookingBlockDetailsModal.vue'),
+  'navigation.menu': () => import('~/components/modals/navigation/NavigationModal.vue'),
+  'common.filters': () => import('~/components/modals/common/FilterPanelModal.vue'),
   'common.confirm': () => import('~/components/modals/common/ConfirmActionModal.vue'),
   'schedule.availability': () => import('~/components/modals/schedule/AvailabilityWindowFormModal.vue'),
   'schedule.block': () => import('~/components/modals/schedule/TimeBlockFormModal.vue'),

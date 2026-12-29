@@ -110,7 +110,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <BaseModal
+    <RegisteredModal name="recruitment"
       v-model="applicationOpen"
       type="right"
       :dialog-label="terms.home.feedback.label"
@@ -130,7 +130,7 @@ onBeforeUnmount(() => {
         </div>
         <FeedbackForm :mail-subject="copy.emailSubject" />
       </div>
-    </BaseModal>
+    </RegisteredModal>
   </section>
 </template>
 

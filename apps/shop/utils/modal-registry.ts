@@ -10,3 +10,16 @@ export const modalRegistry = {
 } as const
 
 export type ModalKey = keyof typeof modalRegistry
+
+const panel = defineAsyncComponent(() => import('~/components/base/BaseModal.vue'))
+
+export const scopedModalRegistry = {
+  catalogSort: panel,
+  catalogFilters: panel,
+  categoryFilters: panel,
+  gallery: panel,
+  paymentMethod: panel,
+  paymentCancellation: panel,
+  paymentTerms: panel,
+  monoPayment: defineAsyncComponent(() => import('~/components/checkout/MonoPaymentModal.vue')),
+} as const

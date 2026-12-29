@@ -9,6 +9,8 @@ const { hideModal, finalizeClose } = modalStore
 const modalComponent = computed(() => {
   return activeModal.value ? modalRegistry[activeModal.value] : null
 })
+const entries = useScopedModals()
+const ScopedModals = () => Array.from(entries.values())
 </script>
 
 <template>
@@ -20,4 +22,5 @@ const modalComponent = computed(() => {
     @close="hideModal"
     @after-leave="finalizeClose"
   />
+  <ScopedModals />
 </template>

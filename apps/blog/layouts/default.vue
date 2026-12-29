@@ -18,7 +18,6 @@ useHead({
     <div class="footer-reveal">
       <BlogFooter class="footer-reveal__content" />
     </div>
-    <LazyBlogSubscribeModal />
     <div
       data-testid="page-transition-overlay"
       class="fixed inset-0 z-[9999] bg-black transition-opacity duration-300 ease-out"

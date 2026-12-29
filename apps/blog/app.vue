@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { modalRegistry } from '~/utils/modal-registry'
 import favicon from '../barbershop/assets/sc-ico.ico'
 
+// Capture and clear newsletter proofs before the async dialog is requested.
+useBlogSubscription()
+const { isOpen } = useSubscribeModal()
 const localeHead = useLocaleHead({ seo: false })
 
 useHead({
@@ -43,4 +47,14 @@ useHead(() => ({
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
+  <Transition appear
+    enter-active-class="transition duration-300 ease-out"
+    enter-from-class="opacity-0"
+    enter-to-class="opacity-100"
+    leave-active-class="transition duration-200 ease-in"
+    leave-from-class="opacity-100"
+    leave-to-class="opacity-0"
+  >
+    <component v-if="isOpen" :is="modalRegistry.subscription" />
+  </Transition>
 </template>
