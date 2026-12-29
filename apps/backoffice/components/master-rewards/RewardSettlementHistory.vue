@@ -1,12 +1,30 @@
 <script setup lang="ts">
-import { ClockIcon } from '@heroicons/vue/24/outline'
+import { ClockIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import type { RewardSettlementView } from '~/types/masterRewardsView'
 import { rewardDate, rewardMoney } from '~/utils/masterRewardsView'
-defineProps<{ settlements: RewardSettlementView[] }>()
+
+defineProps<{ settlements: RewardSettlementView[], loading?: boolean }>()
+const expanded = ref(false)
 </script>
+
 <template>
-  <details class="rounded-2xl border border-ui p-4"><summary class="min-h-8 cursor-pointer text-sm font-semibold"><ClockIcon class="mr-1 inline h-5 w-5" aria-hidden="true" />Історія передач</summary>
-    <p v-if="!settlements.length" class="mt-3 text-sm text-ui-secondary">Підтверджених передач немає.</p>
-    <article v-for="settlement in settlements" :key="settlement.id" class="mt-3 rounded-xl bg-ui-subtle p-3 text-sm"><div class="flex flex-wrap justify-between gap-2"><p class="font-medium">Передача #{{ settlement.id }}</p><strong>{{ rewardMoney(settlement.amountMinor) }}</strong></div><p class="mt-1 font-medium">{{ settlement.master }}</p><p class="mt-1">Фактично передано: {{ rewardDate(settlement.handedAt) }}</p><p class="mt-1 text-xs text-ui-secondary">Записано: {{ rewardDate(settlement.recordedAt) }} · Нарахування: {{ settlement.entryIds.map(id => `#${id}`).join(', ') }}</p></article>
-  </details>
+  <BaseCard as="section" aria-label="Історія передач" class="space-y-3">
+    <BaseButton variant="ghost" size="lg" :icon="ClockIcon" :aria-expanded="expanded" @click="expanded = !expanded">
+      Історія передач
+      <ChevronDownIcon aria-hidden="true" class="h-4 w-4" :class="{ 'rotate-180': expanded }" />
+    </BaseButton>
+    <template v-if="expanded">
+      <BaseLoader v-if="loading" label="Завантаження передач…" />
+      <BaseEmptyState v-else-if="!settlements.length" compact title="Підтверджених передач немає." />
+      <BaseCard v-for="settlement in settlements" :key="settlement.id" variant="subtle" padding="sm" as="article" class="space-y-1 text-sm">
+        <div class="flex flex-wrap justify-between gap-2">
+          <p class="font-medium">Передача #{{ settlement.id }}</p>
+          <strong>{{ rewardMoney(settlement.amountMinor) }}</strong>
+        </div>
+        <MasterProfileAvatar show-name :master-id="settlement.masterId" :master="settlement.profile" :name="settlement.master" />
+        <p>Фактично передано: {{ rewardDate(settlement.handedAt) }}</p>
+        <p class="text-xs text-ui-secondary">Записано: {{ rewardDate(settlement.recordedAt) }} · Нарахування: {{ settlement.entryIds.map(id => `#${id}`).join(', ') }}</p>
+      </BaseCard>
+    </template>
+  </BaseCard>
 </template>
