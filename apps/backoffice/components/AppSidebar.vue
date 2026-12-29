@@ -126,11 +126,6 @@ const onlineStoreLinks = computed(() => [
     : []),
 ])
 
-const inStore = computed(() => onlineStoreLinks.value.some(link => route.path === link.to))
-watch(inStore, active => {
-  if (active && isAdmin.value && route.path !== '/orders') void preloadRouteComponents('/orders')
-}, { immediate: true })
-
 const blogLinks = computed(() => [
   ...(isAdmin.value
     ? [
@@ -187,6 +182,11 @@ const isCollapsed = computed(() => Boolean(props.collapsed))
 const toggleCollapsed = () => {
   emit('update:collapsed', !isCollapsed.value)
 }
+
+const inStore = computed(() => onlineStoreLinks.value.some(link => route.path === link.to))
+watch(inStore, active => {
+  if (active && isAdmin.value && route.path !== '/orders') void preloadRouteComponents('/orders')
+}, { immediate: true })
 
 watch(
   () => route.fullPath,
