@@ -108,3 +108,26 @@ test('payment method submits the selected option and closes on success', async (
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText('Обрати інший спосіб оплати', { exact: true })).toHaveCount(0)
 })
+
+test('session change blocks the app while the global guard remains interactive', async ({ page }) => {
+  await navigate(page, '/shop/contacts')
+  const setPending = (active: boolean) => page.evaluate(active => {
+    type AuthState = { pendingPrincipalChange: import('../types/principalChange').PendingPrincipalChange | null }
+    type Root = HTMLElement & { __vue_app__: { config: { globalProperties: {
+      $pinia: { state: { value: { 'customer-auth': AuthState } } }
+    } } } }
+    const root = document.querySelector<Root>('#__nuxt')!
+    root.__vue_app__.config.globalProperties.$pinia.state.value['customer-auth'].pendingPrincipalChange =
+      active ? { status: 'changed', principalId: 7, error: '' } : null
+  }, active)
+  await setPending(true)
+  const root = page.locator('#__nuxt')
+  await expect(root).toHaveAttribute('inert', '')
+  const guard = page.getByRole('dialog', { name: 'Сесія змінилася' })
+  await expect(guard.getByRole('button', { name: 'Продовжити з поточною сесією' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(guard).toBeVisible()
+  await setPending(false)
+  await expect(guard).toHaveCount(0)
+  await expect(root).not.toHaveAttribute('inert')
+})

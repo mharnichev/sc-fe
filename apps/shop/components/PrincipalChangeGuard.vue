@@ -90,7 +90,7 @@ const acceptChange = async () => {
 </script>
 
 <template>
-  <BaseModal
+  <RegisteredModal name="principalChange"
     :model-value="Boolean(auth.pendingPrincipalChange)"
     :block-close="true"
     :manage-focus="true"
@@ -139,7 +139,7 @@ const acceptChange = async () => {
         </BaseButton>
       </div>
     </template>
-  </BaseModal>
+  </RegisteredModal>
 </template>
 
 <style scoped>
