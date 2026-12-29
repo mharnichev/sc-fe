@@ -21,7 +21,7 @@ const expanded = ref(false)
           <p class="font-medium">Передача #{{ settlement.id }}</p>
           <strong>{{ rewardMoney(settlement.amountMinor) }}</strong>
         </div>
-        <p class="font-medium">{{ settlement.master }}</p>
+        <MasterProfileAvatar show-name :master-id="settlement.masterId" :master="settlement.profile" :name="settlement.master" />
         <p>Фактично передано: {{ rewardDate(settlement.handedAt) }}</p>
         <p class="text-xs text-ui-secondary">Записано: {{ rewardDate(settlement.recordedAt) }} · Нарахування: {{ settlement.entryIds.map(id => `#${id}`).join(', ') }}</p>
       </BaseCard>

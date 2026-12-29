@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GiftIcon, CalendarDaysIcon, PlusIcon, ArrowPathIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
+import { FunnelIcon, GiftIcon, CalendarDaysIcon, PlusIcon, ArrowPathIcon, CheckCircleIcon } from '@heroicons/vue/24/outline'
 import RewardPeriodFilter from './RewardPeriodFilter.vue'
 import MasterSales from './MasterSales.vue'
 import RewardDistribution from './RewardDistribution.vue'
@@ -7,6 +7,7 @@ import RewardEntries from './RewardEntries.vue'
 import RewardSettlementHistory from './RewardSettlementHistory.vue'
 import RewardTransferForm from './RewardTransferForm.vue'
 import RewardReviewForm from './RewardReviewForm.vue'
+import type { Master } from '~/composables/useBackofficeApi'
 import type { RewardCandidate, RewardEntry, RewardMaster, RewardPage, RewardPolicy, RewardPreview, RewardSelection, RewardSettlement, RewardSummary } from '~/types/masterRewards'
 import type { RewardEntryView, RewardSettlementView } from '~/types/masterRewardsView'
 import { rewardDate, rewardMoney, rewardPercent, rewardRange, parseRewardRate } from '~/utils/masterRewardsView'
@@ -15,9 +16,24 @@ const props = defineProps<{ admin: boolean }>()
 const auth = useAuthStore(), api = useApi(), command = useMasterRewardsCommand()
 const root = '/backoffice/master-rewards'
 const permitted = computed(() => !!auth.user?.is_active && (!props.admin || !!auth.user.is_superuser))
+const { getPublicMasters } = useBackofficeApi()
+const profiles = shallowRef(new Map<number, Master>())
+watch(() => props.admin && permitted.value && auth.user?.id, async (userId, _, onCleanup) => {
+  profiles.value = new Map()
+  if (!userId) return
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const list = await getPublicMasters()
+    if (current) profiles.value = new Map(list.map(master => [master.id, master]))
+  } catch {
+    // Reward data remains usable with initials if public profiles are unavailable.
+  }
+}, { immediate: true })
 const range = ref(rewardRange('month')), masterId = ref(''), page = ref(1), historyPage = ref(1)
 const paidFrom = ref(''), paidTo = ref('')
 const entries = ref<RewardEntry[]>([]), summaries = ref<RewardSummary[]>([]), settlements = ref<RewardSettlement[]>([]), masters = ref<RewardMaster[]>([])
+const masterOptions = computed(() => masters.value.map(master => ({ ...profiles.value.get(master.id), ...master })))
 const total = ref(0), historyTotal = ref(0), policy = ref<RewardPolicy | null>(null)
 const loading = ref(false), error = ref(''), notice = ref('')
 const showPolicy = ref(false), showEntry = ref(false)
@@ -35,9 +51,9 @@ const previewViews = ref<RewardEntryView[]>([]), previewMasterName = ref('')
 const locked = computed(() => loading.value || previewBusy.value || command.busy.value || command.storageFault.value || !!command.saved.value)
 let generation = 0, candidateGeneration = 0
 onScopeDispose(() => { generation++; candidateGeneration++ })
-const viewEntry = (e: RewardEntry): RewardEntryView => ({ id: e.id, master: e.master_name, orderId: e.order_id, product: e.product_name, soldAt: e.sold_at, quantity: e.quantity, basisMinor: e.base_minor, rateBps: e.rate_bps, rewardMinor: e.reward_minor, state: e.status, needsReview: e.needs_review, canSettle: e.status === 'pending' && !e.needs_review && e.settlement_id == null })
+const viewEntry = (e: RewardEntry): RewardEntryView => ({ id: e.id, master: e.master_name, masterId: e.master_id, profile: profiles.value.get(e.master_id), orderItemId: e.order_item_id, orderId: e.order_id, product: e.product_name, soldAt: e.sold_at, quantity: e.quantity, basisMinor: e.base_minor, rateBps: e.rate_bps, rewardMinor: e.reward_minor, state: e.status, needsReview: e.needs_review, canSettle: e.status === 'pending' && !e.needs_review && e.settlement_id == null })
 const entryViews = computed(() => entries.value.map(viewEntry))
-const historyViews = computed<RewardSettlementView[]>(() => settlements.value.map(s => ({ id: s.id, master: s.master_name, amountMinor: s.total_minor, handedAt: s.paid_at, recordedAt: s.created_at, entryIds: s.entry_ids })))
+const historyViews = computed<RewardSettlementView[]>(() => settlements.value.map(s => ({ id: s.id, master: s.master_name, masterId: s.master_id, profile: profiles.value.get(s.master_id), amountMinor: s.total_minor, handedAt: s.paid_at, recordedAt: s.created_at, entryIds: s.entry_ids })))
 const selectedEntries = computed(() => entries.value.filter(e => selected.value.includes(e.id)))
 const selectedViews = computed(() => selectedEntries.value.map(viewEntry))
 const selectionTotal = computed(() => selectedEntries.value.reduce((sum, e) => sum + e.reward_minor, 0))
@@ -171,7 +187,7 @@ const applyHistory = () => {
       <BaseNotice v-if="command.error.value" role="alert" tone="danger">{{ command.error.value }}</BaseNotice>
       <BaseNotice v-if="error" role="alert" tone="danger">{{ error }}</BaseNotice>
       <BaseNotice v-if="notice" role="status" tone="success">{{ notice }}</BaseNotice>
-      <RewardPeriodFilter :masters="admin ? masters : undefined" :master-id="masterId" :loading="loading" :from="range.from" :to="range.to" :disabled="locked" @apply="applyRange" />
+      <RewardPeriodFilter :masters="admin ? masterOptions : undefined" :master-id="masterId" :loading="loading" :from="range.from" :to="range.to" :disabled="locked" @apply="applyRange" />
       <MasterSales v-if="!admin" :entries="entries" :summary="summaries[0]" :loading="loading" />
       <div v-if="admin" class="grid gap-4 lg:grid-cols-2">
         <BaseCard as="section" class="space-y-3">
@@ -204,7 +220,7 @@ const applyHistory = () => {
             <form v-if="candidates.length" class="space-y-3" @submit.prevent="accrue">
               <BaseSelect v-model="candidateId" label="Позиція продажу" placeholder="Оберіть позицію" :options="candidateOptions" :disabled="locked" />
               <p v-if="currentCandidate" class="text-sm text-ui-secondary">Продано {{ rewardDate(currentCandidate.sold_at) }}. База після знижок: {{ rewardMoney(currentCandidate.base_minor) }}.</p>
-              <MasterSelect v-model="beneficiaryId" label="Майстер-продавець" :masters="masters" :disabled="locked" />
+              <MasterSelect v-model="beneficiaryId" label="Майстер-продавець" :masters="masterOptions" :disabled="locked" />
               <BaseInput v-model="entryReason" label="Підстава ручного нарахування" required maxlength="1000" :disabled="locked" />
               <BaseNotice v-if="policy && policy.rate_bps == null" tone="warning">Спочатку задайте ставку для нових нарахувань.</BaseNotice>
               <BaseButton type="submit" variant="primary" size="lg" :disabled="locked || !currentCandidate || !beneficiaryId || !entryReason.trim() || policy?.rate_bps == null">Нарахувати за вибрану позицію</BaseButton>
@@ -214,13 +230,20 @@ const applyHistory = () => {
       </div>
       <BaseCard v-if="admin && !error" as="section" class="space-y-4">
         <h2 class="font-semibold">Підсумки за датами продажів</h2>
-        <RewardDistribution v-if="!loading && summaries.length" :key="masterId" :rows="summaries" />
+        <RewardDistribution v-if="!loading && summaries.length" :key="masterId" :rows="summaries" :profiles="profiles" />
         <BaseTable caption="Винагороди майстрів за період" min-width="54rem" :loading="loading" :empty="!summaries.length" empty-title="За вибраний період даних немає.">
           <template #head>
             <tr><th>Майстер</th><th>Продажі</th><th>Нараховано</th><th>Передано</th><th>Очікується</th><th>Залишок</th></tr>
           </template>
           <tr v-for="s in summaries" :key="s.master_id">
-            <td class="min-w-[12rem]"><BaseButton variant="ghost" class="min-h-11 text-left" :disabled="locked" @click="applyRange(range, String(s.master_id))">{{ s.master_name }}</BaseButton></td>
+            <td class="min-w-[15rem]">
+              <div class="flex items-center gap-2">
+                <MasterProfileAvatar show-name :master-id="s.master_id" :master="profiles.get(s.master_id)" :name="s.master_name" />
+                <BaseButton v-if="!masterId" variant="ghost" icon-only size="lg" :icon="FunnelIcon"
+                  :aria-label="`Вибрати майстра: ${s.master_name}`" title="Вибрати майстра" :disabled="locked"
+                  @click="applyRange(range, String(s.master_id))" />
+              </div>
+            </td>
             <td>{{ rewardMoney(s.sales_net_minor) }}<span class="block text-xs text-ui-secondary">{{ s.sales_count }} продажів · {{ s.units }} шт.</span></td>
             <td>{{ rewardMoney(s.accrued_minor) }}</td>
             <td>{{ rewardMoney(s.transferred_minor) }}</td>
@@ -274,7 +297,7 @@ const applyHistory = () => {
           </BaseTable>
         </div><div v-if="!error && historyTotal > 20" class="flex flex-col sm:flex-row justify-between gap-2"><BaseButton variant="neutral" size="lg" :disabled="locked || historyPage <= 1" @click="historyPage--; load()">Попередні передачі</BaseButton><BaseButton variant="neutral" size="lg" :disabled="locked || historyPage * 20 >= historyTotal" @click="historyPage++; load()">Наступні передачі</BaseButton></div></section>
       <template v-if="admin">
-      <RewardTransferForm v-if="preview" :master-id="preview.master_id" :entries="previewViews" :master-name="previewMasterName" :amount-minor="preview.total_minor" :pending="command.busy.value" :recoverable="!!command.saved.value" :error="previewError || command.error.value" @close="preview = null" @confirm="transfer" />
+      <RewardTransferForm v-if="preview" :profile="profiles.get(preview.master_id)" :master-id="preview.master_id" :entries="previewViews" :master-name="previewMasterName" :amount-minor="preview.total_minor" :pending="command.busy.value" :recoverable="!!command.saved.value" :error="previewError || command.error.value" @close="preview = null" @confirm="transfer" />
       <RewardReviewForm :entry="reviewEntry" :pending="command.busy.value" :recoverable="!!command.saved.value" :error="command.error.value" @close="reviewEntry = null" @confirm="review" /></template>
     </template>
   </div>

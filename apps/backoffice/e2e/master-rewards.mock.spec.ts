@@ -14,6 +14,9 @@ async function fixture(page: Page, options: { user?: typeof admin | typeof maste
     if (!['127.0.0.1', 'localhost'].includes(url.hostname)) { external.push(url.origin); return route.abort() }
     if (!url.pathname.includes('/api/v1/')) return route.continue()
     if (url.pathname.endsWith('/auth/me')) return route.fulfill({ json: user })
+    if (url.pathname.endsWith('/public/masters')) return route.fulfill({ json: [
+      { id: 7, name: 'Олександр', position_uk: 'Старший майстер', description: 'Спеціаліст зі стрижок', avatar_url: '/avatar-test.svg' },
+    ] })
     const rewardsPrefix = '/master-rewards'
     const rewardsIndex = url.pathname.indexOf(rewardsPrefix)
     if (rewardsIndex < 0) return route.fulfill({ json: { items: [], total: 0 } })
@@ -152,7 +155,13 @@ test('role admin without superuser cannot enter management or trigger rewards AP
 test('admin compact mobile layout, review block and independent history dates', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); const f = await fixture(page); await page.goto('/admin/sales-rewards')
   await selectMaster(page)
-  await page.getByRole('button', { name: 'Позначити спір / повернення' }).click()
+  const table = page.getByRole('table', { name: 'Нарахування за товари' })
+  await expect(table.getByRole('row')).toHaveCount(2)
+  await expect(table.getByRole('button', { name: entry.product_name, exact: true })).toBeVisible()
+  const region = page.getByRole('region', { name: 'Нарахування за товари' })
+  await region.focus()
+  await expect(region).toBeFocused()
+  await table.getByRole('button', { name: 'Позначити спір / повернення' }).click()
   await page.getByLabel('Підстава спору або повернення').fill('Товар повернуто, потрібен розгляд')
   await page.getByRole('button', { name: 'Позначити для розгляду' }).click()
   await expect(page.getByRole('checkbox', { name: /Обрати нарахування #11/ })).toBeDisabled()
@@ -215,9 +224,54 @@ test('inspecting outstanding rewards does not select a transfer recipient', asyn
   await page.goto('/admin/sales-rewards')
   const chart = page.locator('.reward-distribution')
   await chart.getByRole('radio', { name: 'Залишок' }).click()
-  await chart.getByRole('button', { name: /Олександр/ }).click()
+  await chart.getByRole('button', { name: /Показати розподіл: Олександр/ }).click()
   await expect(chart.locator('[aria-live]')).toContainText('До передачі 75,00')
   await expect(chart.locator('[aria-live]')).not.toContainText('Передано')
   await expect(page.getByRole('button', { name: /Майстер для перегляду/ })).toContainText('Усі майстри')
   expect(requests.every(request => request.method === 'GET')).toBe(true)
+})
+
+test('order dialog lists all positions and preserves the selected reward', async ({ page }) => {
+  await fixture(page)
+  let attempts = 0
+  await page.route('**/backoffice/orders/3', route => {
+    if (++attempts === 1) return route.fulfill({ status: 403, json: {} })
+    return route.fulfill({ json: { id: 3, items: [
+      { id: 32, product_id: 9, product_name: 'Тонік', quantity: 1, price: '350', total_price: '350' },
+      { id: 31, product_id: 8, product_name: entry.product_name, quantity: 2, price: '500', total_price: '1000' },
+    ] } })
+  })
+  await page.goto('/admin/sales-rewards')
+  await selectMaster(page)
+  const check = page.getByRole('checkbox', { name: /Обрати нарахування #11/ })
+  await check.check()
+  const product = page.getByRole('button', { name: entry.product_name, exact: true })
+  await product.focus()
+  await product.press('Enter')
+  await expect(page.getByText(/Не вдалося завантажити замовлення/)).toBeVisible()
+  await product.click()
+  const dialog = page.getByRole('dialog', { name: 'Деталі товару' })
+  await expect(dialog.getByRole('heading', { name: entry.product_name })).toBeVisible()
+  await expect(dialog.getByText('2 шт. × 500,00 грн')).toBeVisible()
+  await dialog.getByRole('button', { name: /Тонік/ }).click()
+  await expect(dialog.getByRole('heading', { name: 'Тонік' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(check).toBeChecked()
+})
+
+test('master avatar opens the shared profile without filtering rewards', async ({ page }) => {
+  const { requests } = await fixture(page)
+  await page.route('**/avatar-test.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36"><circle cx="18" cy="18" r="14"/></svg>' }))
+  await page.goto('/admin/sales-rewards')
+  const table = page.getByRole('table', { name: 'Нарахування за товари' })
+  const profile = table.getByRole('button', { name: /Інформація про майстра/ })
+  await expect(profile.locator('img')).toBeVisible()
+  await profile.click()
+  const dialog = page.getByRole('dialog', { name: /Інформація про майстра/ })
+  await expect(dialog.getByText('Спеціаліст зі стрижок')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(table.getByRole('checkbox')).toBeDisabled()
+  expect(requests.filter(r => r.path === '/entries')).toHaveLength(1)
 })
