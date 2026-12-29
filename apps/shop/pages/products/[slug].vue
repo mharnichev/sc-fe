@@ -678,7 +678,7 @@ useHead(() => {
     gtin: item.gtin || undefined,
     size: currentVariant ? `${currentVariant.volume_ml} ml` : undefined,
     image: seoImages.value.length ? seoImages.value : undefined,
-    brand: item.brand.name ? { '@type': 'Brand', name: item.brand.name } : undefined,
+    brand: item.brand.id && item.brand.name ? { '@type': 'Brand', name: item.brand.name } : undefined,
     aggregateRating,
     offers: offer,
   }
@@ -696,7 +696,7 @@ useHead(() => {
     productGroupID: item.merchant_group_id,
     name: productGroupName(variants[0]?.name || seoName.value),
     variesBy: ['https://schema.org/size'],
-    brand: item.brand.name ? { '@type': 'Brand', name: item.brand.name } : undefined,
+    brand: item.brand.id && item.brand.name ? { '@type': 'Brand', name: item.brand.name } : undefined,
     hasVariant: variants,
   } : null
   const data = {

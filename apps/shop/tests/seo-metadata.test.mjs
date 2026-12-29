@@ -107,3 +107,7 @@ test('category search labels distinguish identical names in different sections',
     assert.equal(localization.categorySearchLabel([{ name: 'Косметика' }, { name: parent.toUpperCase() }, { name: 'БАЛЬЗАМ' }]), 'Бальзам ' + parent.toLowerCase())
   }
 })
+
+test('products and variant groups omit the fallback brand when the catalog has no brand', () => {
+  assert.equal(productPage.match(/brand: item\.brand\.id && item\.brand\.name \?/g)?.length, 2)
+})
