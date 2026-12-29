@@ -155,9 +155,9 @@ const pluginSource = await readFile(new URL('../plugins/dobrodesk.client.ts', im
 const helperURL = `data:text/javascript;base64,${Buffer.from(js).toString('base64')}`
 let pluginSequence = 0
 const actualPlugin = async (config, event, options = {}) => {
-  const saved = Object.fromEntries(['defineNuxtPlugin', 'useRuntimeConfig', 'useRouter', 'useShopLocale', 'useModalStore', 'useCustomerAuthStore', 'ref', 'watch', 'window', '__dobrodeskPluginSpy'].map(key => [key, { present: Object.hasOwn(globalThis,key), value: globalThis[key] }]))
+  const saved = Object.fromEntries(['defineNuxtPlugin', 'useRuntimeConfig', 'useRouter', 'useShopLocale', 'useModalStore', 'useCustomerAuthStore', 'useState', 'ref', 'watch', 'window', '__dobrodeskPluginSpy'].map(key => [key, { present: Object.hasOwn(globalThis,key), value: globalThis[key] }]))
   const listeners = new Map(), hooks = new Map(), spy = { loads: 0, creates: [], events: [] }
-  const sdk = `globalThis.__dobrodeskPluginSpy.loads++;export function createDobroDeskWidget(options){const spy=globalThis.__dobrodeskPluginSpy;spy.creates.push(options);const client={ready:Promise.resolve()};for(const method of ['open','show','hide','close','destroy','setLocale','setLauncherVisibility'])client[method]=value=>spy.events.push([method,value]);return client}`
+  const sdk = `globalThis.__dobrodeskPluginSpy.loads++;export function createDobroDeskWidget(options){const spy=globalThis.__dobrodeskPluginSpy;spy.creates.push(options);const client={ready:Promise.resolve(),on:()=>()=>{}};for(const method of ['open','show','hide','close','destroy','setLocale','setLauncherVisibility'])client[method]=value=>spy.events.push([method,value]);return client}`
   const sdkURL = `data:text/javascript;base64,${Buffer.from(sdk).toString('base64')}#${pluginSequence++}`
   const route = { name: 'index', path: '/', query: {}, hash: '', fullPath: '/', ...options.route }
   const auth = { isAuthenticated: options.authenticated ?? true }
@@ -169,6 +169,7 @@ const actualPlugin = async (config, event, options = {}) => {
     useRuntimeConfig: () => ({ public: config.runtimeConfig.public, app: { baseURL: '/' } }),
     useRouter: () => ({ currentRoute: { value: route }, beforeEach: () => () => {}, afterEach: () => () => {} }),
     ref: value => ({ value }),
+    useState: (_key, initial) => ({ value: initial() }),
     useModalStore: () => modal,
     useCustomerAuthStore: () => auth,
     useShopLocale: () => ({ locale: { value: 'uk' } }),
@@ -299,4 +300,34 @@ test('actual enabled plugin loads only after the explicit support action', async
     assert.deepEqual(Object.keys(spy.creates[0]).sort(),['appearance','integrationId','launcher','locale'])
     assert.ok(spy.events.some(([name])=>name==='show'))
   }
+})
+
+test('only a confirmed waiting state shows a handoff notice on a visible public page', async () => {
+  const listeners = {}
+  const notices = []
+  const client = { ready: Promise.resolve(), on: (name, fn) => { listeners[name] = fn } }
+  for (const method of ['open', 'show', 'hide', 'close', 'destroy', 'setLocale', 'setLauncherVisibility']) client[method] = () => {}
+  const widget = createDobrodeskLifecycle({
+    integrationId: 'wgt_public', enabled: true, appearance: {},
+    load: async () => ({ createDobroDeskWidget: () => client }),
+    onHandoff: waiting => notices.push(waiting),
+  })
+  widget.update(safe)
+  widget.open()
+  await tick()
+  const waiting = () => listeners.handoffStateChanged({ supportState: 'waiting-for-teammate' })
+  listeners.handoffStateChanged({ supportState: 'ai-active' })
+  waiting()
+  waiting()
+  listeners.handoffStateChanged({ supportState: 'teammate-joined' })
+  waiting()
+  listeners.closed()
+  waiting()
+  widget.update({ ...safe, allowed: false })
+  waiting()
+  widget.update(safe)
+  waiting()
+  widget.dispose()
+  waiting()
+  assert.deepEqual(notices, [true, false, true, false, true, false, true, false])
 })

@@ -60,6 +60,7 @@ export const createDobrodeskLifecycle = (options: {
   integrationId: string
   enabled: boolean
   customLauncher?: boolean
+  onHandoff?: (waiting: boolean) => void
   onStatus?: (status: 'idle' | 'loading' | 'ready' | 'error') => void
   appearance: DobroDeskWidgetOptions['appearance']
   load: () => Promise<{ createDobroDeskWidget: (options: DobroDeskWidgetOptions) => DobroDeskWidgetClient }>
@@ -72,8 +73,15 @@ export const createDobrodeskLifecycle = (options: {
   let disposed = false
   let failed = false
   let openRequested = false
+  let waiting = false
+  const setWaiting = (value: boolean) => {
+    if (waiting === value) return
+    waiting = value
+    options.onHandoff?.(value)
+  }
 
   const fail = () => {
+    setWaiting(false)
     failed = true
     ready = false
     openRequested = false
@@ -112,6 +120,15 @@ export const createDobrodeskLifecycle = (options: {
       })
       await client.ready
       if (disposed || failed || !client) return
+      if (options.onHandoff) {
+        client.on('handoffStateChanged', ({ supportState }) => {
+          if (!disposed && state.allowed && state.visible && supportState) {
+            setWaiting(supportState === 'waiting-for-teammate')
+          }
+        })
+        client.on('closed', () => setWaiting(false))
+        client.on('conversationStarted', () => setWaiting(false))
+      }
       ready = true
       options.onStatus?.('ready')
       present()
@@ -125,9 +142,17 @@ export const createDobrodeskLifecycle = (options: {
   }
 
   return {
-    update(next: WidgetState) { state = next; if (!next.allowed || !next.visible) openRequested = false; present(); void start() },
+    update(next: WidgetState) {
+      state = next
+      if (!next.allowed || !next.visible) {
+        openRequested = false
+        setWaiting(false)
+      }
+      present()
+      void start()
+    },
     activate() { activated = true; void start() },
     open() { if (!state.allowed || !state.visible || disposed || failed) return; openRequested = true; activated = true; present(); void start() },
-    dispose() { disposed = true; client?.destroy(); client = undefined },
+    dispose() { disposed = true; setWaiting(false); client?.destroy(); client = undefined },
   }
 }

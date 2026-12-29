@@ -3,6 +3,7 @@ import { shopSupportAppearance, createDobrodeskLifecycle, isDobrodeskEnabled, is
 export default defineNuxtPlugin((nuxtApp) => {
   const config = useRuntimeConfig()
   const router = useRouter()
+  const waitingForSupport = useState('support-waiting', () => false)
   const { locale } = useShopLocale()
   const modal = useModalStore()
   const auth = useCustomerAuthStore()
@@ -12,6 +13,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     enabled: isDobrodeskEnabled(config.public.dobrodeskEnabled),
     appearance: shopSupportAppearance,
     customLauncher: true,
+    onHandoff: waiting => { waitingForSupport.value = waiting },
     onStatus: value => { status.value = value },
     load: () => import('@dobrodesk/widget'),
   })
