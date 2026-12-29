@@ -57,7 +57,8 @@ const historyViews = computed<RewardSettlementView[]>(() => settlements.value.ma
 const selectedEntries = computed(() => entries.value.filter(e => selected.value.includes(e.id)))
 const selectedViews = computed(() => selectedEntries.value.map(viewEntry))
 const selectionTotal = computed(() => selectedEntries.value.reduce((sum, e) => sum + e.reward_minor, 0))
-const selectedMaster = computed(() => masters.value.find(m => m.id === Number(masterId.value)))
+const recipient = computed(() => selectedEntries.value[0])
+const selectionMasterId = computed(() => recipient.value?.master_id ?? (masterId.value ? Number(masterId.value) : undefined))
 const currentCandidate = computed(() => candidates.value.find(c => c.order_item_id === Number(candidateId.value)))
 const managementScope = () => props.admin ? { master_id: masterId.value ? Number(masterId.value) : undefined } : {}
 const read = <T,>(path: string, query: Record<string, string | number | undefined> = {}) => api<T>(`${root}${path}`, { query, cache: 'no-store', retry: 0 })
@@ -123,18 +124,19 @@ const accrue = () => {
   return run({ kind: 'entry', method: 'POST', path: '/entries', body: { order_id: c.order_id, order_item_id: c.order_item_id, master_id: Number(beneficiaryId.value), expected_order_revision: c.order_revision, expected_policy_revision: policy.value.revision, reason: entryReason.value.trim() } })
 }
 const toggle = (id: number) => {
-  if (locked.value || !masterId.value) return
+  if (locked.value) return
   const e = entries.value.find(item => item.id === id)
-  if (!e || !viewEntry(e).canSettle || e.master_id !== Number(masterId.value)) return
+  if (!e || !viewEntry(e).canSettle || (selectionMasterId.value != null && e.master_id !== selectionMasterId.value)) return
   selected.value = selected.value.includes(id) ? selected.value.filter(value => value !== id) : [...selected.value, id]
   preview.value = null
+  previewError.value = ''
 }
 const prepareTransfer = async () => {
-  if (locked.value || previewBusy.value || !masterId.value || !selectedEntries.value.length || selectionTotal.value <= 0) return
+  if (locked.value || !recipient.value || selectionTotal.value <= 0) return
   const request = generation
-  const selection: RewardSelection = { master_id: Number(masterId.value), entries: selectedEntries.value.map(e => ({ id: e.id, expected_revision: e.revision })), expected_total_minor: selectionTotal.value }
+  const selection: RewardSelection = { master_id: recipient.value.master_id, entries: selectedEntries.value.map(e => ({ id: e.id, expected_revision: e.revision })), expected_total_minor: selectionTotal.value }
   const snapshot = selectedViews.value.map(entry => ({ ...entry }))
-  const masterName = selectedMaster.value?.name || ''
+  const masterName = recipient.value.master_name
   previewBusy.value = true; previewError.value = ''
   try {
     const result = await api<RewardPreview>(`${root}/settlements/preview`, { method: 'POST', body: selection, headers: { 'Idempotency-Key': crypto.randomUUID() }, retry: 0, cache: 'no-store' })
@@ -179,7 +181,7 @@ const applyHistory = () => {
       <BaseButton v-if="admin && permitted" variant="neutral" size="sm" class="min-h-11 shrink-0" :disabled="loading || previewBusy || command.busy.value" @click="load">
         <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />Оновити
       </BaseButton>
-      <p v-if="admin" class="col-span-2 text-sm text-ui-secondary">Внутрішній ручний облік продажів товарів. Гроші передаються поза системою.</p>
+      <p v-if="admin" class="col-span-2 text-sm text-ui-secondary">Після оплати й видачі товару на касі винагорода нараховується майстру-продавцю автоматично. Виплату підтверджуйте після передачі грошей.</p>
     </header>
     <BaseNotice v-if="!permitted" role="alert" tone="warning">Немає доступу. Керування доступне лише активному адміністратору з правами superuser.</BaseNotice>
     <template v-else>
@@ -191,14 +193,15 @@ const applyHistory = () => {
       <MasterSales v-if="!admin" :entries="entries" :summary="summaries[0]" :loading="loading" />
       <div v-if="admin" class="grid gap-4 lg:grid-cols-2">
         <BaseCard as="section" class="space-y-3">
-          <h2 class="font-semibold">Ставка для нових ручних нарахувань</h2>
+          <h2 class="font-semibold">Ставка винагороди</h2>
           <BaseLoader v-if="loading" inline label="Завантаження ставки…" />
-          <div v-else-if="policy"><BaseBadge :tone="policy.rate_bps == null ? 'warning' : 'success'">
+          <div v-else-if="policy"><BaseBadge :tone="policy.rate_bps ? 'success' : 'warning'">
             {{ policy.rate_bps == null ? 'Ставка не задана' : `Поточна ставка: ${rewardPercent(policy.rate_bps)}` }}
           </BaseBadge></div>
+          <BaseNotice v-if="!loading && policy && !policy.rate_bps" tone="warning">Автонарахування вимкнено. Вкажіть ставку понад 0% для нових продажів.</BaseNotice>
           <BaseButton variant="info" :aria-expanded="showPolicy" @click="showPolicy = !showPolicy">Задати або змінити ставку</BaseButton>
           <form v-if="showPolicy" class="space-y-3" @submit.prevent="savePolicy">
-            <p class="text-sm text-ui-secondary">Застосовується лише до нових ручних нарахувань. Історія не перераховується.</p>
+            <p class="text-sm text-ui-secondary">Ставка діє для нових нарахувань від суми після знижок. Попередні продажі не перераховуються.</p>
             <BaseCheckbox v-model="unsetRate" :disabled="locked">Прибрати ставку для майбутніх нарахувань</BaseCheckbox>
             <BaseInput v-if="!unsetRate" v-model="rateDraft" label="Ставка, % (0–100)" inputmode="decimal" placeholder="Вкажіть явно" :disabled="locked"
               :error="rateDraft && parseRewardRate(rateDraft) == null ? 'Вкажіть від 0 до 100 з точністю до сотих.' : ''" />
@@ -208,7 +211,7 @@ const applyHistory = () => {
         </BaseCard>
         <BaseCard as="section" class="space-y-3">
           <h2 class="font-semibold">Нарахувати за конкретну позицію</h2>
-          <p class="text-sm text-ui-secondary">Продаж має бути завершений, оплачений і виданий. Оберіть майстра вручну.</p>
+          <p class="text-sm text-ui-secondary">Для попередніх продажів і замовлень без визначеного майстра. Уже нараховані позиції не можна додати повторно.</p>
           <BaseButton variant="neutral" :icon="PlusIcon" :aria-expanded="showEntry" @click="showEntry = !showEntry">Ручне нарахування</BaseButton>
           <template v-if="showEntry">
             <form class="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" @submit.prevent="findCandidates">
@@ -255,10 +258,11 @@ const applyHistory = () => {
       </BaseCard>
       <section v-if="admin && !error" class="space-y-3">
         <h2 class="font-semibold">Нарахування за товари</h2>
-        <BaseNotice v-if="!masterId && entries.length">Для вибору нарахувань спочатку оберіть одного майстра.</BaseNotice>
-        <RewardEntries :entries="loading ? [] : entryViews" :loading="loading" :selected="selected" admin :disabled="locked" :selection-disabled="!masterId" @toggle="toggle" @review="reviewEntry = $event" />
-        <BaseCard v-if="masterId && entries.length && !loading" padding="sm" class="space-y-3">
-          <p class="text-sm">Обрано: {{ selected.length }} · {{ rewardMoney(selectionTotal) }}</p>
+        <BaseNotice v-if="!masterId && entries.length">Відмітьте позиції для виплати. За один раз можна підтвердити виплату одному майстру.</BaseNotice>
+        <RewardEntries :entries="loading ? [] : entryViews" :loading="loading" :selected="selected" admin :disabled="locked" :selection-master-id="selectionMasterId" @toggle="toggle" @review="reviewEntry = $event" />
+        <BaseCard v-if="(recipient || masterId) && entries.length && !loading" padding="sm" class="space-y-3">
+          <MasterProfileAvatar v-if="recipient" show-name :master-id="recipient.master_id" :name="recipient.master_name" :master="profiles.get(recipient.master_id)" />
+          <p class="text-sm" aria-live="polite">Обрано: {{ selected.length }} · {{ rewardMoney(selectionTotal) }}</p>
           <BaseButton variant="primary" size="lg" block :icon="CheckCircleIcon" :loading="previewBusy" :disabled="locked || !selected.length || selectionTotal <= 0" @click="prepareTransfer">Перевірити передачу</BaseButton>
           <BaseNotice v-if="previewError" role="alert" tone="danger">{{ previewError }}</BaseNotice>
         </BaseCard>

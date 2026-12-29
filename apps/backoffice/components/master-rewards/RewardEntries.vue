@@ -3,7 +3,7 @@ import { ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import type { OrderItemResponse } from '~/composables/useBackofficeApi'
 import type { RewardEntryView } from '~/types/masterRewardsView'
 import { rewardDate, rewardMoney, rewardPercent } from '~/utils/masterRewardsView'
-const props = defineProps<{ entries: RewardEntryView[], loading?: boolean, selected?: number[], admin?: boolean, disabled?: boolean, selectionDisabled?: boolean }>()
+const props = defineProps<{ entries: RewardEntryView[], loading?: boolean, selected?: number[], admin?: boolean, disabled?: boolean, selectionMasterId?: number }>()
 const emit = defineEmits<{ toggle: [id: number], review: [entry: RewardEntryView] }>()
 const stateLabel = (entry: RewardEntryView) => entry.state === 'transferred' ? (entry.needsReview ? 'Передано · потребує рішення' : 'Передано') : entry.needsReview ? 'Потребує рішення' : 'Очікується'
 const reviewLabel = (entry: RewardEntryView) => entry.needsReview ? 'Розглянути позначку' : 'Позначити спір / повернення'
@@ -68,7 +68,7 @@ async function openProduct(entry: RewardEntryView) {
         <BaseCheckbox
           :aria-label="`Обрати нарахування #${entry.id}: ${entry.product}`"
           :checked="selected?.includes(entry.id)"
-          :disabled="disabled || selectionDisabled || !entry.canSettle || entry.needsReview"
+          :disabled="disabled || !entry.canSettle || (selectionMasterId != null && entry.masterId !== selectionMasterId)"
           @change="emit('toggle', entry.id)"
         />
       </td>
