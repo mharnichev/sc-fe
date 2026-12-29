@@ -27,7 +27,7 @@ function setup(page = '1') {
     },
     useShopRuntimeDisplay: () => ({}), useShopLocale: () => ({ terms: { value: { cabinet: { ordersErrorTitle: 'Orders unavailable' } } } }),
     useShopPriceFormatter: () => ({}), useSeo: () => {},
-    ref: vue.ref, reactive: vue.reactive, computed: vue.computed, watch: vue.watch,
+    ref: vue.ref, shallowRef: vue.shallowRef, reactive: vue.reactive, computed: vue.computed, watch: vue.watch,
     onBeforeUnmount: () => {}, nextTick: vue.nextTick,
   })
   vm.runInContext(compiled, context)
