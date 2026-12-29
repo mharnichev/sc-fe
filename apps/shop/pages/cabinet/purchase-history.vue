@@ -11,7 +11,7 @@ const router = useRouter()
 const api = useApi()
 const { dateLocale, terms, locale } = useShopLocale()
 const { formatPrice } = useShopPriceFormatter()
-const orders = ref<CustomerOrder[]>([])
+const orders = shallowRef<CustomerOrder[]>([])
 const historyBlock = ref<HTMLElement | null>(null)
 const pagination = reactive({ page: 1, total: 0, pageSize: PAGE_SIZE })
 const state = reactive({ loading: false, error: '' })
@@ -21,9 +21,10 @@ const requestedPage = () => {
 }
 
 const pageCount = computed(() => Math.max(1, Math.ceil(pagination.total / pagination.pageSize)))
+const dateFormatter = computed(() => new Intl.DateTimeFormat(dateLocale.value, { dateStyle: 'medium' }))
 const formatDate = (value: string) => {
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(dateLocale.value, { dateStyle: 'medium' }).format(date)
+  return Number.isNaN(date.getTime()) ? value : dateFormatter.value.format(date)
 }
 
 let generation = 0

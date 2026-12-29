@@ -24,6 +24,11 @@ const hideCabinetModal = () => {
   modal.hideModal()
 }
 
+const openHistory = () => {
+  hideCabinetModal()
+  modal.finalizeClose()
+}
+
 const logout = async () => {
   try {
     await auth.logout()
@@ -54,7 +59,7 @@ const logout = async () => {
         <BaseIcon name="user" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.cabinet.myAccount }}</BaseHoverUnderlineText></span>
       </ShopLink>
-      <ShopLink to="/cabinet/purchase-history" class="cabinet-sidebar__link" @click="hideCabinetModal">
+      <ShopLink to="/cabinet/purchase-history" class="cabinet-sidebar__link" @click="openHistory">
         <BaseIcon name="clock" size="xxs" />
         <span><BaseHoverUnderlineText>{{ terms.cabinet.myOrders }}</BaseHoverUnderlineText></span>
       </ShopLink>

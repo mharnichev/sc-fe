@@ -3,6 +3,12 @@ import { ArchiveBoxIcon, ClipboardDocumentListIcon, UserIcon, BanknotesIcon, Cre
 import type { Master, OrderItemResponse, OrderSummary } from '~/composables/useBackofficeApi'
 import { orderPaymentMethodLabel } from '~/utils/orderSales'
 
+definePageMeta({
+  middleware: (to, from) => {
+    if (to.name !== from.name) startOrderList(to.meta, to.query.archive === 'archived' ? 'archived' : 'active')
+  },
+})
+
 const auth = useAuthStore()
 const canWatch = computed(() => auth.user?.is_superuser || auth.user?.can_record_sales && auth.user?.can_manage_fiscal_settings)
 const { formatDate, formatTime, formatMoney, masterName } = useBookingFormatting()
@@ -185,7 +191,7 @@ const statuses = (order: OrderSummary): OrderStatusCell[] => [
             </template>
             <tr v-for="(order, index) in rows" :key="order.id">
               <td>
-                <NuxtLink :to="`/orders/${order.id}`" class="mr-1 font-semibold text-ui-accent hover:underline">#{{ order.id }}</NuxtLink>
+                <NuxtLink prefetch-on="interaction" :to="`/orders/${order.id}`" class="mr-1 font-semibold text-ui-accent hover:underline">#{{ order.id }}</NuxtLink>
                 <BaseBadge v-if="isTest(order)" tone="info">Тест</BaseBadge>
                 <p class="note">{{ formatDate(order.created_at) }} {{ formatTime(order.created_at) }}</p>
               </td>

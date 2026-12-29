@@ -126,6 +126,11 @@ const onlineStoreLinks = computed(() => [
     : []),
 ])
 
+const inStore = computed(() => onlineStoreLinks.value.some(link => route.path === link.to))
+watch(inStore, active => {
+  if (active && isAdmin.value && route.path !== '/orders') void preloadRouteComponents('/orders')
+}, { immediate: true })
+
 const blogLinks = computed(() => [
   ...(isAdmin.value
     ? [
@@ -256,6 +261,8 @@ const logout = async () => {
     </header>
   </div>
 
+  <!-- Release the closing menu when the order table is ready. -->
+  <template v-if="menuOpen || route.path !== '/orders'">
   <BaseModal v-model="menuOpen" bottom-sheet max-width-class="max-w-2xl" aria-label="Навігація">
     <template #head="{ close }">
       <div class="flex items-center justify-between gap-3">
@@ -313,6 +320,7 @@ const logout = async () => {
       <AppInstallHelp v-if="auth.user" />
     </template>
   </BaseModal>
+  </template>
 
   <aside
     class="backoffice-shell-surface hidden border-r border-white/10 bg-black/35 py-5 text-white backdrop-blur-2xl transition-[padding] duration-200 xl:block"
@@ -360,6 +368,7 @@ const logout = async () => {
             v-for="link in section.links"
             :key="link.to"
             :to="link.to"
+            :prefetch-on="inStore ? 'interaction' : undefined"
             class="flex min-h-10 items-center gap-3 rounded-2xl py-2 text-sm transition"
             :class="[
               isCollapsed ? 'justify-center px-2' : 'px-3',

@@ -185,13 +185,12 @@ const formatPrice = (price?: number | string | null) => {
   return `${Number.isInteger(value) ? value : value.toFixed(2)} грн`
 }
 
-const formatMoney = (amount?: number | string | null) => {
-  const value = Number(amount || 0)
-  return `${value.toLocaleString('uk-UA', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })} грн`
-}
+const moneyFormatter = new Intl.NumberFormat('uk-UA', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+const formatMoney = (amount?: number | string | null) =>
+  `${moneyFormatter.format(Number(amount || 0))} грн`
 
 export const useBookingFormatting = () => {
   const todayInput = () => {

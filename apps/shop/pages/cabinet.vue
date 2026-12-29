@@ -2,7 +2,12 @@
 import { NuxtPage } from '#components'
 import CabinetShell from '~/components/cabinet/CabinetShell.vue'
 
-const contentTransition = { name: 'cabinet-content', mode: 'out-in' as const }
+const router = useRouter()
+const contentTransition = computed(() =>
+  /^\/shop\/cabinet\/purchase-history\/?$/.test(router.currentRoute.value.path)
+    ? { css: false }
+    : { name: 'cabinet-content', mode: 'out-in' as const },
+)
 </script>
 
 <template>
