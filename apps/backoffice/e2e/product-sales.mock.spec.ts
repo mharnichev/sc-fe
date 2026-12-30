@@ -4,7 +4,7 @@ import type { ProductSalesReport } from '../utils/productSales'
 const user = { id: 1, email: 'admin.generated@example.com', role: 'admin', is_active: true, is_superuser: true, master_id: null }
 const amounts = { units: 1, gross_minor: 10000, refunds_minor: 0, cost_minor: 5000, fees_minor: 130, original_fee_minor: 130, after_bank_minor: 4870, rewards_minor: 0, direct_expenses_minor: 0, contribution_minor: 4870 }
 const fixture: ProductSalesReport = {
-  journal_balance_minor: 30000,
+  journal_balance_minor: -37639192, purchased_minor: 663600, recovered_minor: 89300, recovered_estimated: true,
   owner_capital_minor: 82500,
   replenishment: [{ product_id: 3, name: 'Тест', units: 2, amount_minor: 14900, estimate: false }],
   as_of: '2026-12-23T10:00:00Z', total: { ...amounts, rewards_minor: 1000, units: 2, gross_minor: 20000, cost_minor: 10000, fees_minor: 260, original_fee_minor: 260, after_bank_minor: 9740, contribution_minor: 8740 },
@@ -51,13 +51,15 @@ test('product sales combines channels, handles partial data and clears stale res
   await expect(page.getByRole('heading', { name: 'Продажі та повернення за каналами' })).toBeVisible()
   await expect(page.locator('img[src$="fixture-sales.svg"]:visible').first()).toBeVisible()
   const currentMonth = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit' }).format(new Date())
-  const capital = page.getByRole('article').filter({ hasText: 'Гроші й товар зараз' })
-  const available = page.getByRole('article').filter({ hasText: 'Залишок грошей' })
-  await expect(capital).toContainText(/1\s?000,00/)
-  await expect(available).toContainText('300,00')
+  const capital = page.getByRole('article').filter({ hasText: 'Закуплено товару' })
+  const available = page.getByRole('article').filter({ hasText: 'Повернулося в обіг' })
+  await expect(capital).toContainText(/6\s?636,00/)
+  await expect(available).toContainText('893,00')
   await expect(page.getByText(/Капітал власника/)).toContainText('825,00')
   await expect(page.getByText(/На поповнення запасів/)).toContainText('149,00')
-  await expect(page.getByText('У товарі · 70%')).toBeVisible()
+  await expect(available).toContainText('Оцінка за накладними')
+  await expect(available).toContainText('≈')
+  await capital.locator('..').screenshot({ path: test.info().outputPath('turnover.png') })
   const panel = page.getByRole('form', { name: 'Фільтри продажів товарів' })
   const period = panel.getByRole('textbox', { name: 'Період продажів' })
   await period.click()
@@ -82,11 +84,11 @@ test('product sales combines channels, handles partial data and clears stale res
   await expect(trigger).toHaveAttribute('data-active', 'false')
   await expect(channels).toBeVisible()
   expect(months).toEqual([currentMonth, expect.stringMatching(/-01$/), null])
-  report.journal_balance_minor = 40000
+  report.recovered_minor = 40000
   await page.evaluate(() => window.dispatchEvent(new StorageEvent('storage', { key: 'backoffice:inventory-balance-updated' })))
   await expect(available).toContainText('400,00')
   expect(months.at(-1)).toBeNull()
-  report.journal_balance_minor = 30000
+  report.recovered_minor = 89300
   for (const width of [1792, 390]) {
     await page.setViewportSize({ width, height: 850 })
     await page.getByRole('button', { name: /Шампунь/ }).last().click()
@@ -110,13 +112,13 @@ test('product sales combines channels, handles partial data and clears stale res
   report.stock = { ...report.stock, known_cost_minor: 60000, cost_minor: null, missing_cost_units: 2 }
   await page.getByRole('button', { name: 'Оновити', exact: true }).click()
   await expect(page.getByText(/600,00.*10 з 12 шт/)).toBeVisible()
-  await expect(capital).toContainText('Бракує закупівельних цін')
-  await expect(available).toContainText('300,00')
+  await expect(capital).toContainText(/6\s?636,00/)
+  await expect(available).toContainText('893,00')
   await expect(page.getByText('У товарі · 70%')).toHaveCount(0)
   report.journal_balance_minor = -5000
   await page.getByRole('button', { name: 'Оновити', exact: true }).click()
-  await expect(available).toContainText('Дефіцит за журналом 50,00')
-  await expect(available.locator('.statistics-stat-card__value')).toContainText(/50,00/)
+  await expect(available).toContainText('893,00')
+  await expect(page.getByText(/Дефіцит за журналом/)).toHaveCount(0)
   status = 404
   await page.getByRole('button', { name: 'Оновити', exact: true }).click()
   await expect(page.getByText('Звіт про продажі ще не підключено.')).toBeVisible()

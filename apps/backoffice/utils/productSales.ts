@@ -13,6 +13,9 @@ export interface SalesAmounts {
 }
 export interface ProductSalesReport {
   as_of: string
+  purchased_minor?: number | null
+  recovered_minor?: number | null
+  recovered_estimated?: boolean
   owner_capital_minor?: number
   replenishment?: { product_id: number, name: string, units: number, amount_minor: number | null, estimate: boolean }[]
   journal_balance_minor?: number | null

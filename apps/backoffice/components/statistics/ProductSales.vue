@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BanknotesIcon, WalletIcon, ChartPieIcon, GlobeAltIcon, BuildingStorefrontIcon, CubeIcon, ExclamationTriangleIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
+import { BanknotesIcon, WalletIcon, GlobeAltIcon, BuildingStorefrontIcon, CubeIcon, ExclamationTriangleIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 import { salesChannels as names, salesMoney as money, salesColumns as columns, beforeFeeReview, type ProductSalesReport } from '~/utils/productSales'
 
 const props = defineProps<{ inventoryRevision?: number }>()
@@ -15,20 +15,14 @@ const draftMonth = ref(month.value)
 const period = computed(() => month.value
   ? new Intl.DateTimeFormat('uk-UA', { month: 'long', year: 'numeric', timeZone: 'Europe/Kyiv' }).format(new Date(month.value + '-01T00:00:00Z'))
   : 'Увесь час')
-const cash = computed(() => report.value?.journal_balance_minor ?? null)
 const inventory = computed(() => {
   const stock = report.value?.stock
   return stock && !stock.missing_cost_units ? stock.cost_minor : null
 })
-const capital = computed(() => cash.value == null || inventory.value == null ? null : cash.value + inventory.value)
 const restock = computed(() => {
   const lines = report.value?.replenishment
   if (!lines || lines.some(line => line.amount_minor == null)) return null
   return lines.reduce((sum, line) => sum + (line.amount_minor ?? 0), 0)
-})
-const stockShare = computed(() => {
-  if (capital.value == null || capital.value <= 0 || cash.value == null || cash.value < 0 || inventory.value == null) return null
-  return Math.round(inventory.value / capital.value * 1000) / 10
 })
 const stockHint = computed(() => {
   const stock = report.value?.stock
@@ -117,24 +111,18 @@ onScopeDispose(() => active?.abort())
     <BaseLoader v-if="pending" label="Завантажуємо продажі обох каналів…" />
     <p v-else-if="error" role="alert">{{ error }}</p>
     <template v-else-if="report">
-      <div class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
-        <StatisticsStatCard :label="'Виторг · ' + period" :value="money(report.total.gross_minor - report.total.refunds_minor)"
-          :hint="'Продажі ' + money(report.total.gross_minor) + ' − повернення ' + money(report.total.refunds_minor)" tone="cyan">
+      <div class="grid gap-3 sm:grid-cols-2">
+        <StatisticsStatCard label="Закуплено товару" :value="money(report.purchased_minor ?? null)"
+          hint="Усі проведені накладні з урахуванням виправлень" tone="cyan">
           <template #icon><BanknotesIcon class="size-5 shrink-0" /></template>
         </StatisticsStatCard>
-        <StatisticsStatCard label="Гроші й товар зараз" :value="money(capital)"
-          :hint="cash == null ? 'Немає залишку з журналу' : inventory == null ? 'Бракує закупівельних цін' : 'Гроші за журналом + товар за собівартістю'">
-          <template #icon><ChartPieIcon class="size-5 shrink-0" /></template>
-        </StatisticsStatCard>
-        <StatisticsStatCard label="У товарі зараз" :value="money(inventory)" :hint="stockHint" :tone="inventory == null ? 'amber' : 'slate'">
-          <template #icon><CubeIcon class="size-5 shrink-0" /></template>
-        </StatisticsStatCard>
-        <StatisticsStatCard label="Залишок грошей" :value="money(cash)"
-          :hint="cash == null ? 'Немає залишку з журналу' : cash < 0 ? 'Дефіцит за журналом ' + money(-cash) : 'За журналом, включно з нерозподіленим прибутком'"
-          :tone="cash == null ? 'amber' : cash < 0 ? 'rose' : 'emerald'">
+        <StatisticsStatCard label="Повернулося в обіг" :value="(report.recovered_estimated ? '≈ ' : '') + money(report.recovered_minor ?? null)"
+          :hint="report.recovered_minor == null ? 'Бракує даних про оплату або закупівлю' : report.recovered_estimated ? 'Оцінка за накладними · без прибутку та повернених покупок' : 'Відшкодована собівартість проданих товарів без прибутку'"
+          :tone="report.recovered_minor == null ? 'amber' : 'emerald'">
           <template #icon><WalletIcon class="size-5 shrink-0" /></template>
         </StatisticsStatCard>
       </div>
+      <p class="text-sm text-ui-secondary">Обидві суми за весь час. Фільтр змінює лише продажі за період.</p>
       <BaseCard v-if="report.replenishment" padding="sm" class="space-y-3">
         <div class="grid gap-3 text-sm sm:grid-cols-2">
           <div>Капітал власника <b class="block text-lg">{{ money(report.owner_capital_minor ?? null) }}</b>
@@ -154,19 +142,11 @@ onScopeDispose(() => active?.abort())
           </ul>
         </details>
       </BaseCard>
-      <BaseCard v-if="stockShare != null" padding="sm" class="space-y-2">
-        <div class="flex flex-wrap justify-between gap-2 text-sm font-medium tabular-nums">
-          <span>У товарі · {{ stockShare.toLocaleString('uk-UA') }}%</span>
-          <span>У грошах · {{ (100 - stockShare).toLocaleString('uk-UA') }}%</span>
-        </div>
-        <div aria-hidden="true" class="flex h-3 overflow-hidden rounded-full bg-[var(--bo-success)]">
-          <div class="bg-[var(--bo-info)]" :style="{ width: stockShare + '%' }" />
-        </div>
-      </BaseCard>
-      <p class="text-sm text-ui-secondary">Фільтр змінює лише продажі. Залишок за журналом і склад на {{ date.format(new Date(report.as_of)) }} за Києвом.</p>
+      <p class="text-sm text-ui-secondary">Дані на {{ date.format(new Date(report.as_of)) }} за Києвом.</p>
       <BaseBadge v-if="report.stock.missing_cost_units" tone="warning">Без собівартості {{ report.stock.missing_cost_units }} шт.</BaseBadge>
       <StatisticsSalesChannelsChart :channels="report.channels" />
       <BaseCard padding="sm" class="grid gap-3 text-sm sm:grid-cols-3 [&_b]:block">
+        <span>Виторг після повернень · {{ period }} <b>{{ money(report.total.gross_minor - report.total.refunds_minor) }}</b></span>
         <span>Собівартість проданого товару <b>{{ money(report.total.cost_minor) }}</b></span>
         <span>Початкові комісії <b>{{ money(report.total.original_fee_minor) }}</b></span>
         <span>Комісії після повернень <b>{{ money(report.total.fees_minor) }}</b></span>
@@ -187,7 +167,7 @@ onScopeDispose(() => active?.abort())
         <div class="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4 [&_b]:block">
           <span>У наявності <b>{{ report.stock.units }} шт.</b></span>
           <span>У резерві <b>{{ report.stock.reserved }} шт.</b></span>
-          <span>Собівартість <b>{{ money(inventory) }}</b></span>
+          <span>Собівартість <b>{{ money(inventory) }}</b><small>{{ stockHint }}</small></span>
           <span>За цінами сайту <b>{{ money(report.stock.retail_minor) }}</b></span>
         </div>
       </BaseCard>
