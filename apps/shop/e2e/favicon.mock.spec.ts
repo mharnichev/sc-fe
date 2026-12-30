@@ -8,6 +8,7 @@ test('Shop head exposes prepared favicon assets under its mounted base with corr
     if (url.origin !== origin) return route.abort()
     return route.continue()
   })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('contacts')
   for (const [name, rel, mime] of [
     ['favicon.ico', 'icon', /image\/(?:x-icon|vnd\.microsoft\.icon)/],
@@ -22,4 +23,13 @@ test('Shop head exposes prepared favicon assets under its mounted base with corr
     expect(response.headers()['content-type']).toMatch(mime)
     expect((await response.body()).length).toBeGreaterThan(100)
   }
+
+  const icons = page.locator('head link[rel="icon"]')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(icons).toHaveCount(1)
+  await expect(icons).toHaveAttribute('href', /^data:image\/png/)
+  const first = await icons.getAttribute('href')
+  await expect.poll(() => icons.getAttribute('href')).not.toBe(first)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(icons).toHaveCount(3)
 })

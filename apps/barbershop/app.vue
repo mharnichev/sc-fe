@@ -1,14 +1,8 @@
 <script setup lang="ts">
 provideScopedModals()
-import favicon from '~/assets/sc-ico.ico'
 
 useHead({
   link: [
-    {
-      rel: 'icon',
-      type: 'image/x-icon',
-      href: favicon,
-    },
     {
       rel: 'preload',
       as: 'font',
