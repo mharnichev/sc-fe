@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { modalRegistry } from '~/utils/modal-registry'
-import favicon from '../barbershop/assets/sc-ico.ico'
 
 // Capture and clear newsletter proofs before the async dialog is requested.
 useBlogSubscription()
@@ -9,11 +8,6 @@ const localeHead = useLocaleHead({ seo: false })
 
 useHead({
   link: [
-    {
-      rel: 'icon',
-      type: 'image/x-icon',
-      href: favicon,
-    },
     {
       rel: 'preload',
       as: 'font',

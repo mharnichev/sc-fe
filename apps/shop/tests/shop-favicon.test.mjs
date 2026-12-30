@@ -24,7 +24,7 @@ test('prepared Shop favicons contain the declared raster sizes and self-containe
 
 test('favicon head uses the runtime mount for both root and prefixed deployments', async () => {
   const source = await readFile(new URL('../plugins/favicon.ts', import.meta.url), 'utf8')
-  const compiled = ts.transpileModule(source.replace('export default ', 'globalThis.plugin = '), {
+  const compiled = ts.transpileModule(source.replaceAll('import.meta.server', 'true').replaceAll('import.meta.hot', 'false').replace('export default ', 'globalThis.plugin = '), {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   }).outputText
   for (const base of ['/', '/shop/', '/another-mount/']) {
@@ -32,7 +32,8 @@ test('favicon head uses the runtime mount for both root and prefixed deployments
     const context = vm.createContext({
       defineNuxtPlugin: fn => fn,
       useShopAsset: () => path => `${base.replace(/\/$/, '')}/${path.replace(/^\//, '')}`,
-      useHead: value => { head = value },
+      ref: value => ({ value }),
+      useHead: value => { head = value() },
     })
     vm.runInContext(compiled, context)
     context.plugin()
