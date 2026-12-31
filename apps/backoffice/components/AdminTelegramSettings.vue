@@ -25,6 +25,9 @@ const acceptState = (result: AdminTelegramState) => {
   state.value = result
   verified.value = true
   const expired = result.expires_at !== null && Date.parse(result.expires_at) <= Date.now()
+  if (expired && result.pending === 'start' && !result.connected) {
+    error.value = 'Час підключення минув. Оновіть стан і створіть нове посилання.'
+  }
   if (result.connected || result.pending === 'confirm' || !result.pending || !result.available || !result.eligible || expired) clearSecrets()
 }
 const refresh = async () => {
