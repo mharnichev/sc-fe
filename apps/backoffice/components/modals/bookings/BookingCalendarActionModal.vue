@@ -158,23 +158,7 @@ const createManualBooking = async (start_at: string, end_at: string, serviceIds:
   }
   if (!isAdmin.value) return api.createMyManualBooking(body)
 
-  const duration = Number(form.duration_minutes)
-  try {
-    return await api.adminCreateBooking(body)
-  } catch (cause) {
-    if (!isMissingCreateEndpoint(cause)) throw cause
-    return api.createPublicBooking({
-      master_id: body.master_id,
-      service_id: body.service_id,
-      service_ids: body.service_ids,
-      customer_name: body.customer_name,
-      customer_phone: body.customer_phone,
-      customer_email: body.customer_email,
-      customer_comment: body.customer_comment,
-      duration_minutes: duration,
-      start_at,
-    })
-  }
+  return api.adminCreateBooking(body)
 }
 
 const submit = async () => {
