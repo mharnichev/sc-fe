@@ -64,9 +64,20 @@ export interface PosCheckout {
 }
 
 export interface PosSaleSummary {
+  refunded?: boolean
+  stock_outcome?: 'goods_returned' | 'reserve_released' | null
  order_id: number; checkout_id: string | null; intent_id: string | null; created_at: string; employee: PosCheckout['employee']; items: { product_id: number; image_url?: string | null; variant_label?: string | null; name: string; sku: string | null; quantity: number; unit_minor: number; total_minor: number }[]; amount_minor: number; currency: 'UAH'; order_status: PosCheckout['order_status']; status: PosCheckout['status']; payment_status: PosCheckout['payment']['status']; receipt_status: PosCheckout['receipt']['status']; handover_status: PosCheckout['handover']['status']; source: 'quick_pos' | 'existing_mono_pos'
 }
 export interface PosSaleDetail extends PosSaleSummary {
+  operations?: {
+    kind: 'cancelled' | 'refunded' | 'goods_returned'
+    at: string
+    actor: PosCheckout['employee'] | null
+    reason: string | null
+    external: boolean
+  }[]
+  can_manual_cancel?: boolean
+  manual_cancel_reason?: string | null
   can_check_expired_close?: boolean
   revision: number
   blocking_reasons: string[]

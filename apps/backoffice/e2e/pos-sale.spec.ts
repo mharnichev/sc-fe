@@ -984,7 +984,7 @@ const closeOrderId = 5
 const closeStorageKey = 'sc-sales:v1:18:pos-close-expired-unpaid:5'
 const closeButton = 'Перевірити й закрити продаж'
 const retryCloseButton = 'Перевірити стан і повторити запит'
-async function expiredCloseFixture(page: Page, mode: 'lost' | 'committed' | 'refused' | 'stale' | 'own', admin = true) {
+async function expiredCloseFixture(page: Page, mode: 'manual' | 'lost' | 'committed' | 'refused' | 'stale' | 'own', admin = true) {
   const user = { id: admin ? 18 : 17, is_active: true, is_superuser: admin, role: admin ? 'admin' : 'barber', can_record_sales: true, can_accept_qr_payments: true, email: 'synthetic@example.test' }
   const own = mode === 'own', saleId = own ? 9005 : closeOrderId
   const requests: { method: string; path: string; key?: string; body: unknown }[] = []
@@ -1008,8 +1008,13 @@ async function expiredCloseFixture(page: Page, mode: 'lost' | 'committed' | 'ref
       receipt: { issuer: 'checkbox', status: receipt, recorded_at: null, pdf_url: null },
       handover: { status: 'not_ready', actor_user_id: null, handed_over_at: null },
       actions: { can_resume: false, can_refresh: false, can_handover: false, can_recover_invoice: own && !history && !done, can_start_new: own && !history && done },
-      invoice_recovery: own && id === saleId && !done
-        ? { reference: 'synthetic-bank-reference', requested_at: '2026-11-09T08:00:00Z', can_attach: true } : null, can_check_expired_close: admin && id === saleId && !done,
+      can_manual_cancel: mode === 'manual' && admin && id === saleId && !done,
+      stock_outcome: done ? 'reserve_released' : null,
+      operations: mode === 'manual' && done ? [{ kind: 'cancelled', at: '2026-12-31T10:00:00Z',
+        reason: 'Тестовий продаж', actor: { display_name: 'Адміністратор #18' } }] : [],
+      manual_cancel_reason: mode === 'manual' && done ? 'Тестовий продаж' : null,
+      invoice_recovery: (own || mode === 'manual') && id === saleId && !done
+        ? { reference: 'synthetic-bank-reference', requested_at: '2026-11-09T08:00:00Z', can_attach: true } : null, can_check_expired_close: mode !== 'manual' && admin && id === saleId && !done,
       blocking_reasons: done ? quarantined ? ['master_mono_closed_conflict'] : ['master_mono_sale_closed', 'cancelled'] : ['creation_unknown'],
     }
   }
@@ -1042,6 +1047,11 @@ async function expiredCloseFixture(page: Page, mode: 'lost' | 'committed' | 'ref
       return route.fulfill({ json: { items, total: items.length, page: 1, page_size: 20 } })
     }
     if (/\/pos\/sales\/\d+$/.test(path)) return route.fulfill({ json: state(Number(path.split('/').at(-1))) })
+    if (mode === 'manual' && path.endsWith('/pos/sales/' + saleId + '/cancel') && request.method() === 'POST') {
+      closed = true
+      revision++
+      return route.abort('failed') // Lost response must be resolved by re-reading the sale.
+    }
     if (path.endsWith('/master-mono/orders/' + saleId + '/close-expired-unpaid') && request.method() === 'POST') {
       if (mode === 'lost' && posts().length === 1) { await firstResponse; return route.abort('failed') }
       if (mode === 'refused') return route.fulfill({ status: 409, json: { detail: { code: 'master_mono_close_unpaid_unproven' } } })
@@ -1958,4 +1968,30 @@ test('cash checkout with QR offline completes once and recovers after reload', a
   expect(f.requests.filter(r => r.method === 'POST' && r.path !== '/cart/quote').map(r => r.path)).toEqual(['/checkouts'])
   expect(f.requests.find(r => r.path === '/checkouts')?.body.cash_received_and_handed_over_minor).toBe(31000)
   expect(f.external).toEqual([])
+})
+
+
+test('admin manual cancellation requires reconciliation and rereads a lost response', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 })
+  const fixture = await expiredCloseFixture(page, 'manual')
+  await page.goto('/admin/product-sales')
+  const dialog = await fixture.open(page)
+  const submit = dialog.getByRole('button', { name: 'Скасувати продаж', exact: true })
+  await expect(submit).toBeDisabled()
+  await dialog.getByLabel('Причина скасування').fill('Тестовий продаж')
+  await expect(submit).toBeDisabled()
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByRole('checkbox')).toBeFocused()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('Tab')
+  await expect(submit).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByText(/Продаж скасовано. Резерв товару знято/)).toBeVisible()
+  await expect(submit).toHaveCount(0)
+  await expect(dialog).toContainText('Виконавець — Адміністратор #18')
+  await expect(dialog).toContainText('Причина — Тестовий продаж')
+  await expect(dialog.getByText('Резерв знято', { exact: true })).toBeVisible()
+  await expect(dialog.locator('time')).toHaveText('31.12.26, 12:00')
+  expect(fixture.posts()).toHaveLength(1)
+  expect(fixture.posts()[0]?.body).toEqual({ expected_revision: 2, reason: 'Тестовий продаж', reconciled: true })
 })
