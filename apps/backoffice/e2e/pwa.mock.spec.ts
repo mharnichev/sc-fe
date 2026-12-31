@@ -232,6 +232,8 @@ test('startup and navigation stay dark with a legacy light preference', async ({
   await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'dark')
   await expect(page.locator('.login-card')).toBeVisible()
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(10, 10, 10)')
+  await expect(page.locator('.login-card input').first()).toHaveCSS('color-scheme', 'dark')
   await expect(page.locator('.login-theme-toggle')).toHaveCount(0)
   await signInToCalendar(page)
   await expect(page.locator('main')).toBeVisible()

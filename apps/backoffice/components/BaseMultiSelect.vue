@@ -217,7 +217,7 @@ onBeforeUnmount(() => {
     :hint="hint"
     :error="error"
     :disabled="disabled"
-    :root-class="fieldClass || 'space-y-1.5 text-sm text-slate-700'"
+    :root-class="fieldClass || 'space-y-1.5 text-sm text-ui-secondary'"
     as="div"
   >
     <template v-if="$slots.icon" #icon>
@@ -233,7 +233,7 @@ onBeforeUnmount(() => {
           type="button"
           variant="unstyled"
           :disabled="disabled"
-          class="backoffice-select-trigger flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-3 py-2 text-left text-sm transition focus:outline-none focus:ring-2 focus:ring-cyan-500 disabled:bg-slate-50 disabled:opacity-70 sm:rounded-2xl sm:px-4 sm:py-3"
+          class="backoffice-select-trigger flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-ui bg-ui-surface px-3 py-2 text-left text-sm transition focus:outline-none focus:ring-2 focus:ring-ui disabled:bg-ui-disabled disabled:opacity-70 sm:rounded-2xl sm:px-4 sm:py-3"
           :class="triggerClass"
           data-multiselect-trigger
           :aria-expanded="open"
@@ -243,27 +243,27 @@ onBeforeUnmount(() => {
         >
           <span v-if="label" class="sr-only">{{ label }}: </span>
           <span class="min-w-0 flex-1">
-            <span v-if="selectedOptions.length" class="block truncate font-medium text-slate-900">
+            <span v-if="selectedOptions.length" class="block truncate font-medium text-ui-primary">
               <slot name="summary" :selected-options="selectedOptions" :summary-label="summaryLabel">
                 {{ summaryLabel }}
               </slot>
             </span>
-            <span v-else class="block truncate text-slate-500">{{ placeholder }}</span>
+            <span v-else class="block truncate text-ui-secondary">{{ placeholder }}</span>
           </span>
-          <ChevronDownIcon class="h-4 w-4 shrink-0 text-slate-500 transition" :class="open ? 'rotate-180' : ''" aria-hidden="true" />
+          <ChevronDownIcon class="h-4 w-4 shrink-0 text-ui-secondary transition" :class="open ? 'rotate-180' : ''" aria-hidden="true" />
         </BaseButton>
 
-        <div v-if="open" :id="menuId" role="group" :aria-label="label || placeholder" class="booking-select-menu multi-select-menu absolute mt-2 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl" :class="menuClass">
-          <div class="border-b border-slate-100 p-2">
+        <div v-if="open" :id="menuId" role="group" :aria-label="label || placeholder" class="booking-select-menu multi-select-menu absolute mt-2 w-full overflow-hidden rounded-2xl border border-ui bg-ui-surface shadow-xl" :class="menuClass">
+          <div class="border-b border-ui p-2">
             <div class="flex items-center gap-2">
               <div class="relative min-w-0 flex-1">
-                <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ui-muted" aria-hidden="true" />
                 <BaseInput
                   ref="searchInputRef"
                   v-model="query"
                   type="search"
                   :placeholder="searchPlaceholder"
-                  input-class="multi-select-search-input min-h-9 w-full rounded-xl border-0 bg-slate-50 py-1.5 pl-9 pr-3 text-sm text-slate-900 outline-none ring-0 placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-500"
+                  input-class="multi-select-search-input min-h-9 w-full rounded-xl border-0 bg-ui-elevated py-1.5 pl-9 pr-3 text-sm text-ui-primary outline-none ring-0 placeholder:text-ui-muted focus:ring-2 focus:ring-ui"
                   field-class=""
                   @keydown.enter.prevent="selectFirstFiltered"
                 />
@@ -329,16 +329,16 @@ onBeforeUnmount(() => {
                   <PhotoIcon v-else class="h-4 w-4" aria-hidden="true" />
                 </span>
                 <span class="min-w-0 flex-1">
-                  <span class="block break-words font-medium text-slate-900">{{ option.label }}</span>
-                  <span v-if="option.description" class="block text-xs text-slate-500">{{ option.description }}</span>
+                  <span class="block break-words font-medium text-ui-primary">{{ option.label }}</span>
+                  <span v-if="option.description" class="block text-xs text-ui-secondary">{{ option.description }}</span>
                 </span>
               </slot>
             </BaseButton>
 
-            <p v-if="!filteredOptions.length" class="px-3 py-6 text-center text-sm text-slate-500">
+            <p v-if="!filteredOptions.length" class="px-3 py-6 text-center text-sm text-ui-secondary">
               {{ emptyLabel }}
             </p>
-            <p v-else-if="showLimit && limitReached" class="border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
+            <p v-else-if="showLimit && limitReached" class="border-t border-ui px-3 py-2 text-xs text-ui-secondary">
               Можна вибрати максимум {{ maxSelected }}.
             </p>
           </div>

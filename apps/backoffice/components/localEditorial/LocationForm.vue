@@ -144,7 +144,7 @@ watch(() => props.initialValue, location => fillForm(location), { immediate: tru
           <NuxtLink to="/redirects" class="font-medium text-ui-primary underline underline-offset-2">перенаправлень</NuxtLink>.
         </p>
         <BaseField label="Публічний URL" as="div">
-          <div class="flex min-h-11 items-center gap-2 rounded-xl border border-ui-border bg-ui-surface px-3 text-sm text-ui-secondary">
+          <div class="flex min-h-11 items-center gap-2 rounded-xl border border-ui bg-ui-surface px-3 text-sm text-ui-secondary">
             <GlobeAltIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
             <a :href="urlPath" target="_blank" class="break-all font-medium text-ui-primary underline-offset-4 hover:underline">{{ urlPath }}</a>
           </div>
@@ -187,14 +187,14 @@ watch(() => props.initialValue, location => fillForm(location), { immediate: tru
         <p class="mt-1 text-sm leading-6 text-ui-secondary">Порожні поля використовують назву та адресу сторінки.</p>
       </div>
       <div class="grid gap-4 lg:grid-cols-2">
-        <fieldset class="space-y-3 rounded-xl border border-ui-border p-3">
+        <fieldset class="space-y-3 rounded-xl border border-ui p-3">
           <legend class="px-1 text-sm font-medium text-ui-primary">Українська</legend>
           <BaseInput v-model="form.seo_title_uk" label="Заголовок для пошуку" />
           <BaseTextarea v-model="form.seo_description_uk" label="Опис для пошуку" rows="3" />
           <BaseInput v-model="form.social_title_uk" label="Заголовок для поширення" />
           <BaseTextarea v-model="form.social_description_uk" label="Опис для поширення" rows="3" />
         </fieldset>
-        <fieldset class="space-y-3 rounded-xl border border-ui-border p-3">
+        <fieldset class="space-y-3 rounded-xl border border-ui p-3">
           <legend class="px-1 text-sm font-medium text-ui-primary">English</legend>
           <BaseInput v-model="form.seo_title_en" label="Search title" />
           <BaseTextarea v-model="form.seo_description_en" label="Search description" rows="3" />

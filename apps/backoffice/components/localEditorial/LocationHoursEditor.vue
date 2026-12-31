@@ -42,7 +42,7 @@ const setTime = (index: number, field: 'opens' | 'closes', value: string) => {
     <fieldset
       v-for="(entry, index) in hours"
       :key="index"
-      class="rounded-xl border border-ui-border p-3"
+      class="rounded-xl border border-ui p-3"
     >
       <legend class="px-1 text-sm font-medium text-ui-primary">Графік {{ index + 1 }}</legend>
       <div class="flex flex-wrap gap-1.5">
@@ -50,7 +50,7 @@ const setTime = (index: number, field: 'opens' | 'closes', value: string) => {
           v-for="day in weekdays"
           :key="day.value"
           class="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 text-sm focus-within:ring-2 focus-within:ring-ui-accent"
-          :class="entry.day_of_week.includes(day.value) ? 'border-ui-accent bg-ui-accent/10 text-ui-primary' : 'border-ui-border text-ui-secondary'"
+          :class="entry.day_of_week.includes(day.value) ? 'border-ui-accent bg-ui-accent/10 text-ui-primary' : 'border-ui text-ui-secondary'"
         >
           <input
             type="checkbox"
@@ -65,21 +65,21 @@ const setTime = (index: number, field: 'opens' | 'closes', value: string) => {
       <div class="mt-3 flex flex-wrap items-end gap-3">
         <label class="space-y-1 text-xs text-ui-secondary">
           <span>Відкриття</span>
-          <input
+          <BaseInput
             type="time"
             :value="entry.opens"
-            class="block min-h-11 rounded-lg border border-ui-border bg-ui-surface px-3 text-sm text-ui-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent"
+            class="block min-h-11 rounded-lg border border-ui bg-ui-surface px-3 text-sm text-ui-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent"
             @input="setTime(index, 'opens', ($event.target as HTMLInputElement).value)"
-          >
+          />
         </label>
         <label class="space-y-1 text-xs text-ui-secondary">
           <span>Закриття</span>
-          <input
+          <BaseInput
             type="time"
             :value="entry.closes"
-            class="block min-h-11 rounded-lg border border-ui-border bg-ui-surface px-3 text-sm text-ui-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent"
+            class="block min-h-11 rounded-lg border border-ui bg-ui-surface px-3 text-sm text-ui-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-accent"
             @input="setTime(index, 'closes', ($event.target as HTMLInputElement).value)"
-          >
+          />
         </label>
         <BaseButton
           v-if="hours.length > 1"

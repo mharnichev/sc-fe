@@ -168,8 +168,8 @@ const openDeletePromotionConfirm = async (promotion: Promotion) => {
     <div class="grid grid-cols-1 gap-2 md:gap-4">
       <div class="grid gap-2 md:flex md:flex-wrap md:items-start md:justify-between md:gap-3">
         <div>
-          <p class="text-xs uppercase tracking-[0.22em] text-cyan-700 xl:text-sm xl:tracking-[0.3em]">Барбершоп</p>
-          <h1 class="mt-1 text-2xl font-semibold text-slate-900 xl:mt-2 xl:text-3xl">Акції</h1>
+          <p class="text-xs uppercase tracking-[0.22em] text-ui-accent xl:text-sm xl:tracking-[0.3em]">Барбершоп</p>
+          <h1 class="mt-1 text-2xl font-semibold text-ui-primary xl:mt-2 xl:text-3xl">Акції</h1>
         </div>
         <BaseButton type="button" variant="create" size="sm" class="w-full max-md:h-11 max-md:px-2 md:w-auto" @click="editPromotion()">
           <PlusIcon class="h-4 w-4" aria-hidden="true" />
@@ -195,23 +195,23 @@ const openDeletePromotionConfirm = async (promotion: Promotion) => {
       </BaseFilterPanel>
 
       <section class="grid grid-cols-3 gap-2 md:gap-3">
-        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
-          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Усього</p>
-          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-slate-900">{{ total }}</p>
+        <article class="rounded-[0.625rem] border border-ui bg-ui-surface p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
+          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-ui-secondary">Усього</p>
+          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-ui-primary">{{ total }}</p>
         </article>
-        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
-          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Активні</p>
-          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-emerald-700">{{ activeCount }}</p>
+        <article class="rounded-[0.625rem] border border-ui bg-ui-surface p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
+          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-ui-secondary">Активні</p>
+          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-ui-success">{{ activeCount }}</p>
         </article>
-        <article class="rounded-[0.625rem] border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
-          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-slate-500">Неактивні</p>
-          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-slate-700">{{ inactiveCount }}</p>
+        <article class="rounded-[0.625rem] border border-ui bg-ui-surface p-2.5 shadow-sm sm:p-4 xl:rounded-[0.75rem]">
+          <p class="text-[0.625rem] uppercase tracking-wide sm:text-xs sm:tracking-[0.18em] text-ui-secondary">Неактивні</p>
+          <p class="mt-1 text-lg sm:mt-2 sm:text-2xl font-semibold text-ui-secondary">{{ inactiveCount }}</p>
         </article>
       </section>
     </div>
 
     <section class="min-w-0 space-y-3 xl:space-y-4">
-      <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600 xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
+      <p v-if="error" class="rounded-xl bg-ui-danger-surface px-3 py-2 text-xs text-ui-danger xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
         {{ apiErrorMessage(error, 'Не вдалося завантажити акції з /backoffice/promotions.') }}
       </p>
 

@@ -221,7 +221,7 @@ onBeforeRouteLeave(() => {
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <NuxtLink :to="returnTo" class="text-sm font-medium text-ui-primary hover:underline">← До категорій</NuxtLink>
-        <h1 class="mt-3 text-2xl font-semibold text-slate-900">{{ isNew ? 'Створити категорію' : category?.name || 'Редагувати категорію' }}</h1>
+        <h1 class="mt-3 text-2xl font-semibold text-ui-primary">{{ isNew ? 'Створити категорію' : category?.name || 'Редагувати категорію' }}</h1>
       </div>
       <BaseBadge v-if="category" :tone="category.is_active ? 'success' : 'neutral'">
         {{ category.is_active ? 'Показана' : 'Прихована' }}
@@ -229,16 +229,16 @@ onBeforeRouteLeave(() => {
     </header>
 
     <div v-if="pending || treePending" role="status" class="text-sm text-ui-muted">Завантажуємо категорію…</div>
-    <div v-else-if="error || treeError || (!isNew && !category)" role="alert" class="space-y-3 text-sm text-red-700">
+    <div v-else-if="error || treeError || (!isNew && !category)" role="alert" class="space-y-3 text-sm text-ui-danger">
       <p>Не вдалося завантажити категорію або список батьківських категорій.</p>
       <BaseButton variant="neutral" size="lg" :loading="pending || treePending" @click="retryLoad">Спробувати ще раз</BaseButton>
     </div>
 
     <form v-else-if="catalogEditable" class="space-y-6" @submit.prevent="requestSave">
-      <section class="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <section class="space-y-4 rounded-xl border border-ui bg-ui-surface p-5">
         <div>
-          <h2 class="text-lg font-semibold text-slate-900">Основні дані</h2>
-          <p class="mt-1 text-sm text-slate-600">Назва українською є основною. Назви й описи англійською можна додати окремо.</p>
+          <h2 class="text-lg font-semibold text-ui-primary">Основні дані</h2>
+          <p class="mt-1 text-sm text-ui-secondary">Назва українською є основною. Назви й описи англійською можна додати окремо.</p>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <BaseInput v-model="form.name" label="Назва українською" required maxlength="255" />
@@ -277,10 +277,10 @@ onBeforeRouteLeave(() => {
         <BaseToggle v-model="form.is_active" label="Показувати категорію в магазині" />
       </section>
 
-      <section class="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <section class="space-y-4 rounded-xl border border-ui bg-ui-surface p-5">
         <div>
-          <h2 class="text-lg font-semibold text-slate-900">Вигляд у пошуку</h2>
-          <p class="mt-1 text-sm text-slate-600">Якщо поля не заповнені, сторінка використовує назву та опис категорії.</p>
+          <h2 class="text-lg font-semibold text-ui-primary">Вигляд у пошуку</h2>
+          <p class="mt-1 text-sm text-ui-secondary">Якщо поля не заповнені, сторінка використовує назву та опис категорії.</p>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <BaseInput

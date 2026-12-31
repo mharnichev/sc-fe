@@ -443,162 +443,162 @@ onBeforeUnmount(() => {
     <template #body>
       <form class="space-y-4" @submit.prevent="submit">
         <div class="grid gap-4 md:grid-cols-2">
-          <label class="space-y-1.5 text-sm text-slate-700">
+          <label class="space-y-1.5 text-sm text-ui-secondary">
             <span class="flex items-center gap-2 font-medium">
-              <IdentificationIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <IdentificationIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Ім’я українською
             </span>
-            <BaseInput v-model="form.full_name" required autocomplete="given-name" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 sm:px-4" />
+            <BaseInput v-model="form.full_name" required autocomplete="given-name" class="w-full rounded-xl border border-ui px-3 py-2.5 sm:px-4" />
           </label>
-          <label class="space-y-1.5 text-sm text-slate-700">
+          <label class="space-y-1.5 text-sm text-ui-secondary">
             <span class="flex items-center gap-2 font-medium">
-              <IdentificationIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <IdentificationIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Прізвище українською
             </span>
-            <BaseInput v-model="form.last_name" required autocomplete="family-name" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 sm:px-4" />
+            <BaseInput v-model="form.last_name" required autocomplete="family-name" class="w-full rounded-xl border border-ui px-3 py-2.5 sm:px-4" />
           </label>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
-          <label class="space-y-1.5 text-sm text-slate-700">
+          <label class="space-y-1.5 text-sm text-ui-secondary">
             <span class="flex items-center gap-2 font-medium">
-              <LanguageIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <LanguageIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               First name англійською
             </span>
-            <BaseInput v-model="form.first_name_en" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 sm:px-4" />
+            <BaseInput v-model="form.first_name_en" required class="w-full rounded-xl border border-ui px-3 py-2.5 sm:px-4" />
           </label>
-          <label class="space-y-1.5 text-sm text-slate-700">
+          <label class="space-y-1.5 text-sm text-ui-secondary">
             <span class="flex items-center gap-2 font-medium">
-              <LanguageIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <LanguageIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Last name англійською
             </span>
-            <BaseInput v-model="form.last_name_en" required class="w-full rounded-xl border border-slate-300 px-3 py-2.5 sm:px-4" />
+            <BaseInput v-model="form.last_name_en" required class="w-full rounded-xl border border-ui px-3 py-2.5 sm:px-4" />
           </label>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
-          <div ref="positionSelectRef" class="relative min-w-0 space-y-1.5 text-sm text-slate-700">
+          <div ref="positionSelectRef" class="relative min-w-0 space-y-1.5 text-sm text-ui-secondary">
             <span class="flex items-center gap-2 font-medium">
-              <BriefcaseIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <BriefcaseIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Позиція
             </span>
-            <BaseButton
+            <BaseButton variant="ghost"
               type="button"
-              class="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-left text-sm font-medium text-slate-900 shadow-sm sm:px-4"
+              class="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-ui bg-ui-surface px-3 py-2.5 text-left text-sm font-medium text-ui-primary shadow-sm sm:px-4"
               :aria-expanded="positionSelectOpen"
               @click="positionSelectOpen = !positionSelectOpen"
             >
               <span class="min-w-0 truncate">{{ selectedPositionOption.label }}</span>
-              <ChevronDownIcon class="h-4 w-4 shrink-0 text-cyan-700 transition" :class="{ 'rotate-180': positionSelectOpen }" aria-hidden="true" />
+              <ChevronDownIcon class="h-4 w-4 shrink-0 text-ui-accent transition" :class="{ 'rotate-180': positionSelectOpen }" aria-hidden="true" />
             </BaseButton>
-            <div v-if="positionSelectOpen" class="booking-select-menu absolute z-[180] mt-1 max-h-72 w-full min-w-0 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl md:rounded-2xl">
-              <BaseButton
+            <div v-if="positionSelectOpen" class="booking-select-menu absolute z-[180] mt-1 max-h-72 w-full min-w-0 overflow-y-auto rounded-xl border border-ui bg-ui-surface p-1 shadow-xl md:rounded-2xl">
+              <BaseButton variant="ghost"
                 v-for="option in positionOptions"
                 :key="option.value"
                 type="button"
-                class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                :class="form.position === option.value ? 'bg-slate-50 text-slate-950' : ''"
+                class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ui-secondary transition hover:bg-ui-hover"
+                :class="form.position === option.value ? 'bg-ui-elevated text-ui-primary' : ''"
                 @click="selectPosition(option.value)"
               >
                 <span>{{ option.label }}</span>
-                <CheckCircleIcon v-if="form.position === option.value" class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+                <CheckCircleIcon v-if="form.position === option.value" class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               </BaseButton>
             </div>
           </div>
-          <div ref="redirectSelectRef" class="relative min-w-0 space-y-1.5 text-sm text-slate-700">
+          <div ref="redirectSelectRef" class="relative min-w-0 space-y-1.5 text-sm text-ui-secondary">
             <span class="flex items-center gap-2 font-medium">
-              <ArrowRightIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <ArrowRightIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Перенаправляти онлайн-записи до
             </span>
-            <BaseButton
+            <BaseButton variant="ghost"
               type="button"
-              class="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white px-3 py-2 text-left text-sm font-medium text-slate-900 shadow-sm sm:px-4"
+              class="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-ui bg-ui-surface px-3 py-2 text-left text-sm font-medium text-ui-primary shadow-sm sm:px-4"
               :aria-expanded="redirectSelectOpen"
               @click="redirectSelectOpen = !redirectSelectOpen"
             >
               <span class="flex min-w-0 items-center gap-2.5">
-                <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-50 text-xs font-semibold text-cyan-700">
+                <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-elevated text-xs font-semibold text-ui-accent">
                   <img v-if="redirectMasterAvatarUrl(selectedRedirectMaster)" :src="redirectMasterAvatarUrl(selectedRedirectMaster)" alt="" class="h-full w-full object-cover">
                   <ArrowRightIcon v-else-if="!selectedRedirectMaster" class="h-4 w-4" aria-hidden="true" />
                   <span v-else>{{ masterInitials(selectedRedirectMaster) }}</span>
                 </span>
                 <span class="min-w-0 truncate">{{ selectedRedirectLabel }}</span>
               </span>
-              <ChevronDownIcon class="h-4 w-4 shrink-0 text-cyan-700 transition" :class="{ 'rotate-180': redirectSelectOpen }" aria-hidden="true" />
+              <ChevronDownIcon class="h-4 w-4 shrink-0 text-ui-accent transition" :class="{ 'rotate-180': redirectSelectOpen }" aria-hidden="true" />
             </BaseButton>
-            <div v-if="redirectSelectOpen" class="booking-select-menu absolute z-[180] mt-1 max-h-72 w-full min-w-0 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl md:rounded-2xl">
-              <BaseButton
+            <div v-if="redirectSelectOpen" class="booking-select-menu absolute z-[180] mt-1 max-h-72 w-full min-w-0 overflow-y-auto rounded-xl border border-ui bg-ui-surface p-1 shadow-xl md:rounded-2xl">
+              <BaseButton variant="ghost"
                 type="button"
-                class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                :class="!formBookingRedirectMasterId ? 'bg-slate-50 text-slate-950' : ''"
+                class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ui-secondary transition hover:bg-ui-hover"
+                :class="!formBookingRedirectMasterId ? 'bg-ui-elevated text-ui-primary' : ''"
                 @click="selectRedirectMaster(null)"
               >
                 <span class="flex min-w-0 items-center gap-2.5">
-                  <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-cyan-700">
+                  <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-ui bg-ui-elevated text-ui-accent">
                     <ArrowRightIcon class="h-4 w-4" aria-hidden="true" />
                   </span>
                   <span class="min-w-0 truncate">Не перенаправляти</span>
                 </span>
-                <CheckCircleIcon v-if="!formBookingRedirectMasterId" class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+                <CheckCircleIcon v-if="!formBookingRedirectMasterId" class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               </BaseButton>
-              <BaseButton
+              <BaseButton variant="ghost"
                 v-if="selectedRedirectMasterMissing"
                 type="button"
                 disabled
-                class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-500 opacity-70"
+                class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ui-secondary opacity-70"
               >
-                <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-xs font-semibold text-cyan-700">#</span>
+                <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-ui bg-ui-elevated text-xs font-semibold text-ui-accent">#</span>
                 <span class="min-w-0 truncate">Майстер #{{ formBookingRedirectMasterId }}</span>
               </BaseButton>
-              <BaseButton
+              <BaseButton variant="ghost"
                 v-if="selectedRedirectMasterUnavailable && selectedRedirectMaster"
                 type="button"
                 disabled
-                class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-500 opacity-70"
+                class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ui-secondary opacity-70"
               >
-                <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-50 text-xs font-semibold text-cyan-700">
+                <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-elevated text-xs font-semibold text-ui-accent">
                   <img v-if="redirectMasterAvatarUrl(selectedRedirectMaster)" :src="redirectMasterAvatarUrl(selectedRedirectMaster)" alt="" class="h-full w-full object-cover">
                   <span v-else>{{ masterInitials(selectedRedirectMaster) }}</span>
                 </span>
                 <span class="min-w-0 truncate">{{ masterName(selectedRedirectMaster) }}</span>
               </BaseButton>
-              <BaseButton
+              <BaseButton variant="ghost"
                 v-for="master in availableRedirectMasterOptions"
                 :key="master.id"
                 type="button"
-                class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                :class="formBookingRedirectMasterId === master.id ? 'bg-slate-50 text-slate-950' : ''"
+                class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ui-secondary transition hover:bg-ui-hover"
+                :class="formBookingRedirectMasterId === master.id ? 'bg-ui-elevated text-ui-primary' : ''"
                 @click="selectRedirectMaster(master.id)"
               >
                 <span class="flex min-w-0 items-center gap-2.5">
-                  <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-50 text-xs font-semibold text-cyan-700">
+                  <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-ui bg-ui-elevated text-xs font-semibold text-ui-accent">
                     <img v-if="redirectMasterAvatarUrl(master)" :src="redirectMasterAvatarUrl(master)" alt="" class="h-full w-full object-cover">
                     <span v-else>{{ masterInitials(master) }}</span>
                   </span>
                   <span class="min-w-0 truncate">{{ masterName(master) }}</span>
                 </span>
-                <CheckCircleIcon v-if="formBookingRedirectMasterId === master.id" class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+                <CheckCircleIcon v-if="formBookingRedirectMasterId === master.id" class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               </BaseButton>
             </div>
           </div>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <BasePhoneInput v-model="form.phone" label="Телефон" />
-          <label class="space-y-1.5 text-sm text-slate-700">
+          <label class="space-y-1.5 text-sm text-ui-secondary">
             <span class="flex items-center gap-2 font-medium">
-              <EnvelopeIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <EnvelopeIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Email для входу
             </span>
-            <BaseInput v-model="form.email" type="email" :required="!editing" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 sm:px-4" />
+            <BaseInput v-model="form.email" type="email" :required="!editing" class="w-full rounded-xl border border-ui px-3 py-2.5 sm:px-4" />
           </label>
         </div>
-        <label v-if="!editing" class="space-y-1.5 text-sm text-slate-700">
+        <label v-if="!editing" class="space-y-1.5 text-sm text-ui-secondary">
           <span class="flex items-center gap-2 font-medium">
-            <KeyIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <KeyIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
             Пароль для входу
           </span>
-          <BaseInput v-model="form.password" required type="password" minlength="6" autocomplete="new-password" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 sm:px-4" />
+          <BaseInput v-model="form.password" required type="password" minlength="6" autocomplete="new-password" class="w-full rounded-xl border border-ui px-3 py-2.5 sm:px-4" />
         </label>
-        <p v-else class="flex gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-500 sm:px-4">
-          <InformationCircleIcon class="mt-0.5 h-4 w-4 shrink-0 text-cyan-700" aria-hidden="true" />
+        <p v-else class="flex gap-2 rounded-xl bg-ui-elevated px-3 py-2.5 text-sm text-ui-secondary sm:px-4">
+          <InformationCircleIcon class="mt-0.5 h-4 w-4 shrink-0 text-ui-accent" aria-hidden="true" />
           <span>Пароль для входу задається лише під час створення майстра. Для зміни наявного пароля потрібен backend endpoint керування користувачами.</span>
         </p>
         <div class="grid gap-4 md:grid-cols-2">
@@ -612,10 +612,10 @@ onBeforeUnmount(() => {
             <template #icon><IdentificationIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" /></template>
           </BaseFileInput>
         </div>
-        <div v-if="displayedPhotoUrl || displayedAvatarUrl || displayedPassportPhotoUrl" class="grid gap-4 rounded-xl bg-slate-50 p-3 sm:p-4 md:grid-cols-3">
+        <div v-if="displayedPhotoUrl || displayedAvatarUrl || displayedPassportPhotoUrl" class="grid gap-4 rounded-xl bg-ui-elevated p-3 sm:p-4 md:grid-cols-3">
           <div v-if="displayedPhotoUrl" class="space-y-1.5">
-            <p class="text-sm font-medium text-slate-700">{{ photoFile ? 'Попередній перегляд фото' : 'Поточне фото' }}</p>
-            <BaseButton type="button" class="group relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-white" title="Відкрити повний перегляд" @click="openImagePreview(displayedPhotoUrl, 'Фото майстра')">
+            <p class="text-sm font-medium text-ui-secondary">{{ photoFile ? 'Попередній перегляд фото' : 'Поточне фото' }}</p>
+            <BaseButton variant="ghost" type="button" class="!p-0 !rounded-xl group relative block w-full overflow-hidden border border-ui bg-ui-surface" title="Відкрити повний перегляд" @click="openImagePreview(displayedPhotoUrl, 'Фото майстра')">
               <img :src="displayedPhotoUrl" alt="Фото майстра" class="h-32 w-full object-cover sm:h-44">
               <span class="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/75 text-white opacity-100 transition group-hover:bg-slate-950 sm:opacity-0 sm:group-hover:opacity-100">
                 <ArrowsPointingOutIcon class="h-4 w-4" aria-hidden="true" />
@@ -624,8 +624,8 @@ onBeforeUnmount(() => {
             <BaseButton v-if="photoFile" type="button" :disabled="saving" class="rounded-lg border border-[var(--bo-accent)] px-3 py-2 text-sm font-medium text-ui-accent" @click="openCrop('photo')">Обрізати фото</BaseButton>
           </div>
           <div v-if="displayedAvatarUrl" class="space-y-1.5">
-            <p class="text-sm font-medium text-slate-700">{{ avatarFile ? 'Попередній перегляд avatar' : 'Поточний avatar' }}</p>
-            <BaseButton type="button" class="group relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-white" title="Відкрити повний перегляд" @click="openImagePreview(displayedAvatarUrl, 'Avatar майстра')">
+            <p class="text-sm font-medium text-ui-secondary">{{ avatarFile ? 'Попередній перегляд avatar' : 'Поточний avatar' }}</p>
+            <BaseButton variant="ghost" type="button" class="!p-0 !rounded-xl group relative block w-full overflow-hidden border border-ui bg-ui-surface" title="Відкрити повний перегляд" @click="openImagePreview(displayedAvatarUrl, 'Avatar майстра')">
               <img :src="displayedAvatarUrl" alt="Avatar майстра" class="h-32 w-full object-cover sm:h-44">
               <span class="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/75 text-white opacity-100 transition group-hover:bg-slate-950 sm:opacity-0 sm:group-hover:opacity-100">
                 <ArrowsPointingOutIcon class="h-4 w-4" aria-hidden="true" />
@@ -634,8 +634,8 @@ onBeforeUnmount(() => {
             <BaseButton v-if="avatarFile" type="button" :disabled="saving" class="rounded-lg border border-[var(--bo-accent)] px-3 py-2 text-sm font-medium text-ui-accent" @click="openCrop('avatar')">Обрізати avatar</BaseButton>
           </div>
           <div v-if="displayedPassportPhotoUrl" class="space-y-1.5">
-            <p class="text-sm font-medium text-slate-700">{{ passportPhotoFile ? 'Попередній перегляд фото паспорта' : 'Поточне фото паспорта' }}</p>
-            <BaseButton type="button" class="group relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-white" title="Відкрити повний перегляд" @click="openImagePreview(displayedPassportPhotoUrl, 'Фото паспорта')">
+            <p class="text-sm font-medium text-ui-secondary">{{ passportPhotoFile ? 'Попередній перегляд фото паспорта' : 'Поточне фото паспорта' }}</p>
+            <BaseButton variant="ghost" type="button" class="!p-0 !rounded-xl group relative block w-full overflow-hidden border border-ui bg-ui-surface" title="Відкрити повний перегляд" @click="openImagePreview(displayedPassportPhotoUrl, 'Фото паспорта')">
               <img :src="displayedPassportPhotoUrl" alt="Фото паспорта" class="h-32 w-full object-contain sm:h-44">
               <span class="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/75 text-white opacity-100 transition group-hover:bg-slate-950 sm:opacity-0 sm:group-hover:opacity-100">
                 <ArrowsPointingOutIcon class="h-4 w-4" aria-hidden="true" />
@@ -644,30 +644,30 @@ onBeforeUnmount(() => {
             <BaseButton v-if="passportPhotoFile" type="button" :disabled="saving" class="rounded-lg border border-[var(--bo-accent)] px-3 py-2 text-sm font-medium text-ui-accent" @click="openCrop('passport_photo')">Обрізати фото паспорта</BaseButton>
           </div>
         </div>
-        <label class="mt-2 space-y-1.5 text-sm text-slate-700">
+        <label class="mt-2 space-y-1.5 text-sm text-ui-secondary">
           <span class="flex items-center gap-2 font-medium">
-            <DocumentTextIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <DocumentTextIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
             Опис
           </span>
-          <BaseTextarea v-model="form.description" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 sm:px-4" />
+          <BaseTextarea v-model="form.description" rows="3" class="w-full rounded-xl border border-ui px-3 py-2.5 sm:px-4" />
         </label>
-        <section class="space-y-4 rounded-2xl border border-slate-200 p-4">
+        <section class="space-y-4 rounded-2xl border border-ui p-4">
           <div>
-            <h3 class="font-semibold text-slate-900">Пошуковий вигляд і поширення</h3>
-            <p class="mt-1 text-sm leading-6 text-slate-600">Порожні поля використовують наявні назву й опис профілю.</p>
+            <h3 class="font-semibold text-ui-primary">Пошуковий вигляд і поширення</h3>
+            <p class="mt-1 text-sm leading-6 text-ui-secondary">Порожні поля використовують наявні назву й опис профілю.</p>
           </div>
-          <p v-if="seoLoading" class="text-sm text-slate-600">Завантаження SEO-полів…</p>
+          <p v-if="seoLoading" class="text-sm text-ui-secondary">Завантаження SEO-полів…</p>
           <p v-if="seoError" class="rounded-xl ui-status-danger px-3 py-2 text-sm" role="alert">{{ seoError }}</p>
           <div class="grid gap-4 md:grid-cols-2">
             <fieldset class="space-y-3">
-              <legend class="mb-2 text-sm font-medium text-slate-700">Українська</legend>
+              <legend class="mb-2 text-sm font-medium text-ui-secondary">Українська</legend>
               <BaseInput v-model="seoForm.seo_title_uk" label="Заголовок для пошуку" :disabled="seoLoading || disabled" />
               <BaseTextarea v-model="seoForm.seo_description_uk" label="Опис для пошуку" rows="3" :disabled="seoLoading || disabled" />
               <BaseInput v-model="seoForm.social_title_uk" label="Заголовок для поширення" :disabled="seoLoading || disabled" />
               <BaseTextarea v-model="seoForm.social_description_uk" label="Опис для поширення" rows="3" :disabled="seoLoading || disabled" />
             </fieldset>
             <fieldset class="space-y-3">
-              <legend class="mb-2 text-sm font-medium text-slate-700">English</legend>
+              <legend class="mb-2 text-sm font-medium text-ui-secondary">English</legend>
               <BaseInput v-model="seoForm.seo_title_en" label="Search title" :disabled="seoLoading || disabled" />
               <BaseTextarea v-model="seoForm.seo_description_en" label="Search description" rows="3" :disabled="seoLoading || disabled" />
               <BaseInput v-model="seoForm.social_title_en" label="Share title" :disabled="seoLoading || disabled" />
@@ -677,8 +677,8 @@ onBeforeUnmount(() => {
           <BaseInput v-model="seoForm.social_image_url" label="Фото для поширення (необов’язково)" :disabled="seoLoading || disabled" />
           <BaseToggle v-model="seoForm.is_indexable" label="Дозволити пошуковим системам індексувати профіль" :disabled="seoLoading || disabled" />
         </section>
-        <p class="flex gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-500 sm:px-4">
-          <InformationCircleIcon class="mt-0.5 h-4 w-4 shrink-0 text-cyan-700" aria-hidden="true" />
+        <p class="flex gap-2 rounded-xl bg-ui-elevated px-3 py-2.5 text-sm text-ui-secondary sm:px-4">
+          <InformationCircleIcon class="mt-0.5 h-4 w-4 shrink-0 text-ui-accent" aria-hidden="true" />
           <span>Після створення майстра активні базові послуги копіюються автоматично. Використовуйте дію «Послуги» у списку, щоб керувати особистими послугами майстра.</span>
         </p>
         <div class="grid gap-3 sm:grid-cols-2">
@@ -688,11 +688,11 @@ onBeforeUnmount(() => {
             label="Активний профіль (вхід у кабінет)"
           />
           <BaseToggle v-model="form.is_active" label-class="inline-flex items-center gap-2">
-            <CheckCircleIcon class="h-5 w-5 text-cyan-700" aria-hidden="true" />
+            <CheckCircleIcon class="h-5 w-5 text-ui-accent" aria-hidden="true" />
             <span>Доступний для запису</span>
           </BaseToggle>
           <BaseToggle v-model="form.showOnMasterBlock" label-class="inline-flex items-center gap-2">
-            <EyeIcon class="h-5 w-5 text-cyan-700" aria-hidden="true" />
+            <EyeIcon class="h-5 w-5 text-ui-accent" aria-hidden="true" />
             <span>Показувати у блоці майстрів</span>
           </BaseToggle>
         </div>

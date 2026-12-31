@@ -170,7 +170,7 @@ const print = async (document: FiscalMockDocument) => {
       <p v-if="document.source === 'automation' && document.automation_id">Канонічний MOCK чек автоматизації ЕТТН #{{ document.automation_id }}. Повторне ручне подання для цього scope заблоковане.</p>
       <p class="break-all">Provider UUID: {{ document.provider_uuid }} · Hash: {{ document.snapshot_hash }}</p>
       <p>{{ fiscalDeliveryLabel(document.delivery.status) }} · спроб {{ document.delivery.attempts }}</p>
-      <p v-if="document.delivery.last_error" role="alert" class="text-rose-700">{{ document.delivery.last_error }}</p>
+      <p v-if="document.delivery.last_error" role="alert" class="text-ui-danger">{{ document.delivery.last_error }}</p>
       <p v-for="reason in document.blocking_reasons" :key="reason">{{ reason }}</p>
       <p v-if="['queued','unknown','processing'].includes(document.status)">Обробка MOCK запускається лише явною командою оператора. Невідомий результат не дозволяє створити другий чек.</p>
       <div class="flex flex-wrap gap-3">
@@ -181,7 +181,7 @@ const print = async (document: FiscalMockDocument) => {
       </div>
       <OrderFiscalShareMock :document="document" />
     </article>
-    <p v-if="readError" role="status" class="text-rose-700">{{ readError }}</p>
-    <p v-for="(message, index) in [printError, ...commands.map(command => command.error.value)].filter(Boolean)" :key="index" role="alert" class="text-rose-700">{{ message }}</p>
+    <p v-if="readError" role="status" class="text-ui-danger">{{ readError }}</p>
+    <p v-for="(message, index) in [printError, ...commands.map(command => command.error.value)].filter(Boolean)" :key="index" role="alert" class="text-ui-danger">{{ message }}</p>
   </section>
 </template>

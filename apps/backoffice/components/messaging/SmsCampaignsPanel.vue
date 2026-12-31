@@ -185,14 +185,14 @@ const runJob = async (job: SmsJob) => {
 
 <template>
   <div class="space-y-6">
-    <section class="rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-sm">
+    <section class="rounded-[1.75rem] border border-ui bg-ui-surface p-5 shadow-sm">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div class="flex flex-wrap items-center gap-3">
-            <h2 class="text-xl font-semibold text-slate-900">SMS сценарії</h2>
+            <h2 class="text-xl font-semibold text-ui-primary">SMS сценарії</h2>
             <MessagingChannelBadge channel="sms" />
           </div>
-          <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-500">Автоматичні SMS для підтверджень, нагадувань і запитів відгуку після візиту.</p>
+          <p class="mt-1 max-w-2xl text-sm leading-6 text-ui-secondary">Автоматичні SMS для підтверджень, нагадувань і запитів відгуку після візиту.</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <BaseButton class="messaging-secondary-action inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium" :disabled="pending" @click="refresh()">
@@ -221,16 +221,16 @@ const runJob = async (job: SmsJob) => {
       </div>
 
       <div v-if="pending" class="mt-5 grid gap-4 lg:grid-cols-2">
-        <div v-for="index in 2" :key="index" class="h-56 animate-pulse rounded-[1.25rem] bg-slate-100" />
+        <div v-for="index in 2" :key="index" class="h-56 animate-pulse rounded-[1.25rem] bg-ui-subtle" />
       </div>
-      <div v-else-if="error" class="mt-5 rounded-[1.25rem] border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
+      <div v-else-if="error" class="mt-5 rounded-[1.25rem] border border-ui-danger bg-ui-danger-surface p-5 text-sm text-ui-danger">
         Не вдалося завантажити SMS кампанії. <BaseButton class="font-semibold underline" @click="refresh()">Спробувати ще раз</BaseButton>
       </div>
       <div v-else class="mt-5 grid gap-4 lg:grid-cols-2">
         <article
           v-for="item in smsScenarios"
           :key="item.definition.key"
-          class="rounded-[1.25rem] border border-slate-200 bg-slate-50 p-4"
+          class="rounded-[1.25rem] border border-ui bg-ui-elevated p-4"
         >
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="flex items-center gap-3">
@@ -238,42 +238,42 @@ const runJob = async (job: SmsJob) => {
                 <component :is="item.definition.icon" class="h-5 w-5" aria-hidden="true" />
               </span>
               <div>
-                <h3 class="font-semibold text-slate-900">{{ item.definition.name }}</h3>
-                <p class="mt-1 text-xs text-slate-500">{{ item.definition.trigger }}</p>
+                <h3 class="font-semibold text-ui-primary">{{ item.definition.name }}</h3>
+                <p class="mt-1 text-xs text-ui-secondary">{{ item.definition.trigger }}</p>
               </div>
             </div>
-            <span class="rounded-full px-3 py-1 text-xs font-medium" :class="item.campaign ? statusClass(item.campaign.status) : 'bg-rose-50 text-rose-700'">
+            <span class="rounded-full px-3 py-1 text-xs font-medium" :class="item.campaign ? statusClass(item.campaign.status) : 'bg-ui-danger-surface text-ui-danger'">
               {{ item.campaign ? statusLabel(item.campaign.status) : 'Не створено' }}
             </span>
           </div>
 
           <div class="mt-4 space-y-3 text-sm">
             <div class="flex justify-between gap-3">
-              <span class="text-slate-500">Тип</span>
-              <span class="font-medium text-slate-900">{{ campaignTypeLabel(item.campaign?.type || item.definition.type) }}</span>
+              <span class="text-ui-secondary">Тип</span>
+              <span class="font-medium text-ui-primary">{{ campaignTypeLabel(item.campaign?.type || item.definition.type) }}</span>
             </div>
             <div v-if="item.definition.key === 'two_hour_reminder'" class="flex justify-between gap-3">
-              <span class="text-slate-500">Lead / window</span>
-              <span class="font-medium text-slate-900">
+              <span class="text-ui-secondary">Lead / window</span>
+              <span class="font-medium text-ui-primary">
                 {{ scenarioMetaNumber(item.campaign, 'lead_hours', 2) }}г / {{ scenarioMetaNumber(item.campaign, 'window_minutes', 30) }}хв
               </span>
             </div>
             <div v-if="item.campaign" class="flex justify-between gap-3">
-              <span class="text-slate-500">Sent / failed</span>
-              <span class="font-medium text-slate-900">{{ item.campaign.sent_count }} / {{ item.campaign.failed_count }}</span>
+              <span class="text-ui-secondary">Sent / failed</span>
+              <span class="font-medium text-ui-primary">{{ item.campaign.sent_count }} / {{ item.campaign.failed_count }}</span>
             </div>
             <div>
-              <p class="text-slate-500">Повідомлення</p>
-              <p class="mt-1 min-h-16 whitespace-pre-line rounded-2xl bg-white p-3 leading-6 text-slate-800">
+              <p class="text-ui-secondary">Повідомлення</p>
+              <p class="mt-1 min-h-16 whitespace-pre-line rounded-2xl bg-ui-surface p-3 leading-6 text-ui-primary">
                 {{ scenarioBody(item.definition, item.campaign) }}
               </p>
             </div>
           </div>
 
           <div class="mt-4 flex flex-wrap gap-2">
-            <BaseButton
+            <BaseButton variant="ghost"
               v-if="canCreateMessagingDrafts"
-              class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 text-slate-900"
+              class="!p-0 inline-flex h-10 w-10 items-center justify-center rounded-full border border-ui text-ui-primary"
               :aria-label="item.campaign ? 'Редагувати SMS сценарій' : 'Створити SMS сценарій'"
               :title="item.campaign ? 'Редагувати' : 'Створити'"
               @click="openEditor(item.definition, item.campaign)"
@@ -284,7 +284,7 @@ const runJob = async (job: SmsJob) => {
             <NuxtLink
               v-if="item.campaign"
               :to="`/messaging/campaigns/${item.campaign.id}`"
-              class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 text-slate-900"
+              class="inline-flex h-10 w-10 items-center justify-center rounded-full border border-ui text-ui-primary"
               aria-label="Деталі SMS кампанії"
               title="Деталі"
             >
@@ -295,11 +295,11 @@ const runJob = async (job: SmsJob) => {
       </div>
     </section>
 
-    <section class="rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-sm">
+    <section class="rounded-[1.75rem] border border-ui bg-ui-surface p-5 shadow-sm">
       <div>
         <div>
-          <h2 class="text-xl font-semibold text-slate-900">Кампанії за отримувачем</h2>
-          <p class="mt-1 text-sm text-slate-500">SMS для клієнтів та Telegram- й email-повідомлення для майстрів.</p>
+          <h2 class="text-xl font-semibold text-ui-primary">Кампанії за отримувачем</h2>
+          <p class="mt-1 text-sm text-ui-secondary">SMS для клієнтів та Telegram- й email-повідомлення для майстрів.</p>
         </div>
       </div>
 
@@ -321,8 +321,8 @@ const runJob = async (job: SmsJob) => {
       <div class="mt-5 space-y-6">
         <section v-for="group in campaignGroups" :key="group.key">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h3 class="font-semibold text-slate-900">{{ group.title }}</h3>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+            <h3 class="font-semibold text-ui-primary">{{ group.title }}</h3>
+            <span class="rounded-full bg-ui-subtle px-3 py-1 text-xs font-medium text-ui-secondary">
               {{ group.total }}
             </span>
           </div>
@@ -378,9 +378,9 @@ const runJob = async (job: SmsJob) => {
       </div>
 
       <div class="mt-5 flex flex-wrap items-center gap-3">
-        <BaseButton :disabled="page === 1" class="rounded-full border border-slate-300 px-4 py-2 text-sm disabled:opacity-50" @click="page = Math.max(1, page - 1)">Попередня</BaseButton>
-        <span class="text-sm text-slate-500">Сторінка {{ page }}</span>
-        <BaseButton :disabled="!data || (page * pageSize >= data.customer.total && page * pageSize >= data.master.total)" class="rounded-full border border-slate-300 px-4 py-2 text-sm disabled:opacity-50" @click="page += 1">Наступна</BaseButton>
+        <BaseButton variant="ghost" :disabled="page === 1" class="rounded-full border border-ui px-4 py-2 text-sm disabled:opacity-50" @click="page = Math.max(1, page - 1)">Попередня</BaseButton>
+        <span class="text-sm text-ui-secondary">Сторінка {{ page }}</span>
+        <BaseButton variant="ghost" :disabled="!data || (page * pageSize >= data.customer.total && page * pageSize >= data.master.total)" class="rounded-full border border-ui px-4 py-2 text-sm disabled:opacity-50" @click="page += 1">Наступна</BaseButton>
       </div>
     </section>
   </div>

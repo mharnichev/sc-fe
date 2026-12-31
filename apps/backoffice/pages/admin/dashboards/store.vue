@@ -121,16 +121,16 @@ const quickActions = [
   <div class="space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <p class="text-sm uppercase tracking-[0.3em] text-cyan-700">Admin dashboard</p>
-        <h1 class="mt-1 text-3xl font-semibold text-slate-900">Онлайн магазин</h1>
-        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+        <p class="text-sm uppercase tracking-[0.3em] text-ui-accent">Admin dashboard</p>
+        <h1 class="mt-1 text-3xl font-semibold text-ui-primary">Онлайн магазин</h1>
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-ui-secondary">
           Стан каталогу, складські сигнали, структура товарів і останні замовлення.
         </p>
       </div>
-      <BaseButton
+      <BaseButton variant="ghost"
         type="button"
         :disabled="pending"
-        class="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+        class="inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-ui bg-ui-surface px-4 py-2 text-sm font-medium text-ui-secondary transition hover:bg-ui-hover disabled:opacity-60"
         @click="refresh"
       >
         <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
@@ -138,27 +138,27 @@ const quickActions = [
       </BaseButton>
     </div>
 
-    <p v-if="error" class="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600">
+    <p v-if="error" class="rounded-2xl bg-ui-danger-surface px-4 py-3 text-sm text-ui-danger">
       {{ apiErrorMessage(error, 'Не вдалося завантажити dashboard онлайн магазину.') }}
     </p>
 
-    <section class="grid gap-3 rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4">
+    <section class="grid gap-3 rounded-[1.75rem] border border-ui bg-ui-surface p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4">
       <NuxtLink
         v-for="action in quickActions"
         :key="action.to"
         :to="action.to"
-        class="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-slate-200 px-3 py-2.5 transition hover:border-cyan-300 hover:bg-cyan-50"
+        class="flex min-h-16 items-center justify-between gap-3 rounded-2xl border border-ui px-3 py-2.5 transition hover:border-ui-accent hover:bg-ui-hover"
       >
         <span class="flex min-w-0 items-center gap-3">
           <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-950 text-white">
             <component :is="action.icon" class="h-5 w-5" aria-hidden="true" />
           </span>
           <span class="min-w-0">
-            <span class="block font-medium text-slate-900">{{ action.label }}</span>
-            <span class="mt-1 block truncate text-sm text-slate-500">{{ action.value }}</span>
+            <span class="block font-medium text-ui-primary">{{ action.label }}</span>
+            <span class="mt-1 block truncate text-sm text-ui-secondary">{{ action.value }}</span>
           </span>
         </span>
-        <ArrowRightIcon class="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+        <ArrowRightIcon class="h-4 w-4 shrink-0 text-ui-muted" aria-hidden="true" />
       </NuxtLink>
     </section>
 
@@ -194,20 +194,20 @@ const quickActions = [
     </div>
 
     <div class="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(22rem,0.85fr)]">
-      <section class="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm">
+      <section class="rounded-[1.75rem] border border-ui bg-ui-surface p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-lg font-semibold text-slate-900">Товари, що потребують уваги</h2>
-            <p class="mt-1 text-sm text-slate-500">Залишки, фото, SKU, категорія та бренд.</p>
+            <h2 class="text-lg font-semibold text-ui-primary">Товари, що потребують уваги</h2>
+            <p class="mt-1 text-sm text-ui-secondary">Залишки, фото, SKU, категорія та бренд.</p>
           </div>
-          <NuxtLink to="/products" class="inline-flex min-h-9 items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">
+          <NuxtLink to="/products" class="inline-flex min-h-9 items-center gap-2 rounded-full border border-ui px-4 py-2 text-sm font-medium text-ui-secondary">
             Каталог
             <ArrowRightIcon class="h-4 w-4" aria-hidden="true" />
           </NuxtLink>
         </div>
 
         <div v-if="pending" class="mt-4 space-y-3">
-          <div v-for="index in 5" :key="index" class="h-16 animate-pulse rounded-2xl bg-slate-100" />
+          <div v-for="index in 5" :key="index" class="h-16 animate-pulse rounded-2xl bg-ui-subtle" />
         </div>
         <StatisticsEmptyState
           v-else-if="!productsNeedingAttention.length"
@@ -215,55 +215,55 @@ const quickActions = [
           title="Каталог без явних проблем"
           description="Критичні залишки і неповні картки не знайдені у поточній вибірці."
         />
-        <div v-else class="mt-4 divide-y divide-slate-100">
+        <div v-else class="mt-4 divide-y divide-ui">
           <article v-for="product in productsNeedingAttention" :key="product.id" class="grid gap-3 py-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
             <div class="min-w-0">
-              <p class="truncate font-medium text-slate-900">{{ product.name }}</p>
-              <p class="mt-1 text-sm text-slate-500">
+              <p class="truncate font-medium text-ui-primary">{{ product.name }}</p>
+              <p class="mt-1 text-sm text-ui-secondary">
                 {{ product.category?.name || 'Без категорії' }} · {{ product.brand?.name || 'Без бренду' }}
               </p>
-              <p class="mt-1 text-xs text-amber-700">{{ productIssueLabels(product) }}</p>
+              <p class="mt-1 text-xs text-ui-warning">{{ productIssueLabels(product) }}</p>
             </div>
             <div class="text-sm md:text-right">
-              <p class="font-semibold text-slate-900">{{ formatMoney(product.price) }}</p>
-              <p class="mt-1 text-slate-500">Склад: {{ product.stock_quantity }}</p>
+              <p class="font-semibold text-ui-primary">{{ formatMoney(product.price) }}</p>
+              <p class="mt-1 text-ui-secondary">Склад: {{ product.stock_quantity }}</p>
             </div>
           </article>
         </div>
       </section>
 
-      <section class="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 class="text-lg font-semibold text-slate-900">Якість каталогу</h2>
-        <p class="mt-1 text-sm text-slate-500">Поля, які впливають на публікацію і пошук.</p>
+      <section class="rounded-[1.75rem] border border-ui bg-ui-surface p-4 shadow-sm">
+        <h2 class="text-lg font-semibold text-ui-primary">Якість каталогу</h2>
+        <p class="mt-1 text-sm text-ui-secondary">Поля, які впливають на публікацію і пошук.</p>
         <div class="mt-4 grid gap-3">
-          <div class="rounded-2xl bg-slate-50 px-4 py-3">
+          <div class="rounded-2xl bg-ui-elevated px-4 py-3">
             <div class="flex items-center justify-between gap-3">
-              <p class="text-sm text-slate-500">Без фото</p>
-              <p class="text-xl font-semibold text-slate-900">{{ productsWithoutImage }}</p>
+              <p class="text-sm text-ui-secondary">Без фото</p>
+              <p class="text-xl font-semibold text-ui-primary">{{ productsWithoutImage }}</p>
             </div>
           </div>
-          <div class="rounded-2xl bg-slate-50 px-4 py-3">
+          <div class="rounded-2xl bg-ui-elevated px-4 py-3">
             <div class="flex items-center justify-between gap-3">
-              <p class="text-sm text-slate-500">Без SKU</p>
-              <p class="text-xl font-semibold text-slate-900">{{ productsWithoutSku }}</p>
+              <p class="text-sm text-ui-secondary">Без SKU</p>
+              <p class="text-xl font-semibold text-ui-primary">{{ productsWithoutSku }}</p>
             </div>
           </div>
-          <div class="rounded-2xl bg-slate-50 px-4 py-3">
+          <div class="rounded-2xl bg-ui-elevated px-4 py-3">
             <div class="flex items-center justify-between gap-3">
-              <p class="text-sm text-slate-500">Без фільтрів</p>
-              <p class="text-xl font-semibold text-slate-900">{{ productsWithoutFilters }}</p>
+              <p class="text-sm text-ui-secondary">Без фільтрів</p>
+              <p class="text-xl font-semibold text-ui-primary">{{ productsWithoutFilters }}</p>
             </div>
           </div>
-          <div class="rounded-2xl bg-slate-50 px-4 py-3">
+          <div class="rounded-2xl bg-ui-elevated px-4 py-3">
             <div class="flex items-center justify-between gap-3">
-              <p class="text-sm text-slate-500">Без категорії</p>
-              <p class="text-xl font-semibold text-slate-900">{{ productsWithoutCategory }}</p>
+              <p class="text-sm text-ui-secondary">Без категорії</p>
+              <p class="text-xl font-semibold text-ui-primary">{{ productsWithoutCategory }}</p>
             </div>
           </div>
-          <div class="rounded-2xl bg-slate-50 px-4 py-3">
+          <div class="rounded-2xl bg-ui-elevated px-4 py-3">
             <div class="flex items-center justify-between gap-3">
-              <p class="text-sm text-slate-500">Без бренду</p>
-              <p class="text-xl font-semibold text-slate-900">{{ productsWithoutBrand }}</p>
+              <p class="text-sm text-ui-secondary">Без бренду</p>
+              <p class="text-xl font-semibold text-ui-primary">{{ productsWithoutBrand }}</p>
             </div>
           </div>
         </div>
@@ -271,13 +271,13 @@ const quickActions = [
     </div>
 
     <div class="grid gap-4 xl:grid-cols-2">
-      <section class="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm">
+      <section class="rounded-[1.75rem] border border-ui bg-ui-surface p-4 shadow-sm">
         <div class="flex items-center justify-between gap-3">
-          <h2 class="text-lg font-semibold text-slate-900">Останні замовлення</h2>
-          <NuxtLink to="/orders" class="text-sm font-medium text-cyan-700">Усі замовлення</NuxtLink>
+          <h2 class="text-lg font-semibold text-ui-primary">Останні замовлення</h2>
+          <NuxtLink to="/orders" class="text-sm font-medium text-ui-accent">Усі замовлення</NuxtLink>
         </div>
         <div v-if="pending" class="mt-4 space-y-3">
-          <div v-for="index in 5" :key="index" class="h-14 animate-pulse rounded-2xl bg-slate-100" />
+          <div v-for="index in 5" :key="index" class="h-14 animate-pulse rounded-2xl bg-ui-subtle" />
         </div>
         <StatisticsEmptyState
           v-else-if="!recentOrders.length"
@@ -285,51 +285,51 @@ const quickActions = [
           title="Замовлень немає"
           description="Нові замовлення зʼявляться тут після оформлення."
         />
-        <div v-else class="mt-4 divide-y divide-slate-100">
+        <div v-else class="mt-4 divide-y divide-ui">
           <article v-for="order in recentOrders.slice(0, 8)" :key="order.id" class="grid gap-3 py-3 md:grid-cols-[7rem_minmax(0,1fr)_auto] md:items-center">
             <div>
-              <p class="font-semibold text-slate-900">#{{ order.id }}</p>
-              <p class="mt-1 text-xs text-slate-500">{{ formatDateTime(order.created_at) }}</p>
+              <p class="font-semibold text-ui-primary">#{{ order.id }}</p>
+              <p class="mt-1 text-xs text-ui-secondary">{{ formatDateTime(order.created_at) }}</p>
             </div>
             <div class="min-w-0">
-              <p class="truncate font-medium text-slate-900">{{ order.customer_name }}</p>
-              <p class="mt-1 truncate text-sm text-slate-500">{{ order.customer_email || order.customer_phone || 'Без контактів' }}</p>
+              <p class="truncate font-medium text-ui-primary">{{ order.customer_name }}</p>
+              <p class="mt-1 truncate text-sm text-ui-secondary">{{ order.customer_email || order.customer_phone || 'Без контактів' }}</p>
             </div>
             <div class="md:text-right">
-              <p class="font-semibold text-slate-900">{{ formatMoney(order.total_amount) }}</p>
-              <p class="mt-1 text-xs uppercase tracking-[0.15em] text-cyan-700">{{ order.status }}</p>
+              <p class="font-semibold text-ui-primary">{{ formatMoney(order.total_amount) }}</p>
+              <p class="mt-1 text-xs uppercase tracking-[0.15em] text-ui-accent">{{ order.status }}</p>
             </div>
           </article>
         </div>
       </section>
 
-      <section class="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 class="text-lg font-semibold text-slate-900">Структура продажів і каталогу</h2>
+      <section class="rounded-[1.75rem] border border-ui bg-ui-surface p-4 shadow-sm">
+        <h2 class="text-lg font-semibold text-ui-primary">Структура продажів і каталогу</h2>
         <div class="mt-4 grid gap-4">
           <div>
-            <p class="text-sm font-medium text-slate-700">Статуси замовлень у вибірці</p>
-            <div v-if="!orderStatuses.length" class="mt-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-500">Немає даних.</div>
+            <p class="text-sm font-medium text-ui-secondary">Статуси замовлень у вибірці</p>
+            <div v-if="!orderStatuses.length" class="mt-3 rounded-2xl bg-ui-elevated px-4 py-3 text-sm text-ui-secondary">Немає даних.</div>
             <div v-else class="mt-3 space-y-3">
-              <div v-for="row in orderStatuses" :key="row.status" class="rounded-2xl bg-slate-50 px-4 py-3">
+              <div v-for="row in orderStatuses" :key="row.status" class="rounded-2xl bg-ui-elevated px-4 py-3">
                 <div class="flex items-center justify-between gap-3">
-                  <span class="text-sm font-medium uppercase tracking-[0.15em] text-slate-700">{{ row.status }}</span>
-                  <span class="text-sm text-slate-500">{{ row.count }} замовлень</span>
+                  <span class="text-sm font-medium uppercase tracking-[0.15em] text-ui-secondary">{{ row.status }}</span>
+                  <span class="text-sm text-ui-secondary">{{ row.count }} замовлень</span>
                 </div>
-                <p class="mt-2 text-sm font-semibold text-slate-900">{{ formatMoney(row.revenue) }}</p>
+                <p class="mt-2 text-sm font-semibold text-ui-primary">{{ formatMoney(row.revenue) }}</p>
               </div>
             </div>
           </div>
 
           <div>
-            <p class="text-sm font-medium text-slate-700">Товари за категоріями</p>
-            <div v-if="!categoryCoverage.length" class="mt-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-500">Немає даних.</div>
+            <p class="text-sm font-medium text-ui-secondary">Товари за категоріями</p>
+            <div v-if="!categoryCoverage.length" class="mt-3 rounded-2xl bg-ui-elevated px-4 py-3 text-sm text-ui-secondary">Немає даних.</div>
             <div v-else class="mt-3 space-y-3">
               <div v-for="row in categoryCoverage" :key="row.id" class="space-y-2">
                 <div class="flex items-center justify-between gap-3 text-sm">
-                  <span class="font-medium text-slate-900">{{ row.name }}</span>
-                  <span class="text-slate-500">{{ row.count }} товарів · {{ row.stock }} шт.</span>
+                  <span class="font-medium text-ui-primary">{{ row.name }}</span>
+                  <span class="text-ui-secondary">{{ row.count }} товарів · {{ row.stock }} шт.</span>
                 </div>
-                <div class="h-2 overflow-hidden rounded-full bg-slate-100">
+                <div class="h-2 overflow-hidden rounded-full bg-ui-subtle">
                   <div
                     class="h-full rounded-full bg-cyan-500"
                     :style="{ width: `${Math.round((row.count / Math.max(1, products.length)) * 100)}%` }"

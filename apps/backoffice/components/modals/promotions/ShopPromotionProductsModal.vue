@@ -38,9 +38,9 @@ onMounted(async () => {
       <BaseLoader v-if="productsPending" label="Завантаження товарів…" />
       <p v-else-if="productsError" class="rounded-2xl ui-status-danger px-4 py-3 text-sm" role="alert">{{ productsError }}</p>
       <template v-else>
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-cyan-50 px-4 py-3 text-sm text-cyan-900">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ui-accent-surface px-4 py-3 text-sm text-ui-accent">
           <span>Backend визначив товарів: <strong>{{ affectedProductsCount }}</strong></span>
-          <span class="text-cyan-800">Список показує товари за областю застосування. Видимість відповідає поточному стану каталогу.</span>
+          <span class="text-ui-accent">Список показує товари за областю застосування. Видимість відповідає поточному стану каталогу.</span>
         </div>
         <BaseTable v-if="affectedProducts.length" caption="Товари акції" min-width="48rem" dense>
           <template #head>

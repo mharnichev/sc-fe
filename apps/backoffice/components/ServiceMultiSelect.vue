@@ -96,8 +96,8 @@ const setValue = (value: BaseMultiSelectValue[]) => {
 
     <template #option="{ option }">
       <span class="min-w-0 flex-1">
-        <span class="block font-medium text-slate-900">{{ option.label }}</span>
-        <span class="block text-xs text-slate-500">
+        <span class="block font-medium text-ui-primary">{{ option.label }}</span>
+        <span class="block text-xs text-ui-secondary">
           {{ formatDuration(asService(option.meta)?.duration_minutes || 0) }} · {{ formatPrice(asService(option.meta)?.price || 0) }}
         </span>
       </span>

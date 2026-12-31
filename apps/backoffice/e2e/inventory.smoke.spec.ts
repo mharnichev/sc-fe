@@ -109,7 +109,7 @@ test('inventory section navigation consolidates the sidebar and adapts to deskto
   await expect(page).toHaveURL(new RegExp(`/inventory/receiving\\?product_id=${productId}$`))
 
   const desktopSidebar = page.locator('aside')
-  await expect(desktopSidebar.getByRole('link', { name: 'Склад', exact: true })).toHaveClass(/bg-white\/14/)
+  await expect(desktopSidebar.getByRole('link', { name: 'Склад', exact: true })).toHaveClass(/bg-ui-active/)
   await expect(desktopSidebar.getByRole('link', { name: 'Приймання', exact: true })).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('inventory-navigation-desktop.png'), fullPage: true, animations: 'disabled' })
 

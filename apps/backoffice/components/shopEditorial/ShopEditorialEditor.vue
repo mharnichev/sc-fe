@@ -287,16 +287,16 @@ onBeforeRouteLeave(() => {
         <NuxtLink :to="returnTo" class="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-ui-primary hover:underline">
           <ArrowLeftIcon class="h-4 w-4" aria-hidden="true" /> До сторінок магазину
         </NuxtLink>
-        <p class="mt-2 text-sm text-cyan-700">Магазин / SEO</p>
-        <h1 class="mt-1 text-2xl font-semibold text-slate-900">{{ isNew ? 'Нова сторінка магазину' : (record?.title_uk || 'Редагування сторінки') }}</h1>
-        <p v-if="record" class="mt-1 text-sm text-slate-600">{{ record.url_path }} · {{ lifecycleLabel }}</p>
+        <p class="mt-2 text-sm text-ui-accent">Магазин / SEO</p>
+        <h1 class="mt-1 text-2xl font-semibold text-ui-primary">{{ isNew ? 'Нова сторінка магазину' : (record?.title_uk || 'Редагування сторінки') }}</h1>
+        <p v-if="record" class="mt-1 text-sm text-ui-secondary">{{ record.url_path }} · {{ lifecycleLabel }}</p>
       </div>
       <BaseBadge v-if="!isNew" :tone="record?.is_effectively_indexable ? 'success' : 'neutral'">
         {{ record?.is_effectively_indexable ? 'Готова до індексації' : 'Зараз не індексується' }}
       </BaseBadge>
     </header>
 
-    <p v-if="errorText" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+    <p v-if="errorText" class="rounded-xl border border-ui-danger bg-ui-danger-surface px-4 py-3 text-sm text-ui-danger" role="alert">
       {{ errorText }}
       <BaseButton v-if="referencesError" class="ml-2 min-h-11" variant="neutral" size="sm" :loading="loadingReferences" @click="refreshReferences()">Завантажити фільтри</BaseButton>
       <BaseButton v-else class="ml-2 min-h-11" variant="neutral" size="sm" :loading="loadingPage" @click="refresh()">Спробувати ще раз</BaseButton>
@@ -305,8 +305,8 @@ onBeforeRouteLeave(() => {
     <form v-if="!loadingPage && (!pageError || isNew)" class="space-y-5" @submit.prevent="save">
       <BaseCard as="section" padding="md" class="space-y-4">
         <div>
-          <h2 class="text-lg font-semibold text-slate-900">Текст і URL</h2>
-          <p class="mt-1 text-sm text-slate-600">Український текст є основним. Англійські поля необов’язкові: якщо їх залишити порожніми, магазин покаже український текст.</p>
+          <h2 class="text-lg font-semibold text-ui-primary">Текст і URL</h2>
+          <p class="mt-1 text-sm text-ui-secondary">Український текст є основним. Англійські поля необов’язкові: якщо їх залишити порожніми, магазин покаже український текст.</p>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <BaseSelect :model-value="form.page_kind" label="Тип сторінки" :options="kindOptions" @update:model-value="setKind" />
@@ -322,8 +322,8 @@ onBeforeRouteLeave(() => {
 
       <BaseCard as="section" padding="md" class="space-y-4">
         <div>
-          <h2 class="text-lg font-semibold text-slate-900">Добірка товарів</h2>
-          <p class="mt-1 text-sm text-slate-600">Параметри використовуються у каталозі. Для типу «Добірка за фільтрами» виберіть хоча б одну умову.</p>
+          <h2 class="text-lg font-semibold text-ui-primary">Добірка товарів</h2>
+          <p class="mt-1 text-sm text-ui-secondary">Параметри використовуються у каталозі. Для типу «Добірка за фільтрами» виберіть хоча б одну умову.</p>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <BaseSearchableSelect
@@ -374,8 +374,8 @@ onBeforeRouteLeave(() => {
 
       <BaseCard as="section" padding="md" class="space-y-4">
         <div>
-          <h2 class="text-lg font-semibold text-slate-900">Публікація й строки</h2>
-          <p class="mt-1 text-sm text-slate-600">Дати тлумачаться за київським календарем. Кінцева дата включно; після неї кампанію можна зняти або залишити корисну щорічну добірку.</p>
+          <h2 class="text-lg font-semibold text-ui-primary">Публікація й строки</h2>
+          <p class="mt-1 text-sm text-ui-secondary">Дати тлумачаться за київським календарем. Кінцева дата включно; після неї кампанію можна зняти або залишити корисну щорічну добірку.</p>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <BaseSelect :model-value="form.publication_status" label="Стан" :options="statusOptions" @update:model-value="setStatus" />
@@ -383,15 +383,15 @@ onBeforeRouteLeave(() => {
           <BaseLitopisDatePicker v-model="form.starts_on" label="Початок кампанії (необов’язково)" />
           <BaseLitopisDatePicker v-model="form.ends_on" label="Завершення кампанії (необов’язково)" :min="form.starts_on" />
         </div>
-        <p v-if="scheduleError" class="text-sm text-rose-700" role="alert">{{ scheduleError }}</p>
+        <p v-if="scheduleError" class="text-sm text-ui-danger" role="alert">{{ scheduleError }}</p>
         <BaseToggle v-model="form.keep_after_end" label="Залишити сторінку доступною після завершення кампанії" />
         <p v-if="record" class="text-sm text-ui-muted">Поточний етап: {{ lifecycleLabel }}.</p>
       </BaseCard>
 
       <BaseCard as="section" padding="md" class="space-y-4">
         <div>
-          <h2 class="text-lg font-semibold text-slate-900">Пошуковий вигляд</h2>
-          <p class="mt-1 text-sm text-slate-600">Щоб індексувати сторінку, потрібні опублікований стан і змістовний текст. Порожні англійські поля використовують український варіант.</p>
+          <h2 class="text-lg font-semibold text-ui-primary">Пошуковий вигляд</h2>
+          <p class="mt-1 text-sm text-ui-secondary">Щоб індексувати сторінку, потрібні опублікований стан і змістовний текст. Порожні англійські поля використовують український варіант.</p>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <BaseInput v-model="form.seo_title_uk" label="Пошуковий заголовок українською" maxlength="255" />

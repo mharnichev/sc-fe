@@ -104,25 +104,25 @@ watch(
 
     <template #body>
       <form class="space-y-3 xl:space-y-5" @submit.prevent="submit">
-        <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+        <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
           <span class="inline-flex items-center gap-1.5 font-medium">
-            <CalendarDaysIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <CalendarDaysIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
             Дата
           </span>
           <span class="relative block">
             <CalendarDaysIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55 xl:left-4" aria-hidden="true" />
-            <BaseCalendar v-model="form.date" required class="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
+            <BaseCalendar v-model="form.date" required class="w-full rounded-xl border border-ui py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
           </span>
         </label>
-        <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+        <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
           <span class="inline-flex items-center gap-1.5 font-medium">
-            <NoSymbolIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <NoSymbolIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
             Тип блокування
           </span>
           <div class="grid gap-2 sm:grid-cols-2">
             <label
               class="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition xl:rounded-2xl xl:px-4 xl:py-3"
-              :class="form.block_type === 'full_day' ? 'border-cyan-400 bg-cyan-500/15 text-cyan-700' : 'border-slate-300 text-slate-700 hover:border-cyan-300'"
+              :class="form.block_type === 'full_day' ? 'border-ui-accent bg-ui-accent-surface text-ui-accent' : 'border-ui text-ui-secondary hover:border-ui-accent'"
             >
               <BaseRadioButton v-model="form.block_type" required value="full_day" class="sr-only" />
               <CalendarDaysIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -130,7 +130,7 @@ watch(
             </label>
             <label
               class="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition xl:rounded-2xl xl:px-4 xl:py-3"
-              :class="form.block_type === 'custom' ? 'border-cyan-400 bg-cyan-500/15 text-cyan-700' : 'border-slate-300 text-slate-700 hover:border-cyan-300'"
+              :class="form.block_type === 'custom' ? 'border-ui-accent bg-ui-accent-surface text-ui-accent' : 'border-ui text-ui-secondary hover:border-ui-accent'"
             >
               <BaseRadioButton v-model="form.block_type" required value="custom" class="sr-only" />
               <ClockIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -139,35 +139,35 @@ watch(
           </div>
         </label>
         <div class="grid gap-2 md:grid-cols-2 xl:gap-4">
-          <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <ClockIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <ClockIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Час початку
             </span>
             <span class="relative block">
               <ClockIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55 xl:left-4" aria-hidden="true" />
-              <BaseInput v-model="form.start_time" :disabled="form.block_type === 'full_day'" type="time" :min="calendar.workdayStart" :max="calendar.workdayEnd" class="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm disabled:bg-slate-100 xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
+              <BaseInput v-model="form.start_time" :disabled="form.block_type === 'full_day'" type="time" :min="calendar.workdayStart" :max="calendar.workdayEnd" class="w-full rounded-xl border border-ui py-2 pl-10 pr-3 text-sm disabled:bg-ui-disabled xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
             </span>
           </label>
-          <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <ClockIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <ClockIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Час завершення
             </span>
             <span class="relative block">
               <ClockIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55 xl:left-4" aria-hidden="true" />
-              <BaseInput v-model="form.end_time" :disabled="form.block_type === 'full_day'" type="time" :min="calendar.workdayStart" :max="calendar.workdayEnd" class="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm disabled:bg-slate-100 xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
+              <BaseInput v-model="form.end_time" :disabled="form.block_type === 'full_day'" type="time" :min="calendar.workdayStart" :max="calendar.workdayEnd" class="w-full rounded-xl border border-ui py-2 pl-10 pr-3 text-sm disabled:bg-ui-disabled xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
             </span>
           </label>
         </div>
-        <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+        <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
           <span class="inline-flex items-center gap-1.5 font-medium">
-            <DocumentTextIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <DocumentTextIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
             Причина
           </span>
           <span class="relative block">
             <DocumentTextIcon class="pointer-events-none absolute left-3 top-3 h-4 w-4 text-current opacity-55 xl:left-4 xl:top-4" aria-hidden="true" />
-            <BaseTextarea v-model="form.reason" rows="3" class="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
+            <BaseTextarea v-model="form.reason" rows="3" class="w-full rounded-xl border border-ui py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
           </span>
         </label>
         <footer class="backoffice-modal-actions">

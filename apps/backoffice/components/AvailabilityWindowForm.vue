@@ -379,47 +379,47 @@ onBeforeUnmount(() => { disposed = true; invalidate(); document.removeEventListe
 <template>
       <form class="availability-form flex min-h-full flex-col gap-2.5" novalidate @submit.prevent="submit">
         <fieldset :disabled="locked" class="contents">
-        <div v-if="admin" ref="masterSelectRef" class="relative space-y-1 text-xs text-slate-700">
+        <div v-if="admin" ref="masterSelectRef" class="relative space-y-1 text-xs text-ui-secondary">
           <span class="inline-flex items-center gap-1.5 font-medium">
-            <UserCircleIcon class="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <UserCircleIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />
             Майстер
           </span>
-          <BaseButton
+          <BaseButton variant="ghost"
             type="button"
-            class="flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-left text-sm"
+            class="flex min-h-10 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-ui bg-ui-surface px-3 py-1.5 text-left text-sm"
             :aria-expanded="openMenu === 'master'"
             @click="toggleMenu('master')"
           >
             <span class="flex min-w-0 items-center gap-2">
-              <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-[0.65rem] font-semibold text-slate-600 ring-1 ring-slate-200">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ui-subtle text-[0.65rem] font-semibold text-ui-secondary ring-1 ring-ui">
                 <img v-if="masterImageUrl(selectedMaster)" :src="masterImageUrl(selectedMaster)" :alt="masterName(selectedMaster)" class="h-full w-full object-cover">
                 <span v-else>{{ selectedMaster ? masterInitials(selectedMaster) : 'SC' }}</span>
               </span>
-              <span class="min-w-0 truncate" :class="selectedMaster ? 'text-slate-900' : 'text-slate-500'">
+              <span class="min-w-0 truncate" :class="selectedMaster ? 'text-ui-primary' : 'text-ui-secondary'">
                 {{ selectedMaster ? masterName(selectedMaster) : 'Виберіть майстра' }}
               </span>
             </span>
-            <ChevronDownIcon class="h-4 w-4 shrink-0 text-slate-400 transition" :class="openMenu === 'master' ? 'rotate-180' : ''" aria-hidden="true" />
+            <ChevronDownIcon class="h-4 w-4 shrink-0 text-ui-muted transition" :class="openMenu === 'master' ? 'rotate-180' : ''" aria-hidden="true" />
           </BaseButton>
           <div
             v-if="openMenu === 'master'"
-            class="booking-select-menu absolute z-[220] mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl"
+            class="booking-select-menu absolute z-[220] mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-ui bg-ui-surface p-1 shadow-xl"
           >
-            <BaseButton
+            <BaseButton variant="ghost"
               v-for="master in masters"
               :key="master.id"
               type="button"
-              class="flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-slate-700 transition hover:bg-slate-50"
-              :class="form.master_id === String(master.id) ? 'bg-slate-50' : ''"
+              class="flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-ui-secondary transition hover:bg-ui-hover"
+              :class="form.master_id === String(master.id) ? 'bg-ui-elevated' : ''"
               @click="selectMaster(master)"
             >
-              <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-[0.65rem] font-semibold text-slate-600 ring-1 ring-slate-200">
+              <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ui-subtle text-[0.65rem] font-semibold text-ui-secondary ring-1 ring-ui">
                 <img v-if="masterImageUrl(master)" :src="masterImageUrl(master)" :alt="masterName(master)" class="h-full w-full object-cover">
                 <span v-else>{{ masterInitials(master) }}</span>
               </span>
               <span class="min-w-0">
                 <span class="block truncate font-medium">{{ masterName(master) }}</span>
-                <span v-if="master.position_uk" class="block truncate text-xs text-slate-500">{{ master.position_uk }}</span>
+                <span v-if="master.position_uk" class="block truncate text-xs text-ui-secondary">{{ master.position_uk }}</span>
               </span>
             </BaseButton>
           </div>

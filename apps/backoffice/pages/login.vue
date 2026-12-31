@@ -220,9 +220,9 @@ const copySetupSecret = async () => {
                 input-class="base-control px-4 py-3 font-mono text-sm tracking-wider"
                 class="min-w-0 flex-1"
               />
-              <BaseButton
+              <BaseButton variant="ghost"
                 type="button"
-                class="h-11 shrink-0 rounded-2xl border border-white/15 px-4 text-sm text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                class="h-11 shrink-0 rounded-2xl border border-white/15 px-4 text-sm text-white hover:bg-ui-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
                 @click="copySetupSecret"
               >
                 Копіювати

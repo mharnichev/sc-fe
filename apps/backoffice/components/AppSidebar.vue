@@ -259,9 +259,9 @@ const logout = async () => {
         </div>
         <div class="flex shrink-0 items-center gap-2">
           <InternalNotificationBell />
-          <BaseButton
+          <BaseButton variant="ghost"
             type="button"
-            class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-white/10"
+            class="!p-0 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-ui-elevated text-white transition hover:bg-ui-hover"
             :aria-expanded="menuOpen"
             aria-haspopup="dialog"
             @click="openMenu"
@@ -286,13 +286,13 @@ const logout = async () => {
           <p v-if="auth.user" class="mt-4 truncate text-sm text-white/45">
             {{ auth.user.email }}
           </p>
-          <p v-if="auth.user" class="mt-2 inline-flex rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-medium text-white/70">
+          <p v-if="auth.user" class="mt-2 inline-flex rounded-full border border-white/10 bg-ui-elevated px-3 py-1 text-xs font-medium text-white/70">
             {{ roleLabel }}
           </p>
         </div>
-        <BaseButton
+        <BaseButton variant="ghost"
           type="button"
-          class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white/55 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
+          class="!p-0 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-ui-elevated text-white/55 transition hover:border-white/20 hover:bg-ui-hover hover:text-white"
           :aria-label="isCollapsed ? 'Розгорнути меню' : 'Згорнути меню'"
           :title="isCollapsed ? 'Розгорнути меню' : 'Згорнути меню'"
           @click="toggleCollapsed"
@@ -324,7 +324,7 @@ const logout = async () => {
             class="flex min-h-10 items-center gap-3 rounded-2xl py-2 text-sm transition"
             :class="[
               isCollapsed ? 'justify-center px-2' : 'px-3',
-              isActive(link.to) ? 'bg-white/14 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.22)]' : 'text-white/55 hover:bg-white/7 hover:text-white',
+              isActive(link.to) ? 'bg-ui-active text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.22)]' : 'text-white/55 hover:bg-ui-hover hover:text-white',
             ]"
             :aria-label="isCollapsed ? link.label : undefined"
             :title="isCollapsed ? link.label : undefined"
@@ -335,9 +335,9 @@ const logout = async () => {
         </div>
       </section>
     </nav>
-    <BaseButton
+    <BaseButton variant="ghost"
       v-if="auth.user"
-      class="mt-8 flex min-h-10 w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/5 py-2 text-sm text-white/55 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
+      class="mt-8 flex min-h-10 w-full items-center gap-3 rounded-2xl border border-white/10 bg-ui-elevated py-2 text-sm text-white/55 transition hover:border-white/20 hover:bg-ui-hover hover:text-white"
       :class="isCollapsed ? 'justify-center px-2' : 'px-3'"
       :aria-label="isCollapsed ? 'Вийти' : undefined"
       :title="isCollapsed ? 'Вийти' : undefined"

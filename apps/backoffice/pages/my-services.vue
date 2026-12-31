@@ -123,9 +123,9 @@ const deleteService = async (service: MasterService) => {
   <div class="space-y-3 xl:space-y-6">
     <div class="flex flex-wrap items-start justify-between gap-3 xl:gap-4">
       <div>
-        <p class="text-xs uppercase tracking-[0.22em] text-cyan-700 xl:text-sm xl:tracking-[0.3em]">Майстер</p>
-        <h1 class="mt-1 text-2xl font-semibold text-slate-900 xl:mt-2 xl:text-3xl">Мої послуги</h1>
-        <p v-if="linkedMaster" class="mt-1 text-xs text-slate-500 xl:mt-2 xl:text-sm">{{ masterName(linkedMaster) }}</p>
+        <p class="text-xs uppercase tracking-[0.22em] text-ui-accent xl:text-sm xl:tracking-[0.3em]">Майстер</p>
+        <h1 class="mt-1 text-2xl font-semibold text-ui-primary xl:mt-2 xl:text-3xl">Мої послуги</h1>
+        <p v-if="linkedMaster" class="mt-1 text-xs text-ui-secondary xl:mt-2 xl:text-sm">{{ masterName(linkedMaster) }}</p>
       </div>
       <BaseButton type="button" :disabled="!isBarber || !barberId" class="backoffice-page-create-button inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium disabled:opacity-60 sm:w-auto xl:min-h-11 xl:gap-2 xl:px-5 xl:py-3 xl:text-sm" @click="editService()">
         <PlusIcon class="h-4 w-4" aria-hidden="true" />
@@ -133,12 +133,12 @@ const deleteService = async (service: MasterService) => {
       </BaseButton>
     </div>
 
-    <p v-if="!isBarber || !barberId" class="rounded-xl bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-700 xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
+    <p v-if="!isBarber || !barberId" class="rounded-xl bg-ui-warning-surface px-3 py-2 text-xs leading-5 text-ui-warning xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
       Для керування особистими послугами потрібен доступ до профілю майстра.
     </p>
 
-    <section class="space-y-3 rounded-[0.625rem] border border-slate-200 bg-white p-3 shadow-sm xl:space-y-4 xl:rounded-[0.75rem] xl:p-4">
-      <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600 xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
+    <section class="space-y-3 rounded-[0.625rem] border border-ui bg-ui-surface p-3 shadow-sm xl:space-y-4 xl:rounded-[0.75rem] xl:p-4">
+      <p v-if="error" class="rounded-xl bg-ui-danger-surface px-3 py-2 text-xs text-ui-danger xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
         {{ apiErrorMessage(error, 'Не вдалося завантажити послуги майстра.') }}
       </p>
       <BaseTable

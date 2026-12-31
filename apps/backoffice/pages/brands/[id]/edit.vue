@@ -95,8 +95,8 @@ const searchPolicyReady = computed(() => form.is_indexable && contentLength.valu
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <NuxtLink to="/brands" class="text-sm font-medium text-ui-primary hover:underline">← До брендів</NuxtLink>
-        <p class="mt-3 text-sm text-cyan-700">Каталог / Бренди</p>
-        <h1 class="mt-1 text-2xl font-semibold text-slate-900">{{ brand?.name || 'Пошукові дані бренду' }}</h1>
+        <p class="mt-3 text-sm text-ui-accent">Каталог / Бренди</p>
+        <h1 class="mt-1 text-2xl font-semibold text-ui-primary">{{ brand?.name || 'Пошукові дані бренду' }}</h1>
       </div>
       <BaseBadge :tone="searchPolicyReady ? 'success' : 'neutral'">
         {{ searchPolicyReady ? 'Вміст готовий до індексації' : 'Сторінка не індексується' }}
@@ -104,16 +104,16 @@ const searchPolicyReady = computed(() => form.is_indexable && contentLength.valu
     </header>
 
     <div v-if="pending" role="status" class="text-sm text-ui-muted">Завантажуємо дані бренду…</div>
-    <div v-else-if="error" role="alert" class="space-y-3 text-sm text-red-700">
+    <div v-else-if="error" role="alert" class="space-y-3 text-sm text-ui-danger">
       <p>Не вдалося завантажити пошукові дані бренду.</p>
       <BaseButton variant="neutral" size="lg" :loading="pending" @click="refresh()">Спробувати ще раз</BaseButton>
     </div>
 
     <form v-else-if="brand" class="space-y-6" @submit.prevent="save">
-      <section class="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <section class="space-y-4 rounded-xl border border-ui bg-ui-surface p-5">
         <div>
-          <h2 class="text-lg font-semibold text-slate-900">Текст сторінки</h2>
-          <p class="mt-1 text-sm text-slate-600">Цей текст допомагає покупцям зрозуміти, чим відомий бренд. Англійський переклад необов’язковий: магазин покаже український текст, якщо перекладу немає.</p>
+          <h2 class="text-lg font-semibold text-ui-primary">Текст сторінки</h2>
+          <p class="mt-1 text-sm text-ui-secondary">Цей текст допомагає покупцям зрозуміти, чим відомий бренд. Англійський переклад необов’язковий: магазин покаже український текст, якщо перекладу немає.</p>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <BaseTextarea v-model="form.description_uk" label="Опис українською" rows="5" />
@@ -121,16 +121,16 @@ const searchPolicyReady = computed(() => form.is_indexable && contentLength.valu
           <BaseTextarea v-model="form.history_uk" label="Історія українською" rows="5" />
           <BaseTextarea v-model="form.history_en" label="Історія англійською (необов’язково)" rows="5" />
         </div>
-        <details class="text-sm text-slate-600">
+        <details class="text-sm text-ui-secondary">
           <summary class="cursor-pointer font-medium">Загальний опис</summary>
           <BaseTextarea v-model="form.description" class="mt-3" label="Опис без прив’язки до мови" rows="3" />
         </details>
       </section>
 
-      <section class="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <section class="space-y-4 rounded-xl border border-ui bg-ui-surface p-5">
         <div>
-          <h2 class="text-lg font-semibold text-slate-900">Вигляд у пошуку</h2>
-          <p class="mt-1 text-sm text-slate-600">Якщо поля не заповнені, сторінка використовує назву та опис бренду.</p>
+          <h2 class="text-lg font-semibold text-ui-primary">Вигляд у пошуку</h2>
+          <p class="mt-1 text-sm text-ui-secondary">Якщо поля не заповнені, сторінка використовує назву та опис бренду.</p>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
           <BaseInput v-model="form.seo_title_uk" label="Заголовок українською" maxlength="255" />

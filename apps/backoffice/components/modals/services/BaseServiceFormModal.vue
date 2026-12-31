@@ -168,91 +168,91 @@ watch(
     <template #body>
       <form class="space-y-5" @submit.prevent="submit">
         <div class="grid gap-4 md:grid-cols-2">
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <TagIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Назва українською
             </span>
             <span class="relative block">
               <TagIcon class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55" aria-hidden="true" />
-              <BaseInput v-model="form.title_uk" required class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4" />
+              <BaseInput v-model="form.title_uk" required class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4" />
             </span>
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <LanguageIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Назва англійською
             </span>
             <span class="relative block">
               <LanguageIcon class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55" aria-hidden="true" />
-              <BaseInput v-model="form.title_en" required class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4" />
+              <BaseInput v-model="form.title_en" required class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4" />
             </span>
           </label>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <DocumentTextIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Опис українською
             </span>
             <span class="relative block">
               <DocumentTextIcon class="pointer-events-none absolute left-4 top-4 h-4 w-4 text-current opacity-55" aria-hidden="true" />
-              <BaseTextarea v-model="form.description_uk" rows="4" class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4" />
+              <BaseTextarea v-model="form.description_uk" rows="4" class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4" />
             </span>
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <DocumentTextIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Опис англійською
             </span>
             <span class="relative block">
               <DocumentTextIcon class="pointer-events-none absolute left-4 top-4 h-4 w-4 text-current opacity-55" aria-hidden="true" />
-              <BaseTextarea v-model="form.description_en" rows="4" class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4" />
+              <BaseTextarea v-model="form.description_en" rows="4" class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4" />
             </span>
           </label>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <ClockIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Тривалість, хвилини
             </span>
             <span class="relative block">
               <ClockIcon class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55" aria-hidden="true" />
-              <BaseInput v-model.number="form.duration_minutes" required type="number" min="1" class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4" />
+              <BaseInput v-model.number="form.duration_minutes" required type="number" min="1" class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4" />
             </span>
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <BanknotesIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Ціна
             </span>
             <span class="relative block">
               <BanknotesIcon class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55" aria-hidden="true" />
-              <BaseInput v-model.number="form.price" required type="number" min="0" step="0.01" class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4" />
+              <BaseInput v-model.number="form.price" required type="number" min="0" step="0.01" class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4" />
             </span>
           </label>
         </div>
-        <div class="rounded-2xl border border-slate-200 px-4 py-3">
+        <div class="rounded-2xl border border-ui px-4 py-3">
           <BaseToggle v-model="form.is_active" label="Послуга активна" />
         </div>
-        <section class="space-y-4 rounded-2xl border border-slate-200 p-4">
+        <section class="space-y-4 rounded-2xl border border-ui p-4">
           <div>
-            <h3 class="font-semibold text-slate-900">Пошуковий вигляд і поширення</h3>
-            <p class="mt-1 text-sm leading-6 text-slate-600">Порожні поля залишають наявні заголовок і опис сторінки.</p>
+            <h3 class="font-semibold text-ui-primary">Пошуковий вигляд і поширення</h3>
+            <p class="mt-1 text-sm leading-6 text-ui-secondary">Порожні поля залишають наявні заголовок і опис сторінки.</p>
           </div>
-          <p v-if="seoLoading" class="text-sm text-slate-600">Завантаження SEO-полів…</p>
+          <p v-if="seoLoading" class="text-sm text-ui-secondary">Завантаження SEO-полів…</p>
           <p v-if="seoError" class="rounded-xl ui-status-danger px-3 py-2 text-sm" role="alert">{{ seoError }}</p>
           <div class="grid gap-4 md:grid-cols-2">
             <fieldset class="space-y-3">
-              <legend class="mb-2 text-sm font-medium text-slate-700">Українська</legend>
+              <legend class="mb-2 text-sm font-medium text-ui-secondary">Українська</legend>
               <BaseInput v-model="seoForm.seo_title_uk" label="Заголовок для пошуку" :disabled="seoLoading" />
               <BaseTextarea v-model="seoForm.seo_description_uk" label="Опис для пошуку" rows="3" :disabled="seoLoading" />
               <BaseInput v-model="seoForm.social_title_uk" label="Заголовок для поширення" :disabled="seoLoading" />
               <BaseTextarea v-model="seoForm.social_description_uk" label="Опис для поширення" rows="3" :disabled="seoLoading" />
             </fieldset>
             <fieldset class="space-y-3">
-              <legend class="mb-2 text-sm font-medium text-slate-700">English</legend>
+              <legend class="mb-2 text-sm font-medium text-ui-secondary">English</legend>
               <BaseInput v-model="seoForm.seo_title_en" label="Search title" :disabled="seoLoading" />
               <BaseTextarea v-model="seoForm.seo_description_en" label="Search description" rows="3" :disabled="seoLoading" />
               <BaseInput v-model="seoForm.social_title_en" label="Share title" :disabled="seoLoading" />

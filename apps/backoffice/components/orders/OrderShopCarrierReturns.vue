@@ -78,7 +78,7 @@ const runCase = async (operation: keyof typeof commands) => {
 }
 </script>
 <template>
-  <section aria-label="Повернення НП магазину" class="space-y-4 rounded-[1.75rem] border border-amber-200 bg-white p-6">
+  <section aria-label="Повернення НП магазину" class="space-y-4 rounded-[1.75rem] border border-ui-warning bg-ui-surface p-6">
     <h2 class="text-xl font-semibold">Повернення НП магазину</h2><p class="rounded-xl ui-status-warning p-3 font-semibold" role="status">ТЕСТОВЕ ПОВЕРНЕННЯ НП · реальних операцій перевізника, списань коштів та повідомлень немає.</p>
     <p>Статус перевізника не підтверджує оплату і не оприбутковує товар. Гроші, склад та чек оформлюються окремо.</p><BaseButton variant="neutral" :disabled="loading || busy" @click="reload">Оновити випадки повернення НП</BaseButton>
     <template v-if="state">

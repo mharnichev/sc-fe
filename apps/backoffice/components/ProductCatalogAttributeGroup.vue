@@ -128,24 +128,24 @@ const onSearchKeydown = (event: KeyboardEvent) => {
     <ul v-if="selectedValues.length" class="mt-3 flex flex-wrap gap-2" aria-label="Призначені значення">
       <li v-for="value in selectedValues" :key="value.id" class="flex min-h-11 max-w-full min-w-0 items-center gap-1 rounded-2xl bg-ui-subtle pl-3 pr-1 text-sm text-ui-primary">
         <span class="min-w-0 flex-1 py-1 [overflow-wrap:anywhere]">{{ value.name }}</span>
-        <button
+        <BaseButton variant="ghost"
           type="button"
-          class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-ui-muted transition hover:bg-ui hover:text-ui-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-700"
+          class="!p-0 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-ui-muted transition hover:bg-ui-hover hover:text-ui-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--bo-focus-border)]"
           :aria-label="`Редагувати значення ${value.name}`"
           :title="`Редагувати значення ${value.name}`"
           @click="emit('editValue', value)"
         >
           <PencilSquareIcon class="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
+        </BaseButton>
+        <BaseButton variant="ghost"
           type="button"
-          class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-ui-muted transition hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cyan-700"
+          class="!p-0 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-ui-muted transition hover:bg-ui-hover hover:text-ui-danger focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--bo-focus-border)]"
           :aria-label="`Вилучити значення ${value.name} з товару`"
           :title="`Вилучити ${value.name}`"
           @click="removeValue(value.id)"
         >
           <XMarkIcon class="h-4 w-4" aria-hidden="true" />
-        </button>
+        </BaseButton>
       </li>
     </ul>
 
@@ -184,7 +184,7 @@ const onSearchKeydown = (event: KeyboardEvent) => {
         :class="opensUp ? 'bottom-full mb-1' : 'top-full mt-1'"
         :style="{ maxHeight: `${maxHeight}px` }"
       >
-        <button
+        <BaseButton variant="ghost"
           v-for="(value, index) in options"
           :id="`${listId}-option-${index}`"
           :key="value.id"
@@ -192,29 +192,29 @@ const onSearchKeydown = (event: KeyboardEvent) => {
           role="option"
           tabindex="-1"
           :aria-selected="activeIndex === index"
-          class="flex min-h-11 w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-lg px-3 py-2 text-left text-sm text-ui-primary hover:bg-ui-subtle focus-visible:bg-ui-subtle focus-visible:outline-none"
+          class="flex min-h-11 w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-lg px-3 py-2 text-left text-sm text-ui-primary hover:bg-ui-hover focus-visible:bg-ui-hover focus-visible:outline-none"
           :class="activeIndex === index ? 'bg-ui-subtle' : ''"
           @mousedown.prevent
           @click="selectValue(value)"
         >
           <span class="w-full min-w-0 [overflow-wrap:anywhere]">{{ value.name }}</span>
           <span class="w-full min-w-0 text-xs text-ui-muted [overflow-wrap:anywhere]">{{ value.slug }}</span>
-        </button>
-        <button
+        </BaseButton>
+        <BaseButton variant="ghost"
           v-if="canCreateValue"
           :id="`${listId}-option-${options.length}`"
           type="button"
           role="option"
           tabindex="-1"
           :aria-selected="activeIndex === options.length"
-          class="flex min-h-11 w-full min-w-0 items-start rounded-lg px-3 py-2 text-left text-sm font-medium text-cyan-800 hover:bg-cyan-50 focus-visible:bg-cyan-50 focus-visible:outline-none"
-          :class="activeIndex === options.length ? 'bg-cyan-50' : ''"
+          class="flex min-h-11 w-full min-w-0 items-start rounded-lg px-3 py-2 text-left text-sm font-medium text-ui-accent hover:bg-ui-hover focus-visible:bg-ui-hover focus-visible:outline-none"
+          :class="activeIndex === options.length ? 'bg-ui-accent-surface' : ''"
           @mousedown.prevent
           @click="emit('createValue', search.trim()); open = false"
         >
           <PlusIcon class="mr-2 mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span class="min-w-0 [overflow-wrap:anywhere]">Додати «{{ search.trim() }}»</span>
-        </button>
+        </BaseButton>
       </div>
     </div>
   </section>

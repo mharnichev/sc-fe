@@ -77,9 +77,9 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
   >
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="flex items-start gap-3">
-        <ChartBarSquareIcon class="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
+        <ChartBarSquareIcon class="mt-0.5 h-5 w-5 shrink-0 text-ui-accent" aria-hidden="true" />
         <div>
-          <h2 id="booking-funnel-title" class="flex items-center gap-1 text-lg font-semibold text-slate-900">
+          <h2 id="booking-funnel-title" class="flex items-center gap-1 text-lg font-semibold text-ui-primary">
             Воронка онлайн-запису
             <DashboardMetricHelp
               title="Воронка онлайн-запису"
@@ -88,7 +88,7 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
               :note="`«Почали запис» означає першу змістовну дію у формі, а не клік CTA чи відкриття сторінки. Версія розрахунку — ${funnel?.calculation_version ?? 'невідома'}.`"
             />
           </h2>
-          <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
+          <p class="mt-1 max-w-3xl text-sm leading-6 text-ui-secondary">
             Де спроби запису продовжуються, а де зупиняються. Період визначає booking_start; завершення тієї самої спроби може надійти пізніше.
           </p>
         </div>
@@ -97,7 +97,7 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
         v-if="!loading && isRenderable"
         class="booking-funnel__overall rounded-2xl border px-4 py-3 text-right"
       >
-        <p class="flex items-center justify-end gap-1 text-xs text-slate-500">
+        <p class="flex items-center justify-end gap-1 text-xs text-ui-secondary">
           Від початку до успішного запису
           <DashboardMetricHelp
             title="Загальна конверсія запису"
@@ -106,12 +106,12 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
             note="Успіхи без anonymous session виключаються з відсотка й показуються окремо як прогалина атрибуції."
           />
         </p>
-        <p class="mt-1 text-xl font-semibold text-slate-900">{{ overallConversion }}</p>
+        <p class="mt-1 text-xl font-semibold text-ui-primary">{{ overallConversion }}</p>
       </div>
     </div>
 
     <div v-if="loading" class="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-6" aria-label="Завантаження воронки запису">
-      <div v-for="index in 6" :key="index" class="h-24 animate-pulse rounded-lg bg-slate-100 sm:h-32 sm:rounded-xl" />
+      <div v-for="index in 6" :key="index" class="h-24 animate-pulse rounded-lg bg-ui-subtle sm:h-32 sm:rounded-xl" />
     </div>
 
     <StatisticsEmptyState
@@ -173,7 +173,7 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
             <span class="booking-funnel__step-number inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[0.625rem] font-semibold">
               {{ index + 1 }}
             </span>
-            <p class="flex min-w-0 flex-1 items-center gap-0.5 text-xs font-medium leading-4 text-slate-700">
+            <p class="flex min-w-0 flex-1 items-center gap-0.5 text-xs font-medium leading-4 text-ui-secondary">
               <span class="min-w-0 ">{{ row.label }}</span>
               <DashboardMetricHelp
                 :title="row.label"
@@ -184,10 +184,10 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
           </div>
           <DashboardMetricBar :value="row.count" :max="largestStep" class="col-span-2 row-start-2 !h-3 lg:col-span-1 lg:row-auto" />
           <div class="flex items-baseline justify-end gap-1">
-            <p class="text-lg font-semibold leading-none text-slate-950 sm:text-xl">
+            <p class="text-lg font-semibold leading-none text-ui-primary sm:text-xl">
               {{ row.count === null ? 'Недоступно' : row.count.toLocaleString('uk-UA') }}
             </p>
-            <p class="text-[0.625rem] leading-4 text-slate-500">спроб</p>
+            <p class="text-[0.625rem] leading-4 text-ui-secondary">спроб</p>
           </div>
 
           <div v-if="row.conversion" class="col-span-2 flex flex-wrap items-center justify-between gap-1 text-xs text-ui-secondary lg:col-span-1 lg:justify-end lg:gap-3">
@@ -200,7 +200,7 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
               </template>
               <template v-else>недоступно</template>
             </span>
-            <span v-if="row.conversion.status === 'unavailable'" class="text-amber-700">{{ row.conversion.unavailable_reason }}</span>
+            <span v-if="row.conversion.status === 'unavailable'" class="text-ui-warning">{{ row.conversion.unavailable_reason }}</span>
           </div>
           <p v-else class="hidden text-right text-xs text-ui-muted lg:block">Початок запису</p>
         </li>
@@ -312,7 +312,7 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
       </section>
 
       <article class="booking-funnel__insight mt-4 rounded-2xl border p-4" aria-labelledby="booking-no-slot-outcomes-title">
-        <h3 id="booking-no-slot-outcomes-title" class="flex items-center gap-1 text-sm font-semibold text-slate-900">
+        <h3 id="booking-no-slot-outcomes-title" class="flex items-center gap-1 text-sm font-semibold text-ui-primary">
           Що сталося після порожнього пошуку часу
           <DashboardMetricHelp
             title="Наслідки порожнього пошуку"
@@ -322,31 +322,31 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
           />
         </h3>
         <template v-if="noSlotOutcomes">
-          <p class="mt-1 text-sm font-medium text-slate-700">Зіткнулися з порожнім пошуком: {{ noSlotOutcomes.affected.toLocaleString('uk-UA') }} унікальних сесій.</p>
+          <p class="mt-1 text-sm font-medium text-ui-secondary">Зіткнулися з порожнім пошуком: {{ noSlotOutcomes.affected.toLocaleString('uk-UA') }} унікальних сесій.</p>
           <dl class="mt-2 grid grid-cols-2 gap-2 sm:mt-3 xl:grid-cols-4">
             <div v-for="item in [
               { label: 'Пізніше записалися', count: noSlotOutcomes.booked },
               { label: 'Обрали час без запису', count: noSlotOutcomes.selected },
               { label: 'Без спостереженого продовження', count: noSlotOutcomes.unresolved },
               { label: 'Очікують спостереження', count: noSlotOutcomes.pending },
-            ]" :key="item.label" class="min-w-0 rounded-lg border border-slate-200 p-1.5 sm:rounded-xl sm:p-2.5">
-              <dt class="text-xs leading-tight text-slate-600 sm:leading-4">{{ item.label }}</dt>
-              <dd class="mt-0.5 text-lg font-semibold leading-tight text-slate-950 sm:mt-1 sm:text-xl">{{ item.count.toLocaleString('uk-UA') }}</dd>
+            ]" :key="item.label" class="min-w-0 rounded-lg border border-ui p-1.5 sm:rounded-xl sm:p-2.5">
+              <dt class="text-xs leading-tight text-ui-secondary sm:leading-4">{{ item.label }}</dt>
+              <dd class="mt-0.5 text-lg font-semibold leading-tight text-ui-primary sm:mt-1 sm:text-xl">{{ item.count.toLocaleString('uk-UA') }}</dd>
             </div>
           </dl>
-          <p class="mt-2 text-xs text-slate-600 sm:mt-3">
+          <p class="mt-2 text-xs text-ui-secondary sm:mt-3">
             Частка без спостереженого продовження: {{ formatBookingFunnelPercentage(noSlotOutcomes.ratePercent) }}
             ({{ noSlotOutcomes.rateSessions.toLocaleString('uk-UA') }} із {{ noSlotOutcomes.denominator.toLocaleString('uk-UA') }} сесій у розрахунку).
           </p>
         </template>
-        <p v-else class="mt-2 text-sm text-slate-600" role="status">
+        <p v-else class="mt-2 text-sm text-ui-secondary" role="status">
           Дані про подальші дії після порожнього пошуку недоступні. Кількість пошуків не показує, скільки клієнтів втрачено.
         </p>
       </article>
 
       <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <article class="booking-funnel__bottleneck rounded-2xl border p-4">
-          <p class="flex items-center gap-1 text-xs font-medium uppercase tracking-[0.14em] text-rose-700">
+          <p class="flex items-center gap-1 text-xs font-medium uppercase tracking-[0.14em] text-ui-danger">
             Головне вузьке місце
             <DashboardMetricHelp
               title="Як обирається вузьке місце"
@@ -356,12 +356,12 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
             />
           </p>
           <template v-if="recommendedAction">
-            <h3 class="mt-2 font-semibold text-slate-950">{{ bottleneckLabel }}</h3>
-            <p class="mt-1 text-sm leading-6 text-slate-600">{{ recommendedAction.explanation_uk }}</p>
+            <h3 class="mt-2 font-semibold text-ui-primary">{{ bottleneckLabel }}</h3>
+            <p class="mt-1 text-sm leading-6 text-ui-secondary">{{ recommendedAction.explanation_uk }}</p>
           </template>
           <template v-else>
-            <h3 class="mt-2 font-semibold text-slate-950">Ще недостатньо даних для висновку</h3>
-            <p class="mt-1 text-sm leading-6 text-slate-600">
+            <h3 class="mt-2 font-semibold text-ui-primary">Ще недостатньо даних для висновку</h3>
+            <p class="mt-1 text-sm leading-6 text-ui-secondary">
               Для цього періоду ще немає достатньо подій, щоб надійно визначити головну перешкоду.
             </p>
           </template>
@@ -369,10 +369,10 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
 
         <article class="booking-funnel__insight rounded-2xl border p-4">
           <div class="flex items-start gap-3">
-            <LightBulbIcon class="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
+            <LightBulbIcon class="mt-0.5 h-5 w-5 shrink-0 text-ui-accent" aria-hidden="true" />
             <div>
-              <p class="text-xs font-medium uppercase tracking-[0.14em] text-cyan-700">Тижневий висновок</p>
-              <p class="mt-2 text-sm leading-6 text-slate-700">{{ !noSlotOutcomes && funnel.recommended_action?.based_on === 'no_slot' ? 'Подальші дії після порожніх пошуків поки недоступні для надійного висновку.' : funnel.weekly_insight_uk }}</p>
+              <p class="text-xs font-medium uppercase tracking-[0.14em] text-ui-accent">Тижневий висновок</p>
+              <p class="mt-2 text-sm leading-6 text-ui-secondary">{{ !noSlotOutcomes && funnel.recommended_action?.based_on === 'no_slot' ? 'Подальші дії після порожніх пошуків поки недоступні для надійного висновку.' : funnel.weekly_insight_uk }}</p>
               <NuxtLink
                 v-if="recommendedAction"
                 :to="recommendedAction.recommended_backoffice_route"
@@ -387,8 +387,8 @@ const alertTrigger = (code: keyof typeof bookingFunnelAlertContent) =>
       </div>
 
       <div v-if="alerts.length" class="mt-4" aria-labelledby="booking-funnel-alerts-title">
-        <h3 id="booking-funnel-alerts-title" class="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <ExclamationTriangleIcon class="h-5 w-5 text-amber-600" aria-hidden="true" />
+        <h3 id="booking-funnel-alerts-title" class="flex items-center gap-2 text-sm font-semibold text-ui-primary">
+          <ExclamationTriangleIcon class="h-5 w-5 text-ui-warning" aria-hidden="true" />
           Потребує уваги
         </h3>
         <ul class="mt-3 grid gap-3 md:grid-cols-3">

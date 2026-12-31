@@ -21,10 +21,10 @@ const props = withDefaults(defineProps<{
 }>(), {
   modelValue: '',
   autocomplete: 'off',
-  labelClass: 'space-y-1.5 text-sm text-slate-700',
+  labelClass: 'space-y-1.5 text-sm text-ui-secondary',
   labelContentClass: 'flex items-center gap-2 font-medium',
-  iconClass: 'h-4 w-4 text-cyan-700',
-  inputClass: 'w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm sm:px-4',
+  iconClass: 'h-4 w-4 text-ui-accent',
+  inputClass: 'w-full rounded-xl border border-ui px-3 py-2.5 text-sm sm:px-4',
   debounceMs: 300,
   minimumDigits: 3,
   maxResults: 6,
@@ -293,14 +293,14 @@ onBeforeUnmount(() => {
         role="listbox"
         :aria-label="`Знайдені клієнти для ${label}`"
       >
-        <div v-if="pending" class="flex items-center gap-2 px-3 py-2.5 text-sm text-slate-500" role="status">
+        <div v-if="pending" class="flex items-center gap-2 px-3 py-2.5 text-sm text-ui-secondary" role="status">
           <ArrowPathIcon class="h-4 w-4 animate-spin" aria-hidden="true" />
           Пошук клієнта...
         </div>
-        <p v-else-if="errorMessage" class="px-3 py-2.5 text-sm text-rose-600" role="status">
+        <p v-else-if="errorMessage" class="px-3 py-2.5 text-sm text-ui-danger" role="status">
           {{ errorMessage }}
         </p>
-        <p v-else-if="!customers.length" class="px-3 py-2.5 text-sm text-slate-500" role="status">
+        <p v-else-if="!customers.length" class="px-3 py-2.5 text-sm text-ui-secondary" role="status">
           Клієнта з таким номером не знайдено.
         </p>
         <template v-else>
@@ -319,7 +319,7 @@ onBeforeUnmount(() => {
             @mouseenter="activeIndex = index"
           >
             <span class="min-w-0 truncate font-medium">{{ customerName(customer) }}</span>
-            <span class="shrink-0 text-xs text-slate-500">{{ formatPhone(customer.phone) }}</span>
+            <span class="shrink-0 text-xs text-ui-secondary">{{ formatPhone(customer.phone) }}</span>
           </BaseButton>
         </template>
       </div>

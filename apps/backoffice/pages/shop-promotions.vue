@@ -171,7 +171,7 @@ const togglePromotion = async (promotion: ShopPromotion) => {
 
     <section class="grid gap-3 sm:grid-cols-3">
       <BaseCard variant="subtle" padding="sm"><p class="text-xs uppercase tracking-[0.18em] text-ui-muted">Усього</p><p class="mt-2 text-2xl font-semibold text-ui-primary">{{ total }}</p></BaseCard>
-      <BaseCard variant="subtle" padding="sm"><p class="text-xs uppercase tracking-[0.18em] text-ui-muted">Активні</p><p class="mt-2 text-2xl font-semibold text-emerald-700">{{ activeCount }}</p></BaseCard>
+      <BaseCard variant="subtle" padding="sm"><p class="text-xs uppercase tracking-[0.18em] text-ui-muted">Активні</p><p class="mt-2 text-2xl font-semibold text-ui-success">{{ activeCount }}</p></BaseCard>
       <BaseCard variant="subtle" padding="sm"><p class="text-xs uppercase tracking-[0.18em] text-ui-muted">Вимкнені</p><p class="mt-2 text-2xl font-semibold text-ui-secondary">{{ inactiveCount }}</p></BaseCard>
     </section>
 
@@ -199,8 +199,8 @@ const togglePromotion = async (promotion: ShopPromotion) => {
       </BaseSelect>
     </BaseFilterPanel>
 
-    <section class="rounded-[0.75rem] border border-slate-200 bg-white p-3 shadow-sm xl:p-4">
-      <p v-if="error" class="mb-3 rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ apiErrorMessage(error, 'Не вдалося завантажити акції товарів.') }}</p>
+    <section class="rounded-[0.75rem] border border-ui bg-ui-surface p-3 shadow-sm xl:p-4">
+      <p v-if="error" class="mb-3 rounded-2xl bg-ui-danger-surface px-4 py-3 text-sm text-ui-danger">{{ apiErrorMessage(error, 'Не вдалося завантажити акції товарів.') }}</p>
       <BaseTable sticky-actions caption="Акції товарів" min-width="110rem" :loading="pending" :empty="!promotions.length" empty-title="Акцій товарів не знайдено">
         <template #head>
           <tr><th>Акція</th><th>Знижка</th><th>Область</th><th>Період</th><th>Статус</th><th>Пріоритет</th><th>Промокод</th><th>Ліміти</th><th>Дії</th></tr>
@@ -245,7 +245,7 @@ const togglePromotion = async (promotion: ShopPromotion) => {
       </BaseTable>
     </section>
 
-    <p class="flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800"><ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> Backend визначає допустимість, конфлікти та переможну ціну; frontend не перераховує ціни товарів.</p>
+    <p class="flex items-start gap-2 rounded-2xl bg-ui-warning-surface px-4 py-3 text-sm text-ui-warning"><ExclamationTriangleIcon class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /> Backend визначає допустимість, конфлікти та переможну ціну; frontend не перераховує ціни товарів.</p>
 
   </div>
 </template>

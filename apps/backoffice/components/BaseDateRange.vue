@@ -36,7 +36,7 @@ const emit = defineEmits<{
       :max="dateTo || max"
       :disabled="disabled"
       :field-class="fieldClass"
-      :input-class="inputClass || 'w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm'"
+      :input-class="inputClass || 'w-full rounded-2xl border border-ui px-4 py-3 text-sm'"
       @update:model-value="emit('update:dateFrom', $event)"
     >
       <template v-if="$slots['from-icon']" #icon><slot name="from-icon" /></template>
@@ -49,7 +49,7 @@ const emit = defineEmits<{
       :max="max"
       :disabled="disabled"
       :field-class="fieldClass"
-      :input-class="inputClass || 'w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm'"
+      :input-class="inputClass || 'w-full rounded-2xl border border-ui px-4 py-3 text-sm'"
       @update:model-value="emit('update:dateTo', $event)"
     >
       <template v-if="$slots['to-icon']" #icon><slot name="to-icon" /></template>

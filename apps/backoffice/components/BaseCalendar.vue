@@ -24,7 +24,7 @@ const props = withDefaults(defineProps<{
 }>(), {
   mode: 'date',
   placeholder: 'Оберіть дату',
-  inputClass: 'w-full rounded-2xl border border-slate-300 px-4 py-3 text-sm',
+  inputClass: 'w-full rounded-2xl border border-ui px-4 py-3 text-sm',
   menuClass: 'z-[240]',
 })
 
@@ -200,7 +200,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
     :error="error"
     :required="required"
     :disabled="disabled"
-    :root-class="fieldClass || 'space-y-1.5 text-sm text-slate-700'"
+    :root-class="fieldClass || 'space-y-1.5 text-sm text-ui-secondary'"
     as="div"
   >
     <template v-if="$slots.icon" #icon>
@@ -217,7 +217,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
       @keydown.esc.stop.prevent="closeWithFocus()"
     >
       <div class="relative">
-        <CalendarDaysIcon class="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+        <CalendarDaysIcon class="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ui-muted" aria-hidden="true" />
         <BaseInput
           ref="inputRef"
           v-bind="passthroughAttrs"
@@ -246,16 +246,16 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
         :id="`${fieldId}-popup`"
         role="dialog"
         :aria-label="label || 'Вибір дати'"
-        class="booking-select-menu absolute mt-2 w-full rounded-2xl border border-slate-200 bg-white p-3 shadow-xl"
+        class="booking-select-menu absolute mt-2 w-full rounded-2xl border border-ui bg-ui-surface p-3 shadow-xl"
         :class="[menuClass, mode !== 'month' && 'min-w-[18rem]']"
         style="z-index: 50010;"
       >
         <div class="mb-3 flex items-center justify-between gap-2">
-          <BaseButton type="button" variant="unstyled" class="rounded-full p-2 text-slate-600 hover:bg-slate-100" :aria-label="mode === 'month' ? 'Попередній рік' : 'Попередній місяць'" @click="shiftView(-1)">
+          <BaseButton type="button" variant="unstyled" class="rounded-full p-2 text-ui-secondary hover:bg-ui-hover" :aria-label="mode === 'month' ? 'Попередній рік' : 'Попередній місяць'" @click="shiftView(-1)">
             <ChevronLeftIcon class="h-4 w-4" aria-hidden="true" />
           </BaseButton>
-          <p class="text-sm font-semibold capitalize text-slate-900">{{ mode === 'month' ? viewYear : monthLabel }}</p>
-          <BaseButton type="button" variant="unstyled" class="rounded-full p-2 text-slate-600 hover:bg-slate-100" :aria-label="mode === 'month' ? 'Наступний рік' : 'Наступний місяць'" @click="shiftView(1)">
+          <p class="text-sm font-semibold capitalize text-ui-primary">{{ mode === 'month' ? viewYear : monthLabel }}</p>
+          <BaseButton type="button" variant="unstyled" class="rounded-full p-2 text-ui-secondary hover:bg-ui-hover" :aria-label="mode === 'month' ? 'Наступний рік' : 'Наступний місяць'" @click="shiftView(1)">
             <ChevronRightIcon class="h-4 w-4" aria-hidden="true" />
           </BaseButton>
         </div>
@@ -267,7 +267,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
             type="button"
             variant="unstyled"
             class="min-h-9 rounded-xl px-1 text-xs capitalize"
-            :class="month.value === currentValue ? 'bg-cyan-600 text-white' : 'text-ui-secondary hover:bg-ui-surface'"
+            :class="month.value === currentValue ? 'bg-ui-accent text-[var(--bo-on-accent)]' : 'text-ui-secondary hover:bg-ui-hover'"
             :aria-pressed="month.value === currentValue"
             :disabled="dateIsDisabled(month.value)"
             @click="selectDate(month.value)"
@@ -276,7 +276,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
           </BaseButton>
         </div>
         <template v-else>
-          <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-slate-500">
+          <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-ui-secondary">
             <span v-for="day in weekdayLabels" :key="day">{{ day }}</span>
           </div>
           <div class="mt-1 grid grid-cols-7 gap-1">
@@ -287,7 +287,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
               variant="unstyled"
               class="min-h-9 rounded-xl px-1 text-sm transition"
               :class="[
-                day.value === selectedDateInput ? 'bg-cyan-600 text-white' : 'text-slate-700 hover:bg-slate-100',
+                day.value === selectedDateInput ? 'bg-ui-accent text-[var(--bo-on-accent)]' : 'text-ui-secondary hover:bg-ui-hover',
                 day.muted ? 'opacity-45' : '',
                 dateIsDisabled(day.value) ? 'cursor-not-allowed opacity-30' : '',
               ]"
@@ -299,17 +299,17 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeOnOutside
           </div>
         </template>
 
-        <div v-if="mode === 'datetime'" class="mt-3 border-t border-slate-100 pt-3">
+        <div v-if="mode === 'datetime'" class="mt-3 border-t border-ui pt-3">
           <BaseInput
             :model-value="timeValue"
             type="time"
             label="Час"
-            input-class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            input-class="w-full rounded-xl border border-ui px-3 py-2 text-sm"
             @update:model-value="updateTime"
           />
         </div>
 
-        <div class="mt-3 flex justify-between gap-2 border-t border-slate-100 pt-3">
+        <div class="mt-3 flex justify-between gap-2 border-t border-ui pt-3">
           <BaseButton type="button" variant="neutral" size="sm" @click="clearValue">
             <XMarkIcon class="h-4 w-4" aria-hidden="true" />
             Очистити

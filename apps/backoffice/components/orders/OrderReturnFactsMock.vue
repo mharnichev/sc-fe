@@ -38,7 +38,7 @@ const runReceipt = async () => {
 }
 </script>
 <template>
-  <article :aria-label="`MOCK повернення #${record.id}`" class="space-y-4 rounded-xl border border-amber-200 p-4">
+  <article :aria-label="`MOCK повернення #${record.id}`" class="space-y-4 rounded-xl border border-ui-warning p-4">
     <h3 class="font-semibold">MOCK повернення #{{ record.id }} · продаж #{{ record.parent_sale_id }} · {{ fiscalMoney(record.amount_minor) }}</h3>
     <p>{{ record.reason }} · {{ record.created_at }}</p><ul><li v-for="item in record.items" :key="item.order_item_id"><ProductPreviewLink :product-id="item.product_id" :name="item.name || `Товар #${item.product_id}`" /> · {{ item.quantity }} · {{ fiscalMoney(item.total_minor) }}</li></ul>
     <p>Гроші: {{ record.refund ? `MOCK підтверджено ${fiscalMoney(record.refund.amount_minor)} · ${record.refund.evidence}` : 'повернення коштів не підтверджено' }}</p>

@@ -80,8 +80,8 @@ const deleteTemplate = async (template: MessageTemplate) => {
   <div class="messaging-page space-y-6">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <p class="text-sm uppercase tracking-[0.3em] text-cyan-700">Messaging</p>
-        <h1 class="mt-2 text-3xl font-semibold text-slate-900">Шаблони повідомлень</h1>
+        <p class="text-sm uppercase tracking-[0.3em] text-ui-accent">Messaging</p>
+        <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Шаблони повідомлень</h1>
       </div>
       <BaseButton v-if="canCreateMessagingDrafts" class="rounded-full bg-slate-950 px-5 py-3 text-sm font-medium text-white" @click="openEditor()">Новий шаблон</BaseButton>
     </div>
@@ -102,7 +102,7 @@ const deleteTemplate = async (template: MessageTemplate) => {
       <BaseSelect v-model="filters.language" :options="languageOptions" aria-label="Мова шаблону" />
     </BaseFilterPanel>
 
-    <div v-if="error" class="rounded-[1.25rem] border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">Не вдалося завантажити шаблони.</div>
+    <div v-if="error" class="rounded-[1.25rem] border border-ui-danger bg-ui-danger-surface p-5 text-sm text-ui-danger">Не вдалося завантажити шаблони.</div>
     <BaseTable
       sticky-actions
       caption="Шаблони повідомлень"

@@ -28,9 +28,9 @@ const updateModelValue = (value: string | number | null) => {
       :input-class="inputClass"
       @update:model-value="updateModelValue"
     />
-    <BaseButton
+    <BaseButton variant="ghost"
       type="button"
-      class="inline-flex h-10 w-10 sm:mt-6 items-center justify-center rounded-full border border-rose-300 text-rose-600 transition hover:bg-rose-50"
+      class="!p-0 inline-flex h-10 w-10 sm:mt-6 items-center justify-center rounded-full border border-ui-danger text-ui-danger transition hover:bg-ui-hover"
       aria-label="Видалити зображення з галереї"
       title="Видалити"
       @click="emit('remove')"

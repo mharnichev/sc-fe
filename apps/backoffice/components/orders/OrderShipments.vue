@@ -259,7 +259,7 @@ const label = async (shipment: Shipment) => {
 }
 </script>
 <template>
-  <section v-if="orderUsesNovaPoshta(order) || order.shipments?.length" class="space-y-4 rounded-[1.75rem] border border-slate-200 bg-white p-6" aria-label="Відправлення Nova Poshta">
+  <section v-if="orderUsesNovaPoshta(order) || order.shipments?.length" class="space-y-4 rounded-[1.75rem] border border-ui bg-ui-surface p-6" aria-label="Відправлення Nova Poshta">
     <h2 class="text-xl font-semibold">{{ hasNonMockShipments ? 'Відправлення Nova Poshta' : 'Доставка Nova Poshta — MOCK' }}</h2>
     <p v-if="!hasNonMockShipments">Локальна симуляція. Реальні відправлення, розрахунки та повідомлення не виконуються. ТТН не списує товар; передача перевізнику — окрема команда.</p>
     <p v-else>Для нетестових відправлень тут доступний лише перегляд. Оплату та виконання підтверджуйте окремо в операціях замовлення.</p>
@@ -312,7 +312,7 @@ const label = async (shipment: Shipment) => {
           </div>
         </template>
       </div>
-      <section v-if="isMockSettlementEligible(shipment)" class="space-y-3 rounded-xl border border-amber-200 p-4" :aria-label="`Окремі MOCK факти ТТН ${shipment.id}`">
+      <section v-if="isMockSettlementEligible(shipment)" class="space-y-3 rounded-xl border border-ui-warning p-4" :aria-label="`Окремі MOCK факти ТТН ${shipment.id}`">
         <h3 class="font-semibold">Оплата та фізичне повернення — MOCK</h3>
         <p>Статус перевізника не підтверджує гроші та не оприбутковує товар. Кожен факт нижче потребує окремого підтвердження.</p>
         <BaseButton variant="neutral" :disabled="busy || settlementLoading" @click="loadSettlements">Оновити окремі MOCK факти</BaseButton>
@@ -352,6 +352,6 @@ const label = async (shipment: Shipment) => {
       </section>
       <details v-if="shipment.events?.length"><summary>{{ isMockShipment(shipment) ? 'Журнал MOCK' : 'Історія відправлення' }}</summary><ul><li v-for="(event,index) in shipment.events" :key="index">{{ event.created_at }} · {{ event.operation }} · {{ shipmentStatusLabel(event.normalized_status) }} · {{ event.outcome }}</li></ul></details>
     </article>
-    <p v-for="(message,index) in [fixture.error.value,prepare.error.value,refresh.error.value,cancel.error.value,handover.error.value,codPayment.error.value,returnReceipt.error.value,returnShipment.error.value,labelError].filter(Boolean)" :key="index" role="alert" class="text-rose-600">{{ message }}</p>
+    <p v-for="(message,index) in [fixture.error.value,prepare.error.value,refresh.error.value,cancel.error.value,handover.error.value,codPayment.error.value,returnReceipt.error.value,returnShipment.error.value,labelError].filter(Boolean)" :key="index" role="alert" class="text-ui-danger">{{ message }}</p>
   </section>
 </template>

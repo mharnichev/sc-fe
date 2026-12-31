@@ -31,9 +31,9 @@ const refreshAll = () => Promise.all([refresh(), refreshReviewStats()])
 <template>
   <div class="space-y-3 xl:space-y-4">
     <div>
-      <p class="type-eyebrow text-xs text-cyan-700 xl:text-sm">Статистика</p>
-      <h1 class="type-page-title mt-1 text-2xl text-slate-900 xl:text-3xl">Моя статистика</h1>
-      <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500 xl:mt-2 xl:text-sm xl:leading-6">
+      <p class="type-eyebrow text-xs text-ui-accent xl:text-sm">Статистика</p>
+      <h1 class="type-page-title mt-1 text-2xl text-ui-primary xl:text-3xl">Моя статистика</h1>
+      <p class="mt-1 max-w-2xl text-xs leading-5 text-ui-secondary xl:mt-2 xl:text-sm xl:leading-6">
         Дохід, записи, клієнти та завантаження за вибраний місяць.
       </p>
     </div>
@@ -45,7 +45,7 @@ const refreshAll = () => Promise.all([refresh(), refreshReviewStats()])
       @refresh="refreshAll"
     />
 
-    <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600 xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
+    <p v-if="error" class="rounded-xl bg-ui-danger-surface px-3 py-2 text-xs text-ui-danger xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
       {{ statisticsErrorMessage(error, 'Не вдалося завантажити статистику майстра. Перевірте, що backend запущений з monthly statistics API.') }}
     </p>
 

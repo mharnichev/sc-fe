@@ -200,7 +200,7 @@ const totpStatus = (user: AdminUser) => user.role === 'barber'
       </fieldset>
     </BaseCard>
 
-    <p v-if="canManageUsers && error" class="text-sm text-rose-600" role="alert">Не вдалося завантажити список адміністраторів.</p>
+    <p v-if="canManageUsers && error" class="text-sm text-ui-danger" role="alert">Не вдалося завантажити список адміністраторів.</p>
     <BaseTable
       v-if="canManageUsers"
       caption="Облікові записи адміністраторів і майстрів"
@@ -226,7 +226,7 @@ const totpStatus = (user: AdminUser) => user.role === 'barber'
               </td>
               <td class="align-top text-ui-secondary">
                 <p>{{ accountRole(user) }}</p>
-                <p class="mt-1" :class="user.is_locked ? 'text-rose-600' : user.is_active ? 'text-emerald-600' : 'text-amber-600'">
+                <p class="mt-1" :class="user.is_locked ? 'text-ui-danger' : user.is_active ? 'text-ui-success' : 'text-ui-warning'">
                   {{ user.is_locked ? 'Заблокований' : user.is_active ? 'Активний' : 'Неактивний' }}
                 </p>
               </td>

@@ -501,7 +501,7 @@ const updateStatus = async () => {
         </div>
       </BaseCard>
     </header>
-    <p v-if="error" role="alert" class="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{{ apiErrorMessage(error, 'Не вдалося завантажити замовлення.') }}</p>
+    <p v-if="error" role="alert" class="rounded-xl bg-ui-danger-surface p-3 text-sm text-ui-danger">{{ apiErrorMessage(error, 'Не вдалося завантажити замовлення.') }}</p>
     <div v-if="pending && (!order || String(order.id) !== orderId)" class="space-y-3"><div v-for="index in 3" :key="index" class="h-24 animate-pulse rounded-2xl bg-ui-subtle" /></div>
     <div v-else-if="order && String(order.id) === orderId" :key="orderId" class="space-y-4">
       <BaseCard v-if="!isBarber" as="section" padding="sm" aria-label="Стан замовлення">
@@ -527,11 +527,11 @@ const updateStatus = async () => {
           </form>
         </template>
       </StatusContent>
-      <p v-if="fulfillmentError" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="status">Не вдалося оновити окремий статус виконання: {{ apiErrorMessage(fulfillmentError, 'показано дані замовлення.') }}</p>
+      <p v-if="fulfillmentError" class="rounded-xl bg-ui-warning-surface p-3 text-sm text-ui-warning" role="status">Не вдалося оновити окремий статус виконання: {{ apiErrorMessage(fulfillmentError, 'показано дані замовлення.') }}</p>
       <div v-if="!isBarber || isPosSale" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <BaseCard as="section" class="min-w-0">
           <h2 class="flex items-center gap-2 text-lg font-semibold"><ShoppingBagIcon class="h-5 w-5 text-ui-secondary" aria-hidden="true" />Позиції <span class="text-sm text-ui-secondary" aria-hidden="true">{{ orderItems.length }}</span></h2>
-          <p v-if="hasOutstandingProcurement" role="status" class="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Частина товарів очікує надходження.</p>
+          <p v-if="hasOutstandingProcurement" role="status" class="mt-3 rounded-xl bg-ui-warning-surface p-3 text-sm text-ui-warning">Частина товарів очікує надходження.</p>
           <div class="mt-1 divide-y divide-ui sm:mt-2">
             <article v-for="{ item, photo } in visibleOrderItems" :key="item.id" class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-2.5 gap-y-0.5 py-1.5 sm:gap-x-3 sm:py-2">
               <span class="col-start-1 row-span-2 row-start-1 grid h-11 w-11 place-items-center overflow-hidden self-center rounded-lg border border-ui bg-ui-subtle text-ui-secondary sm:h-12 sm:w-12" aria-hidden="true">
@@ -707,8 +707,8 @@ const updateStatus = async () => {
           <BaseButton variant="primary" :disabled="documentPending || !order.revision" @click="createDocument">{{ preliminaryCommand.intent.value ? 'Повторити запит документа' : 'Створити нову версію документа' }}</BaseButton>
           <BaseButton v-for="document in order.preliminary_documents || []" :key="document.id" variant="neutral" :disabled="documentPending" @click="openDocument(document)">{{ document.number }} · v{{ document.version }} · Перегляд / друк</BaseButton>
         </div>
-        <p v-if="!order.preliminary_documents?.length" class="mt-3 text-sm text-slate-500">Документи відсутні.</p>
-        <p v-if="documentError" class="mt-3 text-sm text-rose-600" role="alert">{{ documentError }}</p>
+        <p v-if="!order.preliminary_documents?.length" class="mt-3 text-sm text-ui-secondary">Документи відсутні.</p>
+        <p v-if="documentError" class="mt-3 text-sm text-ui-danger" role="alert">{{ documentError }}</p>
       </BaseCard>
 
           <OrderShopExternalReceipt v-if="usesExternalReceipt && fiscalProfileReady" :key="order.id" :order-id="order.id" :revision="order.revision" :refund-active="directRefundActive" @changed="reloadSales" />
@@ -729,12 +729,12 @@ const updateStatus = async () => {
                   <div v-for="entry in externalFiscalReport.entries" :key="entry.receipt_id" class="flex flex-wrap items-start justify-between gap-2">
                     <dt class="min-w-0">
                       <span>{{ entry.kind === 'sale' ? 'Продаж' : 'Повернення' }}</span>
-                      <span class="block break-all text-sm text-slate-500">{{ entry.receipt_id }}</span>
-                      <span v-if="entry.original_receipt_id" class="block break-all text-sm text-slate-500">Чек продажу · {{ entry.original_receipt_id }}</span>
+                      <span class="block break-all text-sm text-ui-secondary">{{ entry.receipt_id }}</span>
+                      <span v-if="entry.original_receipt_id" class="block break-all text-sm text-ui-secondary">Чек продажу · {{ entry.original_receipt_id }}</span>
                     </dt>
                     <dd class="font-semibold">{{ formatMoney(entry.amount_minor / 100) }}</dd>
                   </div>
-                  <div class="flex justify-between gap-2 border-t border-slate-300 pt-2" data-testid="external-fiscal-net">
+                  <div class="flex justify-between gap-2 border-t border-ui pt-2" data-testid="external-fiscal-net">
                     <dt>Залишок після повернень</dt><dd class="font-semibold">{{ formatMoney(externalFiscalReport.net_minor / 100) }}</dd>
                   </div>
                 </dl>

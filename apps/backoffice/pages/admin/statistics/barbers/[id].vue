@@ -34,13 +34,13 @@ const refreshAll = () => Promise.all([refresh(), refreshReviewStats()])
   <div class="space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <p class="type-eyebrow type-eyebrow--wide text-sm text-cyan-700">Статистика майстра</p>
-        <h1 class="type-page-title mt-1 text-3xl text-slate-900">{{ barberName(stats?.barber) || `Майстер #${barberId}` }}</h1>
-        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+        <p class="type-eyebrow type-eyebrow--wide text-sm text-ui-accent">Статистика майстра</p>
+        <h1 class="type-page-title mt-1 text-3xl text-ui-primary">{{ barberName(stats?.barber) || `Майстер #${barberId}` }}</h1>
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-ui-secondary">
           Детальний місячний зріз доходу, послуг, клієнтів і завантаження.
         </p>
       </div>
-      <NuxtLink to="/admin/statistics" class="inline-flex min-h-10 items-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
+      <NuxtLink to="/admin/statistics" class="inline-flex min-h-10 items-center rounded-full border border-ui bg-ui-surface px-4 py-2 text-sm font-medium text-ui-secondary transition hover:bg-ui-hover">
         До загальної статистики
       </NuxtLink>
     </div>
@@ -52,7 +52,7 @@ const refreshAll = () => Promise.all([refresh(), refreshReviewStats()])
       @refresh="refreshAll"
     />
 
-    <p v-if="error" class="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600">
+    <p v-if="error" class="rounded-2xl bg-ui-danger-surface px-4 py-3 text-sm text-ui-danger">
       {{ statisticsErrorMessage(error, 'Не вдалося завантажити статистику майстра. Перевірте, що backend запущений з monthly statistics API.') }}
     </p>
 

@@ -104,31 +104,31 @@ const emitValue = (value: BaseSelectValue) => {
     <template #selected>
       <span class="flex min-w-0 items-center" :class="compact ? 'gap-2' : 'gap-3'">
         <span
-          class="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 font-semibold text-slate-600"
-          :class="compact ? 'h-6 w-6 text-[0.65rem] ring-1 ring-slate-200' : 'h-8 w-8 text-xs'"
+          class="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-ui-subtle font-semibold text-ui-secondary"
+          :class="compact ? 'h-6 w-6 text-[0.65rem] ring-1 ring-ui' : 'h-8 w-8 text-xs'"
         >
           <img v-if="masterImageUrl(selectedMaster)" :src="masterImageUrl(selectedMaster)" :alt="masterDisplayName(selectedMaster)" class="h-full w-full object-cover">
           <span v-else-if="selectedMaster">{{ masterInitials(selectedMaster) }}</span>
           <UserCircleIcon v-else class="h-4 w-4" aria-hidden="true" />
         </span>
-        <span v-if="compact" class="min-w-0 truncate font-medium text-slate-900">{{ masterDisplayName(selectedMaster) }}</span>
+        <span v-if="compact" class="min-w-0 truncate font-medium text-ui-primary">{{ masterDisplayName(selectedMaster) }}</span>
         <span v-else class="min-w-0">
-          <span class="block truncate font-medium text-slate-900">{{ masterDisplayName(selectedMaster) }}</span>
-          <span v-if="selectedMaster?.position_uk" class="block truncate text-xs text-slate-500">{{ selectedMaster.position_uk }}</span>
+          <span class="block truncate font-medium text-ui-primary">{{ masterDisplayName(selectedMaster) }}</span>
+          <span v-if="selectedMaster?.position_uk" class="block truncate text-xs text-ui-secondary">{{ selectedMaster.position_uk }}</span>
         </span>
       </span>
     </template>
 
     <template #option="{ option }">
       <span class="flex min-w-0 items-center gap-3">
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ui-subtle text-xs font-semibold text-ui-secondary">
           <img v-if="masterImageUrl(option.meta)" :src="masterImageUrl(option.meta)" :alt="masterDisplayName(option.meta)" class="h-full w-full object-cover">
           <span v-else-if="option.meta">{{ masterInitials(option.meta) }}</span>
           <UserCircleIcon v-else class="h-4 w-4" aria-hidden="true" />
         </span>
         <span class="min-w-0">
           <span class="block truncate font-medium">{{ option.label }}</span>
-          <span v-if="option.meta?.position_uk" class="block truncate text-xs text-slate-500">{{ option.meta.position_uk }}</span>
+          <span v-if="option.meta?.position_uk" class="block truncate text-xs text-ui-secondary">{{ option.meta.position_uk }}</span>
         </span>
       </span>
     </template>

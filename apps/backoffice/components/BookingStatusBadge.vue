@@ -14,9 +14,9 @@ const statusClass = (status: BookingStatus | string) => {
     case 'cancelled':
       return 'bg-red-400/12 text-red-100 ring-red-300/20'
     case 'completed':
-      return 'bg-white/10 text-white/80 ring-white/15'
+      return 'bg-ui-elevated text-white/80 ring-white/15'
     default:
-      return 'bg-white/[0.06] text-white/65 ring-white/12'
+      return 'bg-ui-elevated text-white/65 ring-white/12'
   }
 }
 </script>

@@ -119,52 +119,52 @@ const saveReviewSettings = async () => {
 <template>
   <div class="messaging-page space-y-6">
     <div>
-      <p class="text-sm uppercase tracking-[0.3em] text-cyan-700">Messaging</p>
-      <h1 class="mt-2 text-3xl font-semibold text-slate-900">Налаштування повідомлень</h1>
+      <p class="text-sm uppercase tracking-[0.3em] text-ui-accent">Messaging</p>
+      <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Налаштування повідомлень</h1>
     </div>
 
-    <div v-if="pending" class="rounded-[1.75rem] bg-slate-100 p-8 text-sm text-slate-500">Завантажуємо налаштування...</div>
-    <div v-else-if="error" class="rounded-[1.25rem] border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">Не вдалося завантажити налаштування.</div>
+    <div v-if="pending" class="rounded-[1.75rem] bg-ui-subtle p-8 text-sm text-ui-secondary">Завантажуємо налаштування...</div>
+    <div v-else-if="error" class="rounded-[1.25rem] border border-ui-danger bg-ui-danger-surface p-5 text-sm text-ui-danger">Не вдалося завантажити налаштування.</div>
 
     <section v-else class="grid gap-6 xl:grid-cols-2">
-      <div class="space-y-5 rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 class="text-xl font-semibold text-slate-900">Telegram та відгуки</h2>
-        <div class="rounded-2xl bg-slate-50 p-4">
-          <p class="text-sm text-slate-500">Статус бота</p>
-          <span class="mt-2 inline-flex rounded-full px-3 py-1 text-xs font-medium" :class="form.telegram_bot_status === 'connected' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'">{{ form.telegram_bot_status }}</span>
+      <div class="space-y-5 rounded-[1.75rem] border border-ui bg-ui-surface p-5 shadow-sm">
+        <h2 class="text-xl font-semibold text-ui-primary">Telegram та відгуки</h2>
+        <div class="rounded-2xl bg-ui-elevated p-4">
+          <p class="text-sm text-ui-secondary">Статус бота</p>
+          <span class="mt-2 inline-flex rounded-full px-3 py-1 text-xs font-medium" :class="form.telegram_bot_status === 'connected' ? 'bg-ui-success-surface text-ui-success' : 'bg-ui-danger-surface text-ui-danger'">{{ form.telegram_bot_status }}</span>
         </div>
         <label class="grid gap-2 text-sm">
-          <span class="font-medium text-slate-700">Google Reviews</span>
-          <BaseInput v-model="form.default_review_links!.google" class="rounded-2xl border border-slate-300 px-4 py-3" />
+          <span class="font-medium text-ui-secondary">Google Reviews</span>
+          <BaseInput v-model="form.default_review_links!.google" class="rounded-2xl border border-ui px-4 py-3" />
         </label>
         <label class="grid gap-2 text-sm">
-          <span class="font-medium text-slate-700">Instagram</span>
-          <BaseInput v-model="form.default_review_links!.instagram" class="rounded-2xl border border-slate-300 px-4 py-3" />
+          <span class="font-medium text-ui-secondary">Instagram</span>
+          <BaseInput v-model="form.default_review_links!.instagram" class="rounded-2xl border border-ui px-4 py-3" />
         </label>
         <label class="grid gap-2 text-sm">
-          <span class="font-medium text-slate-700">Внутрішня сторінка відгуків</span>
-          <BaseInput v-model="form.default_review_links!.internal" class="rounded-2xl border border-slate-300 px-4 py-3" />
+          <span class="font-medium text-ui-secondary">Внутрішня сторінка відгуків</span>
+          <BaseInput v-model="form.default_review_links!.internal" class="rounded-2xl border border-ui px-4 py-3" />
         </label>
       </div>
 
-      <div class="space-y-5 rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 class="text-xl font-semibold text-slate-900">Правила відправки</h2>
+      <div class="space-y-5 rounded-[1.75rem] border border-ui bg-ui-surface p-5 shadow-sm">
+        <h2 class="text-xl font-semibold text-ui-primary">Правила відправки</h2>
         <div class="grid gap-4 md:grid-cols-2">
           <label class="grid gap-2 text-sm">
-            <span class="font-medium text-slate-700">Quiet hours від</span>
-            <BaseInput v-model="form.quiet_hours_from" type="time" class="rounded-2xl border border-slate-300 px-4 py-3" />
+            <span class="font-medium text-ui-secondary">Quiet hours від</span>
+            <BaseInput v-model="form.quiet_hours_from" type="time" class="rounded-2xl border border-ui px-4 py-3" />
           </label>
           <label class="grid gap-2 text-sm">
-            <span class="font-medium text-slate-700">Quiet hours до</span>
-            <BaseInput v-model="form.quiet_hours_to" type="time" class="rounded-2xl border border-slate-300 px-4 py-3" />
+            <span class="font-medium text-ui-secondary">Quiet hours до</span>
+            <BaseInput v-model="form.quiet_hours_to" type="time" class="rounded-2xl border border-ui px-4 py-3" />
           </label>
           <label class="grid gap-2 text-sm">
-            <span class="font-medium text-slate-700">Rate limit</span>
-            <BaseInput v-model.number="form.default_rate_limit" min="1" type="number" class="rounded-2xl border border-slate-300 px-4 py-3" />
+            <span class="font-medium text-ui-secondary">Rate limit</span>
+            <BaseInput v-model.number="form.default_rate_limit" min="1" type="number" class="rounded-2xl border border-ui px-4 py-3" />
           </label>
           <label class="grid gap-2 text-sm">
-            <span class="font-medium text-slate-700">Timezone</span>
-            <BaseSelect native v-model="form.default_timezone" class="rounded-2xl border border-slate-300 px-4 py-3">
+            <span class="font-medium text-ui-secondary">Timezone</span>
+            <BaseSelect native v-model="form.default_timezone" class="rounded-2xl border border-ui px-4 py-3">
               <option value="Europe/Kyiv">Europe/Kyiv</option>
               <option value="Europe/Warsaw">Europe/Warsaw</option>
               <option value="UTC">UTC</option>
@@ -172,22 +172,22 @@ const saveReviewSettings = async () => {
           </label>
         </div>
         <label class="grid gap-2 text-sm">
-          <span class="font-medium text-slate-700">Opt-out текст</span>
-          <BaseTextarea v-model="form.opt_out_text" class="min-h-24 rounded-2xl border border-slate-300 px-4 py-3" />
+          <span class="font-medium text-ui-secondary">Opt-out текст</span>
+          <BaseTextarea v-model="form.opt_out_text" class="min-h-24 rounded-2xl border border-ui px-4 py-3" />
         </label>
         <label class="grid gap-2 text-sm">
-          <span class="font-medium text-slate-700">Admin test recipient chat_id</span>
-          <BaseInput v-model="form.test_recipient_chat_id" class="rounded-2xl border border-slate-300 px-4 py-3" />
+          <span class="font-medium text-ui-secondary">Admin test recipient chat_id</span>
+          <BaseInput v-model="form.test_recipient_chat_id" class="rounded-2xl border border-ui px-4 py-3" />
         </label>
         <BaseToggle v-model="form.multi_location_enabled" label="Multi-location режим" />
       </div>
 
-      <div class="space-y-4 rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
-        <h2 class="text-xl font-semibold text-slate-900">Шаблони за замовчуванням</h2>
+      <div class="space-y-4 rounded-[1.75rem] border border-ui bg-ui-surface p-5 shadow-sm xl:col-span-2">
+        <h2 class="text-xl font-semibold text-ui-primary">Шаблони за замовчуванням</h2>
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <label v-for="type in campaignTypes" :key="type.value" class="grid gap-2 text-sm">
-            <span class="font-medium text-slate-700">{{ type.label }}</span>
-            <BaseInput v-model="form.default_template_ids![type.value]" class="rounded-2xl border border-slate-300 px-4 py-3" placeholder="Template ID" />
+            <span class="font-medium text-ui-secondary">{{ type.label }}</span>
+            <BaseInput v-model="form.default_template_ids![type.value]" class="rounded-2xl border border-ui px-4 py-3" placeholder="Template ID" />
           </label>
         </div>
       </div>
@@ -202,39 +202,39 @@ const saveReviewSettings = async () => {
       {{ saving ? 'Збереження...' : 'Зберегти налаштування' }}
     </BaseButton>
 
-    <section class="space-y-5 rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-sm">
+    <section class="space-y-5 rounded-[1.75rem] border border-ui bg-ui-surface p-5 shadow-sm">
       <div>
-        <p class="text-sm uppercase tracking-[0.2em] text-cyan-700">Після завершеного візиту</p>
-        <h2 class="mt-1 text-xl font-semibold text-slate-900">Запити внутрішніх відгуків</h2>
-        <p class="mt-2 text-sm leading-6 text-slate-500">Frontend лише редагує backend-конфігурацію. Планування, доставка, одноразові посилання та переходи статусів залишаються на сервері.</p>
+        <p class="text-sm uppercase tracking-[0.2em] text-ui-accent">Після завершеного візиту</p>
+        <h2 class="mt-1 text-xl font-semibold text-ui-primary">Запити внутрішніх відгуків</h2>
+        <p class="mt-2 text-sm leading-6 text-ui-secondary">Frontend лише редагує backend-конфігурацію. Планування, доставка, одноразові посилання та переходи статусів залишаються на сервері.</p>
       </div>
 
-      <div v-if="reviewPending" class="h-40 animate-pulse rounded-2xl bg-slate-100" />
-      <p v-else-if="reviewError" class="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600">{{ apiErrorMessage(reviewError, 'Конфігурація запитів відгуків недоступна: потрібен backend settings contract.') }}</p>
+      <div v-if="reviewPending" class="h-40 animate-pulse rounded-2xl bg-ui-subtle" />
+      <p v-else-if="reviewError" class="rounded-2xl bg-ui-danger-surface px-4 py-3 text-sm text-ui-danger">{{ apiErrorMessage(reviewError, 'Конфігурація запитів відгуків недоступна: потрібен backend settings contract.') }}</p>
       <div v-else class="grid gap-5 xl:grid-cols-2">
         <div class="space-y-4">
-          <div class="rounded-2xl bg-slate-50 px-4 py-3"><BaseToggle v-model="reviewForm.enabled" label="Автоматичні запити увімкнено" /></div>
+          <div class="rounded-2xl bg-ui-elevated px-4 py-3"><BaseToggle v-model="reviewForm.enabled" label="Автоматичні запити увімкнено" /></div>
           <div class="grid gap-4 sm:grid-cols-2">
-            <div class="rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm">
-              <p class="font-medium text-cyan-950">Щоденна відправка о {{ reviewForm.send_time }}</p>
-              <p class="mt-1 leading-5 text-cyan-800">SMS отримують клієнти із завершеним візитом за попередній день.</p>
+            <div class="rounded-2xl border border-ui-accent bg-ui-accent-surface px-4 py-3 text-sm">
+              <p class="font-medium text-ui-accent">Щоденна відправка о {{ reviewForm.send_time }}</p>
+              <p class="mt-1 leading-5 text-ui-accent">SMS отримують клієнти із завершеним візитом за попередній день.</p>
             </div>
-            <label class="grid gap-2 text-sm"><span class="font-medium text-slate-700">Основний канал</span><BaseInput value="SMS" disabled class="rounded-2xl border border-slate-300 px-4 py-3" /></label>
+            <label class="grid gap-2 text-sm"><span class="font-medium text-ui-secondary">Основний канал</span><BaseInput value="SMS" disabled class="rounded-2xl border border-ui px-4 py-3" /></label>
           </div>
           <BaseToggle v-model="reviewForm.quiet_hours_enabled" label="Дотримуватися quiet hours" />
           <div v-if="reviewForm.quiet_hours_enabled" class="grid gap-4 sm:grid-cols-2">
-            <label class="grid gap-2 text-sm"><span class="font-medium text-slate-700">Від</span><BaseInput v-model="reviewForm.quiet_hours_from" type="time" class="rounded-2xl border border-slate-300 px-4 py-3" /></label>
-            <label class="grid gap-2 text-sm"><span class="font-medium text-slate-700">До</span><BaseInput v-model="reviewForm.quiet_hours_to" type="time" class="rounded-2xl border border-slate-300 px-4 py-3" /></label>
+            <label class="grid gap-2 text-sm"><span class="font-medium text-ui-secondary">Від</span><BaseInput v-model="reviewForm.quiet_hours_from" type="time" class="rounded-2xl border border-ui px-4 py-3" /></label>
+            <label class="grid gap-2 text-sm"><span class="font-medium text-ui-secondary">До</span><BaseInput v-model="reviewForm.quiet_hours_to" type="time" class="rounded-2xl border border-ui px-4 py-3" /></label>
           </div>
         </div>
 
         <div class="space-y-4">
           <div class="grid gap-4 sm:grid-cols-3">
-            <label class="grid gap-2 text-sm"><span class="font-medium text-slate-700">Максимум запитів</span><BaseInput :model-value="1" type="number" disabled class="rounded-2xl border border-slate-300 px-4 py-3" /></label>
-            <label class="grid gap-2 text-sm"><span class="font-medium text-slate-700">Без відгуку, днів</span><BaseInput v-model.number="reviewForm.frequency_cap_days" type="number" min="1" max="365" class="rounded-2xl border border-slate-300 px-4 py-3" /></label>
-            <label class="grid gap-2 text-sm"><span class="font-medium text-slate-700">Після відгуку, днів</span><BaseInput v-model.number="reviewForm.submitted_frequency_cap_days" type="number" min="1" max="365" class="rounded-2xl border border-slate-300 px-4 py-3" /></label>
+            <label class="grid gap-2 text-sm"><span class="font-medium text-ui-secondary">Максимум запитів</span><BaseInput :model-value="1" type="number" disabled class="rounded-2xl border border-ui px-4 py-3" /></label>
+            <label class="grid gap-2 text-sm"><span class="font-medium text-ui-secondary">Без відгуку, днів</span><BaseInput v-model.number="reviewForm.frequency_cap_days" type="number" min="1" max="365" class="rounded-2xl border border-ui px-4 py-3" /></label>
+            <label class="grid gap-2 text-sm"><span class="font-medium text-ui-secondary">Після відгуку, днів</span><BaseInput v-model.number="reviewForm.submitted_frequency_cap_days" type="number" min="1" max="365" class="rounded-2xl border border-ui px-4 py-3" /></label>
           </div>
-          <label class="grid gap-2 text-sm"><span class="font-medium text-slate-700">Виключення (одне backend-правило на рядок)</span><BaseTextarea v-model="exclusionsText" class="min-h-28 rounded-2xl border border-slate-300 px-4 py-3" placeholder="customer_opted_out" /></label>
+          <label class="grid gap-2 text-sm"><span class="font-medium text-ui-secondary">Виключення (одне backend-правило на рядок)</span><BaseTextarea v-model="exclusionsText" class="min-h-28 rounded-2xl border border-ui px-4 py-3" placeholder="customer_opted_out" /></label>
           <div class="rounded-2xl bg-slate-950 p-4 text-sm text-white"><p class="text-xs uppercase tracking-[0.18em] text-white/50">Попередній перегляд шаблону</p><p class="mt-3 whitespace-pre-wrap leading-6">{{ reviewForm.template_preview || 'Backend не надав preview шаблону.' }}</p></div>
         </div>
       </div>

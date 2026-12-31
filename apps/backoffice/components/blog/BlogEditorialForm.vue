@@ -113,23 +113,23 @@ const localeDescription = computed(() => locale.value === 'uk'
 <template>
   <form class="space-y-5" @submit.prevent="submit">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="inline-flex rounded-full border border-slate-200 bg-white p-1" role="group" aria-label="Мова матеріалу">
-        <button
+      <div class="inline-flex rounded-full border border-ui bg-ui-surface p-1" role="group" aria-label="Мова матеріалу">
+        <BaseButton variant="ghost"
           v-for="item in (['uk', 'en'] as const)"
           :key="item"
           type="button"
           class="min-h-11 rounded-full px-4 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
-          :class="locale === item ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
+          :class="locale === item ? 'bg-ui-active text-ui-primary' : 'text-ui-secondary hover:bg-ui-hover'"
           :aria-pressed="locale === item"
           @click="locale = item"
         >
           {{ item === 'uk' ? 'Українська' : 'English' }}
-        </button>
+        </BaseButton>
       </div>
-      <p class="text-sm text-slate-500">{{ localeDescription }}</p>
+      <p class="text-sm text-ui-secondary">{{ localeDescription }}</p>
     </div>
 
-    <p v-if="error" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+    <p v-if="error" class="rounded-xl border border-ui-danger bg-ui-danger-surface px-4 py-3 text-sm text-ui-danger" role="alert">
       {{ error }}
     </p>
 
@@ -165,8 +165,8 @@ const localeDescription = computed(() => locale.value === 'uk'
       </BaseField>
     </section>
 
-    <section class="space-y-4 border-t border-slate-200 pt-5">
-      <h2 class="text-base font-semibold text-slate-900">Пошукова оптимізація</h2>
+    <section class="space-y-4 border-t border-ui pt-5">
+      <h2 class="text-base font-semibold text-ui-primary">Пошукова оптимізація</h2>
       <BaseInput
         v-model="form[activeFields.seoTitle]"
         :label="locale === 'uk' ? 'SEO-заголовок українською' : 'SEO-заголовок англійською'"
@@ -192,8 +192,8 @@ const localeDescription = computed(() => locale.value === 'uk'
       </BaseToggle>
     </section>
 
-    <section class="space-y-4 border-t border-slate-200 pt-5">
-      <h2 class="text-base font-semibold text-slate-900">Обкладинка</h2>
+    <section class="space-y-4 border-t border-ui pt-5">
+      <h2 class="text-base font-semibold text-ui-primary">Обкладинка</h2>
       <BaseInput
         v-model="form.cover_url"
         label="Посилання на зображення"
@@ -208,10 +208,10 @@ const localeDescription = computed(() => locale.value === 'uk'
       />
     </section>
 
-    <p v-if="mode === 'edit' && !hasPublicCopy" class="text-sm text-slate-500">
+    <p v-if="mode === 'edit' && !hasPublicCopy" class="text-sm text-ui-secondary">
       Для публікації потрібні назва, короткий опис і текст статті українською.
     </p>
-    <div class="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5">
+    <div class="flex flex-wrap items-center gap-3 border-t border-ui pt-5">
       <BaseButton
         type="submit"
         :disabled="saving || !form.title_uk.trim() || (initialPost?.status === 'published' && !hasPublicCopy)"

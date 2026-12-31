@@ -310,7 +310,7 @@ watch(form, () => {
           <BaseTextarea v-model="form.description" label="Опис" rows="2" placeholder="Короткий опис для команди" />
           <BaseSelect v-model="form.trigger" label="Спосіб застосування" :options="triggerOptions" />
           <BaseInput v-if="form.trigger === 'promocode'" v-model="form.code" label="Промокод" required placeholder="SUMMER20" class="uppercase" />
-          <div v-else class="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">Автоматична акція не має промокоду або лімітів використання.</div>
+          <div v-else class="rounded-2xl bg-ui-elevated p-4 text-sm text-ui-secondary">Автоматична акція не має промокоду або лімітів використання.</div>
           <BaseSelect v-model="form.discount_type" label="Тип знижки" :options="discountTypeOptions" />
           <BaseInput v-model.number="form.discount_value" label="Значення знижки" type="number" min="0.01" step="0.01" required />
           <BaseInput v-model.number="form.priority" label="Пріоритет" type="number" min="0" step="1" required hint="Менше число має вищий пріоритет при однаковій ціні." />
@@ -323,11 +323,11 @@ watch(form, () => {
           <BaseInput v-model="form.ends_at" label="Завершення" type="datetime-local" />
         </div>
 
-        <BaseFilterFields class="space-y-4 rounded-2xl border border-slate-200 p-4">
+        <BaseFilterFields class="space-y-4 rounded-2xl border border-ui p-4">
           <div class="flex items-start justify-between gap-4">
             <div>
-              <h3 class="font-semibold text-slate-900">Застосування</h3>
-              <p class="mt-1 text-sm text-slate-500">Вкажіть хоча б один товар, категорію або бренд, якщо акція не для всіх.</p>
+              <h3 class="font-semibold text-ui-primary">Застосування</h3>
+              <p class="mt-1 text-sm text-ui-secondary">Вкажіть хоча б один товар, категорію або бренд, якщо акція не для всіх.</p>
             </div>
             <BaseCheckbox v-model="form.applies_to_all_products" label="Усі товари" />
           </div>
@@ -341,25 +341,25 @@ watch(form, () => {
 
         <div class="flex flex-wrap items-center gap-4">
           <BaseToggle v-model="form.is_active" label="Акція активна" />
-          <p v-if="form.discount_type === 'percent' && form.discount_value === 100" class="flex items-center gap-2 text-sm text-amber-700">
+          <p v-if="form.discount_type === 'percent' && form.discount_value === 100" class="flex items-center gap-2 text-sm text-ui-warning">
             <ExclamationTriangleIcon class="h-4 w-4" aria-hidden="true" /> Backend перевірить правила для 100% знижки.
           </p>
-          <p v-if="form.discount_type === 'fixed_price'" class="flex items-center gap-2 text-sm text-amber-700">
+          <p v-if="form.discount_type === 'fixed_price'" class="flex items-center gap-2 text-sm text-ui-warning">
             <ExclamationTriangleIcon class="h-4 w-4" aria-hidden="true" /> Мінімальну допустиму ціну перевіряє backend.
           </p>
         </div>
 
         <section v-if="preview" class="space-y-3 rounded-2xl ui-status-info p-4" aria-live="polite">
           <div class="flex items-center gap-2">
-            <CheckCircleIcon class="h-5 w-5 text-cyan-700" aria-hidden="true" />
-            <h3 class="font-semibold text-slate-900">Перевірка впливу: {{ preview.affected_products_count }} товарів</h3>
+            <CheckCircleIcon class="h-5 w-5 text-ui-accent" aria-hidden="true" />
+            <h3 class="font-semibold text-ui-primary">Перевірка впливу: {{ preview.affected_products_count }} товарів</h3>
           </div>
           <div v-for="item in preview.products.slice(0, 8)" :key="item.product_id" class="rounded-xl bg-ui-elevated p-3 text-sm">
-            <p class="font-medium text-slate-900"><ProductPreviewLink :product-id="item.product_id" :name="item.product_name" /></p>
-            <p class="mt-1 text-slate-600">База: {{ formatMoney(item.base_price) }} · Нова ціна: {{ formatMoney(item.new_price) }} · Знижка: {{ formatMoney(item.discount_amount) }}</p>
-            <p v-if="item.currently_applied_promotion" class="mt-1 text-slate-600">Поточна акція: {{ item.currently_applied_promotion.name }} ({{ formatMoney(item.currently_applied_promotion.price) }})</p>
-            <p v-if="item.applied_promotion" class="mt-1 font-medium text-cyan-800">Переможна акція: {{ item.applied_promotion.name }} ({{ formatMoney(item.applied_promotion.price) }})</p>
-            <p v-if="item.conflicts.length" class="mt-1 text-amber-700">Конфлікти backend: {{ conflictSummary(item) }}</p>
+            <p class="font-medium text-ui-primary"><ProductPreviewLink :product-id="item.product_id" :name="item.product_name" /></p>
+            <p class="mt-1 text-ui-secondary">База: {{ formatMoney(item.base_price) }} · Нова ціна: {{ formatMoney(item.new_price) }} · Знижка: {{ formatMoney(item.discount_amount) }}</p>
+            <p v-if="item.currently_applied_promotion" class="mt-1 text-ui-secondary">Поточна акція: {{ item.currently_applied_promotion.name }} ({{ formatMoney(item.currently_applied_promotion.price) }})</p>
+            <p v-if="item.applied_promotion" class="mt-1 font-medium text-ui-accent">Переможна акція: {{ item.applied_promotion.name }} ({{ formatMoney(item.applied_promotion.price) }})</p>
+            <p v-if="item.conflicts.length" class="mt-1 text-ui-warning">Конфлікти backend: {{ conflictSummary(item) }}</p>
           </div>
         </section>
         <p v-if="previewMessage" class="rounded-2xl ui-status-warning px-4 py-3 text-sm" aria-live="polite">{{ previewMessage }}</p>

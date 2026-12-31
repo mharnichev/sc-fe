@@ -135,8 +135,8 @@ const print = async () => {
 }
 </script>
 <template>
-  <section :aria-label="providerSandbox ? 'monobank QR SANDBOX' : 'monobank QR MOCK'" class="space-y-4 rounded-[1.75rem] border border-cyan-200 bg-ui-surface p-4 sm:p-6">
-    <header class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-xl font-semibold">QR-оплата</h2><span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">{{ providerSandbox ? 'Тестове середовище mono + тестова каса Checkbox' : 'Локальний MOCK' }}</span></header>
+  <section :aria-label="providerSandbox ? 'monobank QR SANDBOX' : 'monobank QR MOCK'" class="space-y-4 rounded-[1.75rem] border border-ui-accent bg-ui-surface p-4 sm:p-6">
+    <header class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-xl font-semibold">QR-оплата</h2><span class="rounded-full bg-ui-warning-surface px-3 py-1 text-xs font-semibold text-ui-warning">{{ providerSandbox ? 'Тестове середовище mono + тестова каса Checkbox' : 'Локальний MOCK' }}</span></header>
     <p v-if="providerSandbox" class="text-sm text-ui-secondary">Тестове середовище mono + тестова каса Checkbox. Тестовий токен mono засвідчує оператор; домен платіжного посилання не підтверджує тестовий режим. Реальна оплата не пропонується.</p>
     <p v-else class="text-sm text-ui-secondary">Локальна симуляція: гроші не списуються, до ДПС і провайдерів запити не надсилаються.</p>
     <p v-if="!permission" role="status">Потрібні права на продажі та приймання QR-оплати.</p>
@@ -144,16 +144,16 @@ const print = async () => {
     <template v-else>
       <BaseSelect v-if="!simulator && !qrMockOwnsSale(attempt) && !unresolved" v-model="selectedSource"
         label="Середовище QR" :disabled="busy || loading || !!readError" :options="sourceOptions" />
-      <p v-if="providerSandbox && !sandboxReadiness?.available" role="status" class="rounded-2xl bg-amber-50 p-4 text-amber-900">Тестове підключення провайдерів недоступне. Нові sandbox QR заблоковано; звірте наявну спробу з адміністратором.</p>
+      <p v-if="providerSandbox && !sandboxReadiness?.available" role="status" class="rounded-2xl bg-ui-warning-surface p-4 text-ui-warning">Тестове підключення провайдерів недоступне. Нові sandbox QR заблоковано; звірте наявну спробу з адміністратором.</p>
       <p v-if="loading" role="status" class="text-sm text-ui-secondary">Перевіряємо стан оплати…</p>
-      <p v-if="!providerSandbox && readiness && !readiness.available" role="status" class="rounded-2xl bg-amber-50 p-4 text-amber-900">QR-оплата зараз недоступна. Попросіть адміністратора перевірити тестовий режим і касу.</p>
-      <p v-else-if="register && register.shift_status !== 'open'" role="status" class="rounded-2xl bg-amber-50 p-4 text-amber-900">Для нового QR адміністратор має відкрити MOCK зміну в керуванні касою. Після цього оновіть стан.</p>
+      <p v-if="!providerSandbox && readiness && !readiness.available" role="status" class="rounded-2xl bg-ui-warning-surface p-4 text-ui-warning">QR-оплата зараз недоступна. Попросіть адміністратора перевірити тестовий режим і касу.</p>
+      <p v-else-if="register && register.shift_status !== 'open'" role="status" class="rounded-2xl bg-ui-warning-surface p-4 text-ui-warning">Для нового QR адміністратор має відкрити MOCK зміну в керуванні касою. Після цього оновіть стан.</p>
       <div v-if="order && !create.intent.value && canCreate" class="space-y-4 rounded-2xl bg-ui-subtle p-4">
         <p class="font-medium">Перевірте товари та суму вище, потім створіть QR.</p>
         <BaseCheckbox v-model="confirmed" :disabled="busy || unresolved || loading" :label="`Погоджую QR для серверної суми замовлення ${order.total_amount} грн`" />
         <BaseButton variant="primary" size="lg" block :disabled="busy || unresolved || loading || !confirmed || !!readError" @click="prepare">{{ providerSandbox ? 'Створити QR (SANDBOX)' : 'Створити QR (MOCK)' }}</BaseButton>
       </div>
-      <div v-if="create.intent.value" class="space-y-3 rounded-2xl bg-amber-50 p-4 text-amber-900"><p>Запит уже збережено. {{ create.intent.value.body.mode === 'provider_sandbox' ? 'Потрібна звірка створення. Повторний запит до провайдера не надсилається.' : 'Відновіть його, щоб отримати той самий QR без повторної оплати.' }}</p><BaseButton variant="primary" :disabled="busy || loading || !!readError" @click="prepare">{{ create.intent.value.body.mode === 'provider_sandbox' ? 'Перевірити створення sandbox QR' : 'Відновити той самий QR-запит' }}</BaseButton></div>
+      <div v-if="create.intent.value" class="space-y-3 rounded-2xl bg-ui-warning-surface p-4 text-ui-warning"><p>Запит уже збережено. {{ create.intent.value.body.mode === 'provider_sandbox' ? 'Потрібна звірка створення. Повторний запит до провайдера не надсилається.' : 'Відновіть його, щоб отримати той самий QR без повторної оплати.' }}</p><BaseButton variant="primary" :disabled="busy || loading || !!readError" @click="prepare">{{ create.intent.value.body.mode === 'provider_sandbox' ? 'Перевірити створення sandbox QR' : 'Відновити той самий QR-запит' }}</BaseButton></div>
       <article v-if="attempt" class="space-y-4" :aria-label="`QR спроба #${attempt.id}`">
         <p class="text-lg font-semibold">Точна серверна сума QR: {{ qrMockMoney(attempt.amount_minor) }} · UAH</p>
         <div class="grid gap-3 sm:grid-cols-2">
@@ -162,11 +162,11 @@ const print = async () => {
         </div>
         <BaseNotice v-if="attempt.payment_status === 'paid' && !canHandover" role="status" tone="warning">Оплачено, чек ще не видано. Нову оплату не запитуйте. Натисніть «Перевірити статус QR».</BaseNotice>
         <BaseNotice v-if="canHandover" role="status" tone="success">{{ attempt.mode === 'provider_sandbox' ? 'Тестова оплата і тестовий чек Checkbox підтверджені.' : 'Оплата і MOCK чек підтверджені.' }}</BaseNotice>
-        <p v-if="attempt.mode === 'provider_sandbox' && attempt.payment_status === 'unknown'" role="alert" class="rounded-2xl bg-amber-50 p-4 text-amber-900">Результат створення або оплати невідомий. Потрібна звірка тієї самої спроби. Новий рахунок не створюйте.</p>
+        <p v-if="attempt.mode === 'provider_sandbox' && attempt.payment_status === 'unknown'" role="alert" class="rounded-2xl bg-ui-warning-surface p-4 text-ui-warning">Результат створення або оплати невідомий. Потрібна звірка тієї самої спроби. Новий рахунок не створюйте.</p>
         <p v-if="attempt.mode === 'provider_sandbox' && attempt.payment_url && !paymentUrl" role="alert" class="text-ui-danger">Платіжне посилання не пройшло перевірку. QR приховано; зверніться до адміністратора.</p>
         <p v-if="qrMockTerminal(attempt.payment_status)" class="text-sm text-ui-secondary">Цей QR завершено. Для нової спроби повторно погодьте суму та створіть новий QR.</p>
         <template v-if="code && !qrMockTerminal(attempt.payment_status) && attempt.payment_status !== 'paid'">
-          <div class="mx-auto w-fit max-w-full rounded-2xl border border-ui bg-white p-3"><svg role="img" :aria-label="attempt.mode === 'provider_sandbox' ? 'QR тестового середовища mono' : 'QR локального симулятора'" :viewBox="`0 0 ${code.size} ${code.size}`" class="qr-mock-code h-60 w-60 max-w-full" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white" /><path :d="code.path" fill="black" /></svg></div>
+          <div class="mx-auto w-fit max-w-full rounded-2xl border border-ui bg-qr-paper p-3"><svg role="img" :aria-label="attempt.mode === 'provider_sandbox' ? 'QR тестового середовища mono' : 'QR локального симулятора'" :viewBox="`0 0 ${code.size} ${code.size}`" class="qr-mock-code h-60 w-60 max-w-full" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white" /><path :d="code.path" fill="black" /></svg></div>
           <p class="text-center text-sm text-ui-secondary">Скриншот клієнта чи завершення таймера не підтверджує оплату. Натисніть «Перевірити статус QR».</p>
           <details v-if="!isBarber && attempt.mode === 'mock_only'" class="rounded-2xl border border-ui p-3 text-sm"><summary class="cursor-pointer font-medium">Як перевірити локальний QR</summary><a :href="paymentUrl!" target="_blank" rel="noopener" class="mt-3 block break-words underline">Відкрити локальний симулятор</a><p class="mt-2 text-ui-secondary">Відкрийте посилання на цьому комп’ютері. На іншому пристрої localhost вказує на сам пристрій.</p></details>
         </template>

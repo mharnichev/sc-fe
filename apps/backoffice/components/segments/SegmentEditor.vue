@@ -95,14 +95,14 @@ async function save() {
       <BaseInput v-model="name" label="Назва сегмента" required :maxlength="255" :error="attempted && !name.trim() ? 'Вкажіть назву' : ''" />
       <BaseTextarea v-model="description" label="Опис" :maxlength="5000" :rows="3" />
       <p v-if="catalogPending" role="status" class="text-sm text-ui-muted">Завантаження довідників…</p>
-      <div v-if="catalogError" role="alert" class="flex flex-wrap items-center gap-3 text-sm text-rose-600">{{ catalogError }} <BaseButton variant="neutral" :loading="catalogPending" @click="loadCatalogs">Повторити</BaseButton></div>
+      <div v-if="catalogError" role="alert" class="flex flex-wrap items-center gap-3 text-sm text-ui-danger">{{ catalogError }} <BaseButton variant="neutral" :loading="catalogPending" @click="loadCatalogs">Повторити</BaseButton></div>
       <p v-if="servicesPending" role="status" class="text-sm text-ui-muted">Завантаження послуг майстрів…</p>
-      <div v-if="needsServices && servicesError" role="alert" class="flex flex-wrap items-center gap-3 text-sm text-rose-600">{{ servicesError }} <BaseButton variant="neutral" :loading="servicesPending" @click="loadServices">Повторити завантаження послуг</BaseButton></div>
+      <div v-if="needsServices && servicesError" role="alert" class="flex flex-wrap items-center gap-3 text-sm text-ui-danger">{{ servicesError }} <BaseButton variant="neutral" :loading="servicesPending" @click="loadServices">Повторити завантаження послуг</BaseButton></div>
       <SegmentRuleBuilder v-model="rules" :masters="masters" :services="services" :campaigns="campaigns" />
     </BaseCard>
-    <BaseCard v-if="attempted && errors.length" variant="subtle" padding="sm"><ul role="alert" class="space-y-1 text-sm text-rose-600"><li v-for="item in errors" :key="item">{{ item }}</li></ul></BaseCard>
+    <BaseCard v-if="attempted && errors.length" variant="subtle" padding="sm"><ul role="alert" class="space-y-1 text-sm text-ui-danger"><li v-for="item in errors" :key="item">{{ item }}</li></ul></BaseCard>
     <BaseCard><SegmentMembers :rules="rules" /></BaseCard>
-    <p v-if="error" role="alert" class="text-sm text-rose-600">{{ error }}</p>
+    <p v-if="error" role="alert" class="text-sm text-ui-danger">{{ error }}</p>
     <div class="flex flex-wrap gap-3">
       <BaseButton type="submit" variant="primary" :loading="saving">Зберегти сегмент</BaseButton>
       <NuxtLink :to="segment && !duplicate ? `/customers/segments/${segment.id}` : '/customers/segments'" class="base-button base-button--neutral px-4 py-2">Скасувати</NuxtLink>

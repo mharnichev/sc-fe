@@ -130,7 +130,7 @@ const openEditor = async (input: ModalInput<'catalog.attribute'>) => {
     </BaseFilterPanel>
 
     <p v-if="pending" role="status" class="text-sm text-ui-muted">Завантаження атрибутів…</p>
-    <div v-else-if="error" class="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+    <div v-else-if="error" class="flex flex-wrap items-center gap-3 rounded-xl border border-ui-danger bg-ui-danger-surface p-4 text-sm text-ui-danger">
       <p>Не вдалося завантажити атрибути каталогу.</p>
       <BaseButton type="button" variant="secondary" class="!min-h-11" @click="refresh()">Спробувати ще раз</BaseButton>
     </div>
@@ -182,13 +182,11 @@ const openEditor = async (input: ModalInput<'catalog.attribute'>) => {
           class="mt-2 border-t border-ui pt-2"
         >
           <label class="flex min-h-11 flex-wrap items-center gap-2 text-sm text-ui-primary">
-            <input
-              type="checkbox"
+            <BaseCheckbox
               :checked="attribute.is_filterable"
               :disabled="!catalogEditable || pendingAttributeIds.has(attribute.id)"
-              class="h-4 w-4 shrink-0 rounded border-ui text-cyan-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 disabled:opacity-60"
               @change="updateFilterability(attribute, $event)"
-            >
+            />
             <span>Показувати у фільтрах</span>
             <span v-if="pendingAttributeIds.has(attribute.id)" role="status" class="text-xs text-ui-muted">Збереження…</span>
           </label>
@@ -210,7 +208,7 @@ const openEditor = async (input: ModalInput<'catalog.attribute'>) => {
             v-if="values.length"
             :tabindex="values.length > 6 ? 0 : undefined"
             :aria-label="`Значення атрибута ${attribute.name}`"
-            class="mt-2 max-h-80 divide-y divide-ui-subtle overflow-y-auto overscroll-contain rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
+            class="mt-2 max-h-80 divide-y divide-ui overflow-y-auto overscroll-contain rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--bo-focus-border)]"
           >
             <li v-for="value in values" :key="value.id" class="flex min-h-12 items-center justify-between gap-3 py-1.5">
               <div class="min-w-0">
