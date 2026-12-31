@@ -39,10 +39,10 @@ onMounted(() => {
 })
 onBeforeUnmount(() => resultsObserver?.disconnect())
 const failedLogos = ref(new Set<number>())
-const { data: brands, pending, error, refresh } = await useAsyncData(
+const [{ data: brands, pending, error, refresh }] = await waitForShopData([useAsyncData(
   'shop-brands-directory',
   () => domain.getBrands({ hasActiveProducts: true }),
-)
+)])
 const copy = computed(() => locale.value === 'uk' ? {
   description: 'Знайдіть улюбленого виробника чоловічої косметики за алфавітом. Відкрийте сторінку бренду, щоб порівняти його засоби для догляду й укладання.',
   alphabet: 'Бренди за алфавітом',

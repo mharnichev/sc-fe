@@ -37,15 +37,15 @@ const { formatPrice } = useShopPriceFormatter()
 const emptyReviews: ProductReviewListDto = { total: 0, average_rating: null, items: [] }
 const productDataKey = computed(() => `product-${String(route.params.slug)}`)
 const productReviewsDataKey = computed(() => `product-reviews-${String(route.params.slug)}`)
-const {
+const [{
   data: product,
   pending: productPending,
   error: productError,
   refresh: refreshProduct,
-} = await useAsyncData(
+}] = await waitForShopData([useAsyncData(
   productDataKey,
   () => domain.getProduct(String(route.params.slug)),
-)
+)])
 const { data: reviewsPage, pending: reviewsPending, error: reviewsError, refresh: refreshReviews } = await useAsyncData<ProductReviewListDto>(
   productReviewsDataKey,
   async () => product.value ? await domain.getProductReviews(product.value.id) : emptyReviews,
@@ -1381,6 +1381,8 @@ useHead(() => {
 }
 
 .product-page-skeleton__stack {
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
 }
 

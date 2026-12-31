@@ -122,7 +122,7 @@ const apiQuery = computed(() => ({
 
 // Keep the same hydration keys. Client-side filter changes only reload the products.
 const listing = import.meta.server ? domain.getCatalogListing(apiQuery.value) : null
-const [{ data: productsPage, pending: productsPending, error: productsError }, { data: categoryTree }, { data: brands }] = await Promise.all([
+const [{ data: productsPage, pending: productsPending, error: productsError }, { data: categoryTree }, { data: brands }] = await waitForShopData([
   useAsyncData(`${catalogKeyPrefix}-all-goods-products`, () => listing ? listing.then(data => data.products) : domain.getCatalogPage(apiQuery.value), { watch: [apiQuery], dedupe: 'cancel' }),
   useAsyncData('shop-category-tree-all-goods', () => listing ? listing.then(data => data.categories) : domain.getCategoryTree()),
   useAsyncData('shop-brands-all-goods', () => listing ? listing.then(data => data.brands) : domain.getBrands({ hasActiveProducts: true })),
@@ -131,6 +131,8 @@ if (import.meta.server && productsError.value) {
   const event = useRequestEvent()
   if (event) setResponseStatus(event, 503)
 }
+
+const showGridSkeleton = useDelayedSkeleton(() => productsPending.value, true)
 
 const selectedBrand = computed(() =>
   !category.value && selectedBrands.value.length === 1
@@ -533,13 +535,16 @@ useCatalogItemList(products, listingUrl)
             @click="isFilterDrawerOpen = true"
           />
         </div>
-        <p class="catalog-route__count" aria-live="polite">{{ terms.catalog.productCount(total) }}</p>
+        <p class="catalog-route__count" aria-live="polite">
+          <BaseSkeleton v-if="showGridSkeleton" width="5rem" height="0.875rem" />
+          <template v-else>{{ terms.catalog.productCount(total) }}</template>
+        </p>
       </div>
 
       <div ref="catalogContent" class="catalog-route__content">
         <CatalogProductGrid
           :products="products"
-          :pending="productsPending"
+          :pending="showGridSkeleton"
           :skeleton-count="limit"
           :prioritize-initial-images="!saleOnly && !topOnly"
         />

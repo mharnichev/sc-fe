@@ -1,6 +1,6 @@
 import type { RouteLocationNormalized } from 'vue-router'
 
-const SHOW_DELAY_MS = 120
+const SHOW_DELAY_MS = 150
 const isCabinetPath = (path: string) => path === '/shop/cabinet' || path.startsWith('/shop/cabinet/')
 
 export default defineNuxtPlugin((nuxtApp) => {
@@ -34,8 +34,9 @@ export default defineNuxtPlugin((nuxtApp) => {
     // releasing that page while its Suspense is still pending.
     if (to.path === from.path && pendingRoute?.path === from.path) return
     clearShowTimer()
-    const history = /^\/shop\/cabinet\/purchase-history\/?$/.test(to.path)
-    if (history || to.path === from.path || (isCabinetPath(from.path) && isCabinetPath(to.path))) {
+    const enteringCabinet = !isCabinetPath(from.path) && /^\/shop\/cabinet\/?$/.test(to.path)
+    const checkoutOrPayment = /^\/shop\/(checkout\/(purchase|recover)|payment\/[^/]+)\/?$/.test(to.path)
+    if (to.path === from.path || !(enteringCabinet || checkoutOrPayment)) {
       pendingRoute = null
       isVisible.value = false
       return

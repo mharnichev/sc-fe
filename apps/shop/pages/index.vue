@@ -24,7 +24,7 @@ const [
   { data: popularProductsPage, pending: arePopularProductsLoading },
   { data: brands, pending: areBrandsLoading },
   { data: initialProductsPage, pending: isFirstLoading, error: initialProductsError },
-] = await Promise.all([
+] = await waitForShopData([
   useAsyncData(
     'shop-home-popular-products',
     () => domain.getProductsPage({

@@ -71,13 +71,13 @@ test('cabinet query/hash navigation also skips the global transition', async () 
   assert.equal(app.timers.size, 0)
 })
 
-test('entering/leaving cabinet shows the overlay only while a destination is still loading', async () => {
-  for (const [from, to] of [['/shop/', '/shop/cabinet'], ['/shop/cabinet', '/shop/contacts'], ['/shop/cabinet-other', '/shop/cabinet']]) {
+test('entering cabinet shows the overlay only while a destination is still loading', async () => {
+  for (const [from, to] of [['/shop/', '/shop/cabinet'], ['/shop/cabinet-other', '/shop/cabinet']]) {
     const app = setup()
     assert.equal(app.begin(from, to), undefined)
     app.commit(to)
     assert.equal(app.visible.value, false)
-    await app.flush(120)
+    await app.flush(150)
     assert.equal(app.visible.value, true)
     app.hooks['page:finish'](app.page())
     assert.equal(app.visible.value, false)
@@ -108,7 +108,7 @@ for (const failure of ['abort', 'router']) {
   test(`${failure} still releases the overlay`, async () => {
     const app = setup()
     app.begin('/shop/', '/shop/cabinet')
-    await app.flush(120)
+    await app.flush(150)
     assert.equal(app.visible.value, true)
     if (failure === 'abort') app.commit('/shop/cabinet', new Error('aborted'))
     else app.router.error(new Error('failed'), app.target())
@@ -123,4 +123,13 @@ test('only the cabinet parent owns the persistent shell', async () => {
     const child = await readFile(new URL(`../pages/cabinet/${path}`, import.meta.url), 'utf8')
     assert.doesNotMatch(child, /<\/?CabinetShell\b/)
   }
+})
+
+test('leaving cabinet for the storefront remains uncovered', async () => {
+  const app = setup()
+  app.begin('/shop/cabinet', '/shop/contacts')
+  app.commit('/shop/contacts')
+  await app.flush(1000)
+  assert.equal(app.visible.value, false)
+  assert.equal(app.timers.size, 0)
 })

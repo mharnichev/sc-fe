@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 for (const width of [390, 1440]) {
-  test(`loader waits for the rendered page and recovers reused routes at ${width}px`, async ({ page }) => {
+  test(`brand skeleton waits for data without covering the storefront and recovers reused routes at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     let holdBrands = false
     let pendingBrands = 0
@@ -38,18 +38,15 @@ for (const width of [390, 1440]) {
       void app.config.globalProperties.$router.push('/shop/brands')
     })
     await expect.poll(() => pendingBrands).toBeGreaterThan(0)
-    await page.waitForTimeout(1200)
-    await expect(overlay).toHaveAttribute('data-state', 'visible')
-    await expect(overlay).toHaveCSS('pointer-events', 'auto')
-    const logo = overlay.locator('img')
-    await expect.poll(() => logo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
-    await expect(overlay.locator('.page-transition-overlay__logo')).toHaveCSS('opacity', '1')
+    const skeleton = page.locator('.brands-page__loading')
+    await expect(skeleton).toBeVisible()
+    await expect(overlay).toHaveAttribute('data-state', 'hidden')
+    await expect(overlay).toHaveCSS('pointer-events', 'none')
     await page.evaluate(async () => {
       const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__?: { config: { globalProperties: { $router: { push: (path: string) => Promise<unknown> } } } } }).__vue_app__!
       await app.config.globalProperties.$router.push('/shop/brands')
     })
-    await page.waitForTimeout(150)
-    await expect(overlay).toHaveAttribute('data-state', 'visible')
+    await expect(overlay).toHaveAttribute('data-state', 'hidden')
     // Vue Router runs these guards after the overlay's guard. A failed or
     // superseded query must not take ownership of the pending brands page.
     await page.evaluate(async () => {
@@ -59,7 +56,7 @@ for (const width of [390, 1440]) {
       await router.push('/shop/brands?abort=1')
       remove()
     })
-    await expect(overlay).toHaveAttribute('data-state', 'visible')
+    await expect(overlay).toHaveAttribute('data-state', 'hidden')
     await page.evaluate(() => {
       const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__?: { config: { globalProperties: { $router: { beforeEach: (guard: (to: { query: Record<string, unknown> }) => unknown) => () => void, push: (path: string) => Promise<unknown> } } } } }).__vue_app__!
       const router = app.config.globalProperties.$router
@@ -78,8 +75,10 @@ for (const width of [390, 1440]) {
       state.releaseTransitionGuard!()
       await state.transitionGuardDone
     })
-    await expect(overlay).toHaveAttribute('data-state', 'visible')
+    await expect(overlay).toHaveAttribute('data-state', 'hidden')
+    await expect(skeleton).toBeVisible()
     releaseBrands()
+    await expect(skeleton).toBeHidden()
     await expect(page.locator('.brands-page')).toBeVisible()
     await expect(overlay).toHaveAttribute('data-state', 'hidden')
     for (const path of ['/shop/brands?probe=1', '/shop/brands?probe=1#brand-F', '/shop/contacts']) {
@@ -101,7 +100,7 @@ for (const width of [390, 1440]) {
   })
 }
 
-test('a synchronous replacement releases the overlay while the previous page is still pending', async ({ page }) => {
+test('a synchronous replacement keeps the overlay hidden while the previous page is still pending', async ({ page }) => {
   let releaseBrands!: () => void
   const gate = new Promise<void>(resolve => { releaseBrands = resolve })
   let brandsPending = false
@@ -125,10 +124,41 @@ test('a synchronous replacement releases the overlay while the previous page is 
   await push('/shop/brands')
   await expect.poll(() => brandsPending).toBe(true)
   const overlay = page.getByTestId('page-transition-overlay')
-  await expect(overlay).toHaveAttribute('data-state', 'visible')
+  await expect(overlay).toHaveAttribute('data-state', 'hidden')
+  await expect(page.locator('.brands-page__loading')).toBeVisible()
   await push('/shop/contacts')
   await expect(page).toHaveURL(/\/contacts$/)
   await expect(overlay).toHaveAttribute('data-state', 'hidden')
   releaseBrands()
   await expect(overlay).toHaveAttribute('data-state', 'hidden')
+})
+
+test('slow checkout still shows the logo and a cancelled guard clears the overlay', async ({ page }) => {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (!['127.0.0.1', 'localhost'].includes(url.hostname)) return route.abort()
+    if (url.pathname.includes('/api/v1/')) return route.fulfill({ json: { items: [], total: 0 } })
+    return route.continue()
+  })
+  await page.goto('contacts')
+  await page.waitForFunction(() => {
+    const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating: boolean } } } } }).__vue_app__
+    return app?.config.globalProperties.$nuxt?.isHydrating === false
+  })
+  await page.evaluate(() => {
+    const app = (document.querySelector('#__nuxt') as HTMLElement & { __vue_app__: { config: { globalProperties: { $router: import('vue-router').Router } } } }).__vue_app__
+    const router = app.config.globalProperties.$router
+    const gate = new Promise<false>(resolve => window.addEventListener('cancel-checkout', () => resolve(false), { once: true }))
+    const remove = router.beforeResolve(() => gate)
+    void router.push('/shop/checkout/purchase').finally(remove)
+  })
+  const overlay = page.getByTestId('page-transition-overlay')
+  await expect(overlay).toHaveAttribute('data-state', 'visible')
+  await expect(overlay).toHaveCSS('pointer-events', 'auto')
+  const logo = overlay.locator('img')
+  await expect.poll(() => logo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  await expect(overlay.locator('.page-transition-overlay__logo')).toHaveCSS('opacity', '1')
+  await page.evaluate(() => window.dispatchEvent(new Event('cancel-checkout')))
+  await expect(overlay).toHaveAttribute('data-state', 'hidden')
+  await expect(page).toHaveURL(/\/contacts$/)
 })
