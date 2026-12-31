@@ -123,6 +123,13 @@ test('sales previews, global master profile and authorized receipt', async ({ pa
     receipt_status: 'accepted', handover_status: 'handed_over', source: 'quick_pos',
     payment: { status: 'paid' }, receipt: { status: 'accepted', pdf_url: null }, handover: { status: 'handed_over' }, blocking_reasons: [],
   }
+  const returned = {
+    ...sale, refunded: true, payment_status: 'reversed', stock_outcome: 'goods_returned',
+    operations: [
+      { kind: 'refunded', at: '2026-12-09T09:00:00Z', actor: { display_name: 'Адміністратор #18' }, reason: 'Помилкова покупка', external: true },
+      { kind: 'goods_returned', at: '2026-12-10T09:30:00Z', actor: { display_name: 'Працівник #23' }, reason: 'Помилкова покупка' },
+    ],
+  }
   const own = { ...sale, order_id: 71, employee: { user_id: 18, master_id: null, display_name: 'Адміністратор' } }
   const mono: string[] = []
   await page.addInitScript(user => localStorage.setItem('backoffice-auth', JSON.stringify({ accessToken: 'synthetic-only', user })), actor)
@@ -133,15 +140,17 @@ test('sales previews, global master profile and authorized receipt', async ({ pa
     if (path.endsWith('/auth/me')) return route.fulfill({ json: actor })
     if (path.endsWith('/public/masters')) return route.fulfill({ json: [master] })
     if (path.endsWith('/products/1')) return route.fulfill({ json: { id: 1, display_image_urls: ['/shampoo.svg', '/second.svg'] } })
-    if (path.endsWith('/pos/sales/70')) return route.fulfill({ json: sale })
+    if (path.endsWith('/pos/sales/70')) return route.fulfill({ json: returned })
     if (path.endsWith('/pos/sales/71')) return route.fulfill({ json: own })
     if (path.endsWith('/orders/71')) return route.fulfill({ json: { receipt_pdf_path: path + '/receipt/pdf' } })
     if (path.endsWith('/receipt/pdf')) return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' })
-    return route.fulfill({ json: { items: [sale, own], total: 2, page: 1, page_size: 20 } })
+    return route.fulfill({ json: { items: [returned, own], total: 2, page: 1, page_size: 20 } })
   })
   await page.goto('/admin/product-sales')
   const table = page.getByRole('table')
-  await expect(table.getByRole('columnheader')).toHaveText(['№', 'Дата', 'Працівник', 'Товари', 'Сума', 'Замовлення', 'Оплата', 'Деталі'])
+  await expect(table.getByRole('columnheader')).toHaveText(['№', 'Дата', 'Працівник', 'Товари', 'Сума', 'Замовлення', 'Оплата', 'Склад', 'Деталі'])
+  await expect(table.getByText('Кошти повернено')).toHaveCount(1)
+  await expect(table.getByText('Товар повернено на склад')).toHaveCount(1)
   const eye = table.getByLabel('Деталі продажу #70')
   await expect(eye).toHaveCSS('width', '32px')
   await expect(eye.locator('svg')).toHaveCSS('width', '16px')
@@ -159,6 +168,10 @@ test('sales previews, global master profile and authorized receipt', async ({ pa
   await expect(dialog).toHaveCount(0)
   await table.getByLabel('Деталі продажу #70').click()
   await expect(dialog).toContainText('Готовий')
+  await expect(dialog).toContainText('Звірку в адмінці виконав — Адміністратор #18')
+  await expect(dialog).toContainText('Виконавець — Працівник #23')
+  await expect(dialog).toContainText('Помилкова покупка')
+  await expect(dialog.locator('time')).toHaveText(['09.12.26, 11:00', '10.12.26, 11:30'])
   await expect(dialog.getByText('Відкрити чек')).toHaveCount(0)
   expect(mono).toEqual([])
   await page.keyboard.press('Escape')

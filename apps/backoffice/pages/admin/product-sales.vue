@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { salesErrorDetail } from '~/utils/orderSales'
 import { useCommerceDialog } from '~/components/modals/commerce/useCommerceDialog'
 import type { Master, Product } from '~/composables/useBackofficeApi'
 import { productDisplayImages } from '~/utils/productImages'
@@ -90,7 +91,8 @@ const open = async (id: number, reread = false) => {
   const result = await api<PosSaleDetail>(`/backoffice/pos/sales/${id}`, { retry: 0, cache: 'no-store' })
   if (result.order_id !== id || (reread && detail.value && result.revision < detail.value.revision)) throw new Error('Invalid sale detail')
   if (v !== detailGeneration) return false
-  const statusChanged = reread && detail.value?.order_status !== result.order_status
+  const statusChanged = reread && (detail.value?.order_status !== result.order_status
+    || detail.value?.refunded !== result.refunded || detail.value?.stock_outcome !== result.stock_outcome)
   detail.value = result
   if (statusChanged) void load(true)
   return true
@@ -103,6 +105,43 @@ const open = async (id: number, reread = false) => {
  } finally { if (v === detailGeneration) detailBusy.value = false }
 }
 const readDetail = async (id: number) => await open(id, true) ? detail.value : null
+const cancelReason = ref('')
+const reconciled = ref(false)
+const cancelling = ref(false)
+const canCancel = computed(() => auth.user?.is_active && auth.user.is_superuser
+  && detail.value?.can_manual_cancel && !detail.value.payment.invoice_id
+  && ['pending', 'confirmed'].includes(detail.value.order_status))
+watch(detail, () => {
+  cancelReason.value = ''
+  reconciled.value = false
+  cancelling.value = false
+}, { flush: 'sync' })
+
+const cancelSale = async () => {
+  const sale = detail.value
+  const reason = cancelReason.value.trim()
+  if (!sale || !canCancel.value || cancelling.value || detailBusy.value || !reconciled.value || reason.length < 3) return
+  cancelling.value = true
+  detailError.value = ''
+  let message = 'Не вдалося підтвердити скасування. Перечитайте стан продажу.'
+  try {
+    await api(`/backoffice/pos/sales/${sale.order_id}/cancel`, {
+      method: 'POST', retry: 0, headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: { expected_revision: sale.revision, reason, reconciled: true },
+    })
+  } catch (error) {
+    const code = salesErrorDetail(error).code
+    if (code === 'pos_invoice_found') message = 'У mono знайдено рахунок. Звірте його перед закриттям продажу.'
+    if (code === 'master_mono_close_verification_unavailable') message = 'Виписка mono недоступна. Спробуйте пізніше.'
+  }
+  if (detail.value !== sale) return
+  const updated = await readDetail(sale.order_id)
+  if (detail.value === sale || (updated && detail.value === updated && updated.order_status !== 'cancelled')) {
+    cancelling.value = false
+    reconciled.value = false
+    detailError.value = message
+  }
+}
 watch([()=>auth.user?.id,()=>auth.sessionRevision,()=>auth.user?.is_active,()=>auth.user?.is_superuser],()=>{generation++;detailGeneration++;rows.value={items:[],total:0,page:1,page_size:20};detail.value=null;detailBusy.value=false;void load();if(Number.isSafeInteger(initialSale)&&initialSale>0)void open(initialSale)},{immediate:true,flush:'sync'})
 onScopeDispose(()=>{generation++;detailGeneration++})
 const DetailDialog = useCommerceDialog('sale.adminDetail')
@@ -142,10 +181,14 @@ const preview = computed(() => {
     display_image_urls: [...new Set([...productDisplayImages(item), ...productDisplayImages(current)])],
   }
 })
+const stockLabels = { goods_returned: 'Товар повернено на склад', reserve_released: 'Резерв знято' }
+const operationLabels = { cancelled: 'Скасовано', refunded: 'Кошти повернено', goods_returned: stockLabels.goods_returned }
+const paymentLabel = (sale: PosSaleSummary) => sale.refunded ? operationLabels.refunded : paymentLabels[sale.payment_status]
 function statusMark(status: string) {
   switch (status) {
     case 'completed':
     case 'paid': return { tone: 'success', icon: CheckCircleIcon } as const
+    case 'refunded':
     case 'confirmed': return { tone: 'info', icon: CheckCircleIcon } as const
     case 'pending':
     case 'processing': return { tone: 'warning', icon: ClockIcon } as const
@@ -179,7 +222,7 @@ function statusMark(status: string) {
   </BaseFilterPanel>
   <p v-if="error" role="alert" class="ui-status-warning rounded-xl p-3 text-sm">{{ error }}</p>
   <BaseTable dense sticky-actions caption="Історія реальних POS-продажів" min-width="57rem" :loading="loading" :empty="!rows.items.length" empty-title="Продажів не знайдено">
-    <template #head><tr><th scope="col">№</th><th scope="col">Дата</th><th>Працівник</th><th>Товари</th><th>Сума</th><th>Замовлення</th><th>Оплата</th><th class="w-px"><span class="sr-only">Деталі</span></th></tr></template>
+    <template #head><tr><th scope="col">№</th><th scope="col">Дата</th><th>Працівник</th><th>Товари</th><th>Сума</th><th>Замовлення</th><th>Оплата</th><th>Склад</th><th class="w-px"><span class="sr-only">Деталі</span></th></tr></template>
     <tr v-for="sale in rows.items" :key="sale.order_id">
       <td class="w-px font-semibold tabular-nums">{{ sale.order_id }}</td>
       <td class="w-px text-xs tabular-nums text-ui-secondary">
@@ -200,11 +243,17 @@ function statusMark(status: string) {
         </BaseButton>
       </td>
       <td class="whitespace-nowrap font-medium tabular-nums">{{ posMoney(sale.amount_minor) }}</td>
-      <td v-for="(state, i) in [sale.order_status, sale.payment_status]" :key="i">
+      <td v-for="(state, i) in [sale.order_status, sale.refunded ? 'refunded' : sale.payment_status]" :key="i">
         <BaseBadge :tone="statusMark(state).tone">
           <component :is="statusMark(state).icon" class="h-4 w-4 shrink-0" aria-hidden="true" />
-          {{ (i ? paymentLabels : orderLabels)[state] || state }}
+          {{ i ? paymentLabel(sale) : orderLabels[sale.order_status] }}
         </BaseBadge>
+      </td>
+      <td>
+        <BaseBadge v-if="sale.stock_outcome" :tone="sale.stock_outcome === 'goods_returned' ? 'success' : 'info'">
+          {{ stockLabels[sale.stock_outcome] }}
+        </BaseBadge>
+        <span v-else class="text-ui-secondary">—</span>
       </td>
       <td><BaseButton variant="icon" title="Деталі продажу" :disabled="detailBusy" :aria-label="`Деталі продажу #${sale.order_id}`" @click="open(sale.order_id)">
         <EyeIcon class="h-4 w-4" aria-hidden="true" />
@@ -214,14 +263,43 @@ function statusMark(status: string) {
   <PosProductDetails :offer="preview" @close="line = undefined" />
   <div class="flex items-center justify-between gap-2"><BaseButton variant="neutral" size="lg" :disabled="loading||page<=1" @click="changePage(page - 1)"><ChevronLeftIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Назад</BaseButton><span class="text-sm text-ui-secondary">{{ page }} / {{ Math.max(1,Math.ceil(rows.total/20)) }}</span><BaseButton variant="neutral" size="lg" :disabled="loading||page*20>=rows.total" @click="changePage(page + 1)"><ChevronRightIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Далі</BaseButton></div>
   <BaseLoader v-if="detailBusy" label="Завантажуємо деталі продажу" />
-  <DetailContent :identity="detail?.order_id" dialog-label="Деталі продажу" @dismiss="detailGeneration++;detailBusy=false;detail=null;syncUrl()"><template #head="{close}"><ModalHeading @close="close">Продаж #{{ detail?.order_id }}</ModalHeading></template><template #body><div v-if="detail" class="space-y-4"><p class="text-sm text-ui-secondary">{{ detail.source === 'quick_pos' ? 'Швидкий POS-продаж' : 'Існуючий реальний mono-продаж' }} · {{ detail.can_check_expired_close ? 'Доступна перевірка прострочення' : detail.invoice_recovery?.can_attach ? 'Доступна звірка рахунку' : 'Лише перегляд' }}</p><p>{{ detail.employee.display_name }} · {{ date(detail.created_at) }}</p><ul class="space-y-2"><li v-for="(item, index) in detail.items" :key="index" class="flex justify-between gap-3 border-b border-ui py-2"><span class="min-w-0 break-words">{{ item.name }} · {{ item.quantity }} шт.</span><strong class="shrink-0">{{ posMoney(item.total_minor) }}</strong></li></ul><p class="text-xl font-semibold">{{ posMoney(detail.amount_minor) }}</p><dl class="grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ui-secondary">Стан продажу</dt><dd>{{ workflowLabels[detail.status] || detail.status }}</dd></div><div><dt class="text-ui-secondary">Статус замовлення</dt><dd>{{ orderLabels[detail.order_status] || detail.order_status }}</dd></div><div><dt class="text-ui-secondary">Оплата</dt><dd>{{ paymentLabels[detail.payment.status] }} · {{ date(detail.payment.confirmed_at) }}</dd></div><div><dt class="text-ui-secondary">Чек</dt><dd>{{ receiptLabels[detail.receipt.status] }} · {{ date(detail.receipt.recorded_at) }}</dd><dd><PosHistoryReceipt :sale="detail" /></dd></div><div><dt class="text-ui-secondary">Видача</dt><dd>{{ handoverLabels[detail.handover.status] }} · {{ date(detail.handover.handed_over_at) }}</dd></div><div><dt class="text-ui-secondary">Хто видав</dt><dd>{{ detail.handover.actor_user_id ?? '—' }}</dd></div></dl>
-  <div v-if="detail.status === 'requires_review'" class="space-y-1">
+  <DetailContent :identity="detail?.order_id" dialog-label="Деталі продажу" @dismiss="detailGeneration++;detailBusy=false;detail=null;syncUrl()"><template #head="{close}"><ModalHeading @close="close">Продаж #{{ detail?.order_id }}</ModalHeading></template><template #body><div v-if="detail" class="space-y-4"><p class="text-sm text-ui-secondary">{{ detail.source === 'quick_pos' ? 'Швидкий POS-продаж' : 'Існуючий реальний mono-продаж' }} · {{ detail.can_check_expired_close ? 'Доступна перевірка прострочення' : detail.invoice_recovery?.can_attach ? 'Доступна звірка рахунку' : 'Лише перегляд' }}</p><p>{{ detail.employee.display_name }} · {{ date(detail.created_at) }}</p><ul class="space-y-2"><li v-for="(item, index) in detail.items" :key="index" class="flex justify-between gap-3 border-b border-ui py-2"><span class="min-w-0 break-words">{{ item.name }} · {{ item.quantity }} шт.</span><strong class="shrink-0">{{ posMoney(item.total_minor) }}</strong></li></ul><p class="text-xl font-semibold">{{ posMoney(detail.amount_minor) }}</p><dl class="grid grid-cols-2 gap-3 text-sm"><div><dt class="text-ui-secondary">Стан продажу</dt><dd>{{ detail.manual_cancel_reason ? 'Скасовано' : workflowLabels[detail.status] || detail.status }}</dd></div><div><dt class="text-ui-secondary">Статус замовлення</dt><dd>{{ orderLabels[detail.order_status] || detail.order_status }}</dd></div><div><dt class="text-ui-secondary">Оплата</dt><dd>{{ paymentLabel(detail) }}<template v-if="!detail.refunded"> · {{ date(detail.payment.confirmed_at) }}</template></dd></div><div><dt class="text-ui-secondary">Чек</dt><dd>{{ receiptLabels[detail.receipt.status] }} · {{ date(detail.receipt.recorded_at) }}</dd><dd><PosHistoryReceipt :sale="detail" /></dd></div><div><dt class="text-ui-secondary">Видача</dt><dd>{{ handoverLabels[detail.handover.status] }} · {{ date(detail.handover.handed_over_at) }}</dd></div><div><dt class="text-ui-secondary">Хто видав</dt><dd>{{ detail.handover.actor_user_id ?? '—' }}</dd></div></dl>
+  <BaseCard v-if="detail.operations?.length" as="section" variant="subtle" padding="sm" class="space-y-2">
+    <h3 class="font-semibold">Історія операцій</h3>
+    <ol class="divide-y divide-ui text-sm">
+      <li v-for="operation in detail.operations" :key="operation.kind" class="space-y-1 py-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <strong>{{ operationLabels[operation.kind] }}</strong>
+          <time :datetime="operation.at" class="text-ui-secondary">{{ date(operation.at) }}</time>
+        </div>
+        <p v-if="operation.kind === 'cancelled' && detail.stock_outcome === 'reserve_released'">Резерв знято</p>
+        <p class="break-words">{{ operation.external ? 'Звірку в адмінці виконав' : 'Виконавець' }} — {{ operation.actor?.display_name || 'Не вказано' }}</p>
+        <p class="break-words">Причина — {{ operation.reason || 'Не вказано' }}</p>
+      </li>
+    </ol>
+  </BaseCard>
+  <div v-if="detail.status === 'requires_review' && !detail.manual_cancel_reason" class="space-y-1">
     <p v-for="reason in reviewReasons" :key="reason" class="text-sm text-ui-secondary">{{ reason }}</p>
-    <BaseButton variant="ghost" size="lg" :loading="detailBusy" @click="open(detail.order_id, true)"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Перечитати стан</BaseButton>
+    <BaseButton variant="ghost" size="lg" :loading="detailBusy" :disabled="cancelling" @click="open(detail.order_id, true)"><ArrowPathIcon class="h-4 w-4 shrink-0" aria-hidden="true" />Перечитати стан</BaseButton>
   </div>
   <p v-if="detailError" role="alert" class="ui-status-danger rounded-xl p-3 text-sm">{{ detailError }}</p>
+  <BaseNotice v-if="detail.manual_cancel_reason" tone="success" role="status">
+    Продаж скасовано. Резерв товару знято.
+  </BaseNotice>
   <PosExpiredSaleClose :key="`close-${detail.order_id}`" :sale="detail" :reading="detailBusy" :read-detail="readDetail" />
-  <PosInvoiceRecovery v-if="detail.invoice_recovery && !detail.payment.invoice_id" :key="detail.order_id" :order-id="detail.order_id" :revision="detail.revision" :recovery="detail.invoice_recovery" :reading="detailBusy" :read-sale="() => open(detail?.order_id ?? 0, true)" />
+  <PosInvoiceRecovery v-if="detail.invoice_recovery && !detail.payment.invoice_id" :key="detail.order_id" :order-id="detail.order_id" :revision="detail.revision" :recovery="detail.invoice_recovery" :reading="detailBusy || cancelling" :read-sale="() => open(detail?.order_id ?? 0, true)" />
+  <BaseCard v-if="canCancel" as="section" variant="subtle" padding="sm" class="space-y-3">
+    <BaseNotice tone="warning">
+      Скасування звільнить резерв товару. Воно не скасовує рахунок у mono й не повертає кошти.
+    </BaseNotice>
+    <BaseInput v-model="cancelReason" label="Причина скасування" :maxlength="500" required
+      hint="Щонайменше 3 символи" :disabled="cancelling || detailBusy" />
+    <BaseCheckbox v-model="reconciled" :disabled="cancelling || detailBusy"
+      label="Перевірено mono та Checkbox. Оплати й чека немає, товар не видано." />
+    <BaseButton variant="danger-outline" block :loading="cancelling" :disabled="detailBusy || !reconciled || cancelReason.trim().length < 3" @click="cancelSale">
+      Скасувати продаж
+    </BaseButton>
+  </BaseCard>
   </div></template></DetailContent>
  </div>
 </template>
