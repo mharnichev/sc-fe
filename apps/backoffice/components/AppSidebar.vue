@@ -24,6 +24,7 @@ import {
   TrophyIcon,
   ArrowRightOnRectangleIcon,
   Bars3Icon,
+  BellIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ShieldCheckIcon,
@@ -39,6 +40,7 @@ const emit = defineEmits<{
 }>()
 
 const auth = useAuthStore()
+const attention = useAttentionStore()
 const toast = useBaseToastNotification()
 const catalogEditable = computed(() => canManageCatalog(auth.user))
 const route = useRoute()
@@ -66,9 +68,12 @@ const lastScrollY = ref(0)
 let desktopMedia: MediaQueryList | undefined
 
 const closeDesktopMenu = () => {
-  if (desktopMedia?.matches) closeMenu()
+  if (desktopMedia?.matches) {
+    closeMenu()
+    revealActiveLink()
+  }
 }
-const { data: publicMasters } = await useAsyncData('sidebar-public-masters', () => api.getPublicMasters())
+const { data: publicMasters } = useAsyncData('sidebar-public-masters', () => api.getPublicMasters())
 const masterList = computed(() => publicMasters.value || [])
 const { isAdmin, isBarber, linkedMaster, roleLabel, canReviewMasterRegistrations } = useBackofficeAccess(masterList)
 const { masterName } = useBookingFormatting()
@@ -191,6 +196,20 @@ const isActive = (to: string) => route.path === to || (to === '/customers'
   : to !== '/' && route.path.startsWith(`${to}/`))
 const isCollapsed = computed(() => Boolean(props.collapsed))
 
+const desktopNav = ref<HTMLElement>()
+function revealActiveLink() {
+  const nav = desktopNav.value
+  const active = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+  if (!nav || !active || !nav.clientHeight) return
+  if (active.offsetTop < nav.scrollTop || active.offsetTop + active.offsetHeight > nav.scrollTop + nav.clientHeight) {
+    nav.scrollTop = active.offsetTop - (nav.clientHeight - active.offsetHeight) / 2
+  }
+}
+
+watch([() => route.path, isCollapsed, menuSections], revealActiveLink, { flush: 'post' })
+
+const desktopTitles: Record<string, string> = { General: 'Огляд', Management: 'Керування', Business: 'Магазин і блог' }
+
 const toggleCollapsed = () => {
   emit('update:collapsed', !isCollapsed.value)
 }
@@ -220,6 +239,7 @@ const handleScroll = () => {
 }
 
 onMounted(() => {
+  revealActiveLink()
   lastScrollY.value = window.scrollY
   window.addEventListener('scroll', handleScroll, { passive: true })
   desktopMedia = window.matchMedia('(min-width: 1280px)')
@@ -275,57 +295,46 @@ const logout = async () => {
   </div>
 
   <aside
-    class="backoffice-shell-surface hidden border-r border-white/10 bg-black/35 py-5 text-white backdrop-blur-2xl transition-[padding] duration-200 xl:block"
-    :class="isCollapsed ? 'px-3' : 'px-5'"
+    class="sticky top-0 hidden h-dvh min-w-0 flex-col self-start border-r border-ui bg-ui-surface xl:flex"
+    aria-label="Backoffice"
   >
-    <div class="mb-7">
-      <div class="liquid-glass flex items-start gap-3 rounded-[1.5rem] p-3" :class="isCollapsed ? 'justify-center' : 'justify-between'">
-        <div v-if="!isCollapsed" class="min-w-0">
-          <p class="text-xs uppercase tracking-[0.35em] text-white/45">Soul Cuts</p>
-          <p class="mt-2 text-lg font-semibold leading-tight text-white">Backoffice</p>
-          <p v-if="auth.user" class="mt-4 truncate text-sm text-white/45">
-            {{ auth.user.email }}
-          </p>
-          <p v-if="auth.user" class="mt-2 inline-flex rounded-full border border-white/10 bg-ui-elevated px-3 py-1 text-xs font-medium text-white/70">
-            {{ roleLabel }}
-          </p>
+    <div class="flex shrink-0 items-center gap-2 border-b border-ui p-3" :class="isCollapsed && 'flex-col'">
+      <div v-if="!isCollapsed" class="flex min-w-0 flex-1 items-center gap-2 pl-1">
+        <img src="/icons/icon-192.png" alt="" class="h-9 w-9" />
+        <div>
+          <p class="text-base font-semibold leading-5 text-ui-primary">Soul Cuts</p>
+          <p class="text-xs text-ui-muted">Backoffice</p>
         </div>
-        <BaseButton variant="ghost"
-          type="button"
-          class="!p-0 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-ui-elevated text-white/55 transition hover:border-white/20 hover:bg-ui-hover hover:text-white"
-          :aria-label="isCollapsed ? 'Розгорнути меню' : 'Згорнути меню'"
-          :title="isCollapsed ? 'Розгорнути меню' : 'Згорнути меню'"
-          @click="toggleCollapsed"
-        >
-          <ChevronRightIcon v-if="isCollapsed" class="h-5 w-5" aria-hidden="true" />
-          <ChevronLeftIcon v-else class="h-5 w-5" aria-hidden="true" />
-        </BaseButton>
       </div>
+      <div v-if="attention.role" class="flex h-11 w-11 shrink-0 items-center justify-center">
+        <InternalNotificationBell v-if="attention.available" />
+        <BellIcon v-else class="h-5 w-5 text-ui-muted" aria-hidden="true" />
+      </div>
+      <BaseButton
+        variant="ghost" icon-only size="lg"
+        :icon="isCollapsed ? ChevronRightIcon : ChevronLeftIcon"
+        :aria-expanded="!isCollapsed"
+        :aria-label="isCollapsed ? 'Розгорнути меню' : 'Згорнути меню'"
+        :title="isCollapsed ? 'Розгорнути меню' : 'Згорнути меню'"
+        @click="toggleCollapsed"
+      />
     </div>
-    <div class="mb-4 flex justify-end"><InternalNotificationBell /></div>
-    <nav class="space-y-6">
-      <section
-        v-for="section in menuSections"
-        :key="section.title"
-        class="border-t border-white/10 pt-5 first:border-t-0 first:pt-0"
-      >
-        <p
-          v-if="!isCollapsed"
-          class="type-eyebrow mb-2 px-3 text-[0.68rem] text-white/34"
-        >
-          {{ section.title }}
+    <nav ref="desktopNav" aria-label="Основна навігація"
+      class="relative min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-4 [scrollbar-width:thin]">
+      <section v-for="section in menuSections" :key="section.title"
+        :class="isCollapsed && 'border-t border-ui pt-4 first:border-0 first:pt-0'">
+        <p :class="isCollapsed ? 'sr-only' : 'mb-1 px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-ui-muted'">
+          {{ desktopTitles[section.title] || section.title }}
         </p>
-        <div class="space-y-2">
+        <div class="space-y-0.5">
           <NuxtLink
             v-for="link in section.links"
             :key="link.to"
             :to="link.to"
             :prefetch-on="inStore ? 'interaction' : undefined"
-            class="flex min-h-10 items-center gap-3 rounded-2xl py-2 text-sm transition"
-            :class="[
-              isCollapsed ? 'justify-center px-2' : 'px-3',
-              isActive(link.to) ? 'bg-ui-active text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_24px_rgba(0,0,0,0.22)]' : 'text-white/55 hover:bg-ui-hover hover:text-white',
-            ]"
+            class="sidebar-link flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm"
+            :class="isCollapsed && 'justify-center'"
+            :aria-current="isActive(link.to) ? 'page' : undefined"
             :aria-label="isCollapsed ? link.label : undefined"
             :title="isCollapsed ? link.label : undefined"
           >
@@ -335,17 +344,19 @@ const logout = async () => {
         </div>
       </section>
     </nav>
-    <BaseButton variant="ghost"
-      v-if="auth.user"
-      class="mt-8 flex min-h-10 w-full items-center gap-3 rounded-2xl border border-white/10 bg-ui-elevated py-2 text-sm text-white/55 transition hover:border-white/20 hover:bg-ui-hover hover:text-white"
-      :class="isCollapsed ? 'justify-center px-2' : 'px-3'"
-      :aria-label="isCollapsed ? 'Вийти' : undefined"
-      :title="isCollapsed ? 'Вийти' : undefined"
-      @click="logout"
-    >
-      <ArrowRightOnRectangleIcon class="h-5 w-5 shrink-0" aria-hidden="true" />
-      <span v-if="!isCollapsed">Вийти</span>
-    </BaseButton>
+    <div v-if="auth.user" class="flex shrink-0 items-center gap-2 border-t border-ui p-3" :class="isCollapsed && 'justify-center'">
+      <template v-if="!isCollapsed">
+        <div class="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ui-elevated">
+          <UserIcon class="h-5 w-5 text-ui-secondary" aria-hidden="true" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-medium text-ui-primary" :title="auth.user.email">{{ auth.user.email }}</p>
+          <p class="truncate text-xs text-ui-muted">{{ roleLabel }}</p>
+        </div>
+      </template>
+      <BaseButton variant="ghost" icon-only size="lg" :icon="ArrowRightOnRectangleIcon"
+        aria-label="Вийти" title="Вийти" @click="logout" />
+    </div>
   </aside>
 
   <nav
@@ -369,3 +380,26 @@ const logout = async () => {
     </div>
   </nav>
 </template>
+
+<style scoped>
+.sidebar-link {
+  color: var(--bo-text-secondary);
+  transition: background-color 150ms, color 150ms;
+}
+
+.sidebar-link:hover {
+  background: var(--bo-surface-hover);
+  color: var(--bo-text-primary);
+}
+
+.sidebar-link[aria-current="page"] {
+  background: var(--bo-success-surface);
+  color: var(--bo-success-text);
+  font-weight: 600;
+}
+
+.sidebar-link:focus-visible {
+  outline: 2px solid var(--bo-focus-border);
+  outline-offset: 2px;
+}
+</style>
