@@ -248,3 +248,31 @@ test('an admin 401 recovery does not renew or replay after its principal changes
   assert.equal(harness.calls.length, 1)
   assert.equal(harness.calls.some(call => call.request.endsWith('/backoffice/auth/session/renew')), false)
 })
+
+test('calendar booking POST is discarded if its principal changes while it waits for the refresh lock', async () => {
+  let releaseLock
+  let enteredLock
+  const lockStarted = new Promise(resolve => { enteredLock = resolve })
+  const lock = new Promise(resolve => { releaseLock = resolve })
+  const harness = makeApi(async () => ({ body: {} }), {
+    accessLease: { principalId: 42, accessExpiresAt: Date.now() + 1000, sessionGeneration: 'f'.repeat(32), observedAt: Date.now() },
+    runSessionTransition: async (_owner, operation) => { enteredLock(); await lock; return operation() },
+  })
+
+  const request = harness.api('/backoffice/bookings', { method: 'POST', body: { master_id: 7 } })
+  await lockStarted
+  harness.auth.user = { id: 99 }
+  harness.auth.sessionRevision++
+  harness.auth.principalTransitionRevision++
+  releaseLock()
+
+  await assert.rejects(request, error => error.name === 'SessionPrincipalContextChangedError')
+  assert.equal(harness.calls.length, 0)
+})
+
+test('calendar booking 409 keeps its expected principal and never replays POST', async () => {
+  const harness = makeApi(async () => ({ status: 409, body: { detail: 'principal_context_changed' } }))
+  await assert.rejects(harness.api('/backoffice/bookings', { method: 'POST', body: { master_id: 7 } }), error => error.response?.status === 409)
+  assert.equal(harness.calls.length, 1)
+  assert.equal(new Headers(harness.calls[0].headers).get('X-Expected-Principal'), 'admin:42')
+})
