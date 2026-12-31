@@ -156,6 +156,9 @@ test('expires launch in memory and rejects untrusted launch URL', async ({ page 
   await page.clock.fastForward(241000)
   await expect(card(page).getByRole('button', { name: 'Відкрити бота в Telegram' })).toHaveCount(0)
   await expect(card(page).getByRole('alert')).toContainText('Час підключення минув')
+  // Focus reconciliation uses the same refresh path and must retain the expiry reason.
+  await card(page).getByRole('button', { name: 'Оновити стан' }).click()
+  await expect(card(page).getByRole('alert')).toContainText('Час підключення минув')
   f.invalidLink()
   await card(page).getByRole('button', { name: 'Створити нове посилання', exact: true }).click()
   await expect(card(page).getByRole('alert')).toContainText('Посилання недоступне')
