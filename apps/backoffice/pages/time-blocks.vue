@@ -734,8 +734,8 @@ const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
               />
               <BaseButton
                 type="button"
-                variant="unstyled"
-                class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ui-muted transition hover:bg-ui-subtle hover:text-ui-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary md:h-7 md:w-7"
+                variant="ghost"
+                class="!min-h-0 !p-0 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ui-muted transition hover:bg-ui-hover hover:text-ui-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-primary md:h-7 md:w-7"
                 :aria-label="`Показати майстра ${stat.displayName}`"
                 :title="`Показати майстра ${stat.displayName}`"
                 @click="openMasterIdentity(stat)"
@@ -762,9 +762,9 @@ const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
               >
                 <BaseButton
                   type="button"
-                  variant="unstyled"
-                  class="min-w-0 flex-1 text-left"
-                  :class="schedule.availabilitySummary.ranges.length ? 'text-emerald-700' : 'text-amber-700'"
+                  variant="ghost"
+                  class="!p-0 !block min-w-0 flex-1 text-left"
+                  :class="schedule.availabilitySummary.ranges.length ? 'text-ui-success' : 'text-ui-warning'"
                   :aria-label="`${stat.displayName}, ${day.date}, доступно ${schedule.availabilitySummary.intervalsLabel}`"
                   :title="schedule.availabilitySummary.intervalsLabel"
                   @click="selectAvailabilitySummary(stat.master, day.date, schedule.availabilitySummary)"
@@ -780,7 +780,7 @@ const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
                   <span v-else class="mt-0.5 block text-[0.68rem] font-semibold leading-tight">Заблоковано повністю</span>
                 </BaseButton>
                 <details v-if="isAdmin" class="group/manage relative shrink-0 text-[0.62rem] text-ui-muted">
-                  <summary class="flex h-6 w-6 cursor-pointer list-none items-center justify-center rounded-full transition hover:bg-emerald-500/10 hover:text-emerald-700 md:h-5 md:w-5" title="Керувати відкритим часом">
+                  <summary class="flex h-6 w-6 cursor-pointer list-none items-center justify-center rounded-full transition hover:bg-ui-hover hover:text-ui-success md:h-5 md:w-5" title="Керувати відкритим часом">
                     <span class="sr-only">Керувати відкритим часом</span>
                     <ChevronDownIcon class="h-3.5 w-3.5 transition group-open/manage:rotate-180" aria-hidden="true" />
                   </summary>
@@ -790,8 +790,8 @@ const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
                       <span class="min-w-0 flex-1 whitespace-normal text-ui-secondary">{{ sourceIntervalLabel(window) }}</span>
                       <BaseButton
                         type="button"
-                        variant="unstyled"
-                        class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ui-muted transition hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-40 md:h-5 md:w-5"
+                        variant="ghost"
+                        class="!min-h-0 !p-0 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ui-muted transition hover:bg-ui-hover hover:text-ui-danger disabled:opacity-40 md:h-5 md:w-5"
                         :disabled="deletingAvailabilityId === window.id"
                         :aria-label="`Закрити весь інтервал ${sourceIntervalLabel(window)}`"
                         title="Закрити робочий інтервал"
@@ -806,12 +806,12 @@ const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
 
               <div
                 v-if="schedule.blockSummary"
-                class="flex min-h-8 items-center gap-1 rounded-lg border border-rose-500/20 bg-rose-500/10 px-1.5 py-1"
+                class="flex min-h-8 items-center gap-1 rounded-lg border border-ui-danger bg-ui-danger-surface px-1.5 py-1"
               >
                 <BaseButton
                   type="button"
-                  variant="unstyled"
-                  class="min-w-0 flex-1 text-left text-rose-600"
+                  variant="ghost"
+                  class="!p-0 !block min-w-0 flex-1 text-left text-ui-danger"
                   :aria-label="`${stat.displayName}, ${day.date}, блокування ${schedule.blockSummary.intervalsLabel}`"
                   :title="`${schedule.blockSummary.intervalsLabel} · ${schedule.blockSummary.reasonsLabel}`"
                   @click="selectBlockSummary(stat.master, day.date, schedule.blockSummary)"
@@ -825,8 +825,8 @@ const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
                 </BaseButton>
                 <BaseButton
                   type="button"
-                  variant="unstyled"
-                  class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-rose-600/65 transition hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-40 md:h-5 md:w-5"
+                  variant="ghost"
+                  class="!min-h-0 !p-0 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ui-danger transition hover:bg-ui-hover hover:text-ui-danger disabled:opacity-40 md:h-5 md:w-5"
                   :disabled="!isAdmin || deletingBlockIds.length > 0"
                   :aria-label="`Видалити блокування ${schedule.blockSummary.intervalsLabel}`"
                   title="Видалити блокування дня"
@@ -897,7 +897,7 @@ const confirmDeleteAvailability = async (window: MasterAvailabilityWindow) => {
           <div class="min-w-0">
             <div class="flex items-center justify-between gap-2 text-xs">
               <span class="font-medium text-ui-secondary">Завантаження</span>
-              <span class="font-semibold" :class="(stat.loadPercent ?? 0) >= 80 ? 'text-emerald-600' : (stat.loadPercent ?? 0) >= 50 ? 'text-amber-600' : 'text-ui-primary'">{{ stat.loadPercent === null ? (stat.scheduledMinutes ? 'Немає місткості' : 'Немає графіка') : `${stat.loadPercent}%` }}</span>
+              <span class="font-semibold" :class="(stat.loadPercent ?? 0) >= 80 ? 'text-ui-success' : (stat.loadPercent ?? 0) >= 50 ? 'text-ui-warning' : 'text-ui-primary'">{{ stat.loadPercent === null ? (stat.scheduledMinutes ? 'Немає місткості' : 'Немає графіка') : `${stat.loadPercent}%` }}</span>
             </div>
             <div class="mt-2 h-2 overflow-hidden rounded-full bg-ui-subtle">
               <div class="h-full rounded-full transition-all" :class="(stat.loadPercent ?? 0) >= 80 ? 'bg-emerald-500' : (stat.loadPercent ?? 0) >= 50 ? 'bg-amber-500' : 'bg-cyan-500'" :style="{ width: `${Math.min(100, stat.loadPercent ?? 0)}%` }" />

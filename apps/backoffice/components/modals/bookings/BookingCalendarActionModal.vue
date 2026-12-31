@@ -299,10 +299,10 @@ const submitLabel = computed(() => {
         aria-label="Дія з інтервалом"
         :model-value="form.action"
         :options="actionOptions"
-        container-class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 xl:gap-2 xl:rounded-2xl"
+        container-class="grid grid-cols-3 gap-1 rounded-xl bg-ui-subtle p-1 xl:gap-2 xl:rounded-2xl"
         option-class="inline-flex min-h-8 items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-xs font-medium leading-tight transition xl:min-h-11 xl:gap-2 xl:rounded-xl xl:px-3 xl:py-2 xl:text-sm"
-        active-class="bg-white text-slate-950 shadow-sm"
-        inactive-class="text-slate-600 hover:text-slate-950"
+        active-class="bg-ui-surface text-ui-primary shadow-sm"
+        inactive-class="text-ui-secondary hover:text-ui-primary"
         @update:model-value="setCalendarAction"
       />
     </template>
@@ -312,7 +312,7 @@ const submitLabel = computed(() => {
 
 
         <AvailabilityWindowForm
-          class="!min-h-0 flex-1"
+          class="flex-1"
           v-show="form.action === 'availability'"
           :active="modelValue && form.action === 'availability'"
           :admin="isAdmin"
@@ -327,26 +327,26 @@ const submitLabel = computed(() => {
         />
         <form v-show="form.action !== 'availability'" class="space-y-3 xl:space-y-5" @submit.prevent="submit">
         <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 md:grid-cols-3 xl:gap-4">
-          <label class="col-span-2 min-w-0 space-y-1 text-xs text-slate-700 md:col-span-1 xl:space-y-2 xl:text-sm">
+          <label class="col-span-2 min-w-0 space-y-1 text-xs text-ui-secondary md:col-span-1 xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <CalendarDaysIcon class="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <CalendarDaysIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />
               Дата
             </span>
-            <BaseCalendar v-model="form.date" required class="min-w-0 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3" />
+            <BaseCalendar v-model="form.date" required class="min-w-0 w-full rounded-xl border border-ui px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3" />
           </label>
-          <label class="min-w-0 space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="min-w-0 space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <ClockIcon class="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <ClockIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />
               Початок
             </span>
-            <BaseInput v-model="form.start_time" required type="time" :min="calendar.workdayStart" :max="calendar.workdayEnd" class="min-w-0 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500 xl:rounded-2xl xl:px-4 xl:py-3" />
+            <BaseInput v-model="form.start_time" required type="time" :min="calendar.workdayStart" :max="calendar.workdayEnd" class="min-w-0 w-full rounded-xl border border-ui px-3 py-2 text-sm disabled:bg-ui-disabled disabled:text-ui-disabled xl:rounded-2xl xl:px-4 xl:py-3" />
           </label>
-          <label class="min-w-0 space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="min-w-0 space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <ClockIcon class="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <ClockIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />
               Завершення
             </span>
-            <BaseInput v-model="form.end_time" required type="time" :min="calendar.workdayStart" :max="calendar.workdayEnd" class="min-w-0 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-500 xl:rounded-2xl xl:px-4 xl:py-3" />
+            <BaseInput v-model="form.end_time" required type="time" :min="calendar.workdayStart" :max="calendar.workdayEnd" class="min-w-0 w-full rounded-xl border border-ui px-3 py-2 text-sm disabled:bg-ui-disabled disabled:text-ui-disabled xl:rounded-2xl xl:px-4 xl:py-3" />
           </label>
         </div>
 
@@ -355,16 +355,16 @@ const submitLabel = computed(() => {
           class="grid gap-2 xl:gap-4"
           :class="isAdmin ? 'md:grid-cols-[minmax(0,1fr)_9rem_minmax(12rem,0.75fr)]' : 'md:grid-cols-[minmax(0,1fr)_9rem]'"
         >
-          <div class="min-w-0 space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <div class="min-w-0 space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <ScissorsIcon class="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <ScissorsIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />
               Послуги
             </span>
             <ServiceMultiSelect v-model="form.service_ids" :services="services" />
           </div>
-          <label class="min-w-0 space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="min-w-0 space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <ClockIcon class="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <ClockIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />
               Тривалість, хв
             </span>
             <BaseInput v-model.number="form.duration_minutes"
@@ -372,12 +372,12 @@ const submitLabel = computed(() => {
               type="number"
               min="1"
               step="1"
-              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3"
+              class="w-full rounded-xl border border-ui px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3"
               @input="markDurationEdited" />
           </label>
-          <label v-if="isAdmin" class="min-w-0 space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label v-if="isAdmin" class="min-w-0 space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <ReceiptPercentIcon class="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <ReceiptPercentIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />
               Акція
             </span>
             <BaseSelect
@@ -392,31 +392,31 @@ const submitLabel = computed(() => {
         </div>
 
         <div v-if="form.action === 'booking'" class="grid grid-cols-1 gap-2 min-[676px]:grid-cols-2 xl:gap-4">
-          <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <UserIcon class="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <UserIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />
               Ім’я клієнта
             </span>
-            <BaseInput v-model="form.customer_name" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3" />
+            <BaseInput v-model="form.customer_name" required class="w-full rounded-xl border border-ui px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3" />
           </label>
           <BaseCustomerPhoneInput
             v-model="form.customer_phone"
             required
             label="Телефон клієнта"
-            label-class="text-xs text-slate-700 xl:text-sm"
+            label-class="text-xs text-ui-secondary xl:text-sm"
             label-content-class="inline-flex items-center gap-1.5 font-medium"
-            icon-class="h-4 w-4 text-slate-500"
-            input-class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3"
+            icon-class="h-4 w-4 text-ui-secondary"
+            input-class="w-full rounded-xl border border-ui px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3"
             @select="selectCustomer"
           />
         </div>
 
-        <label v-if="form.action !== 'availability'" class="block mt-2 space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+        <label v-if="form.action !== 'availability'" class="block mt-2 space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
           <span class="inline-flex items-center gap-1.5 font-medium">
-            <ChatBubbleLeftEllipsisIcon class="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <ChatBubbleLeftEllipsisIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />
             {{ form.action === 'booking' ? 'Коментар' : 'Причина' }}
           </span>
-          <BaseTextarea v-model="form.note" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3" />
+          <BaseTextarea v-model="form.note" rows="2" class="w-full rounded-xl border border-ui px-3 py-2 text-sm xl:rounded-2xl xl:px-4 xl:py-3" />
         </label>
 
         <footer class="backoffice-modal-actions pt-3 xl:pt-5">

@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
               </slot>
               <CheckIcon
                 v-if="valuesMatch(currentValue, option.value)"
-                class="backoffice-select-check h-4 w-4 shrink-0 text-cyan-600"
+                class="backoffice-select-check h-4 w-4 shrink-0 text-ui-accent"
                 aria-hidden="true"
               />
             </BaseButton>

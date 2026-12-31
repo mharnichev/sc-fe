@@ -85,7 +85,7 @@ const receiveReturn = async () => {
 const changed = async () => { await reload(); emit('changed') }
 </script>
 <template>
-  <section aria-label="Повернення магазину" class="space-y-4 rounded-[1.75rem] border border-amber-200 bg-white p-6">
+  <section aria-label="Повернення магазину" class="space-y-4 rounded-[1.75rem] border border-ui-warning bg-ui-surface p-6">
     <h2 class="text-xl font-semibold">Повернення магазину</h2><p class="rounded-xl ui-status-warning p-3 font-semibold" role="status">ТЕСТОВІ ФАКТИ · гроші, склад і повернення чека записуються окремо. Реальних списань та повідомлень немає.</p>
     <BaseButton variant="neutral" :disabled="loading || busy" @click="reload">Оновити повернення магазину</BaseButton>
     <template v-if="state">
@@ -100,7 +100,7 @@ const changed = async () => { await reload(); emit('changed') }
       </div>
       <article v-for="item in state.returns" :key="item.id" class="border-t pt-3"><h3 class="font-semibold">Тестове повернення #{{ item.id }} · {{ shopFiscalMoney(item.amount_minor) }}</h3><p>{{ item.reason }} · гроші {{ item.refund ? 'підтверджено окремо' : 'не підтверджено' }} · приймання {{ item.physical_receipt ? 'підтверджено окремо' : 'не підтверджено' }} · чек {{ item.fiscal_document ? `#${item.fiscal_document.id}` : 'не видано' }}</p></article>
       <BaseSelect v-if="state.returns.length" id="shop-fiscal-return-select" v-model="selectedId" label="Повернення для окремих дій" aria-labelledby="shop-fiscal-return-select-label" native :disabled="busy || unresolved"><option v-for="item in state.returns" :key="item.id" :value="String(item.id)">#{{ item.id }} · {{ shopFiscalMoney(item.amount_minor) }}</option></BaseSelect>
-      <article v-if="record" :aria-label="`Окремі факти повернення магазину #${record.id}`" class="space-y-4 rounded-xl bg-amber-50 p-4">
+      <article v-if="record" :aria-label="`Окремі факти повернення магазину #${record.id}`" class="space-y-4 rounded-xl bg-ui-warning-surface p-4">
         <h3 class="font-semibold">Окремі факти #{{ record.id }} · {{ shopFiscalMoney(record.amount_minor) }}</h3>
         <p v-if="record.carrier_receipt_id">Фінансове повернення за прийманням НП #{{ record.carrier_receipt_id }}. Фізичний зв’язок фіксується окремо без повторної зміни складу.</p><ul><li v-for="line in record.lines" :key="line.order_item_id"><ProductPreviewLink :product-id="line.product_id" :name="line.name || `Товар #${line.product_id}`" /> · {{ line.quantity }} · {{ shopFiscalMoney(line.total_minor) }}</li></ul>
         <p v-for="code in record.blocking_reasons" :key="code">{{ shopFiscalReason(code) }}</p>

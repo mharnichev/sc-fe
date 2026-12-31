@@ -388,9 +388,9 @@ const englishSeoStatus = computed(() => {
             <div class="space-y-3">
               <div class="flex items-center justify-between gap-3">
                 <h3 class="text-sm font-semibold text-ui-primary">Галерея</h3>
-                <BaseButton
+                <BaseButton variant="ghost"
                   type="button"
-                  class="inline-flex min-h-9 items-center justify-center gap-2 rounded-full border border-slate-300 px-3 py-2 text-xs font-medium text-ui-secondary transition hover:bg-slate-50"
+                  class="inline-flex min-h-9 items-center justify-center gap-2 rounded-full border border-ui px-3 py-2 text-xs font-medium text-ui-secondary transition hover:bg-ui-hover"
                   @click="addGalleryUrl"
                 >
                   <PlusIcon class="h-4 w-4" aria-hidden="true" />
@@ -418,7 +418,7 @@ const englishSeoStatus = computed(() => {
                   :href="image"
                   target="_blank"
                   rel="noreferrer"
-                  class="group overflow-hidden rounded-2xl border border-ui bg-slate-50"
+                  class="group overflow-hidden rounded-2xl border border-ui bg-ui-elevated"
                 >
                   <img :src="image" alt="" class="h-20 w-full object-cover transition group-hover:scale-[1.02]">
                 </a>

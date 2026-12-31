@@ -38,14 +38,14 @@ async function evaluate(id: number, revision: number) {
       <BaseSelect v-model="draft" label="Статус сегмента" :options="[{value:'active',label:'Активні'},{value:'archived',label:'Архівні'},{value:'',label:'Усі статуси'}]" />
     </BaseFilterPanel>
     <p v-if="pending" role="status" class="text-sm text-ui-muted">Завантаження сегментів…</p>
-    <div v-if="error" role="alert" class="space-y-3 text-sm text-rose-600"><p>{{ segmentApiError(error) }}</p><BaseButton variant="neutral" @click="refresh()">Повторити</BaseButton></div>
+    <div v-if="error" role="alert" class="space-y-3 text-sm text-ui-danger"><p>{{ segmentApiError(error) }}</p><BaseButton variant="neutral" @click="refresh()">Повторити</BaseButton></div>
     <template v-else-if="data">
       <p class="text-sm text-ui-muted">Усього сегментів: {{ data.total }}. Оцінка кількості виконується на запит.</p>
       <BaseTable caption="Сегменти клієнтів" min-width="60rem" :empty="!pending && !data.items.length" empty-title="Сегментів поки немає">
         <template #head><tr><th>Сегмент і критерії</th><th>Клієнти</th><th>Статус</th><th>Дії</th></tr></template>
         <tr v-for="segment in data.items" :key="segment.id">
           <td data-label="Сегмент і критерії" class="max-w-xl">
-            <NuxtLink :to="`/customers/segments/${segment.id}`" class="font-semibold text-cyan-700 underline">{{ segment.name }}</NuxtLink>
+            <NuxtLink :to="`/customers/segments/${segment.id}`" class="font-semibold text-ui-accent underline">{{ segment.name }}</NuxtLink>
             <p v-if="segment.description" class="mt-1 text-sm text-ui-secondary">{{ segment.description }}</p>
             <p class="mt-2 text-sm text-ui-muted">{{ summarizeRules(segment.rules) }}</p>
           </td>
@@ -53,15 +53,15 @@ async function evaluate(id: number, revision: number) {
             <template v-if="counts[segment.id]?.revision === segment.revision"><p class="font-medium text-ui-primary">{{ counts[segment.id]!.total }} клієнтів</p><p class="mt-1 text-xs text-ui-muted">{{ formatSegmentTime(counts[segment.id]!.evaluated_at) }} · Київ</p></template>
             <p v-else class="text-sm text-ui-muted">Ще не оцінено</p>
             <BaseButton variant="neutral" size="sm" class="mt-2" :loading="counting[segment.id]" :aria-label="`Оцінити кількість клієнтів: ${segment.name}`" @click="evaluate(segment.id,segment.revision)">Оцінити</BaseButton>
-            <p v-if="countErrors[segment.id]" role="alert" class="mt-2 text-sm text-rose-600">{{ countErrors[segment.id] }}</p>
+            <p v-if="countErrors[segment.id]" role="alert" class="mt-2 text-sm text-ui-danger">{{ countErrors[segment.id] }}</p>
           </td>
           <td data-label="Статус"><BaseBadge :tone="segment.status === 'active' ? 'success' : 'neutral'">{{ segment.status === 'active' ? 'Активний' : 'Архівний' }}</BaseBadge></td>
           <td data-label="Дії"><div class="flex flex-col items-start gap-2 text-sm">
-            <NuxtLink :to="`/customers/segments/${segment.id}`" class="text-cyan-700 underline">Переглянути</NuxtLink>
-            <NuxtLink v-if="segment.status === 'active'" :to="`/customers/segments/${segment.id}/edit`" class="text-cyan-700 underline">Редагувати</NuxtLink>
-            <NuxtLink :to="`/customers/segments/new?duplicate=${segment.id}`" class="text-cyan-700 underline">Дублювати</NuxtLink>
-            <NuxtLink :to="`/customers/segments/${segment.id}#campaigns`" class="text-cyan-700 underline">Пов’язані кампанії</NuxtLink>
-            <NuxtLink v-if="segment.status === 'active'" :to="`/messaging/campaigns/new?segment_id=${segment.id}`" class="text-cyan-700 underline">Створити кампанію</NuxtLink>
+            <NuxtLink :to="`/customers/segments/${segment.id}`" class="text-ui-accent underline">Переглянути</NuxtLink>
+            <NuxtLink v-if="segment.status === 'active'" :to="`/customers/segments/${segment.id}/edit`" class="text-ui-accent underline">Редагувати</NuxtLink>
+            <NuxtLink :to="`/customers/segments/new?duplicate=${segment.id}`" class="text-ui-accent underline">Дублювати</NuxtLink>
+            <NuxtLink :to="`/customers/segments/${segment.id}#campaigns`" class="text-ui-accent underline">Пов’язані кампанії</NuxtLink>
+            <NuxtLink v-if="segment.status === 'active'" :to="`/messaging/campaigns/new?segment_id=${segment.id}`" class="text-ui-accent underline">Створити кампанію</NuxtLink>
           </div></td>
         </tr>
       </BaseTable>

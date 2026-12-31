@@ -146,10 +146,10 @@ const stockTone = (available: number, reserved: number, toOrder: number): 'dange
     </div>
 
     <InventorySectionNav />
-    <details v-if="catalogEditable" class="space-y-3 rounded-lg border border-ui-border p-3">
+    <details v-if="catalogEditable" class="space-y-3 rounded-lg border border-ui p-3">
       <summary class="cursor-pointer font-semibold">Закупівельні ціни для каси</summary>
       <label for="supplier-purchase-prices" class="block text-sm">Вставте штрихкоди й закупівельні ціни (7k) двома колонками без заголовків. Зміни застосовуються до товарів із проведеним прийманням. Ціна за одиницю — до 49 999 999,99 грн.</label>
-      <textarea id="supplier-purchase-prices" v-model="priceText" rows="4" :disabled="priceBusy" class="w-full rounded border border-ui-border bg-transparent p-2" />
+      <BaseTextarea id="supplier-purchase-prices" v-model="priceText" rows="4" :disabled="priceBusy" class="w-full rounded border border-ui bg-transparent p-2" />
       <div class="flex flex-wrap gap-2">
         <BaseButton :disabled="priceBusy || !priceText.trim()" @click="updatePurchasePrices(true)">Перевірити ціни</BaseButton>
         <BaseButton v-if="pricePreview.length" variant="primary" :disabled="priceBusy" @click="updatePurchasePrices(false)">

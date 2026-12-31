@@ -126,15 +126,15 @@ const slotClass = (slot: CalendarSlot) => {
   const state = slotState(slot)
   const isPastDay = slot.date < today.value
   return {
-    selected: 'border-white/35 bg-white/18 shadow-inner',
-    'day-off': 'cursor-not-allowed border-white/8 bg-white/[0.025]',
+    selected: 'border-white/35 bg-ui-active shadow-inner',
+    'day-off': 'cursor-not-allowed border-white/8 bg-[var(--calendar-column-bg)]',
     past: isPastDay
-      ? 'cursor-not-allowed border-white/8 bg-white/[0.025] opacity-50'
-      : 'cursor-not-allowed border-white/8 bg-white/[0.035]',
-    busy: 'cursor-not-allowed border-white/10 bg-white/[0.045]',
+      ? 'cursor-not-allowed border-white/8 bg-[var(--calendar-column-bg)] opacity-50'
+      : 'cursor-not-allowed border-white/8 bg-[var(--calendar-column-bg)]',
+    busy: 'cursor-not-allowed border-white/10 bg-[var(--calendar-column-bg)]',
     open: 'border-emerald-300/18 bg-emerald-500/[0.145] hover:border-emerald-200/32 hover:bg-emerald-500/[0.22]',
-    closed: 'border-white/[0.055] bg-white/[0.025] hover:border-white/20 hover:bg-white/[0.075]',
-    disabled: 'cursor-not-allowed border-white/8 bg-white/[0.03] opacity-55',
+    closed: 'border-white/[0.055] bg-[var(--calendar-column-bg)] hover:border-white/20 hover:bg-ui-hover',
+    disabled: 'cursor-not-allowed border-white/8 bg-[var(--calendar-column-bg)] opacity-55',
   }[state]
 }
 
@@ -146,7 +146,7 @@ const slotIsInteractive = (slot: CalendarSlot) => {
 const bookingEntryClass = (entry: CalendarDisplayEntry) => {
   switch (entry.booking?.status) {
     case 'completed':
-      return 'calendar-entry-completed border-slate-100/28 text-white shadow-black/25 hover:border-slate-50/50'
+      return 'calendar-entry-completed border-ui-strong text-white shadow-black/25 hover:border-[var(--bo-text-muted)]'
     case 'confirmed':
     default:
       return 'calendar-entry-confirmed border-emerald-100/42 text-white shadow-black/25 hover:border-emerald-50/65'
@@ -160,7 +160,7 @@ const entryClass = (entry: CalendarDisplayEntry) => {
   if (entry.kind === 'waitlist_hold') {
     return 'calendar-entry-hold cursor-default border-amber-200/24 text-amber-50 shadow-black/20'
   }
-  return 'blocked-entry border-white/16 bg-white/10 text-white shadow-black/20 hover:scale-[1.01] hover:border-white/28'
+  return 'blocked-entry border-white/16 bg-[var(--calendar-column-bg)] text-white shadow-black/20 hover:scale-[1.01] hover:border-white/28'
 }
 
 const entryCustomerName = (entry: CalendarDisplayEntry) =>
@@ -336,28 +336,28 @@ watch(selectionError, value => {
 
 <template>
   <section class="booking-calendar-grid liquid-glass overflow-hidden rounded-[1.5rem]">
-    <div class="min-w-0 border-b border-white/10 bg-white/[0.025] px-3 py-2">
+    <div class="min-w-0 border-b border-white/10 bg-[var(--calendar-column-bg)] px-3 py-2">
       <div class="booking-calendar-legend flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto py-0.5 text-xs text-white/55" tabindex="0" role="region" aria-label="Позначення календаря">
         <span class="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-emerald-300/20 bg-emerald-500/10 px-2 py-0.5 text-emerald-100">
           <span class="h-2 w-2 rounded-full bg-emerald-400 ring-1 ring-emerald-100/20" /> Відкрито
         </span>
-        <span class="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5">
-          <span class="h-2 w-2 rounded-full bg-white/30 ring-1 ring-white/20" /> Закрито
+        <span class="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-white/10 bg-[var(--calendar-column-bg)] px-2 py-0.5">
+          <span class="h-2 w-2 rounded-full bg-[var(--bo-border-strong)] ring-1 ring-white/20" /> Закрито
         </span>
         <span class="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-emerald-300/15 bg-emerald-400/10 px-2 py-0.5 text-emerald-100">
           <span class="h-2 w-2 rounded-full bg-[var(--success)]" /> Забукано
         </span>
-        <span class="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-white/10 bg-white/10 px-2 py-0.5 text-white/80">
-          <span class="h-2 w-2 rounded-full bg-white/75" /> Виконано
+        <span class="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-white/10 bg-[var(--calendar-column-bg)] px-2 py-0.5 text-white/80">
+          <span class="h-2 w-2 rounded-full bg-[var(--bo-text-secondary)]" /> Виконано
         </span>
         <span class="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full blocked-entry px-2 py-0.5 text-white/80 ring-1 ring-white/10">
-          <span class="h-2 w-2 rounded-full bg-white/50" /> Блокування
+          <span class="h-2 w-2 rounded-full bg-[var(--bo-text-muted)]" /> Блокування
         </span>
         <span class="calendar-entry-hold inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full px-2 py-0.5 text-amber-50 ring-1 ring-amber-100/15">
-          <span class="h-2 w-2 rounded-full bg-amber-300/85" /> Утримання
+          <span class="h-2 w-2 rounded-full bg-[var(--bo-warning)]" /> Утримання
         </span>
-        <span class="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-white/10 bg-white/[0.035] px-2 py-0.5 text-white/42">
-          <span class="h-2 w-2 rounded-full bg-white/25" /> Вихідний
+        <span class="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-white/10 bg-[var(--calendar-column-bg)] px-2 py-0.5 text-white/42">
+          <span class="h-2 w-2 rounded-full bg-[var(--bo-border)]" /> Вихідний
         </span>
       </div>
     </div>
@@ -385,11 +385,11 @@ watch(selectionError, value => {
                 {{ day.label }}
               </p>
             </div>
-            <BaseButton
+            <BaseButton variant="ghost"
               v-if="dayCanOpen(day)"
               type="button"
-              class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-white/82 transition hover:text-white"
-              :class="dayHasAvailability(day) ? 'border-emerald-300/30 bg-emerald-400/15 hover:bg-emerald-400/25' : 'border-white/12 bg-white/7 hover:bg-white/12'"
+              class="!min-h-0 !p-0 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-white/82 transition hover:text-white"
+              :class="dayHasAvailability(day) ? 'border-ui-success bg-ui-success-surface hover:bg-ui-hover' : 'border-white/12 bg-[var(--calendar-column-bg)] hover:bg-ui-hover'"
               aria-label="Відкрити день для запису"
               title="Відкрити день"
               @click.stop="emit('openDay', day)"
@@ -414,7 +414,7 @@ watch(selectionError, value => {
           v-for="day in days"
           :key="`${day.date}-body`"
           class="relative z-0 border-r border-white/10"
-          :class="day.isPast ? 'bg-white/[0.018]' : 'bg-white/[0.035]'"
+          :class="day.isPast ? 'bg-[var(--calendar-muted-bg)]' : 'bg-[var(--calendar-column-bg)]'"
           :style="{ height: bodyHeight }"
         >
           <div
@@ -424,10 +424,10 @@ watch(selectionError, value => {
             :class="slotClass(slot)"
             :style="{ height: `${slotHeight}px` }"
           >
-            <BaseButton
+            <BaseButton variant="ghost"
               type="button"
-              class="absolute inset-0 h-full w-full touch-auto px-2 py-1 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-white/30"
-              :class="selectedSlotIds.has(slot.id) ? 'bg-white/14' : ''"
+              class="!min-h-0 !rounded-none absolute inset-0 h-full w-full touch-auto px-2 py-1 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-white/30"
+              :class="selectedSlotIds.has(slot.id) ? 'bg-ui-active' : ''"
               :data-slot-id="slot.id"
               :disabled="!slotIsInteractive(slot)"
               :aria-label="`${slot.startTime}-${slot.endTime}`"

@@ -16,10 +16,10 @@ const props = withDefaults(defineProps<{
 }>(), {
   modelValue: '',
   autocomplete: 'tel',
-  labelClass: 'space-y-1.5 text-sm text-slate-700',
+  labelClass: 'space-y-1.5 text-sm text-ui-secondary',
   labelContentClass: 'flex items-center gap-2 font-medium',
-  iconClass: 'h-4 w-4 text-cyan-700',
-  inputClass: 'w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm sm:px-4',
+  iconClass: 'h-4 w-4 text-ui-accent',
+  inputClass: 'w-full rounded-xl border border-ui px-3 py-2.5 text-sm sm:px-4',
 })
 
 const emit = defineEmits<{

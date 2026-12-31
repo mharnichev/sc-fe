@@ -169,22 +169,22 @@ watch(
 
     <template #body>
       <form class="space-y-5" @submit.prevent="submit">
-        <fieldset v-if="!editing" class="space-y-3 rounded-2xl border border-slate-200 p-4">
-          <legend class="px-1 text-sm font-medium text-slate-700">Тип створення</legend>
+        <fieldset v-if="!editing" class="space-y-3 rounded-2xl border border-ui p-4">
+          <legend class="px-1 text-sm font-medium text-ui-secondary">Тип створення</legend>
           <div class="flex flex-wrap gap-3">
-            <label class="flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm text-slate-700">
+            <label class="flex items-center gap-2 rounded-full border border-ui px-4 py-2 text-sm text-ui-secondary">
               <BaseRadioButton v-model="form.mode" value="base" class="h-4 w-4" />
               З базової послуги
             </label>
-            <label class="flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm text-slate-700">
+            <label class="flex items-center gap-2 rounded-full border border-ui px-4 py-2 text-sm text-ui-secondary">
               <BaseRadioButton v-model="form.mode" value="custom" class="h-4 w-4" />
               Власна
             </label>
           </div>
         </fieldset>
-        <label v-if="!editing && form.mode === 'base'" class="space-y-2 text-sm text-slate-700">
+        <label v-if="!editing && form.mode === 'base'" class="space-y-2 text-sm text-ui-secondary">
           <span class="font-medium">Базова послуга</span>
-          <BaseSelect native v-model="form.base_service_id" required class="w-full rounded-2xl border border-slate-300 px-4 py-3">
+          <BaseSelect inline-menu native v-model="form.base_service_id" required class="w-full rounded-2xl border border-ui px-4 py-3">
             <option value="">Виберіть базову послугу</option>
             <option v-for="service in baseServiceOptions" :key="service.id" :value="String(service.id)">
               {{ serviceName(service) }} / {{ service.title_en || 'без англ. назви' }} · {{ formatDuration(service.duration_minutes) }} · {{ formatPrice(service.price) }}
@@ -192,39 +192,39 @@ watch(
           </BaseSelect>
         </label>
         <div class="grid gap-4 md:grid-cols-2">
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="font-medium">Назва українською</span>
-            <BaseInput v-model="form.title_uk" :required="form.mode === 'custom'" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-2xl border border-slate-300 px-4 py-3" />
+            <BaseInput v-model="form.title_uk" :required="form.mode === 'custom'" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-2xl border border-ui px-4 py-3" />
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="font-medium">Назва англійською</span>
-            <BaseInput v-model="form.title_en" :required="form.mode === 'custom'" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-2xl border border-slate-300 px-4 py-3" />
+            <BaseInput v-model="form.title_en" :required="form.mode === 'custom'" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-2xl border border-ui px-4 py-3" />
           </label>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="font-medium">Опис українською</span>
-            <BaseTextarea v-model="form.description_uk" rows="4" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-2xl border border-slate-300 px-4 py-3" />
+            <BaseTextarea v-model="form.description_uk" rows="4" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-2xl border border-ui px-4 py-3" />
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="font-medium">Опис англійською</span>
-            <BaseTextarea v-model="form.description_en" rows="4" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-2xl border border-slate-300 px-4 py-3" />
+            <BaseTextarea v-model="form.description_en" rows="4" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-2xl border border-ui px-4 py-3" />
           </label>
         </div>
         <div class="grid gap-4 md:grid-cols-2">
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="font-medium">Тривалість, хвилини</span>
-            <BaseInput v-model.number="form.duration_minutes" :required="form.mode === 'custom'" type="number" min="1" :placeholder="form.mode === 'base' && !editing ? 'Базове значення' : ''" class="w-full rounded-2xl border border-slate-300 px-4 py-3" />
+            <BaseInput v-model.number="form.duration_minutes" :required="form.mode === 'custom'" type="number" min="1" :placeholder="form.mode === 'base' && !editing ? 'Базове значення' : ''" class="w-full rounded-2xl border border-ui px-4 py-3" />
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="font-medium">Ціна</span>
-            <BaseInput v-model.number="form.price" :required="form.mode === 'custom'" type="number" min="0" step="0.01" :placeholder="form.mode === 'base' && !editing ? 'Базове значення' : ''" class="w-full rounded-2xl border border-slate-300 px-4 py-3" />
+            <BaseInput v-model.number="form.price" :required="form.mode === 'custom'" type="number" min="0" step="0.01" :placeholder="form.mode === 'base' && !editing ? 'Базове значення' : ''" class="w-full rounded-2xl border border-ui px-4 py-3" />
           </label>
         </div>
-        <div class="rounded-2xl border border-slate-200 px-4 py-3">
+        <div class="rounded-2xl border border-ui px-4 py-3">
           <BaseToggle v-model="form.is_active" label="Послуга активна" />
         </div>
-        <p v-if="editing?.base_service" class="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-500">
+        <p v-if="editing?.base_service" class="rounded-2xl bg-ui-elevated px-4 py-3 text-sm text-ui-secondary">
           Зміни цієї послуги впливають лише на особисту копію майстра. Базова послуга: {{ serviceName(editing.base_service) }}.
         </p>
         <footer class="backoffice-modal-actions">

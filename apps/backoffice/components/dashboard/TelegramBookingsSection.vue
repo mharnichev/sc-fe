@@ -21,10 +21,10 @@ const statusItems = computed(() => [
   <BaseCard as="section" variant="surface" padding="md" class="telegram-bookings" aria-labelledby="telegram-bookings-title">
     <div class="telegram-bookings__header">
       <div class="flex items-start gap-3">
-        <PaperAirplaneIcon class="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
+        <PaperAirplaneIcon class="mt-0.5 h-5 w-5 shrink-0 text-ui-accent" aria-hidden="true" />
         <div>
-          <h2 id="telegram-bookings-title" class="text-lg font-semibold text-slate-900">Записи через Telegram</h2>
-          <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
+          <h2 id="telegram-bookings-title" class="text-lg font-semibold text-ui-primary">Записи через Telegram</h2>
+          <p class="mt-1 max-w-3xl text-sm leading-6 text-ui-secondary">
             Окремо від вебворонки: записи, створені ботом у вибраному періоді, та їхній поточний статус.
           </p>
         </div>
@@ -60,7 +60,7 @@ const statusItems = computed(() => [
     </div>
 
     <div v-if="loading" class="mt-3 grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4" aria-label="Завантаження статусів Telegram-записів">
-      <div v-for="index in 4" :key="index" class="h-14 animate-pulse rounded-lg bg-slate-100 sm:h-24 sm:rounded-2xl" />
+      <div v-for="index in 4" :key="index" class="h-14 animate-pulse rounded-lg bg-ui-subtle sm:h-24 sm:rounded-2xl" />
     </div>
     <BaseEmptyState
       v-else-if="!summary"
@@ -76,12 +76,12 @@ const statusItems = computed(() => [
         class="telegram-bookings__status"
         :class="`telegram-bookings__status--${item.tone}`"
       >
-        <dt class="text-sm text-slate-500">{{ item.label }}</dt>
-        <dd class="mt-2 text-lg font-semibold text-slate-900 sm:text-2xl">{{ countFormatter.format(item.value ?? 0) }}</dd>
+        <dt class="text-sm text-ui-secondary">{{ item.label }}</dt>
+        <dd class="mt-2 text-lg font-semibold text-ui-primary sm:text-2xl">{{ countFormatter.format(item.value ?? 0) }}</dd>
       </div>
     </dl>
 
-    <p v-if="summary" class="mt-4 text-xs leading-5 text-slate-500">
+    <p v-if="summary" class="mt-4 text-xs leading-5 text-ui-secondary">
       Історія до запуску обліку джерела відновлена лише частково; усі нові записи визначаються точно. Статуси показують поточний стан записів, створених у вибраному періоді.
     </p>
   </BaseCard>

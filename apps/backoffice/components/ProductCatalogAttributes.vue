@@ -183,7 +183,7 @@ const activeAttribute = computed(() => attributes.value.find(attribute => attrib
           :class="opensUp ? 'bottom-full mb-1' : 'top-full mt-1'"
           :style="{ maxHeight: `${maxHeight}px` }"
         >
-          <button
+          <BaseButton variant="ghost"
             v-for="(attribute, index) in attributeOptions"
             :id="`${attributeListId}-option-${index}`"
             :key="attribute.id"
@@ -191,7 +191,7 @@ const activeAttribute = computed(() => attributes.value.find(attribute => attrib
             role="option"
             tabindex="-1"
             :aria-selected="activeAttributeIndex === index"
-            class="flex min-h-11 w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-lg px-3 py-2 text-left text-sm text-ui-primary hover:bg-ui-subtle focus-visible:bg-ui-subtle focus-visible:outline-none"
+            class="flex min-h-11 w-full min-w-0 flex-col items-start justify-center gap-0.5 rounded-lg px-3 py-2 text-left text-sm text-ui-primary hover:bg-ui-hover focus-visible:bg-ui-hover focus-visible:outline-none"
             :class="activeAttributeIndex === index ? 'bg-ui-subtle' : ''"
             @mousedown.prevent
             @click="selectAttribute(attribute)"
@@ -201,28 +201,28 @@ const activeAttribute = computed(() => attributes.value.find(attribute => attrib
               <template v-if="selectedAttributeIds.has(attribute.id)">У формі товару</template>
               <template v-else>{{ attribute.is_filterable ? 'Фільтр' : 'Інша характеристика' }}</template>
             </span>
-          </button>
-          <button
+          </BaseButton>
+          <BaseButton variant="ghost"
             v-if="canCreateAttribute"
             :id="`${attributeListId}-option-${attributeOptions.length}`"
             type="button"
             role="option"
             tabindex="-1"
             :aria-selected="activeAttributeIndex === attributeOptions.length"
-            class="flex min-h-11 w-full min-w-0 items-start rounded-lg px-3 py-2 text-left text-sm font-medium text-cyan-800 hover:bg-cyan-50 focus-visible:bg-cyan-50 focus-visible:outline-none"
-            :class="activeAttributeIndex === attributeOptions.length ? 'bg-cyan-50' : ''"
+            class="flex min-h-11 w-full min-w-0 items-start rounded-lg px-3 py-2 text-left text-sm font-medium text-ui-accent hover:bg-ui-hover focus-visible:bg-ui-hover focus-visible:outline-none"
+            :class="activeAttributeIndex === attributeOptions.length ? 'bg-ui-accent-surface' : ''"
             @mousedown.prevent
             @click="openCreateAttribute(attributeSearch.trim())"
           >
             <PlusIcon class="mr-2 mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span class="min-w-0 [overflow-wrap:anywhere]">Додати «{{ attributeSearch.trim() }}»</span>
-          </button>
+          </BaseButton>
         </div>
       </div>
     </div>
 
     <p v-if="pending" role="status" class="text-xs text-ui-muted">Завантаження атрибутів…</p>
-    <div v-else-if="error" class="flex flex-wrap items-center gap-2 text-xs text-rose-700">
+    <div v-else-if="error" class="flex flex-wrap items-center gap-2 text-xs text-ui-danger">
       <p>Не вдалося завантажити атрибути каталогу.</p>
       <BaseButton type="button" variant="secondary" size="sm" class="!min-h-11" @click="refresh()">Спробувати ще раз</BaseButton>
     </div>
@@ -255,7 +255,7 @@ const activeAttribute = computed(() => attributes.value.find(attribute => attrib
       />
     </section>
 
-    <ul v-if="missingValueIds.length" class="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900" aria-label="Значення без запису в довіднику">
+    <ul v-if="missingValueIds.length" class="space-y-1 rounded-lg border border-ui-warning bg-ui-warning-surface p-2 text-xs text-ui-warning" aria-label="Значення без запису в довіднику">
       <li v-for="valueId in missingValueIds" :key="valueId" class="flex min-h-11 items-center justify-between gap-2">
         <span>Значення #{{ valueId }} відсутнє в довіднику.</span>
         <button

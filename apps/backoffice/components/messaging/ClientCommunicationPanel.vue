@@ -79,61 +79,61 @@ const copyConnectLink = async () => {
 </script>
 
 <template>
-  <section class="messaging-page rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
+  <section class="messaging-page rounded-[1.75rem] border border-ui bg-ui-surface p-6 shadow-sm">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h2 class="text-xl font-semibold text-slate-900">Комунікації</h2>
-        <p class="mt-1 text-sm text-slate-500">Telegram, маркетингова згода, історія повідомлень і запити відгуків.</p>
+        <h2 class="text-xl font-semibold text-ui-primary">Комунікації</h2>
+        <p class="mt-1 text-sm text-ui-secondary">Telegram, маркетингова згода, історія повідомлень і запити відгуків.</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <BaseButton v-if="canCreateMessagingDrafts" class="rounded-full border border-slate-300 px-4 py-2 text-sm" @click="openMessage">Надіслати повідомлення</BaseButton>
-        <BaseButton class="rounded-full border border-slate-300 px-4 py-2 text-sm" @click="openPreferences">Оновити налаштування</BaseButton>
+        <BaseButton variant="ghost" v-if="canCreateMessagingDrafts" class="rounded-full border border-ui px-4 py-2 text-sm" @click="openMessage">Надіслати повідомлення</BaseButton>
+        <BaseButton variant="ghost" class="rounded-full border border-ui px-4 py-2 text-sm" @click="openPreferences">Оновити налаштування</BaseButton>
       </div>
     </div>
 
-    <p v-if="pending" class="mt-5 rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">Завантажуємо комунікації...</p>
-    <p v-else-if="error" class="mt-5 rounded-2xl bg-rose-50 p-4 text-sm text-rose-700">Комунікаційний профіль поки недоступний.</p>
+    <p v-if="pending" class="mt-5 rounded-2xl bg-ui-elevated p-4 text-sm text-ui-secondary">Завантажуємо комунікації...</p>
+    <p v-else-if="error" class="mt-5 rounded-2xl bg-ui-danger-surface p-4 text-sm text-ui-danger">Комунікаційний профіль поки недоступний.</p>
 
     <template v-else-if="data">
       <div class="mt-5 grid gap-3 md:grid-cols-4">
-        <div class="rounded-2xl bg-slate-50 p-4">
-          <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Telegram</p>
-          <p class="mt-2 font-semibold text-slate-900">{{ data.telegram_chat_id || 'Немає chat_id' }}</p>
-          <span class="mt-2 inline-flex rounded-full px-2 py-1 text-xs font-medium" :class="data.telegram_status === 'connected' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'">{{ data.telegram_status }}</span>
-          <BaseButton v-if="data.telegram_status !== 'connected'" class="mt-3 rounded-full border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 disabled:opacity-50" :disabled="connectLinkLoading" @click="loadConnectLink">
+        <div class="rounded-2xl bg-ui-elevated p-4">
+          <p class="text-xs uppercase tracking-[0.18em] text-ui-secondary">Telegram</p>
+          <p class="mt-2 font-semibold text-ui-primary">{{ data.telegram_chat_id || 'Немає chat_id' }}</p>
+          <span class="mt-2 inline-flex rounded-full px-2 py-1 text-xs font-medium" :class="data.telegram_status === 'connected' ? 'bg-ui-success-surface text-ui-success' : 'bg-ui-warning-surface text-ui-warning'">{{ data.telegram_status }}</span>
+          <BaseButton variant="ghost" v-if="data.telegram_status !== 'connected'" class="mt-3 rounded-full border border-ui px-3 py-2 text-xs font-medium text-ui-secondary disabled:opacity-50" :disabled="connectLinkLoading" @click="loadConnectLink">
             {{ connectLinkLoading ? 'Створюємо...' : 'Створити Telegram лінк' }}
           </BaseButton>
         </div>
-        <div class="rounded-2xl bg-slate-50 p-4">
-          <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Маркетинг</p>
-          <p class="mt-2 font-semibold" :class="data.marketing_consent ? 'text-emerald-700' : 'text-rose-700'">{{ data.marketing_consent ? 'Дозволено' : 'Немає згоди' }}</p>
+        <div class="rounded-2xl bg-ui-elevated p-4">
+          <p class="text-xs uppercase tracking-[0.18em] text-ui-secondary">Маркетинг</p>
+          <p class="mt-2 font-semibold" :class="data.marketing_consent ? 'text-ui-success' : 'text-ui-danger'">{{ data.marketing_consent ? 'Дозволено' : 'Немає згоди' }}</p>
         </div>
-        <div class="rounded-2xl bg-slate-50 p-4">
-          <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Opt-out</p>
-          <p class="mt-2 font-semibold" :class="data.opt_out ? 'text-rose-700' : 'text-emerald-700'">{{ data.opt_out ? 'Відписаний' : 'Активний' }}</p>
+        <div class="rounded-2xl bg-ui-elevated p-4">
+          <p class="text-xs uppercase tracking-[0.18em] text-ui-secondary">Opt-out</p>
+          <p class="mt-2 font-semibold" :class="data.opt_out ? 'text-ui-danger' : 'text-ui-success'">{{ data.opt_out ? 'Відписаний' : 'Активний' }}</p>
         </div>
-        <div class="rounded-2xl bg-slate-50 p-4">
-          <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Мова</p>
-          <p class="mt-2 font-semibold text-slate-900">{{ data.preferred_language }}</p>
+        <div class="rounded-2xl bg-ui-elevated p-4">
+          <p class="text-xs uppercase tracking-[0.18em] text-ui-secondary">Мова</p>
+          <p class="mt-2 font-semibold text-ui-primary">{{ data.preferred_language }}</p>
         </div>
       </div>
 
       <div v-if="connectLink" class="mt-4 rounded-2xl ui-status-info p-4">
         <p class="type-eyebrow text-xs text-ui-primary">Telegram connect link</p>
-        <p class="mt-2 break-all text-sm text-slate-700">{{ connectLink }}</p>
+        <p class="mt-2 break-all text-sm text-ui-secondary">{{ connectLink }}</p>
         <div class="mt-3 flex flex-wrap gap-2">
           <BaseButton class="rounded-full bg-slate-950 px-4 py-2 text-sm font-medium text-white" @click="copyConnectLink">Скопіювати</BaseButton>
-          <NuxtLink :to="connectLink" target="_blank" rel="noopener noreferrer" class="rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Відкрити</NuxtLink>
+          <NuxtLink :to="connectLink" target="_blank" rel="noopener noreferrer" class="rounded-full border border-ui px-4 py-2 text-sm font-medium text-ui-secondary">Відкрити</NuxtLink>
         </div>
       </div>
 
       <div class="mt-6 grid gap-6 xl:grid-cols-2">
         <div>
-          <h3 class="font-semibold text-slate-900">Історія повідомлень</h3>
+          <h3 class="font-semibold text-ui-primary">Історія повідомлень</h3>
           <MessagingSendLogsTable class="mt-3" :logs="data.message_history || []" />
         </div>
         <div>
-          <h3 class="font-semibold text-slate-900">Запити відгуків</h3>
+          <h3 class="font-semibold text-ui-primary">Запити відгуків</h3>
           <MessagingSendLogsTable class="mt-3" :logs="data.review_requests || []" />
         </div>
       </div>

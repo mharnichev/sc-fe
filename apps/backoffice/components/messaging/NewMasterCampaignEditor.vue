@@ -286,8 +286,8 @@ const save = async () => {
       <MessagingMessagePreview :body="previewBody" />
       </div>
     </div>
-    <ul v-if="(step === 6 || step === undefined ? issues : stepIssues[step] || []).length" class="list-inside list-disc text-sm text-red-500"><li v-for="item in step === 6 || step === undefined ? issues : stepIssues[step] || []" :key="item">{{ item }}</li></ul>
-    <p v-if="error" role="alert" class="text-sm text-red-500">{{ error }}</p>
+    <ul v-if="(step === 6 || step === undefined ? issues : stepIssues[step] || []).length" class="list-inside list-disc text-sm text-ui-danger"><li v-for="item in step === 6 || step === undefined ? issues : stepIssues[step] || []" :key="item">{{ item }}</li></ul>
+    <p v-if="error" role="alert" class="text-sm text-ui-danger">{{ error }}</p>
     <p v-if="step === undefined || step === 6" class="text-sm text-ui-muted">{{ campaign ? 'Зміни буде збережено без відправки повідомлень.' : 'Кампанію буде створено як чернетку. Запуск розсилки підтверджується окремо після створення.' }}</p>
     <BaseButton v-if="step === undefined || step === 6" data-testid="save-campaign" type="button" variant="primary" :loading="saving" :disabled="!isEditable || !stepValid[6] || (!!campaign && !dirty)" @click="save"><CheckIcon class="h-4 w-4" aria-hidden="true" />{{ campaign ? 'Зберегти зміни' : 'Створити кампанію' }}</BaseButton>
     </template>

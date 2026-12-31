@@ -35,16 +35,16 @@ const formatDate = (value: string | null) => value
   : '—'
 const statusLabel = (status: BlogEditorialStatus) => status === 'published' ? 'Опубліковано' : 'Чернетка'
 const statusClass = (status: BlogEditorialStatus) => status === 'published'
-  ? 'bg-emerald-50 text-emerald-800'
-  : 'bg-slate-100 text-slate-700'
+  ? 'bg-ui-success-surface text-ui-success'
+  : 'bg-ui-subtle text-ui-secondary'
 </script>
 
 <template>
   <main class="space-y-5">
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-semibold text-slate-900 sm:text-3xl">Матеріали блогу</h1>
-        <p class="mt-1 text-sm text-slate-500">Створюйте, редагуйте та публікуйте статті.</p>
+        <h1 class="text-2xl font-semibold text-ui-primary sm:text-3xl">Матеріали блогу</h1>
+        <p class="mt-1 text-sm text-ui-secondary">Створюйте, редагуйте та публікуйте статті.</p>
       </div>
       <BaseButton
         type="button"
@@ -90,41 +90,41 @@ const statusClass = (status: BlogEditorialStatus) => status === 'published'
       />
     </BaseFilterPanel>
 
-    <p v-if="errorText" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">
+    <p v-if="errorText" class="rounded-xl border border-ui-danger bg-ui-danger-surface px-4 py-3 text-sm text-ui-danger" role="alert">
       {{ errorText }}
     </p>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label="Статті блогу">
-      <div v-if="pending" class="px-4 py-10 text-center text-sm text-slate-500" role="status">
+    <section class="overflow-hidden rounded-2xl border border-ui bg-ui-surface" aria-label="Статті блогу">
+      <div v-if="pending" class="px-4 py-10 text-center text-sm text-ui-secondary" role="status">
         Завантаження матеріалів…
       </div>
       <div v-else-if="!posts.length" class="px-4 py-10 text-center">
-        <p class="font-medium text-slate-900">Матеріалів поки немає</p>
-        <p class="mt-1 text-sm text-slate-500">Створіть першу статтю для блогу.</p>
+        <p class="font-medium text-ui-primary">Матеріалів поки немає</p>
+        <p class="mt-1 text-sm text-ui-secondary">Створіть першу статтю для блогу.</p>
       </div>
-      <div v-else class="divide-y divide-slate-100">
+      <div v-else class="divide-y divide-ui">
         <article v-for="post in posts" :key="post.id" class="px-4 py-4 sm:px-5">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
               <NuxtLink
                 :to="`/blog/posts/${post.id}`"
-                class="text-base font-semibold text-slate-900 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
+                class="text-base font-semibold text-ui-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--bo-focus-border)]"
               >
                 {{ post.title.uk || post.title.en || 'Без назви' }}
               </NuxtLink>
-              <p class="mt-1 break-all text-sm text-slate-500">/blog/posts/{{ post.slug }}</p>
+              <p class="mt-1 break-all text-sm text-ui-secondary">/blog/posts/{{ post.slug }}</p>
             </div>
             <div class="flex shrink-0 items-center gap-2">
               <span class="rounded-full px-2.5 py-1 text-xs font-medium" :class="statusClass(post.status)">
                 {{ statusLabel(post.status) }}
               </span>
-              <span v-if="post.is_noindex" class="text-xs text-slate-500">noindex</span>
+              <span v-if="post.is_noindex" class="text-xs text-ui-secondary">noindex</span>
             </div>
           </div>
-          <p v-if="post.summary.uk || post.summary.en" class="mt-2 line-clamp-2 text-sm leading-6 text-slate-600">
+          <p v-if="post.summary.uk || post.summary.en" class="mt-2 line-clamp-2 text-sm leading-6 text-ui-secondary">
             {{ post.summary.uk || post.summary.en }}
           </p>
-          <p class="mt-2 text-xs text-slate-500">
+          <p class="mt-2 text-xs text-ui-secondary">
             {{ post.status === 'published' ? 'Опубліковано' : 'Оновлено' }}: {{ formatDate(post.published_at || post.updated_at) }}
           </p>
         </article>
@@ -135,7 +135,7 @@ const statusClass = (status: BlogEditorialStatus) => status === 'published'
       <BaseButton type="button" variant="secondary" :disabled="page <= 1 || pending" class="min-h-11 px-4" @click="page--">
         Назад
       </BaseButton>
-      <p class="text-sm text-slate-500">Сторінка {{ page }} з {{ totalPages }}</p>
+      <p class="text-sm text-ui-secondary">Сторінка {{ page }} з {{ totalPages }}</p>
       <BaseButton type="button" variant="secondary" :disabled="page >= totalPages || pending" class="min-h-11 px-4" @click="page++">
         Далі
       </BaseButton>

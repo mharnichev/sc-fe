@@ -128,9 +128,9 @@ const syncDefaults = async () => {
   <div class="space-y-6">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <NuxtLink to="/masters" class="text-sm font-medium text-cyan-700">Назад до майстрів</NuxtLink>
-        <p class="mt-4 text-sm uppercase tracking-[0.3em] text-cyan-700">Адмін</p>
-        <h1 class="mt-2 text-3xl font-semibold text-slate-900">
+        <NuxtLink to="/masters" class="text-sm font-medium text-ui-accent">Назад до майстрів</NuxtLink>
+        <p class="mt-4 text-sm uppercase tracking-[0.3em] text-ui-accent">Адмін</p>
+        <h1 class="mt-2 text-3xl font-semibold text-ui-primary">
           {{ selectedMaster ? `${masterName(selectedMaster)} Services` : `Майстер #${barberId} Services` }}
         </h1>
       </div>
@@ -139,17 +139,17 @@ const syncDefaults = async () => {
           <PlusIcon class="h-4 w-4" aria-hidden="true" />
           Створити послугу майстра
         </BaseButton>
-        <BaseButton :disabled="syncPending" class="rounded-full border border-slate-300 px-5 py-3 text-sm font-medium text-slate-700 disabled:opacity-60" @click="syncDefaults">
+        <BaseButton variant="ghost" :disabled="syncPending" class="rounded-full border border-ui px-5 py-3 text-sm font-medium text-ui-secondary disabled:opacity-60" @click="syncDefaults">
           {{ syncPending ? 'Синхронізація...' : 'Синхронізувати відсутні типові послуги' }}
         </BaseButton>
       </div>
     </div>
-    <p class="rounded-2xl bg-cyan-50 px-4 py-3 text-sm text-cyan-800">
+    <p class="rounded-2xl bg-ui-accent-surface px-4 py-3 text-sm text-ui-accent">
       Синхронізація додає лише відсутні активні базові послуги для цього майстра. Вона не перезаписує власні назви, ціни, тривалість або описи наявних послуг майстра.
     </p>
 
-    <section class="space-y-5 rounded-[0.875rem] border border-slate-200 bg-white p-6 shadow-sm">
-        <p v-if="error" class="rounded-2xl bg-rose-50 px-4 py-3 text-sm text-rose-600">
+    <section class="space-y-5 rounded-[0.875rem] border border-ui bg-ui-surface p-6 shadow-sm">
+        <p v-if="error" class="rounded-2xl bg-ui-danger-surface px-4 py-3 text-sm text-ui-danger">
           {{ apiErrorMessage(error, 'Не вдалося завантажити послуги майстра.') }}
         </p>
         <BaseTable

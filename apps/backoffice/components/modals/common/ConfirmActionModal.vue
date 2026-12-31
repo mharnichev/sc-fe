@@ -47,14 +47,14 @@ const confirm = () => {
       <div class="space-y-5">
         <p class="break-words text-sm leading-6 text-ui-secondary">{{ message }}</p>
 
-        <dl v-if="contextItems.length" class="space-y-3 rounded-2xl bg-slate-50 p-4 text-sm">
+        <dl v-if="contextItems.length" class="space-y-3 rounded-2xl bg-ui-elevated p-4 text-sm">
           <div v-for="item in contextItems" :key="item.label" class="grid gap-1 sm:grid-cols-[130px_1fr]">
-            <dt class="font-medium text-slate-500">{{ item.label }}</dt>
-            <dd class="font-medium text-slate-900">{{ item.value }}</dd>
+            <dt class="font-medium text-ui-secondary">{{ item.label }}</dt>
+            <dd class="font-medium text-ui-primary">{{ item.value }}</dd>
           </div>
         </dl>
 
-        <p v-if="error" role="alert" class="text-sm text-rose-700">{{ error }}</p>
+        <p v-if="error" role="alert" class="text-sm text-ui-danger">{{ error }}</p>
         <footer class="backoffice-modal-actions">
           <BaseButton type="button" class="backoffice-modal-action-button backoffice-modal-action-neutral" :disabled="pending" @click="close">
             <XMarkIcon class="h-4 w-4" aria-hidden="true" />

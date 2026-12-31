@@ -78,13 +78,13 @@ const setValue = (value: BaseMultiSelectValue[]) => {
     </template>
 
     <template #option="{ option }">
-      <span class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+      <span class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ui-subtle text-xs font-semibold text-ui-secondary">
         <img v-if="masterImageUrl(option.meta)" :src="masterImageUrl(option.meta)" :alt="masterDisplayName(option.meta)" class="h-full w-full object-cover">
         <span v-else>{{ masterInitials(option.meta) }}</span>
       </span>
       <span class="min-w-0 flex-1">
-        <span class="block font-medium text-slate-900">{{ option.label }}</span>
-        <span v-if="option.description" class="block truncate text-xs text-slate-500">{{ option.description }}</span>
+        <span class="block font-medium text-ui-primary">{{ option.label }}</span>
+        <span v-if="option.description" class="block truncate text-xs text-ui-secondary">{{ option.description }}</span>
       </span>
     </template>
   </BaseMultiSelect>

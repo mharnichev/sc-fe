@@ -49,9 +49,9 @@ const refreshAll = () => refresh()
   <div class="space-y-3 xl:space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-2 xl:gap-3">
       <div>
-        <p class="type-eyebrow text-xs text-cyan-700 xl:text-sm">Статистика</p>
-        <h1 class="type-page-title mt-1 text-2xl text-slate-900 xl:text-3xl">Статистика барбершопу</h1>
-        <p class="mt-1 max-w-2xl text-xs leading-5 text-slate-500 xl:mt-2 xl:text-sm xl:leading-6">
+        <p class="type-eyebrow text-xs text-ui-accent xl:text-sm">Статистика</p>
+        <h1 class="type-page-title mt-1 text-2xl text-ui-primary xl:text-3xl">Статистика барбершопу</h1>
+        <p class="mt-1 max-w-2xl text-xs leading-5 text-ui-secondary xl:mt-2 xl:text-sm xl:leading-6">
           Загальний дохід, клієнти, записи та порівняння майстрів за місяць.
         </p>
       </div>
@@ -64,7 +64,7 @@ const refreshAll = () => refresh()
       @refresh="refreshAll"
     />
 
-    <p v-if="error" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-600 xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
+    <p v-if="error" class="rounded-xl bg-ui-danger-surface px-3 py-2 text-xs text-ui-danger xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
       {{ statisticsErrorMessage(error, 'Не вдалося завантажити статистику адміністратора. Перевірте, що backend запущений з monthly statistics API.') }}
     </p>
 
@@ -115,19 +115,19 @@ const refreshAll = () => refresh()
         all-label="Оберіть майстра"
         value-type="number"
         compact
-        field-class="grid gap-1.5 text-sm font-medium text-slate-700"
+        field-class="grid gap-1.5 text-sm font-medium text-ui-secondary"
         trigger-class="min-h-11 rounded-2xl px-4 py-2.5 shadow-sm"
         menu-class="z-[260]"
       >
         <template #icon>
-          <UserCircleIcon class="h-4 w-4 text-slate-500" aria-hidden="true" />
+          <UserCircleIcon class="h-4 w-4 text-ui-secondary" aria-hidden="true" />
         </template>
       </MasterSelect>
       <template #actions>
         <NuxtLink
           :to="selectedBarberPath || '/admin/statistics'"
           class="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition md:w-auto xl:min-h-11 xl:px-5 xl:py-2.5 xl:text-sm"
-          :class="selectedBarberPath ? 'border-cyan-200 bg-cyan-50 text-cyan-800 hover:border-cyan-300 hover:bg-cyan-100' : 'pointer-events-none border-slate-300 bg-slate-100 text-slate-400 opacity-70'"
+          :class="selectedBarberPath ? 'border-ui-accent bg-ui-accent-surface text-ui-accent hover:border-ui-accent hover:bg-ui-hover' : 'pointer-events-none border-ui bg-ui-subtle text-ui-muted opacity-70'"
         >
           <EyeIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
           Переглянути майстра
@@ -142,10 +142,10 @@ const refreshAll = () => refresh()
         title="Популярні послуги барбершопу"
       />
 
-      <section class="rounded-[0.625rem] border border-slate-200 bg-white p-3 shadow-sm xl:rounded-[0.875rem] xl:p-4">
-        <h2 class="text-base font-semibold text-slate-900 xl:text-lg">Топ майстрів</h2>
+      <section class="rounded-[0.625rem] border border-ui bg-ui-surface p-3 shadow-sm xl:rounded-[0.875rem] xl:p-4">
+        <h2 class="text-base font-semibold text-ui-primary xl:text-lg">Топ майстрів</h2>
         <div v-if="pending" class="mt-3 space-y-2 xl:mt-4 xl:space-y-3">
-          <div v-for="index in 4" :key="index" class="h-12 animate-pulse rounded-xl bg-slate-100 xl:h-14 xl:rounded-2xl" />
+          <div v-for="index in 4" :key="index" class="h-12 animate-pulse rounded-xl bg-ui-subtle xl:h-14 xl:rounded-2xl" />
         </div>
         <StatisticsEmptyState
           v-else-if="!topBarbers.length"
@@ -158,13 +158,13 @@ const refreshAll = () => refresh()
             v-for="(row, index) in topBarbers.slice(0, 5)"
             :key="row.barber.id"
             :to="`/admin/statistics/barbers/${row.barber.id}`"
-            class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2.5 transition hover:border-cyan-300 hover:bg-cyan-50 xl:gap-3 xl:rounded-2xl xl:px-4 xl:py-3"
+            class="flex items-center justify-between gap-2 rounded-xl border border-ui px-3 py-2.5 transition hover:border-ui-accent hover:bg-ui-hover xl:gap-3 xl:rounded-2xl xl:px-4 xl:py-3"
           >
             <span class="min-w-0">
-              <span class="block truncate text-sm font-medium text-slate-900 xl:text-base">#{{ index + 1 }} {{ barberName(row.barber) }}</span>
-              <span class="mt-0.5 block text-xs text-slate-500 xl:mt-1 xl:text-sm">{{ row.completed_appointments }} записів · {{ row.unique_clients }} клієнтів із завершеним візитом</span>
+              <span class="block truncate text-sm font-medium text-ui-primary xl:text-base">#{{ index + 1 }} {{ barberName(row.barber) }}</span>
+              <span class="mt-0.5 block text-xs text-ui-secondary xl:mt-1 xl:text-sm">{{ row.completed_appointments }} записів · {{ row.unique_clients }} клієнтів із завершеним візитом</span>
             </span>
-            <span class="shrink-0 text-xs font-semibold text-slate-900 xl:text-sm">{{ formatMoney(row.revenue) }}</span>
+            <span class="shrink-0 text-xs font-semibold text-ui-primary xl:text-sm">{{ formatMoney(row.revenue) }}</span>
           </NuxtLink>
         </div>
       </section>

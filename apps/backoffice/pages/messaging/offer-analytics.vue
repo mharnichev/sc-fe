@@ -126,7 +126,7 @@ onMounted(async () => {
           <p class="text-sm text-ui-muted">Період відбирає когорту запусків за часом фіксації аудиторії (або створення до фіксації). Показники містять накопичені результати цих запусків, включно з подіями після кінця періоду.</p>
         </template>
       </BaseFilterPanel>
-      <p v-if="error" role="alert" class="text-red-500">{{ error }}</p>
+      <p v-if="error" role="alert" class="text-ui-danger">{{ error }}</p>
       <section v-if="analytics" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="offer-analytics-metrics"><article v-for="metric in metrics" :key="String(metric[0])" class="base-card rounded-2xl p-4"><p class="text-sm text-ui-muted">{{ metric[0] }}</p><strong class="mt-2 block text-2xl">{{ metric[1] }}</strong></article></section>
       <p class="text-sm text-ui-muted">Конверсія бронювання = створені бронювання / доступні до зв’язку; конверсія використання = унікальні клієнти із завершеним візитом / доступні до зв’язку. За відсутності знаменника показано «—». Скасування та неявки не є використанням знижки. Технічні запити, сканери та попередній перегляд посилання не є підтвердженим відкриттям. Прийняття провайдером не підтверджує доставку. Виручка спостережена, її не можна вважати додатковою.</p>
     </template>

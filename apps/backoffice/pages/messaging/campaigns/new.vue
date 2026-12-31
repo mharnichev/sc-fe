@@ -271,7 +271,7 @@ const confirmActivation = () => ask({
   <div class="messaging-page space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <p class="text-sm uppercase tracking-[0.3em] text-cyan-700">Комунікації</p>
+        <p class="text-sm uppercase tracking-[0.3em] text-ui-accent">Комунікації</p>
         <h1 class="mt-2 text-3xl font-semibold text-ui-primary">{{ notificationDraft ? 'Нове сповіщення' : 'Нова кампанія' }}</h1>
       </div>
       <NuxtLink :to="notificationDraft ? '/messaging/notifications' : '/messaging/campaigns'" class="messaging-secondary-action rounded-full px-5 py-3 text-sm">До списку</NuxtLink>
@@ -363,7 +363,7 @@ const confirmActivation = () => ask({
             </BaseSelect>
             <BaseTextarea v-model="form.message_body" label="Текст" :rows="7" :hint="`${form.message_body.length} символів`"><template #label><MessagingCampaignFieldHelp label="Текст" /></template><template #icon><ChatBubbleLeftRightIcon class="h-4 w-4" aria-hidden="true" /></template></BaseTextarea>
             <MessagingVariablePicker @select="insertVariable" />
-            <div v-if="requiredMissingVariables.length" class="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700">
+            <div v-if="requiredMissingVariables.length" class="rounded-2xl bg-ui-danger-surface p-4 text-sm text-ui-danger">
               Не вистачає змінних: {{ requiredMissingVariables.join(', ') }}
             </div>
 
@@ -421,7 +421,7 @@ const confirmActivation = () => ask({
             </BaseInput>
 
           </div>
-          <p v-for="issue in scheduleErrors" :key="issue" role="alert" class="text-sm text-red-500">{{ issue }}</p>
+          <p v-for="issue in scheduleErrors" :key="issue" role="alert" class="text-sm text-ui-danger">{{ issue }}</p>
           <BaseToggle v-if="reviewNotification" v-model="form.quiet_hours_enabled" label="Не надсилати вночі"><MessagingCampaignFieldHelp label="Не надсилати вночі" /></BaseToggle>
           <div v-if="reviewNotification && form.quiet_hours_enabled" class="grid max-w-md gap-4 sm:grid-cols-2">
             <BaseInput v-model="form.quiet_hours_from" label="Початок тихих годин" type="time"><template #label><MessagingCampaignFieldHelp label="Початок тихих годин" /></template></BaseInput>
@@ -433,13 +433,13 @@ const confirmActivation = () => ask({
           <div class="space-y-3">
             <h2 class="inline-flex items-center gap-2 text-xl font-semibold text-ui-primary"><EyeIcon class="h-5 w-5" aria-hidden="true" />Фінальна перевірка</h2>
             <p v-if="existingNotification" role="alert" class="text-sm text-ui-muted">Сповіщення цього типу вже існує. <NuxtLink :to="`/messaging/campaigns/${existingNotification.id}`" class="text-ui-accent underline">Налаштувати {{ existingNotification.name }}</NuxtLink></p>
-            <dl class="grid gap-3 rounded-[1.25rem] bg-slate-50 p-4 text-sm md:grid-cols-2">
+            <dl class="grid gap-3 rounded-[1.25rem] bg-ui-elevated p-4 text-sm md:grid-cols-2">
               <div><dt class="text-ui-muted"><MessagingCampaignFieldHelp label="Назва" /></dt><dd class="font-medium text-ui-primary">{{ form.name || '—' }}</dd></div>
               <div><dt class="text-ui-muted"><MessagingCampaignFieldHelp label="Аудиторія" :help="notificationDraft ? availableCampaignTypes.find(item => item.value === form.type)?.helper : campaignFieldExplanations['Джерело аудиторії']" /></dt><dd class="font-medium text-ui-primary">{{ notificationDraft ? 'Отримувачі відповідної сервісної події' : audienceMode === 'segments' ? `${form.segment_ids?.length || 0} сегментів; кількість і канали перевіряються після збереження` : `${estimate?.eligible || 0} доступних, ${estimate?.excluded || 0} виключено` }}</dd></div>
               <div><dt class="text-ui-muted"><MessagingCampaignFieldHelp label="Канали" /></dt><dd class="mt-1">{{ channelStrategyLabel(form.channel_strategy, form.channel) }}</dd></div>
               <div><dt class="text-ui-muted"><MessagingCampaignFieldHelp label="Розклад" :help="campaignFieldExplanations['Час відправки']" /></dt><dd class="font-medium text-ui-primary">{{ form.schedule_mode }}</dd></div>
             </dl>
-            <div v-if="validationErrors.length" class="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700">
+            <div v-if="validationErrors.length" class="rounded-2xl bg-ui-danger-surface p-4 text-sm text-ui-danger">
               <p v-for="item in validationErrors" :key="item">{{ item }}</p>
             </div>
             <p v-if="!notificationDraft" class="text-sm text-ui-muted">Збереження створює чернетку без відправки. На сторінці кампанії перевірте конкретну аудиторію та підтвердьте запуск окремою дією.</p>

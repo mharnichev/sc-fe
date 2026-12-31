@@ -90,7 +90,7 @@ const reload = async () => { if (await read.load() && pendingReturnId.value && !
 const changed = async () => { await read.load(); emit('changed') }
 </script>
 <template>
-  <section aria-label="Повернення Checkbox" class="space-y-4 rounded-[1.75rem] border border-amber-200 bg-white p-6 text-slate-900">
+  <section aria-label="Повернення Checkbox" class="space-y-4 rounded-[1.75rem] border border-ui-warning bg-ui-surface p-6 text-ui-primary">
     <h2 class="text-xl font-semibold">Повернення Checkbox</h2><p v-if="state" class="rounded-xl ui-status-warning p-3 font-semibold" role="status">{{ checkboxNotice(state) }}</p><p>Ручний запис доказів повернення грошей не виконує банківського переказу. Повернення чека й фізичне приймання — окремі факти.</p>
     <BaseButton variant="neutral" :disabled="loading || busy" @click="reload">Оновити повернення Checkbox</BaseButton>
     <template v-if="state">

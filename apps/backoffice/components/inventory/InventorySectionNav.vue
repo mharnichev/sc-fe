@@ -80,10 +80,10 @@ watch([() => route.path, sections], () => nextTick(revealActiveSection))
           v-for="section in sections"
           :key="section.to"
           :to="isActive(section.to) ? route.fullPath : section.to"
-          class="group flex shrink-0 min-h-14 items-center gap-3 rounded-xl border px-3 py-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+          class="group flex shrink-0 min-h-14 items-center gap-3 rounded-xl border px-3 py-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ui"
           :class="isActive(section.to)
             ? 'border-[var(--bo-border-strong)] bg-ui-subtle text-ui-primary shadow-sm'
-            : 'border-transparent text-ui-secondary hover:border-[var(--bo-border)] hover:bg-ui-subtle hover:text-ui-primary'"
+            : 'border-transparent text-ui-secondary hover:border-[var(--bo-border)] hover:bg-ui-hover hover:text-ui-primary'"
           :aria-current="isActive(section.to) ? 'page' : undefined"
         >
           <span

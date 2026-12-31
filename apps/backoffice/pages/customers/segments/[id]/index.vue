@@ -43,9 +43,9 @@ function archive() {
 </script>
 <template>
   <div class="space-y-6">
-    <NuxtLink to="/customers/segments" class="text-sm text-cyan-700 underline">← Сегменти</NuxtLink>
+    <NuxtLink to="/customers/segments" class="text-sm text-ui-accent underline">← Сегменти</NuxtLink>
     <p v-if="pending" role="status">Завантаження…</p>
-    <div v-else-if="error" role="alert" class="space-y-3 text-rose-600"><p>{{ segmentApiError(error) }}</p><BaseButton variant="neutral" @click="refresh()">Повторити</BaseButton></div>
+    <div v-else-if="error" role="alert" class="space-y-3 text-ui-danger"><p>{{ segmentApiError(error) }}</p><BaseButton variant="neutral" @click="refresh()">Повторити</BaseButton></div>
     <template v-else-if="segment">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div><h1 class="text-3xl font-semibold text-ui-primary">{{ segment.name }}</h1><p v-if="segment.description" class="mt-2 text-ui-secondary">{{ segment.description }}</p></div>
@@ -65,9 +65,9 @@ function archive() {
       <BaseCard id="campaigns" class="space-y-3">
         <h2 class="text-xl font-semibold text-ui-primary">Пов’язані кампанії</h2>
         <p v-if="campaignsPending" role="status" class="text-sm text-ui-muted">Шукаємо кампанії…</p>
-        <div v-else-if="campaignsError" role="alert" class="space-y-2 text-sm text-rose-600"><p>{{ campaignsError }}</p><BaseButton variant="neutral" @click="loadCampaigns">Повторити</BaseButton></div>
+        <div v-else-if="campaignsError" role="alert" class="space-y-2 text-sm text-ui-danger"><p>{{ campaignsError }}</p><BaseButton variant="neutral" @click="loadCampaigns">Повторити</BaseButton></div>
         <p v-else-if="!campaigns.length" class="text-sm text-ui-muted">Немає кампаній із поточним посиланням на цей сегмент. Історичні знімки доступні в результатах відповідних кампаній.</p>
-        <ul v-else class="space-y-2"><li v-for="campaign in campaigns" :key="campaign.id"><NuxtLink :to="`/messaging/campaigns/${campaign.id}`" class="text-cyan-700 underline">{{ campaign.name }}{{ campaign.status === 'archived' ? ' (архів)' : '' }}</NuxtLink></li></ul>
+        <ul v-else class="space-y-2"><li v-for="campaign in campaigns" :key="campaign.id"><NuxtLink :to="`/messaging/campaigns/${campaign.id}`" class="text-ui-accent underline">{{ campaign.name }}{{ campaign.status === 'archived' ? ' (архів)' : '' }}</NuxtLink></li></ul>
       </BaseCard>
     </template>
   </div>

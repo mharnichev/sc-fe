@@ -4,7 +4,7 @@ import { bookingEndTime, bookingTimeDuration, parseBookingTime } from '~/utils/b
 import type { Booking, BookingPricingPayload, BookingSchedulePayload, BookingStatus } from '~/composables/useBackofficeApi'
 import type { Master, Promotion, Service } from '~/composables/useBackofficeApi'
 
-const headingClass = 'flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-xs sm:tracking-[0.18em]'
+const headingClass = 'flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-ui-secondary sm:text-xs sm:tracking-[0.18em]'
 
 const props = defineProps<{
   modelValue: boolean
@@ -469,7 +469,7 @@ onBeforeUnmount(() => {
           <NuxtLink
             v-if="customerProfilePath"
             :to="customerProfilePath"
-            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-300 text-slate-600 transition hover:bg-white hover:text-slate-950"
+            class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-ui text-ui-secondary transition hover:bg-ui-hover hover:text-ui-primary"
             aria-label="Відкрити профіль клієнта"
             title="Відкрити профіль клієнта"
           >
@@ -496,24 +496,24 @@ onBeforeUnmount(() => {
           <BaseButton v-if="needsRefresh" :disabled="checking" class="mt-2" @click="retryLoad">Оновити дані</BaseButton>
         </div>
         <dl class="grid grid-cols-2 gap-2 sm:gap-3">
-          <div class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
+          <div class="rounded-xl bg-ui-elevated px-3 py-2 sm:rounded-2xl sm:p-3">
             <dt :class="headingClass">
               <UserIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Клієнт
             </dt>
-            <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ customerName(booking) }}</dd>
+            <dd class="mt-1 text-sm font-medium text-ui-primary sm:mt-2 sm:text-base">{{ customerName(booking) }}</dd>
           </div>
-          <div class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
+          <div class="rounded-xl bg-ui-elevated px-3 py-2 sm:rounded-2xl sm:p-3">
             <dt :class="headingClass">
               <PhoneIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Телефон
             </dt>
-            <dd class="mt-1 flex items-center justify-between gap-2 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">
+            <dd class="mt-1 flex items-center justify-between gap-2 text-sm font-medium text-ui-primary sm:mt-2 sm:text-base">
               <span class="min-w-0 truncate">{{ bookingPhone(booking) || '-' }}</span>
-              <BaseButton
+              <BaseButton variant="ghost"
                 v-if="bookingPhone(booking)"
                 type="button"
-                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-300 text-slate-600 transition hover:bg-white"
+                class="!min-h-0 !p-0 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-ui text-ui-secondary transition hover:bg-ui-hover"
                 :aria-label="phoneCopied ? 'Телефон скопійовано' : 'Скопіювати телефон'"
                 :title="phoneCopied ? 'Скопійовано' : 'Скопіювати'"
                 @click="copyPhone"
@@ -522,12 +522,12 @@ onBeforeUnmount(() => {
               </BaseButton>
             </dd>
           </div>
-          <div v-if="!isBarber" class="relative col-span-2 rounded-xl bg-slate-50 py-2 !pl-16 pr-3 sm:col-span-1 sm:rounded-2xl sm:py-3">
+          <div v-if="!isBarber" class="relative col-span-2 rounded-xl bg-ui-elevated py-2 !pl-16 pr-3 sm:col-span-1 sm:rounded-2xl sm:py-3">
             <dt :class="headingClass">
               <UserIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Майстер
             </dt>
-            <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">
+            <dd class="mt-1 text-sm font-medium text-ui-primary sm:mt-2 sm:text-base">
               <MasterProfileAvatar v-if="resolvedMaster?.id || booking?.master_id"
                 class="absolute left-3 top-1/2 -translate-y-1/2"
                 :master-id="Number(resolvedMaster?.id || booking?.master_id)" :master="resolvedMaster"
@@ -535,14 +535,14 @@ onBeforeUnmount(() => {
               {{ masterName(resolvedMaster) }}
             </dd>
           </div>
-          <div v-if="redirectSourceName" class="bg-slate-50 col-span-2 sm:col-span-1 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
+          <div v-if="redirectSourceName" class="bg-ui-elevated col-span-2 sm:col-span-1 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
             <dt :class="headingClass">
               <ArrowUturnRightIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Перенаправлено від
             </dt>
-            <dd class="text-slate-900 mt-1 text-sm font-medium sm:mt-2 sm:text-base">{{ redirectSourceName }}</dd>
+            <dd class="text-ui-primary mt-1 text-sm font-medium sm:mt-2 sm:text-base">{{ redirectSourceName }}</dd>
           </div>
-          <div class="booking-tone booking-tone--services bg-slate-50 col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" :class="isBarber && !redirectSourceName ? '' : 'sm:col-span-1'">
+          <div class="booking-tone booking-tone--services bg-ui-elevated col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" :class="isBarber && !redirectSourceName ? '' : 'sm:col-span-1'">
             <dt :class="headingClass">
               <ScissorsIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span class="flex-1">Послуги</span>
@@ -558,7 +558,7 @@ onBeforeUnmount(() => {
                 <PencilIcon class="h-4 w-4" aria-hidden="true" />
               </BaseButton>
             </dt>
-            <dd class="booking-inset mt-1 space-y-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">
+            <dd class="booking-inset mt-1 space-y-1 text-sm font-medium text-ui-primary sm:mt-2 sm:text-base">
               <div v-if="!resolvedServices.length">
                 {{ bookingServicesLabel(booking, services || []) }}
               </div>
@@ -594,16 +594,16 @@ onBeforeUnmount(() => {
                       >
                         <CheckIcon class="h-5 w-5" stroke-width="2" aria-hidden="true" />
                       </button>
-                      <button
+                      <BaseButton variant="ghost"
                         type="button"
-                        class="grid h-8 w-8 place-items-center rounded-full hover:bg-slate-400/20"
+                        class="!p-0 grid h-8 w-8 place-items-center rounded-full hover:bg-ui-hover"
                         aria-label="Скасувати зміну ціни"
                         title="Скасувати"
                         :disabled="interactionBusy"
                         @click="resetPricingForm"
                       >
                         <XMarkIcon class="h-5 w-5" aria-hidden="true" />
-                      </button>
+                      </BaseButton>
                     </div>
                   </div>
                   <details v-if="isAdmin && (hasPromotion || promotions?.length)" class="w-full text-xs">
@@ -616,11 +616,11 @@ onBeforeUnmount(() => {
                       aria-label="Акція бронювання"
                       @update:model-value="pricingForm.promotion_code = String($event || '')"
                     />
-                    <p v-if="hasPromotion" class="mt-1 text-slate-500">Щоб прибрати застосовану знижку, виберіть «Без акції».</p>
+                    <p v-if="hasPromotion" class="mt-1 text-ui-secondary">Щоб прибрати застосовану знижку, виберіть «Без акції».</p>
                   </details>
-                  <p v-if="pricingError || actionError" role="alert" class="w-full text-xs text-rose-600">{{ pricingError || actionError }}</p>
+                  <p v-if="pricingError || actionError" role="alert" class="w-full text-xs text-ui-danger">{{ pricingError || actionError }}</p>
                 </form>
-                <span v-else class="whitespace-nowrap text-xs text-slate-500 sm:text-sm">
+                <span v-else class="whitespace-nowrap text-xs text-ui-secondary sm:text-sm">
                   <button
                     v-if="canEditBookingPricing && !editingPrice && !serviceEditing"
                     type="button"
@@ -637,22 +637,22 @@ onBeforeUnmount(() => {
               </div>
             </dd>
           </div>
-          <div v-if="showPayment" class="booking-tone booking-tone--price bg-slate-50 col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
+          <div v-if="showPayment" class="booking-tone booking-tone--price bg-ui-elevated col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
             <dt :class="headingClass">
               <BanknotesIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span class="flex-1">Оплата</span>
             </dt>
             <dd v-if="bookingDiscount > 0" class="mt-1.5 grid grid-cols-2 gap-1.5 text-xs sm:text-sm">
               <span class="booking-money-card rounded-lg px-3 py-2">
-                <span class="block text-xs text-slate-500">Знижка</span>
-                <span class="font-semibold text-emerald-700">-{{ formatMoney(bookingDiscount) }}</span>
+                <span class="block text-xs text-ui-secondary">Знижка</span>
+                <span class="font-semibold text-ui-success">-{{ formatMoney(bookingDiscount) }}</span>
               </span>
               <span class="booking-money-card rounded-lg px-3 py-2">
-                <span class="block text-xs text-slate-500">До сплати</span>
-                <span class="font-semibold text-slate-900">{{ formatMoney(bookingTotal) }}</span>
+                <span class="block text-xs text-ui-secondary">До сплати</span>
+                <span class="font-semibold text-ui-primary">{{ formatMoney(bookingTotal) }}</span>
               </span>
             </dd>
-            <dd v-else class="mt-1 text-sm font-semibold text-slate-900 sm:text-base">
+            <dd v-else class="mt-1 text-sm font-semibold text-ui-primary sm:text-base">
               {{ formatMoney(bookingTotal) }}
             </dd>
           </div>
@@ -660,7 +660,7 @@ onBeforeUnmount(() => {
             <ReceiptPercentIcon class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span class="min-w-0 break-words">Стрижка за акцією: {{ promotionLabel }}</span>
           </p>
-          <form v-if="canEditBooking && serviceEditing" class="booking-tone booking-tone--services bg-slate-50 col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" @submit.prevent="submitServices">
+          <form v-if="canEditBooking && serviceEditing" class="booking-tone booking-tone--services bg-ui-elevated col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" @submit.prevent="submitServices">
             <ServiceMultiSelect v-model="serviceForm.service_ids" :services="editableServiceOptions" :disabled="interactionBusy" />
             <p v-if="serviceError || actionError" class="booking-schedule-error mt-2 text-xs" role="alert">{{ serviceError || actionError }}</p>
             <footer class="backoffice-modal-actions mt-2">
@@ -674,7 +674,7 @@ onBeforeUnmount(() => {
               </BaseButton>
             </footer>
           </form>
-          <div class="booking-tone booking-tone--time bg-slate-50 col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
+          <div class="booking-tone booking-tone--time bg-ui-elevated col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3">
             <dt :class="headingClass">
               <ClockIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span class="flex-1">Час послуги</span>
@@ -688,32 +688,32 @@ onBeforeUnmount(() => {
                 @click="scheduleEditing = true"
               ><PencilIcon class="h-4 w-4" aria-hidden="true" /></BaseButton>
             </dt>
-            <dd class="mt-1 grid grid-cols-2 gap-2 text-sm font-medium text-slate-900">
+            <dd class="mt-1 grid grid-cols-2 gap-2 text-sm font-medium text-ui-primary">
               <div class="booking-inset min-w-0">
-                <span class="mb-1 flex items-center gap-1 text-[10px] font-normal text-slate-500"><PlayIcon class="h-3 w-3" aria-hidden="true" />Початок</span>
+                <span class="mb-1 flex items-center gap-1 text-[10px] font-normal text-ui-secondary"><PlayIcon class="h-3 w-3" aria-hidden="true" />Початок</span>
                 {{ formatDateTime(bookingStart(booking)) }}
               </div>
               <div class="booking-inset min-w-0">
-                <span class="mb-1 flex items-center gap-1 text-[10px] font-normal text-slate-500"><StopIcon class="h-3 w-3" aria-hidden="true" />Завершення</span>
+                <span class="mb-1 flex items-center gap-1 text-[10px] font-normal text-ui-secondary"><StopIcon class="h-3 w-3" aria-hidden="true" />Завершення</span>
                 {{ formatDateTime(bookingEnd(booking)) }}
               </div>
             </dd>
           </div>
-          <form v-if="canEditBooking && scheduleEditing" class="booking-tone booking-tone--time bg-slate-50 col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" @submit.prevent="submitSchedule">
+          <form v-if="canEditBooking && scheduleEditing" class="booking-tone booking-tone--time bg-ui-elevated col-span-2 rounded-xl px-3 py-2 sm:rounded-2xl sm:p-3" @submit.prevent="submitSchedule">
             <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:items-end">
-              <label class="col-span-2 min-w-0 space-y-1 text-xs font-medium text-slate-600 sm:col-span-1">
+              <label class="col-span-2 min-w-0 space-y-1 text-xs font-medium text-ui-secondary sm:col-span-1">
                 <span>Дата</span>
-                <BaseCalendar v-model="scheduleForm.date" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                <BaseCalendar v-model="scheduleForm.date" required class="w-full rounded-xl border border-ui px-3 py-2 text-sm" />
               </label>
-              <label class="space-y-1 text-xs font-medium text-slate-600">
+              <label class="space-y-1 text-xs font-medium text-ui-secondary">
                 <span>Початок</span>
                 <BaseInput :model-value="scheduleForm.start_time" @update:model-value="setScheduleStart" required type="text" inputmode="text" placeholder="ГГ:ХХ" :maxlength="5" autocomplete="off" :aria-describedby="scheduleError || actionError ? scheduleErrorId : undefined" input-class="base-control min-w-0 w-full px-3 py-2 text-sm" />
               </label>
-              <label class="min-w-0 space-y-1 text-xs font-medium text-slate-600">
+              <label class="min-w-0 space-y-1 text-xs font-medium text-ui-secondary">
                 <span>Завершення</span>
                 <BaseInput :model-value="scheduleForm.end_time" @update:model-value="setScheduleEnd" required type="text" inputmode="text" placeholder="ГГ:ХХ" :maxlength="5" autocomplete="off" :aria-describedby="scheduleError || actionError ? scheduleErrorId : undefined" input-class="base-control min-w-0 w-full px-3 py-2 text-sm" />
               </label>
-              <label class="col-span-2 min-w-0 space-y-1 text-xs font-medium text-slate-600 sm:col-span-1">
+              <label class="col-span-2 min-w-0 space-y-1 text-xs font-medium text-ui-secondary sm:col-span-1">
                 <span>Тривалість, хв</span>
                 <BaseInput :model-value="scheduleForm.duration_minutes" @update:model-value="setScheduleDuration" required type="number" min="1" step="1" input-class="base-control min-w-0 w-full px-3 py-2 text-sm" />
               </label>
@@ -730,64 +730,64 @@ onBeforeUnmount(() => {
               </BaseButton>
             </footer>
           </form>
-          <div class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
+          <div class="rounded-xl bg-ui-elevated px-3 py-2 sm:rounded-2xl sm:p-3">
             <dt :class="headingClass">
               <CalendarDaysIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Створено
             </dt>
-            <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ formatDateTime(booking.created_at) }}</dd>
+            <dd class="mt-1 text-sm font-medium text-ui-primary sm:mt-2 sm:text-base">{{ formatDateTime(booking.created_at) }}</dd>
           </div>
-          <div class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
+          <div class="rounded-xl bg-ui-elevated px-3 py-2 sm:rounded-2xl sm:p-3">
             <dt :class="headingClass">
               <CheckCircleIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Завершено
             </dt>
-            <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ formatDateTime(booking.completed_at) }}</dd>
+            <dd class="mt-1 text-sm font-medium text-ui-primary sm:mt-2 sm:text-base">{{ formatDateTime(booking.completed_at) }}</dd>
           </div>
         </dl>
 
-        <details class="group rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
+        <details class="group rounded-xl bg-ui-elevated px-3 py-2 sm:rounded-2xl sm:p-3">
           <summary :class="headingClass" class="min-h-6 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
             <InformationCircleIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span class="flex-1">Додаткова інформація</span>
-            <ChevronDownIcon class="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180" aria-hidden="true" />
+            <ChevronDownIcon class="h-4 w-4 shrink-0 text-ui-muted transition group-open:rotate-180" aria-hidden="true" />
           </summary>
           <dl class="mt-3 grid grid-cols-2 gap-2 sm:gap-3">
-            <div class="col-span-2 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-100 md:col-span-1">
+            <div class="col-span-2 rounded-lg bg-ui-surface px-3 py-2 ring-1 ring-ui md:col-span-1">
               <dt :class="headingClass">
                 <EnvelopeIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Email
               </dt>
-              <dd class="mt-1 break-words text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ booking.customer_email || booking.customer?.email || '-' }}</dd>
+              <dd class="mt-1 break-words text-sm font-medium text-ui-primary sm:mt-2 sm:text-base">{{ booking.customer_email || booking.customer?.email || '-' }}</dd>
             </div>
-            <div class="col-span-2 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-100 md:col-span-1">
+            <div class="col-span-2 rounded-lg bg-ui-surface px-3 py-2 ring-1 ring-ui md:col-span-1">
               <dt :class="headingClass">
                 <IdentificationIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Профіль клієнта
               </dt>
-              <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">
-                <NuxtLink v-if="booking.customer_id || booking.customer?.id" :to="`/customers/${booking.customer_id || booking.customer?.id}`" class="text-cyan-700 hover:text-cyan-900">
+              <dd class="mt-1 text-sm font-medium text-ui-primary sm:mt-2 sm:text-base">
+                <NuxtLink v-if="booking.customer_id || booking.customer?.id" :to="`/customers/${booking.customer_id || booking.customer?.id}`" class="text-ui-accent hover:text-ui-accent">
                   Customer #{{ booking.customer_id || booking.customer?.id }}
                 </NuxtLink>
                 <span v-else>-</span>
               </dd>
             </div>
-            <div class="col-span-2 rounded-lg bg-white px-3 py-2 ring-1 ring-slate-100 md:col-span-1">
+            <div class="col-span-2 rounded-lg bg-ui-surface px-3 py-2 ring-1 ring-ui md:col-span-1">
               <dt :class="headingClass">
                 <XCircleIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 Скасовано
               </dt>
-              <dd class="mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ formatDateTime(booking.cancelled_at) }}</dd>
+              <dd class="mt-1 text-sm font-medium text-ui-primary sm:mt-2 sm:text-base">{{ formatDateTime(booking.cancelled_at) }}</dd>
             </div>
           </dl>
         </details>
 
-        <div class="rounded-xl bg-slate-50 px-3 py-2 sm:rounded-2xl sm:p-3">
+        <div class="rounded-xl bg-ui-elevated px-3 py-2 sm:rounded-2xl sm:p-3">
           <p :class="headingClass">
             <ChatBubbleLeftEllipsisIcon class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             Коментар клієнта
           </p>
-          <p class="booking-comment mt-1 text-sm font-medium text-slate-900 sm:mt-2 sm:text-base">{{ bookingComment(booking) || 'Без коментаря' }}</p>
+          <p class="booking-comment mt-1 text-sm font-medium text-ui-primary sm:mt-2 sm:text-base">{{ bookingComment(booking) || 'Без коментаря' }}</p>
         </div>
 
         <footer v-if="orderedAllowedStatuses.length || canDeleteBooking" class="backoffice-modal-actions pt-2 sm:pt-3">
@@ -859,7 +859,7 @@ onBeforeUnmount(() => {
   .booking-details-content form.booking-tone > .backoffice-modal-actions { flex-direction: row; }
   .booking-details-content dl { gap: 6px; }
   .booking-details-content dl > :is(div, form),
-  .booking-details-content > :is(details, div.bg-slate-50) { padding: 8px; }
+  .booking-details-content > :is(details, div.bg-ui-elevated) { padding: 8px; }
   .booking-details-content :is(dt, summary, p.uppercase) { font-size: 10px; letter-spacing: 0.03em; }
   .booking-details-content :is(dd, .booking-comment) { margin-top: 4px; font-size: 12px; }
   .booking-details-content .booking-money-card > span:first-child { font-size: 10px; }

@@ -75,10 +75,10 @@ const ratingLabel = (row: DashboardMasterBreakdownItem) =>
 </script>
 
 <template>
-  <section class="rounded-[1.75rem] border border-slate-200 bg-white p-4 shadow-sm">
+  <section class="rounded-[1.75rem] border border-ui bg-ui-surface p-4 shadow-sm">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 class="flex items-center gap-1 text-lg font-semibold text-slate-900">
+        <h2 class="flex items-center gap-1 text-lg font-semibold text-ui-primary">
           Майстри
           <DashboardMetricHelp
             title="Як порівнюються майстри"
@@ -87,15 +87,15 @@ const ratingLabel = (row: DashboardMasterBreakdownItem) =>
             note="Якщо знаменник дорівнює нулю, похідна метрика показується як «Недоступно», а не як нуль."
           />
         </h2>
-        <p class="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
+        <p class="mt-1 max-w-3xl text-sm leading-6 text-ui-secondary">
           Порівняння якості виручки, завантаження та повернення клієнтів. Початкове сортування — за виручкою на доступну годину.
         </p>
       </div>
-      <NuxtLink to="/admin/statistics" class="text-sm font-medium text-cyan-700 hover:text-cyan-900">Повна статистика</NuxtLink>
+      <NuxtLink to="/admin/statistics" class="text-sm font-medium text-ui-accent hover:text-ui-accent">Повна статистика</NuxtLink>
     </div>
 
     <div v-if="loading" class="mt-4 space-y-3">
-      <div v-for="index in 5" :key="index" class="h-16 animate-pulse rounded-2xl bg-slate-100" />
+      <div v-for="index in 5" :key="index" class="h-16 animate-pulse rounded-2xl bg-ui-subtle" />
     </div>
     <StatisticsEmptyState
       v-else-if="!rows.length"
@@ -160,7 +160,7 @@ const ratingLabel = (row: DashboardMasterBreakdownItem) =>
               <NuxtLink
                 :to="`/admin/statistics/barbers/${row.master_id}`"
                 :aria-label="`Деталі: ${row.master_name}`"
-                class="inline-flex h-9 w-9 items-center justify-center rounded-full text-ui-accent hover:bg-ui-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                class="inline-flex h-9 w-9 items-center justify-center rounded-full text-ui-accent hover:bg-ui-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <EyeIcon class="h-5 w-5" aria-hidden="true" />
               </NuxtLink>

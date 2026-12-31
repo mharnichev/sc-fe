@@ -216,6 +216,45 @@ body {
   border-color: var(--bo-border) !important;
 }
 
+/* Interactive states and status colors share the dark palette across pages and portals. */
+.group:hover .group-hover\:text-ui-accent { color: var(--bo-accent-hover) !important; }
+.bg-ui-active { background: var(--bo-surface-active) !important; }
+.focus-visible\:bg-ui-hover:focus-visible,
+.hover\:bg-ui-hover:hover { background: var(--bo-surface-hover) !important; }
+.disabled\:bg-ui-disabled:disabled { background: var(--bo-disabled-bg) !important; }
+.disabled\:text-ui-disabled:disabled { color: var(--bo-disabled-text) !important; }
+.placeholder\:text-ui-muted::placeholder { color: var(--bo-text-muted) !important; }
+.hover\:text-ui-primary:hover { color: var(--bo-text-primary) !important; }
+.ring-ui { --tw-ring-color: var(--bo-border); }
+.focus\:ring-ui:focus,
+.focus-visible\:ring-ui:focus-visible { --tw-ring-color: var(--bo-focus-border); }
+
+.bg-ui-danger-surface { background: var(--bo-danger-surface) !important; }
+.border-ui-danger { border-color: color-mix(in srgb, var(--bo-danger) 32%, transparent) !important; }
+.hover\:text-ui-danger:hover { color: var(--bo-danger) !important; }
+
+.text-ui-warning { color: var(--bo-warning-text) !important; }
+.bg-ui-warning-surface { background: var(--bo-warning-surface) !important; }
+.border-ui-warning { border-color: color-mix(in srgb, var(--bo-warning) 32%, transparent) !important; }
+.hover\:border-ui-warning:hover { border-color: var(--bo-warning) !important; }
+
+.text-ui-info { color: var(--bo-info-text) !important; }
+.bg-ui-info-surface { background: var(--bo-info-surface) !important; }
+.border-ui-info { border-color: color-mix(in srgb, var(--bo-info) 32%, transparent) !important; }
+
+.text-ui-success { color: var(--bo-success-text) !important; }
+.bg-ui-success-surface { background: var(--bo-success-surface) !important; }
+.border-ui-success { border-color: color-mix(in srgb, var(--bo-success) 32%, transparent) !important; }
+.hover\:text-ui-success:hover { color: var(--bo-success) !important; }
+
+.bg-ui-accent-surface { background: color-mix(in srgb, var(--bo-accent) 14%, transparent) !important; }
+.border-ui-accent { border-color: color-mix(in srgb, var(--bo-accent) 32%, transparent) !important; }
+.hover\:border-ui-accent:hover { border-color: var(--bo-accent) !important; }
+.hover\:text-ui-accent:hover { color: var(--bo-accent) !important; }
+
+/* Preserve the quiet zone required by QR readers. */
+.bg-qr-paper { background: #fff !important; }
+
 .ui-eyebrow {
   color: var(--bo-accent);
 }
@@ -977,67 +1016,13 @@ main h2,
 main h3,
 .liquid-glass h1,
 .liquid-glass h2,
-.liquid-glass h3,
-main .text-slate-900,
-main .text-slate-950,
-main .text-slate-800,
-.liquid-glass .text-slate-900,
-.liquid-glass .text-slate-950,
-.liquid-glass .text-slate-800 {
+.liquid-glass h3 {
   color: var(--text-primary) !important;
 }
 
 main label,
-.liquid-glass label,
-main .text-slate-700,
-main .text-slate-600,
-main .text-slate-500,
-.liquid-glass .text-slate-700,
-.liquid-glass .text-slate-600,
-.liquid-glass .text-slate-500,
-.liquid-glass .text-slate-400 {
+.liquid-glass label {
   color: var(--text-secondary) !important;
-}
-
-.text-cyan-500,
-.text-cyan-600,
-.text-cyan-700,
-.text-cyan-800,
-.text-cyan-900,
-.text-cyan-950,
-[class~="hover:text-cyan-700"]:hover,
-[class~="hover:text-cyan-900"]:hover {
-  color: var(--accent-text) !important;
-}
-
-main .bg-white,
-main .bg-slate-50,
-main .bg-slate-100,
-main section[class*="border-slate-200"],
-main article[class*="border-slate-200"],
-main form[class*="border-slate-200"],
-main div[class*="border-slate-200"] {
-  background: var(--glass) !important;
-  border-color: var(--border) !important;
-  box-shadow: var(--surface-shadow) !important;
-  backdrop-filter: blur(32px);
-}
-
-.liquid-glass .bg-slate-50,
-.liquid-glass .bg-slate-100,
-.liquid-glass .bg-white {
-  background: var(--hint-bg) !important;
-  border-color: var(--hint-border) !important;
-  color: var(--hint-text) !important;
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--text-primary) 8%, transparent),
-    0 8px 24px rgba(0, 0, 0, 0.14) !important;
-}
-
-.liquid-glass .bg-slate-50 *,
-.liquid-glass .bg-slate-100 *,
-.liquid-glass .bg-white * {
-  color: inherit;
 }
 
 main article,
@@ -1052,37 +1037,6 @@ main form {
 main article:hover,
 main section[class*="shadow"]:hover {
   border-color: color-mix(in srgb, var(--text-primary) 16%, transparent) !important;
-}
-
-main .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
-main .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
-main .border-slate-100,
-main .border-slate-200,
-main .border-slate-300 {
-  border-color: var(--border) !important;
-}
-
-html:root :is(button, a)[class*="border-slate-300"][class*="text-slate-"],
-html:root :is(button, a)[class*="border-slate-200"][class*="text-slate-"] {
-  background: rgba(255, 255, 255, 0.055) !important;
-  border-color: rgba(255, 255, 255, 0.18) !important;
-  color: rgba(255, 255, 255, 0.82) !important;
-}
-
-html:root :is(button, a)[class*="border-slate-300"][class*="text-slate-"]:not(:disabled):hover,
-html:root :is(button, a)[class*="border-slate-200"][class*="text-slate-"]:not(:disabled):hover {
-  background: rgba(255, 255, 255, 0.18) !important;
-  border-color: rgba(255, 255, 255, 0.34) !important;
-  color: #ffffff !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 10px 24px rgba(0, 0, 0, 0.20) !important;
-}
-
-html:root :is(button, a)[class*="border-slate-300"][class*="text-slate-"]:not(:disabled):hover svg,
-html:root :is(button, a)[class*="border-slate-200"][class*="text-slate-"]:not(:disabled):hover svg {
-  color: #ffffff !important;
-  stroke: currentColor;
 }
 
 main input:not([type="checkbox"]):not([type="radio"]),
@@ -1397,92 +1351,13 @@ main table:not(.base-table) tbody td:last-child {
   border-radius: 0 1rem 1rem 0;
 }
 
-/* Legacy controls also render in dialogs teleported outside main. */
-:is([class~="hover:bg-white"], [class~="hover:bg-slate-50"], [class~="hover:bg-slate-100"]):hover {
-  background: var(--bo-surface-hover) !important;
-}
-
-:is([class~="disabled:bg-slate-50"], [class~="disabled:bg-slate-100"]):disabled {
-  background: var(--bo-disabled-bg) !important;
-}
-
-[class~="hover:bg-rose-50"]:hover {
-  background: var(--bo-danger-surface) !important;
-}
-
-[class~="hover:bg-amber-50"]:hover {
-  background: var(--bo-warning-surface) !important;
-}
-
-main .bg-emerald-50 {
-  background: var(--bo-success-surface) !important;
-}
-
-main .text-emerald-700,
-main .text-emerald-800,
-main .text-emerald-900 {
-  color: var(--bo-success-text) !important;
-}
-
-main .bg-rose-50 {
-  background: var(--bo-danger-surface) !important;
-}
-
-main .text-rose-600,
-main .text-rose-700,
-main .text-rose-800 {
-  color: var(--bo-danger-text) !important;
-}
-
-main .bg-amber-50 {
-  background: var(--bo-warning-surface) !important;
-}
-
-main .border-amber-200,
-main .border-amber-300 {
-  border-color: color-mix(in srgb, var(--bo-warning) 30%, transparent) !important;
-}
-
-main .text-amber-500,
-main .text-amber-600 {
-  color: var(--bo-warning) !important;
-}
-
-main .text-amber-700,
-main .text-amber-800,
-main .text-amber-900 {
-  color: var(--bo-warning-text) !important;
-}
-
-main .bg-indigo-50 {
-  background: var(--bo-info-surface) !important;
-}
-
-.bg-cyan-50,
-.bg-cyan-100,
-[class~="bg-cyan-50/50"],
-[class~="focus-visible:bg-cyan-50"]:focus-visible,
-[class~="bg-cyan-500/15"],
-[class~="hover:bg-cyan-50"]:hover,
-[class~="hover:bg-cyan-100"]:hover {
-  background: color-mix(in srgb, var(--bo-accent) 12%, transparent) !important;
-}
+[class~="bg-cyan-500/15"] { background: var(--bo-success-surface) !important; }
 
 .bg-cyan-500,
 .bg-cyan-600,
 .bg-cyan-700,
 [class~="hover:bg-cyan-700"]:hover {
   background-color: var(--bo-accent) !important;
-}
-
-.border-cyan-100,
-.border-cyan-200,
-.border-cyan-300,
-.border-cyan-400,
-.border-cyan-700,
-[class~="hover:border-cyan-300"]:hover,
-[class~="hover:border-cyan-700"]:hover {
-  border-color: color-mix(in srgb, var(--bo-accent) 42%, transparent) !important;
 }
 
 [class~="focus:ring-cyan-500"]:focus,
@@ -1493,13 +1368,6 @@ main .bg-indigo-50 {
 
 .decoration-cyan-300 {
   text-decoration-color: color-mix(in srgb, var(--bo-accent) 55%, transparent) !important;
-}
-
-main .ring-slate-200,
-main .ring-emerald-200,
-main .ring-rose-200,
-main .ring-indigo-200 {
-  --tw-ring-color: var(--border) !important;
 }
 
 .liquid-glass {
@@ -1739,13 +1607,13 @@ main :is(section, article, form):has(.dashboard-metric-help__tooltip) {
 }
 
 .booking-select-menu button:hover,
-.booking-select-menu .bg-slate-50 {
+.booking-select-menu .bg-ui-elevated {
   background: var(--select-menu-hover) !important;
   color: var(--select-menu-item-hover-text) !important;
 }
 
 .booking-select-menu button:hover *,
-.booking-select-menu .bg-slate-50 * {
+.booking-select-menu .bg-ui-elevated * {
   color: inherit !important;
 }
 
@@ -1765,7 +1633,7 @@ main :is(section, article, form):has(.dashboard-metric-help__tooltip) {
 }
 
 .booking-status-menu button:hover,
-.booking-status-menu .bg-slate-50 {
+.booking-status-menu .bg-ui-elevated {
   border-color: color-mix(in srgb, var(--text-primary) 18%, transparent) !important;
 }
 
@@ -2005,20 +1873,13 @@ html:root .booking-select-menu [class*="border-b"] {
   color: inherit;
 }
 
-.booking-money-card .text-slate-900,
 .booking-money-card strong,
 .booking-money-card .font-semibold,
 .booking-money-card .font-medium {
   color: var(--text-primary) !important;
 }
 
-.booking-money-card .text-slate-700,
-.booking-money-card .text-slate-600,
-.booking-money-card .text-slate-500 {
-  color: var(--text-secondary) !important;
-}
-
-.booking-money-card .text-emerald-700 {
+.booking-money-card .text-ui-success {
   color: color-mix(in srgb, var(--success) 78%, var(--text-primary)) !important;
 }
 
@@ -2203,10 +2064,6 @@ html:root .booking-select-menu [class*="border-b"] {
 
 .booking-calendar-grid [class*="bg-black"] {
   background: var(--calendar-header-bg) !important;
-}
-
-.booking-calendar-grid [class*="bg-white/"] {
-  background: var(--calendar-column-bg) !important;
 }
 
 .booking-calendar-grid [class*="text-white"] {

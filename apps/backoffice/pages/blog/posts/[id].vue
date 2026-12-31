@@ -77,20 +77,20 @@ const formatDateTime = (value: string) => new Intl.DateTimeFormat('uk-UA', {
   <main class="mx-auto max-w-4xl space-y-5">
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <NuxtLink to="/blog/posts" class="text-sm font-medium text-slate-600 underline-offset-4 hover:underline">
+        <NuxtLink to="/blog/posts" class="text-sm font-medium text-ui-secondary underline-offset-4 hover:underline">
           ← Матеріали блогу
         </NuxtLink>
-        <h1 class="mt-3 text-2xl font-semibold text-slate-900 sm:text-3xl">Редагування статті</h1>
-        <p v-if="post" class="mt-1 break-all text-sm text-slate-500">/blog/posts/{{ post.slug }}</p>
+        <h1 class="mt-3 text-2xl font-semibold text-ui-primary sm:text-3xl">Редагування статті</h1>
+        <p v-if="post" class="mt-1 break-all text-sm text-ui-secondary">/blog/posts/{{ post.slug }}</p>
       </div>
-      <p v-if="post" class="rounded-full px-3 py-1 text-sm font-medium" :class="post.status === 'published' ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700'">
+      <p v-if="post" class="rounded-full px-3 py-1 text-sm font-medium" :class="post.status === 'published' ? 'bg-ui-success-surface text-ui-success' : 'bg-ui-subtle text-ui-secondary'">
         {{ post.status === 'published' ? 'Опубліковано' : 'Чернетка' }}
       </p>
     </header>
 
-    <div v-if="pending" class="py-10 text-center text-sm text-slate-500" role="status">Завантаження статті…</div>
+    <div v-if="pending" class="py-10 text-center text-sm text-ui-secondary" role="status">Завантаження статті…</div>
     <template v-else-if="post">
-      <p v-if="post.published_at" class="text-sm text-slate-500">
+      <p v-if="post.published_at" class="text-sm text-ui-secondary">
         Уперше опубліковано {{ formatDateTime(post.published_at) }} · Остання зміна {{ formatDateTime(post.modified_at) }}
       </p>
       <BlogEditorialForm

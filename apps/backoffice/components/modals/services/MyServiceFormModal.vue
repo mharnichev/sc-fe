@@ -194,34 +194,34 @@ watch(
 
     <template #body>
       <form class="space-y-3 xl:space-y-5" @submit.prevent="submit">
-        <fieldset v-if="!editing" class="space-y-2 rounded-xl border border-slate-200 p-3 xl:space-y-3 xl:rounded-2xl xl:p-4">
-          <legend class="px-1 text-xs font-medium text-slate-700 xl:text-sm">
+        <fieldset v-if="!editing" class="space-y-2 rounded-xl border border-ui p-3 xl:space-y-3 xl:rounded-2xl xl:p-4">
+          <legend class="px-1 text-xs font-medium text-ui-secondary xl:text-sm">
             <span class="inline-flex items-center gap-1.5">
-              <PlusIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <PlusIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Тип створення
             </span>
           </legend>
           <div class="flex flex-wrap gap-2 xl:gap-3">
-            <label v-if="canCreateFromBase" class="flex items-center gap-2 rounded-full border border-slate-300 px-3 py-1.5 text-xs text-slate-700 xl:px-4 xl:py-2 xl:text-sm">
-              <ScissorsIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <label v-if="canCreateFromBase" class="flex items-center gap-2 rounded-full border border-ui px-3 py-1.5 text-xs text-ui-secondary xl:px-4 xl:py-2 xl:text-sm">
+              <ScissorsIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               <BaseRadioButton v-model="form.mode" value="base" class="h-4 w-4" />
               З базової послуги
             </label>
-            <label class="flex items-center gap-2 rounded-full border border-slate-300 px-3 py-1.5 text-xs text-slate-700 xl:px-4 xl:py-2 xl:text-sm">
-              <PencilSquareIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <label class="flex items-center gap-2 rounded-full border border-ui px-3 py-1.5 text-xs text-ui-secondary xl:px-4 xl:py-2 xl:text-sm">
+              <PencilSquareIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               <BaseRadioButton v-model="form.mode" value="custom" class="h-4 w-4" />
               Власна
             </label>
           </div>
         </fieldset>
-        <label v-if="!editing && form.mode === 'base'" class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+        <label v-if="!editing && form.mode === 'base'" class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
           <span class="inline-flex items-center gap-1.5 font-medium">
-            <ScissorsIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <ScissorsIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
             Базова послуга
           </span>
           <span class="relative block">
             <ScissorsIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55 xl:left-4" aria-hidden="true" />
-            <BaseSelect native v-model="form.base_service_id" required class="w-full appearance-none rounded-xl border border-slate-300 py-2 pl-10 pr-10 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-12">
+            <BaseSelect inline-menu native v-model="form.base_service_id" required class="w-full appearance-none rounded-xl border border-ui py-2 pl-10 pr-10 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-12">
               <option value="">Виберіть базову послугу</option>
               <option v-for="service in baseServiceOptions" :key="service.id" :value="String(service.id)">
                 {{ serviceName(service) }} / {{ service.title_en || 'без англ. назви' }} · {{ formatDuration(service.duration_minutes) }} · {{ formatPrice(service.price) }}
@@ -231,75 +231,75 @@ watch(
           </span>
         </label>
         <div class="grid gap-2 md:grid-cols-2 xl:gap-4">
-          <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <TagIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <TagIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Назва українською
             </span>
             <span class="relative block">
               <TagIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55 xl:left-4" aria-hidden="true" />
-              <BaseInput v-model="form.title_uk" :required="form.mode === 'custom'" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
+              <BaseInput v-model="form.title_uk" :required="form.mode === 'custom'" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-xl border border-ui py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
             </span>
           </label>
-          <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <LanguageIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <LanguageIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Назва англійською
             </span>
             <span class="relative block">
               <LanguageIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55 xl:left-4" aria-hidden="true" />
-              <BaseInput v-model="form.title_en" :required="form.mode === 'custom'" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
+              <BaseInput v-model="form.title_en" :required="form.mode === 'custom'" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-xl border border-ui py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
             </span>
           </label>
         </div>
         <div class="grid gap-2 md:grid-cols-2 xl:gap-4">
-          <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <DocumentTextIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <DocumentTextIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Опис українською
             </span>
             <span class="relative block">
               <DocumentTextIcon class="pointer-events-none absolute left-3 top-3 h-4 w-4 text-current opacity-55 xl:left-4 xl:top-4" aria-hidden="true" />
-              <BaseTextarea v-model="form.description_uk" rows="3" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
+              <BaseTextarea v-model="form.description_uk" rows="3" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-xl border border-ui py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
             </span>
           </label>
-          <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <DocumentTextIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <DocumentTextIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Опис англійською
             </span>
             <span class="relative block">
               <DocumentTextIcon class="pointer-events-none absolute left-3 top-3 h-4 w-4 text-current opacity-55 xl:left-4 xl:top-4" aria-hidden="true" />
-              <BaseTextarea v-model="form.description_en" rows="3" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
+              <BaseTextarea v-model="form.description_en" rows="3" :placeholder="form.mode === 'base' && !editing ? 'Необов’язкове перевизначення' : ''" class="w-full rounded-xl border border-ui py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
             </span>
           </label>
         </div>
         <div class="grid gap-2 md:grid-cols-2 xl:gap-4">
-          <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <ClockIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <ClockIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Тривалість, хвилини
             </span>
             <span class="relative block">
               <ClockIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55 xl:left-4" aria-hidden="true" />
-              <BaseInput v-model.number="form.duration_minutes" :required="form.mode === 'custom'" type="number" min="1" :placeholder="form.mode === 'base' && !editing ? 'Базове значення' : ''" class="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
+              <BaseInput v-model.number="form.duration_minutes" :required="form.mode === 'custom'" type="number" min="1" :placeholder="form.mode === 'base' && !editing ? 'Базове значення' : ''" class="w-full rounded-xl border border-ui py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
             </span>
           </label>
-          <label class="space-y-1 text-xs text-slate-700 xl:space-y-2 xl:text-sm">
+          <label class="space-y-1 text-xs text-ui-secondary xl:space-y-2 xl:text-sm">
             <span class="inline-flex items-center gap-1.5 font-medium">
-              <BanknotesIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <BanknotesIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
               Ціна
             </span>
             <span class="relative block">
               <BanknotesIcon class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55 xl:left-4" aria-hidden="true" />
-              <BaseInput v-model.number="form.price" :required="form.mode === 'custom'" type="number" min="0" step="0.01" :placeholder="form.mode === 'base' && !editing ? 'Базове значення' : ''" class="w-full rounded-xl border border-slate-300 py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
+              <BaseInput v-model.number="form.price" :required="form.mode === 'custom'" type="number" min="0" step="0.01" :placeholder="form.mode === 'base' && !editing ? 'Базове значення' : ''" class="w-full rounded-xl border border-ui py-2 pl-10 pr-3 text-sm xl:rounded-2xl xl:py-3 xl:pl-11 xl:pr-4" />
             </span>
           </label>
         </div>
-        <div class="rounded-xl border border-slate-200 px-3 py-2 xl:rounded-2xl xl:px-4 xl:py-3">
+        <div class="rounded-xl border border-ui px-3 py-2 xl:rounded-2xl xl:px-4 xl:py-3">
           <BaseToggle v-model="form.is_active" label="Послуга активна" />
         </div>
-        <p v-if="editing?.base_service" class="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500 xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
+        <p v-if="editing?.base_service" class="rounded-xl bg-ui-elevated px-3 py-2 text-xs text-ui-secondary xl:rounded-2xl xl:px-4 xl:py-3 xl:text-sm">
           Зміни цієї послуги впливають лише на вашу особисту копію. Базова послуга: {{ serviceName(editing.base_service) }}.
         </p>
         <footer class="backoffice-modal-actions">

@@ -153,8 +153,8 @@ const clearFilters = () => {
   <div class="space-y-6">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="text-sm uppercase tracking-[0.3em] text-cyan-700">Каталог</p>
-        <h1 class="mt-2 text-3xl font-semibold text-slate-900">Категорії</h1>
+        <p class="text-sm uppercase tracking-[0.3em] text-ui-accent">Каталог</p>
+        <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Категорії</h1>
       </div>
       <NuxtLink
         v-if="catalogEditable"

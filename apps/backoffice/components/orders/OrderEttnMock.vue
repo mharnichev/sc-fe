@@ -113,7 +113,7 @@ const labels: Record<EttnMockProject['status'], string> = {
 }
 </script>
 <template>
-  <section aria-label="Checkbox ЕТТН MOCK" class="space-y-4 rounded-[1.75rem] border border-amber-300 bg-white p-6">
+  <section aria-label="Checkbox ЕТТН MOCK" class="space-y-4 rounded-[1.75rem] border border-ui-warning bg-ui-surface p-6">
     <h2 class="text-xl font-semibold">Checkbox ЕТТН — лише локальна MOCK автоматизація</h2>
     <p>API провайдера не перевірено (unknown). Жодного зовнішнього проекту чи чека ДПС тут не створюється. У реальній інтеграції створення проекту після погодження дозволяє майбутню автоматичну фіскалізацію при виконанні умови.</p>
     <p>Ця локальна симуляція не змінює оплату, відправлення, залишки або повідомлення. Результат ЕТТН і пов’язаний MOCK чек — окремі локальні записи. До ДПС нічого не надсилається.</p>
@@ -128,7 +128,7 @@ const labels: Record<EttnMockProject['status'], string> = {
         <p v-if="!shipments.length">Немає активної MOCK ТТН. Підготовка автоматизації недоступна.</p>
         <BaseButton :disabled="busy || (unresolved && !pendingPreview) || (!pendingPreview && !canPrepare)" @click="createPreview">{{ pendingPreview ? 'Повторити той самий ЕТТН MOCK preview' : 'Підготувати ЕТТН MOCK snapshot' }}</BaseButton>
       </template>
-      <article v-if="preview" aria-label="ЕТТН MOCK preview" class="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">
+      <article v-if="preview" aria-label="ЕТТН MOCK preview" class="space-y-3 rounded-xl border border-ui-warning bg-ui-warning-surface p-4">
         <h3 class="font-semibold">ЕТТН MOCK snapshot #{{ preview.id }} — незмінний локальний знімок</h3>
         <p>ТТН: {{ preview.snapshot.tracking_number }} · точна сума: {{ fiscalMoney(preview.snapshot.amount_minor) }} · каса: {{ preview.cash_register_id }} · зміна: {{ preview.shift_revision }}</p>
         <p>Умова: {{ preview.snapshot.condition }} — явна синтетична команда MOCK; потрібна локальна відправка у стані delivered; реальний tracking не запускає її.</p>

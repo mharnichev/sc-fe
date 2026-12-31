@@ -395,22 +395,22 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-if="loading" class="rounded-2xl bg-slate-50 p-4 text-sm text-ui-muted" aria-live="polite">Завантаження фотографій…</div>
-    <div v-else-if="loadError" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-rose-50 p-4 text-sm text-rose-700" role="alert">
+    <div v-if="loading" class="rounded-2xl bg-ui-elevated p-4 text-sm text-ui-muted" aria-live="polite">Завантаження фотографій…</div>
+    <div v-else-if="loadError" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-ui-danger-surface p-4 text-sm text-ui-danger" role="alert">
       <span>{{ loadError }}</span>
       <BaseButton type="button" variant="neutral" @click="loadImages">Повторити</BaseButton>
     </div>
 
-    <div v-if="uploads.length" class="space-y-3 rounded-2xl border border-cyan-100 bg-cyan-50/50 p-4">
-      <p class="text-sm font-semibold text-slate-800">Нові файли</p>
+    <div v-if="uploads.length" class="space-y-3 rounded-2xl border border-ui-accent bg-ui-accent-surface p-4">
+      <p class="text-sm font-semibold text-ui-primary">Нові файли</p>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <article v-for="item in uploads" :key="item.id" class="flex gap-3 rounded-xl border border-ui bg-ui-surface p-2">
           <img :src="item.previewUrl" alt="" class="h-16 w-16 shrink-0 rounded-lg object-cover">
           <div class="min-w-0 text-xs">
             <p class="truncate font-medium text-ui-secondary">{{ item.file.name }}</p>
-            <p v-if="item.status === 'uploading'" class="mt-1 text-cyan-700" aria-live="polite">Завантаження…</p>
-            <p v-else-if="item.error" class="mt-1 text-rose-600">{{ item.error }}</p>
-            <p v-else class="mt-1 text-emerald-600">Готово до завантаження</p>
+            <p v-if="item.status === 'uploading'" class="mt-1 text-ui-accent" aria-live="polite">Завантаження…</p>
+            <p v-else-if="item.error" class="mt-1 text-ui-danger">{{ item.error }}</p>
+            <p v-else class="mt-1 text-ui-success">Готово до завантаження</p>
             <div v-if="item.status === 'error'" class="mt-2 flex gap-2">
               <BaseButton v-if="!validateFile(item.file)" type="button" class="px-2 py-1 text-xs" variant="neutral" @click="retryUpload(item)">Повторити</BaseButton>
               <BaseButton type="button" class="px-2 py-1 text-xs" variant="neutral" @click="removeUploadItem(item.id)">Прибрати</BaseButton>
@@ -438,7 +438,7 @@ onBeforeUnmount(() => {
               :class="!image.is_active ? 'opacity-50' : ''"
             >
           </a>
-          <div v-else class="flex h-full items-center justify-center text-sm text-slate-400">Немає зображення</div>
+          <div v-else class="flex h-full items-center justify-center text-sm text-ui-muted">Немає зображення</div>
           <span v-if="image.id === mainImageId" class="absolute left-3 top-3 rounded-full bg-slate-950 px-3 py-1 text-xs font-semibold text-white">Головна</span>
           <span v-if="!image.is_active" class="absolute right-3 top-3 rounded-full bg-ui-surface px-3 py-1 text-xs font-medium text-ui-secondary">Прихована</span>
           <span v-if="replacementDrafts[image.id]" class="absolute bottom-3 left-3 rounded-full bg-cyan-700 px-3 py-1 text-xs font-medium text-white">Нове прев’ю</span>
@@ -462,21 +462,21 @@ onBeforeUnmount(() => {
               </BaseButton>
             </div>
           </div>
-          <label class="block space-y-1 text-xs font-medium text-slate-600">
+          <label class="block space-y-1 text-xs font-medium text-ui-secondary">
             <span>Alt-текст</span>
-            <BaseInput v-model="altDrafts[image.id]" maxlength="255" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" @keyup.enter="saveAlt(image)" />
+            <BaseInput v-model="altDrafts[image.id]" maxlength="255" class="w-full rounded-xl border border-ui px-3 py-2 text-sm" @keyup.enter="saveAlt(image)" />
           </label>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <BaseButton type="button" variant="neutral" class="px-3 py-2 text-xs" :disabled="reorderInProgress || updatePending.has(image.id) || replacePending.has(image.id) || pendingDeleteId === image.id" @click="saveAlt(image)">Зберегти alt</BaseButton>
-            <BaseToggle :checked="image.is_active" :disabled="reorderInProgress || updatePending.has(image.id) || replacePending.has(image.id) || pendingDeleteId === image.id" label="Показувати" label-class="!text-xs text-slate-600" @change="toggleActive(image, $event)" />
+            <BaseToggle :checked="image.is_active" :disabled="reorderInProgress || updatePending.has(image.id) || replacePending.has(image.id) || pendingDeleteId === image.id" label="Показувати" label-class="!text-xs text-ui-secondary" @change="toggleActive(image, $event)" />
           </div>
-          <p v-if="altErrors[image.id]" class="text-xs text-rose-600" role="alert">{{ altErrors[image.id] }}</p>
-          <p v-if="replacementDrafts[image.id]?.error" class="text-xs text-rose-600" role="alert">{{ replacementDrafts[image.id]?.error }}</p>
+          <p v-if="altErrors[image.id]" class="text-xs text-ui-danger" role="alert">{{ altErrors[image.id] }}</p>
+          <p v-if="replacementDrafts[image.id]?.error" class="text-xs text-ui-danger" role="alert">{{ replacementDrafts[image.id]?.error }}</p>
           <div v-if="replacementDrafts[image.id]?.error" class="flex flex-wrap justify-center gap-2">
             <BaseButton type="button" variant="neutral" class="px-3 py-2 text-xs" :disabled="reorderInProgress || replacePending.has(image.id)" @click="performReplacement(image)">Повторити заміну</BaseButton>
             <BaseButton type="button" variant="neutral" class="px-3 py-2 text-xs" :disabled="replacePending.has(image.id)" @click="clearReplacementDraft(image.id)">Скасувати</BaseButton>
           </div>
-          <label class="block cursor-pointer text-center text-xs font-medium text-cyan-700 hover:text-cyan-900" :class="reorderInProgress || replacePending.has(image.id) || updatePending.has(image.id) || pendingDeleteId === image.id ? 'pointer-events-none opacity-60' : ''">
+          <label class="block cursor-pointer text-center text-xs font-medium text-ui-accent hover:text-ui-accent" :class="reorderInProgress || replacePending.has(image.id) || updatePending.has(image.id) || pendingDeleteId === image.id ? 'pointer-events-none opacity-60' : ''">
             Замінити файл
             <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp" :disabled="reorderInProgress || replacePending.has(image.id) || updatePending.has(image.id) || pendingDeleteId === image.id" @change="replaceImage(image, $event)">
             <span v-if="replacePending.has(image.id)" class="ml-1">(завантаження…)</span>
@@ -484,14 +484,14 @@ onBeforeUnmount(() => {
         </div>
       </article>
     </div>
-    <div v-else-if="!loading && !loadError && !legacyPreviewUrls.length" class="rounded-2xl bg-slate-50 p-5 text-sm text-ui-muted">
+    <div v-else-if="!loading && !loadError && !legacyPreviewUrls.length" class="rounded-2xl bg-ui-elevated p-5 text-sm text-ui-muted">
       Галерея порожня. Додайте першу фотографію товару.
     </div>
 
-    <div v-if="!hasProductImages && legacyPreviewUrls.length" class="space-y-3 rounded-2xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-900">
+    <div v-if="!hasProductImages && legacyPreviewUrls.length" class="space-y-3 rounded-2xl border border-ui-warning bg-ui-warning-surface p-4 text-sm text-ui-warning">
       <p>Нижче показані старі зображення з URL. Після додавання ProductImage основною стане нова галерея.</p>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <a v-for="url in legacyPreviewUrls" :key="url" :href="assetUrl(url)" target="_blank" rel="noreferrer" class="overflow-hidden rounded-xl border border-amber-200 bg-ui-surface">
+        <a v-for="url in legacyPreviewUrls" :key="url" :href="assetUrl(url)" target="_blank" rel="noreferrer" class="overflow-hidden rounded-xl border border-ui-warning bg-ui-surface">
           <img :src="assetUrl(url)" alt="Старе зображення товару" class="aspect-square w-full object-cover">
         </a>
       </div>

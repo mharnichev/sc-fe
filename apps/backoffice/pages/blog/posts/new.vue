@@ -37,11 +37,11 @@ const createPost = async (payload: BlogEditorialPostWritePayload) => {
 <template>
   <main class="mx-auto max-w-4xl space-y-5">
     <header>
-      <NuxtLink to="/blog/posts" class="text-sm font-medium text-slate-600 underline-offset-4 hover:underline">
+      <NuxtLink to="/blog/posts" class="text-sm font-medium text-ui-secondary underline-offset-4 hover:underline">
         ← Матеріали блогу
       </NuxtLink>
-      <h1 class="mt-3 text-2xl font-semibold text-slate-900 sm:text-3xl">Нова стаття</h1>
-      <p class="mt-1 text-sm text-slate-500">Спочатку збережіть чернетку, а потім опублікуйте її.</p>
+      <h1 class="mt-3 text-2xl font-semibold text-ui-primary sm:text-3xl">Нова стаття</h1>
+      <p class="mt-1 text-sm text-ui-secondary">Спочатку збережіть чернетку, а потім опублікуйте її.</p>
     </header>
 
     <BlogEditorialForm mode="create" :saving="saving" :error="error" @save="createPost" />

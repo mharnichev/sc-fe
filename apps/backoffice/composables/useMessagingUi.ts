@@ -80,16 +80,16 @@ export const useMessagingUi = () => {
   }[status || ''] || 'Невідомо')
 
   const statusClass = (status?: CampaignStatus | string | null) => ({
-    draft: 'bg-slate-100 text-slate-600',
-    active: 'bg-emerald-50 text-emerald-700',
-    scheduled: 'bg-cyan-50 text-cyan-700',
-    paused: 'bg-amber-50 text-amber-700',
-    completed: 'bg-indigo-50 text-indigo-700',
-    archived: 'bg-slate-100 text-slate-500',
-    failed: 'bg-rose-50 text-rose-700',
-    sent: 'bg-emerald-50 text-emerald-700',
-    retrying: 'bg-amber-50 text-amber-700',
-  }[status || ''] || 'bg-slate-100 text-slate-600')
+    draft: 'bg-ui-subtle text-ui-secondary',
+    active: 'bg-ui-success-surface text-ui-success',
+    scheduled: 'bg-ui-accent-surface text-ui-accent',
+    paused: 'bg-ui-warning-surface text-ui-warning',
+    completed: 'bg-ui-info-surface text-ui-info',
+    archived: 'bg-ui-subtle text-ui-secondary',
+    failed: 'bg-ui-danger-surface text-ui-danger',
+    sent: 'bg-ui-success-surface text-ui-success',
+    retrying: 'bg-ui-warning-surface text-ui-warning',
+  }[status || ''] || 'bg-ui-subtle text-ui-secondary')
 
   const interpolateMessage = (body: string, sample: Record<string, string>) => {
     const withKnownVariables = variables.reduce((value, variable) => {

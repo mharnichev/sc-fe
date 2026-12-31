@@ -125,7 +125,7 @@ watch(
           menu-class="z-[250]"
         >
           <template #icon>
-            <UserCircleIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <UserCircleIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
           </template>
         </MasterSelect>
 
@@ -133,15 +133,15 @@ watch(
           v-model="form.date"
           label="Дата"
           required
-          class="w-full rounded-2xl border border-slate-300 px-4 py-3"
+          class="w-full rounded-2xl border border-ui px-4 py-3"
           menu-class="z-[250]"
         >
           <template #icon>
-            <CalendarDaysIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <CalendarDaysIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
           </template>
         </BaseCalendar>
 
-        <BaseSelect
+        <BaseSelect inline-menu
           v-model="form.block_type"
           :options="blockTypeOptions"
           label="Тип блокування"
@@ -149,12 +149,12 @@ watch(
           menu-class="z-[250]"
         >
           <template #icon>
-            <NoSymbolIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <NoSymbolIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
           </template>
           <template #selected="{ option, label }">
             <span class="flex min-w-0 items-center gap-2">
-              <CalendarDaysIcon v-if="option?.value === 'full_day'" class="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-              <ClockIcon v-else class="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+              <CalendarDaysIcon v-if="option?.value === 'full_day'" class="h-4 w-4 shrink-0 text-ui-muted" aria-hidden="true" />
+              <ClockIcon v-else class="h-4 w-4 shrink-0 text-ui-muted" aria-hidden="true" />
               <span class="min-w-0 truncate">{{ label }}</span>
             </span>
           </template>
@@ -170,7 +170,7 @@ watch(
         <div class="grid gap-4 md:grid-cols-2">
           <BaseField label="Час початку" :disabled="form.block_type === 'full_day'">
             <template #icon>
-              <ClockIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <ClockIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
             </template>
             <span class="relative block">
               <ClockIcon class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55" aria-hidden="true" />
@@ -180,13 +180,13 @@ watch(
                 type="time"
                 :min="calendar.workdayStart"
                 :max="calendar.workdayEnd"
-                input-class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4 text-sm disabled:bg-slate-100"
+                input-class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4 text-sm disabled:bg-ui-disabled"
               />
             </span>
           </BaseField>
           <BaseField label="Час завершення" :disabled="form.block_type === 'full_day'">
             <template #icon>
-              <ClockIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+              <ClockIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
             </template>
             <span class="relative block">
               <ClockIcon class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55" aria-hidden="true" />
@@ -196,21 +196,21 @@ watch(
                 type="time"
                 :min="calendar.workdayStart"
                 :max="calendar.workdayEnd"
-                input-class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4 text-sm disabled:bg-slate-100"
+                input-class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4 text-sm disabled:bg-ui-disabled"
               />
             </span>
           </BaseField>
         </div>
         <BaseField label="Причина">
           <template #icon>
-            <DocumentTextIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <DocumentTextIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
           </template>
           <span class="relative block">
             <DocumentTextIcon class="pointer-events-none absolute left-4 top-4 h-4 w-4 text-current opacity-55" aria-hidden="true" />
             <BaseTextarea
               v-model="form.reason"
               rows="4"
-              textarea-class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4 text-sm"
+              textarea-class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4 text-sm"
             />
           </span>
         </BaseField>

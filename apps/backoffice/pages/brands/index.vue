@@ -97,8 +97,8 @@ const handleBrandVisibilityChange = (brand: Brand, event: Event) => {
 <template>
   <div class="space-y-6">
     <div>
-      <p class="text-sm uppercase tracking-[0.3em] text-cyan-700">Каталог</p>
-      <h1 class="mt-2 text-3xl font-semibold text-slate-900">Бренди</h1>
+      <p class="text-sm uppercase tracking-[0.3em] text-ui-accent">Каталог</p>
+      <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Бренди</h1>
     </div>
 
     <BaseFilterPanel
@@ -117,24 +117,24 @@ const handleBrandVisibilityChange = (brand: Brand, event: Event) => {
       />
     </BaseFilterPanel>
 
-    <div v-if="productsError" role="alert" class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-slate-700">
+    <div v-if="productsError" role="alert" class="rounded-2xl border border-ui-warning bg-ui-warning-surface p-4 text-sm text-ui-secondary">
       <p>Не вдалося перевірити видимість брендів за товарами та категоріями.</p>
       <BaseButton class="mt-2" variant="neutral" size="sm" :loading="productsPending" @click="refreshProducts()">Спробувати ще раз</BaseButton>
     </div>
-    <div v-if="error" role="alert" class="text-sm text-red-600">
+    <div v-if="error" role="alert" class="text-sm text-ui-danger">
       Не вдалося завантажити бренди.
       <BaseButton variant="neutral" size="sm" :loading="pending" @click="refresh()">Спробувати ще раз</BaseButton>
     </div>
 
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-      <article v-for="item in visibleBrands" :key="item.id" class="rounded-[0.75rem] border border-slate-200 bg-white p-5 shadow-sm" :class="{ 'opacity-65': brandVisibility(item).visible === false }">
-        <h2 class="text-lg font-semibold text-slate-900">
+      <article v-for="item in visibleBrands" :key="item.id" class="rounded-[0.75rem] border border-ui bg-ui-surface p-5 shadow-sm" :class="{ 'opacity-65': brandVisibility(item).visible === false }">
+        <h2 class="text-lg font-semibold text-ui-primary">
           <NuxtLink :to="`/brands/${item.id}/edit`" class="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700">
             {{ item.name }}
           </NuxtLink>
         </h2>
-        <p class="mt-1 text-xs text-slate-500">{{ item.slug }}</p>
-        <p class="mt-4 text-sm leading-7 text-slate-600">{{ item.description || 'Без опису' }}</p>
+        <p class="mt-1 text-xs text-ui-secondary">{{ item.slug }}</p>
+        <p class="mt-4 text-sm leading-7 text-ui-secondary">{{ item.description || 'Без опису' }}</p>
         <div class="mt-4 space-y-3">
           <BaseToggle
             :checked="isBrandActive(item)"
@@ -149,7 +149,7 @@ const handleBrandVisibilityChange = (brand: Brand, event: Event) => {
             <BaseBadge :tone="brandVisibility(item).visible === true ? 'success' : 'neutral'">
               {{ brandVisibility(item).visible === true ? 'Показаний у магазині' : brandVisibility(item).visible === false ? 'Прихований у магазині' : productsPending ? 'Перевіряємо видимість…' : 'Видимість невідома' }}
             </BaseBadge>
-            <p v-if="brandVisibility(item).reason" class="mt-2 text-sm text-slate-600">Причина: {{ brandVisibility(item).reason }}</p>
+            <p v-if="brandVisibility(item).reason" class="mt-2 text-sm text-ui-secondary">Причина: {{ brandVisibility(item).reason }}</p>
           </div>
         </div>
         <div class="mt-4 flex flex-wrap gap-2">

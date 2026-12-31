@@ -130,7 +130,7 @@ const performOperation = async () => {
         <BaseSelect v-if="form.type === 'write-off'" v-model="form.reason" label="Причина списання" :options="writeOffReasons" hint="Оберіть причину для історії складських операцій." ><template #icon><ChatBubbleBottomCenterTextIcon class="h-4 w-4" aria-hidden="true" /></template></BaseSelect>
         <BaseInput v-else v-model="form.reason" label="Причина" hint="Коротко поясніть причину операції." required maxlength="255" placeholder="Наприклад, повернення клієнта" ><template #icon><ChatBubbleBottomCenterTextIcon class="h-4 w-4" aria-hidden="true" /></template></BaseInput>
         <BaseInput v-if="requiresOtherReason" v-model="form.writeOffOtherReason" label="Інша причина" hint="Опишіть причину своїми словами." required maxlength="255" ><template #icon><ChatBubbleBottomCenterTextIcon class="h-4 w-4" aria-hidden="true" /></template></BaseInput>
-        <details class="rounded-xl border border-ui-border px-3">
+        <details class="rounded-xl border border-ui px-3">
           <summary class="flex min-h-11 cursor-pointer items-center text-sm font-medium text-ui-primary">Зв’язок із замовленням · необов’язково</summary>
           <div class="grid grid-cols-2 gap-4 pb-3">
             <BaseInput v-model="form.order_id" label="Номер замовлення" hint="ID замовлення, якщо операція пов’язана з ним." type="number" inputmode="numeric" min="1" ><template #icon><ShoppingBagIcon class="h-4 w-4" aria-hidden="true" /></template></BaseInput>

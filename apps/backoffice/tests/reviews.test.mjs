@@ -23,8 +23,8 @@ test('conversion preserves backend percentage semantics and rejects impossible v
 })
 
 test('review state presentation keeps rejected and failed records visible', () => {
-  assert.match(reviews.reviewStatusClass('rejected'), /rose/)
-  assert.match(reviews.reviewStatusClass('failed'), /rose/)
+  assert.match(reviews.reviewStatusClass('rejected'), /\bbg-ui-danger-surface\b/)
+  assert.match(reviews.reviewStatusClass('failed'), /\bbg-ui-danger-surface\b/)
   assert.equal(reviews.safeBookingReference(''), 'Підтверджений запис')
 })
 

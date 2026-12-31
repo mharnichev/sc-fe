@@ -343,9 +343,9 @@ const visibleCreatedBookings = computed(() => {
   <div class="dashboard-overview space-y-3 sm:space-y-5">
     <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-3 sm:gap-y-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-x-4">
       <header class="col-span-2 md:col-span-1">
-        <p class="text-xs font-medium uppercase tracking-[0.24em] text-cyan-700">Soul Cuts · бізнес-огляд</p>
-        <h1 class="mt-2 text-3xl font-semibold text-slate-900">Дашборд барбершопу</h1>
-        <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
+        <p class="text-xs font-medium uppercase tracking-[0.24em] text-ui-accent">Soul Cuts · бізнес-огляд</p>
+        <h1 class="mt-2 text-3xl font-semibold text-ui-primary">Дашборд барбершопу</h1>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-ui-secondary">
           Рішення для якісної виручки, завантаження команди та повернення клієнтів.
         </p>
       </header>
@@ -419,17 +419,17 @@ const visibleCreatedBookings = computed(() => {
     <section
       v-if="error"
       class="rounded-[0.875rem] border p-6"
-      :class="dashboardEndpointUnavailable ? 'border-amber-200 bg-amber-50' : 'border-rose-200 bg-rose-50'"
+      :class="dashboardEndpointUnavailable ? 'border-ui-warning bg-ui-warning-surface' : 'border-ui-danger bg-ui-danger-surface'"
       role="status"
     >
       <div class="flex items-start gap-3">
-        <InformationCircleIcon v-if="dashboardEndpointUnavailable" class="mt-0.5 h-6 w-6 shrink-0 text-amber-700" aria-hidden="true" />
-        <ExclamationTriangleIcon v-else class="mt-0.5 h-6 w-6 shrink-0 text-rose-700" aria-hidden="true" />
+        <InformationCircleIcon v-if="dashboardEndpointUnavailable" class="mt-0.5 h-6 w-6 shrink-0 text-ui-warning" aria-hidden="true" />
+        <ExclamationTriangleIcon v-else class="mt-0.5 h-6 w-6 shrink-0 text-ui-danger" aria-hidden="true" />
         <div>
-          <h2 class="font-semibold" :class="dashboardEndpointUnavailable ? 'text-amber-900' : 'text-rose-900'">
+          <h2 class="font-semibold" :class="dashboardEndpointUnavailable ? 'text-ui-warning' : 'text-ui-danger'">
             {{ dashboardEndpointUnavailable ? 'Бізнес-метрики тимчасово недоступні' : 'Не вдалося завантажити бізнес-дашборд' }}
           </h2>
-          <p class="mt-1 max-w-3xl text-sm leading-6" :class="dashboardEndpointUnavailable ? 'text-amber-800' : 'text-rose-700'">
+          <p class="mt-1 max-w-3xl text-sm leading-6" :class="dashboardEndpointUnavailable ? 'text-ui-warning' : 'text-ui-danger'">
             {{ dashboardEndpointUnavailable
               ? 'Backend ще не реалізував GET /backoffice/statistics/admin/dashboard. Значення не замінюються місячними підсумками або приблизними розрахунками.'
               : statisticsErrorMessage(error, apiErrorMessage(error, 'Спробуйте оновити сторінку. Жодні показники не були підмінені локальними розрахунками.')) }}
@@ -447,10 +447,10 @@ const visibleCreatedBookings = computed(() => {
       <section aria-labelledby="executive-kpi-title">
         <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 id="executive-kpi-title" class="text-lg font-semibold text-slate-900">Ключовий результат</h2>
-            <p class="mt-1 text-sm text-slate-500">Виручка, завершені візити та зміни клієнтської бази у вибраному періоді.</p>
+            <h2 id="executive-kpi-title" class="text-lg font-semibold text-ui-primary">Ключовий результат</h2>
+            <p class="mt-1 text-sm text-ui-secondary">Виручка, завершені візити та зміни клієнтської бази у вибраному періоді.</p>
           </div>
-          <p class="text-xs text-slate-400">Виручка не є прибутком: витрати, зарплати й постійні видатки не враховані.</p>
+          <p class="text-xs text-ui-muted">Виручка не є прибутком: витрати, зарплати й постійні видатки не враховані.</p>
         </div>
         <div class="dashboard-kpis grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-5">
           <DashboardDecisionMetricCard
@@ -525,17 +525,17 @@ const visibleCreatedBookings = computed(() => {
       </div>
 
       <div class="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(21rem,0.75fr)]">
-        <section class="rounded-[0.875rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="capacity-title">
+        <section class="rounded-[0.875rem] border border-ui bg-ui-surface p-4 shadow-sm" aria-labelledby="capacity-title">
           <div class="flex items-start gap-3">
-            <ChartBarSquareIcon class="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
+            <ChartBarSquareIcon class="mt-0.5 h-5 w-5 shrink-0 text-ui-accent" aria-hidden="true" />
             <div>
-              <h2 id="capacity-title" class="text-lg font-semibold text-slate-900">Потужність і втрати</h2>
-              <p class="mt-1 text-sm text-slate-500">Завантаження рахується від підтвердженої доступності, а не від найзавантаженішого дня.</p>
+              <h2 id="capacity-title" class="text-lg font-semibold text-ui-primary">Потужність і втрати</h2>
+              <p class="mt-1 text-sm text-ui-secondary">Завантаження рахується від підтвердженої доступності, а не від найзавантаженішого дня.</p>
             </div>
           </div>
-          <div v-if="pending" class="dashboard-capacity-metrics mt-4 grid gap-3 sm:grid-cols-2"><div v-for="index in 6" :key="index" class="h-24 animate-pulse rounded-2xl bg-slate-100" /></div>
+          <div v-if="pending" class="dashboard-capacity-metrics mt-4 grid gap-3 sm:grid-cols-2"><div v-for="index in 6" :key="index" class="h-24 animate-pulse rounded-2xl bg-ui-subtle" /></div>
           <dl v-else class="dashboard-capacity-metrics mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <div class="col-span-full rounded-2xl bg-slate-50 p-4">
+            <div class="col-span-full rounded-2xl bg-ui-elevated p-4">
               <dt class="flex items-center gap-1 text-sm text-ui-secondary">
                 Завантаження
                 <DashboardMetricHelp
@@ -569,8 +569,8 @@ const visibleCreatedBookings = computed(() => {
                 </div>
               </dd>
             </div>
-            <div class="rounded-2xl bg-slate-50 p-4">
-              <dt class="flex items-center gap-1 text-sm text-slate-500">
+            <div class="rounded-2xl bg-ui-elevated p-4">
+              <dt class="flex items-center gap-1 text-sm text-ui-secondary">
                 Скасовані візити
                 <DashboardMetricHelp
                   title="Скасування"
@@ -580,8 +580,8 @@ const visibleCreatedBookings = computed(() => {
                   note="Пороговий сигнал оцінює зростання у відсоткових пунктах, а не відносну зміну у відсотках."
                 />
               </dt>
-              <dd class="mt-2 text-2xl font-semibold text-slate-900">{{ formatNumberMetric(dashboard?.capacity_and_leakage.cancelled_visits) }}</dd>
-              <p class="mt-1 text-xs text-slate-500">Частка: {{ formatDashboardRate(dashboard?.capacity_and_leakage.cancellation_rate.current) }}</p>
+              <dd class="mt-2 text-2xl font-semibold text-ui-primary">{{ formatNumberMetric(dashboard?.capacity_and_leakage.cancelled_visits) }}</dd>
+              <p class="mt-1 text-xs text-ui-secondary">Частка: {{ formatDashboardRate(dashboard?.capacity_and_leakage.cancellation_rate.current) }}</p>
             </div>
             <div class="dashboard-accent-card dashboard-accent-card--amber rounded-2xl border p-4">
               <dt class="dashboard-accent-card__label flex items-center gap-1 text-sm">
@@ -596,8 +596,8 @@ const visibleCreatedBookings = computed(() => {
               </dt>
               <dd class="dashboard-accent-card__value mt-2 text-2xl font-semibold">{{ formatNumberMetric(dashboard?.capacity_and_leakage.pending_unconfirmed_upcoming_bookings) }}</dd>
             </div>
-            <div class="rounded-2xl bg-slate-50 p-4">
-              <dt class="flex items-center gap-1 text-sm text-slate-500">
+            <div class="rounded-2xl bg-ui-elevated p-4">
+              <dt class="flex items-center gap-1 text-sm text-ui-secondary">
                 Порожня майбутня потужність
                 <DashboardMetricHelp
                   title="Порожня майбутня потужність"
@@ -607,23 +607,23 @@ const visibleCreatedBookings = computed(() => {
                   action="Спочатку перевірте актуальність графіка, потім працюйте з найбільшими та прайм-вікнами."
                 />
               </dt>
-              <dd class="mt-2 text-xl font-semibold text-slate-900">{{ emptyCapacityLabel }}</dd>
-              <p class="mt-1 text-xs text-slate-500">Прайм-час: будні 17:00–20:00, вихідні 10:00–14:00.</p>
+              <dd class="mt-2 text-xl font-semibold text-ui-primary">{{ emptyCapacityLabel }}</dd>
+              <p class="mt-1 text-xs text-ui-secondary">Прайм-час: будні 17:00–20:00, вихідні 10:00–14:00.</p>
             </div>
           </dl>
           <ul v-if="dashboard?.capacity_and_leakage.prime_time_empty_windows.length" class="mt-3 grid gap-2 sm:grid-cols-2">
-            <li v-for="window in dashboard.capacity_and_leakage.prime_time_empty_windows" :key="`${window.master_id}-${window.start_at}`" class="rounded-2xl border border-slate-200 px-4 py-3 text-sm">
-              <p class="font-medium text-slate-900">{{ window.master_name }}</p>
-              <p class="mt-1 text-slate-500">{{ formatPrimeTimeWindow(window.start_at, window.end_at) }} · {{ formatDashboardMinutesAsHours(window.available_minutes) }}</p>
+            <li v-for="window in dashboard.capacity_and_leakage.prime_time_empty_windows" :key="`${window.master_id}-${window.start_at}`" class="rounded-2xl border border-ui px-4 py-3 text-sm">
+              <p class="font-medium text-ui-primary">{{ window.master_name }}</p>
+              <p class="mt-1 text-ui-secondary">{{ formatPrimeTimeWindow(window.start_at, window.end_at) }} · {{ formatDashboardMinutesAsHours(window.available_minutes) }}</p>
             </li>
           </ul>
         </section>
 
-        <section class="rounded-[0.875rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="retention-title">
+        <section class="rounded-[0.875rem] border border-ui bg-ui-surface p-4 shadow-sm" aria-labelledby="retention-title">
           <div class="flex items-start gap-3">
-            <UserGroupIcon class="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
+            <UserGroupIcon class="mt-0.5 h-5 w-5 shrink-0 text-ui-accent" aria-hidden="true" />
             <div>
-              <h2 id="retention-title" class="flex items-center gap-1 text-lg font-semibold text-slate-900">
+              <h2 id="retention-title" class="flex items-center gap-1 text-lg font-semibold text-ui-primary">
                 Утримання клієнтів
                 <DashboardMetricHelp
                   title="Когорта утримання"
@@ -632,12 +632,12 @@ const visibleCreatedBookings = computed(() => {
                   note="Клієнт не входить у знаменник 30/45/60 днів, доки відповідне вікно не минуло повністю. Це захищає метрику від штучного заниження."
                 />
               </h2>
-              <p class="mt-1 text-sm text-slate-500">
+              <p class="mt-1 text-sm text-ui-secondary">
                 {{ appliedFilters.masterId ? 'Перший завершений візит і повторні візити відносно обраного майстра.' : 'Перший завершений візит проти клієнтів, які вже відвідували Soul Cuts.' }}
               </p>
             </div>
           </div>
-          <div v-if="pending" class="mt-4 space-y-3"><div v-for="index in 3" :key="index" class="h-20 animate-pulse rounded-2xl bg-slate-100" /></div>
+          <div v-if="pending" class="mt-4 space-y-3"><div v-for="index in 3" :key="index" class="h-20 animate-pulse rounded-2xl bg-ui-subtle" /></div>
           <template v-else>
             <dl class="mt-4 grid grid-cols-2 gap-3">
               <div class="dashboard-accent-card dashboard-accent-card--cyan rounded-2xl border p-4">
@@ -665,8 +665,8 @@ const visibleCreatedBookings = computed(() => {
                 <dd class="dashboard-accent-card__value mt-2 text-2xl font-semibold">{{ formatNumberMetric(dashboard?.retention.returning_clients) }}</dd>
               </div>
             </dl>
-            <div class="mt-3 rounded-2xl border border-slate-200 p-4">
-              <p class="flex items-center gap-1 text-sm font-medium text-slate-900">
+            <div class="mt-3 rounded-2xl border border-ui p-4">
+              <p class="flex items-center gap-1 text-sm font-medium text-ui-primary">
                 Повторні візити
                 <DashboardMetricHelp
                   title="Повторний візит за 30 / 45 / 60 днів"
@@ -677,15 +677,15 @@ const visibleCreatedBookings = computed(() => {
               </p>
               <dl v-if="observedRepeatMetrics.length" class="mt-3 space-y-3">
                 <div v-for="metric in observedRepeatMetrics" :key="metric.window_days" class="grid grid-cols-[4rem_1fr_5rem] items-center gap-2">
-                  <dt class="text-xs text-slate-500">{{ metric.window_days }} днів</dt>
+                  <dt class="text-xs text-ui-secondary">{{ metric.window_days }} днів</dt>
                   <dd><DashboardMetricBar :value="metric.repeat_rate" /></dd>
-                  <dd class="text-right text-sm font-semibold text-slate-900">
+                  <dd class="text-right text-sm font-semibold text-ui-primary">
                     {{ formatDashboardRate(metric.repeat_rate) }}
-                    <span class="block text-xs font-normal text-slate-500">{{ metric.repeated_clients }} із {{ metric.eligible_clients }}</span>
+                    <span class="block text-xs font-normal text-ui-secondary">{{ metric.repeated_clients }} із {{ metric.eligible_clients }}</span>
                   </dd>
                 </div>
               </dl>
-              <p v-else class="mt-1 text-xs leading-5 text-slate-500">За цей період ще недостатньо даних для оцінки повторних візитів за 30, 45 або 60 днів.</p>
+              <p v-else class="mt-1 text-xs leading-5 text-ui-secondary">За цей період ще недостатньо даних для оцінки повторних візитів за 30, 45 або 60 днів.</p>
             </div>
           </template>
         </section>
@@ -694,10 +694,10 @@ const visibleCreatedBookings = computed(() => {
       <DashboardMastersTable :rows="dashboard?.masters || []" :masters="masters" :loading="pending" />
 
       <div class="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(20rem,0.85fr)]">
-        <section class="rounded-[0.875rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="services-title">
+        <section class="rounded-[0.875rem] border border-ui bg-ui-surface p-4 shadow-sm" aria-labelledby="services-title">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 id="services-title" class="flex items-center gap-1 text-lg font-semibold text-slate-900">
+              <h2 id="services-title" class="flex items-center gap-1 text-lg font-semibold text-ui-primary">
                 Послуги
                 <DashboardMetricHelp
                   title="Ефективність послуг"
@@ -706,8 +706,8 @@ const visibleCreatedBookings = computed(() => {
                   note="Це не маржа. Історичних цін на кожну позицію запису немає, тому зміна поточної ціни може змінити розподіл історичної виручки між послугами."
                 />
               </h2>
-              <p class="mt-1 text-sm text-slate-500">Виручка, завершені виконання та середня виручка за виконання. Маржа не розраховується без витрат.</p>
-              <p class="mt-2 max-w-3xl text-xs leading-5 text-amber-700">
+              <p class="mt-1 text-sm text-ui-secondary">Виручка, завершені виконання та середня виручка за виконання. Маржа не розраховується без витрат.</p>
+              <p class="mt-2 max-w-3xl text-xs leading-5 text-ui-warning">
                 Важливо: для розподілу суми багатопослугового запису backend використовує поточні ціни послуг, бо знімки ціни кожної позиції поки не зберігаються.
               </p>
             </div>
@@ -720,7 +720,7 @@ const visibleCreatedBookings = computed(() => {
               </BaseButton>
             </div>
           </div>
-          <div v-if="pending" class="mt-4 space-y-3"><div v-for="index in 5" :key="index" class="h-16 animate-pulse rounded-2xl bg-slate-100" /></div>
+          <div v-if="pending" class="mt-4 space-y-3"><div v-for="index in 5" :key="index" class="h-16 animate-pulse rounded-2xl bg-ui-subtle" /></div>
           <StatisticsEmptyState v-else-if="!sortedServices.length" class="mt-4" title="Немає даних про послуги" description="Backend не повернув послуги для вибраного періоду." />
           <ol v-else-if="!showServiceTable" class="mt-4 max-h-96 space-y-4 overflow-auto pr-2">
             <li v-for="service in sortedServices" :key="service.service_id">
@@ -750,9 +750,9 @@ const visibleCreatedBookings = computed(() => {
           </BaseTable>
         </section>
 
-        <section class="dashboard-action-center rounded-[0.875rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="actions-title">
+        <section class="dashboard-action-center rounded-[0.875rem] border border-ui bg-ui-surface p-4 shadow-sm" aria-labelledby="actions-title">
           <div class="flex items-start gap-3">
-            <SparklesIcon class="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" aria-hidden="true" />
+            <SparklesIcon class="mt-0.5 h-5 w-5 shrink-0 text-ui-accent" aria-hidden="true" />
             <div>
               <h2 id="actions-title" class="dashboard-action-center__title flex items-center gap-1 text-lg font-semibold">
                 Центр дій
@@ -763,10 +763,10 @@ const visibleCreatedBookings = computed(() => {
                   note="Відсутність сигналу означає, що умови порога не виконані; це не гарантує відсутність усіх бізнес-ризиків."
                 />
               </h2>
-              <p class="mt-1 text-sm text-slate-500">Пріоритетні сигнали, для яких є конкретна наступна дія.</p>
+              <p class="mt-1 text-sm text-ui-secondary">Пріоритетні сигнали, для яких є конкретна наступна дія.</p>
             </div>
           </div>
-          <div v-if="pending" class="mt-4 space-y-3"><div v-for="index in 4" :key="index" class="h-20 animate-pulse rounded-2xl bg-slate-100" /></div>
+          <div v-if="pending" class="mt-4 space-y-3"><div v-for="index in 4" :key="index" class="h-20 animate-pulse rounded-2xl bg-ui-subtle" /></div>
           <div v-else-if="actionSignals.length" class="mt-4 space-y-3">
             <article v-for="signal in actionSignals" :key="signal.code" class="dashboard-action-signal rounded-2xl border p-4" :class="actionSeverityClass[signal.severity]">
               <div class="flex items-start justify-between gap-3">
@@ -851,7 +851,7 @@ const visibleCreatedBookings = computed(() => {
           <template #head>
             <tr><th scope="col">Запис / статус</th><th scope="col">Створено</th><th scope="col">Початок</th><th scope="col">Джерело</th></tr>
           </template>
-          <tr v-for="booking in visibleCreatedBookings" :key="booking.id" class="relative hover:bg-ui-subtle">
+          <tr v-for="booking in visibleCreatedBookings" :key="booking.id" class="relative hover:bg-ui-hover">
             <td>
               <BaseButton
                 type="button"
@@ -891,12 +891,12 @@ const visibleCreatedBookings = computed(() => {
 
     <DashboardUsedDiscountsSection v-if="auth.user?.is_superuser === true" :key="auth.user.id" ref="discountsSection" />
 
-    <section class="rounded-[0.875rem] border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="reputation-title">
+    <section class="rounded-[0.875rem] border border-ui bg-ui-surface p-4 shadow-sm" aria-labelledby="reputation-title">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex items-start gap-3">
-          <ShieldCheckIcon class="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+          <ShieldCheckIcon class="mt-0.5 h-5 w-5 shrink-0 text-ui-warning" aria-hidden="true" />
           <div>
-            <h2 id="reputation-title" class="flex items-center gap-1 text-lg font-semibold text-slate-900">
+            <h2 id="reputation-title" class="flex items-center gap-1 text-lg font-semibold text-ui-primary">
               Репутація
               <DashboardMetricHelp
                 title="Воронка запитів на відгук"
@@ -905,84 +905,84 @@ const visibleCreatedBookings = computed(() => {
                 note="Оцінки майстрів включають лише схвалені відгуки; очікувані та відхилені не впливають на рейтинг."
               />
             </h2>
-            <p class="mt-1 text-sm text-slate-500">Воронка запитів відгуку та схвалені оцінки майстрів за вибраний період.</p>
+            <p class="mt-1 text-sm text-ui-secondary">Воронка запитів відгуку та схвалені оцінки майстрів за вибраний період.</p>
           </div>
         </div>
-        <NuxtLink to="/reviews" class="inline-flex min-h-9 items-center gap-2 rounded-full border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700">
+        <NuxtLink to="/reviews" class="inline-flex min-h-9 items-center gap-2 rounded-full border border-ui px-3 py-2 text-sm font-medium text-ui-secondary">
           Модерація
           <ArrowRightIcon class="h-4 w-4" aria-hidden="true" />
         </NuxtLink>
       </div>
-      <div v-if="reviewMetricsPending" class="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-6"><div v-for="index in 6" :key="index" class="h-20 animate-pulse rounded-2xl bg-slate-100" /></div>
-      <p v-else-if="reviewMetricsError" class="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Метрики репутації недоступні: потрібен backend review metrics contract.</p>
+      <div v-if="reviewMetricsPending" class="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-6"><div v-for="index in 6" :key="index" class="h-20 animate-pulse rounded-2xl bg-ui-subtle" /></div>
+      <p v-else-if="reviewMetricsError" class="mt-4 rounded-2xl bg-ui-warning-surface px-4 py-3 text-sm text-ui-warning">Метрики репутації недоступні: потрібен backend review metrics contract.</p>
       <template v-else-if="reviewMetrics">
         <dl class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <div class="rounded-2xl bg-slate-50 p-3">
-            <dt class="flex items-center gap-1 text-xs text-slate-500">
+          <div class="rounded-2xl bg-ui-elevated p-3">
+            <dt class="flex items-center gap-1 text-xs text-ui-secondary">
               Доступні візити
               <DashboardMetricHelp title="Доступні для запиту візити" summary="Завершені візити у вибраному періоді, пов’язані з профілем клієнта." formula="COUNT completed bookings, де customer_id заповнений." note="Це базова технічна придатність; окремі правила частоти або виключення можуть не дати створити запит." />
             </dt>
-            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ reviewMetrics.eligible_completed_visits }}
+            <dd class="mt-2 text-xl font-semibold text-ui-primary">{{ reviewMetrics.eligible_completed_visits }}
               <DashboardMetricBar v-if="reviewMetrics.eligible_completed_visits" class="mt-2" :value="reviewMetrics.eligible_completed_visits" :max="reviewMetrics.eligible_completed_visits" />
             </dd>
           </div>
-          <div class="rounded-2xl bg-slate-50 p-3">
-            <dt class="flex items-center gap-1 text-xs text-slate-500">
+          <div class="rounded-2xl bg-ui-elevated p-3">
+            <dt class="flex items-center gap-1 text-xs text-ui-secondary">
               Надіслано
               <DashboardMetricHelp title="Надіслано запитів" summary="Запити на відгук для записів цієї когорти, у яких зафіксовано час відправлення." formula="COUNT ReviewRequest.sent_at." />
             </dt>
-            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ reviewMetrics.requests_sent }}
+            <dd class="mt-2 text-xl font-semibold text-ui-primary">{{ reviewMetrics.requests_sent }}
               <DashboardMetricBar v-if="reviewMetrics.eligible_completed_visits" class="mt-2" :value="reviewMetrics.requests_sent" :max="reviewMetrics.eligible_completed_visits" />
             </dd>
           </div>
-          <div class="rounded-2xl bg-slate-50 p-3">
-            <dt class="flex items-center gap-1 text-xs text-slate-500">
+          <div class="rounded-2xl bg-ui-elevated p-3">
+            <dt class="flex items-center gap-1 text-xs text-ui-secondary">
               Доставлено
               <DashboardMetricHelp title="Доставлено запитів" summary="Надіслані запити цієї когорти, для яких провайдер підтвердив доставку." formula="COUNT ReviewRequest.delivered_at." note="Відсутність підтвердження доставки не завжди означає, що повідомлення точно не потрапило клієнту." />
             </dt>
-            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ reviewMetrics.requests_delivered }}
+            <dd class="mt-2 text-xl font-semibold text-ui-primary">{{ reviewMetrics.requests_delivered }}
               <DashboardMetricBar v-if="reviewMetrics.eligible_completed_visits" class="mt-2" :value="reviewMetrics.requests_delivered" :max="reviewMetrics.eligible_completed_visits" />
             </dd>
           </div>
-          <div class="rounded-2xl bg-slate-50 p-3">
-            <dt class="flex items-center gap-1 text-xs text-slate-500">
+          <div class="rounded-2xl bg-ui-elevated p-3">
+            <dt class="flex items-center gap-1 text-xs text-ui-secondary">
               Відкрито форму
               <DashboardMetricHelp title="Унікальні запити з відкритою формою" summary="Кількість запитів вибраної когорти, для яких хоча б раз підтверджено досягнення форми." formula="COUNT DISTINCT ReviewFormOpenEvent.review_request_id." note="Повторні завантаження й автоматичні retry не збільшують показник. Для когорт до початку persisted-трекінгу значення позначається як часткове або недоступне." />
             </dt>
-            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ formatNumberMetric(reviewMetrics.review_form_opens) }}
+            <dd class="mt-2 text-xl font-semibold text-ui-primary">{{ formatNumberMetric(reviewMetrics.review_form_opens) }}
               <DashboardMetricBar v-if="reviewMetrics.eligible_completed_visits" class="mt-2" :value="reviewMetrics.review_form_opens" :max="reviewMetrics.eligible_completed_visits" />
             </dd>
           </div>
-          <div class="rounded-2xl bg-slate-50 p-3">
-            <dt class="flex items-center gap-1 text-xs text-slate-500">
+          <div class="rounded-2xl bg-ui-elevated p-3">
+            <dt class="flex items-center gap-1 text-xs text-ui-secondary">
               Конверсія
               <DashboardMetricHelp title="Конверсія у відгук" summary="Частка надісланих запитів, які мають прив’язаний поданий відгук у тій самій когорті." formula="Запити з sent_at і review_id ÷ запити з sent_at × 100%." note="Знаменник — надіслані, а не доставлені запити; ручні або аномальні відгуки без надісланого запиту виключаються." />
             </dt>
-            <dd class="mt-2 text-xl font-semibold text-slate-900">
+            <dd class="mt-2 text-xl font-semibold text-ui-primary">
               {{ reviewMetrics.requests_sent > 0 ? formatReviewConversionRate(reviewMetrics.review_conversion_rate) : 'Недоступно' }}
             </dd>
           </div>
-          <div class="rounded-2xl bg-slate-50 p-3">
-            <dt class="flex items-center gap-1 text-xs text-slate-500">
+          <div class="rounded-2xl bg-ui-elevated p-3">
+            <dt class="flex items-center gap-1 text-xs text-ui-secondary">
               Час модерації
               <DashboardMetricHelp title="Середній час модерації" summary="Середній час від надсилання відгуку клієнтом до рішення модератора." formula="AVG(moderated_at − submitted_at) для відгуків із рішенням." note="Якщо жоден відгук ще не модеровано, показник недоступний." />
             </dt>
-            <dd class="mt-2 text-xl font-semibold text-slate-900">{{ formatModerationDuration(reviewMetrics.average_moderation_time_minutes) }}</dd>
+            <dd class="mt-2 text-xl font-semibold text-ui-primary">{{ formatModerationDuration(reviewMetrics.average_moderation_time_minutes) }}</dd>
           </div>
         </dl>
         <p
           v-if="reviewMetrics.review_form_opens_status !== 'available'"
-          class="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          class="mt-3 rounded-2xl bg-ui-warning-surface px-4 py-3 text-sm text-ui-warning"
         >
           Збереження відкриттів форми почалося {{ formatReviewTrackingStart(reviewMetrics.review_form_open_tracking_started_at) }}. Для цієї когорти показник {{ reviewMetrics.review_form_opens_status === 'partial' ? 'є підтвердженим мінімумом через старі або змішані посилання' : 'недоступний, бо всі посилання втратили чинність раніше' }}.
         </p>
         <div v-if="reviewMetrics.average_rating_by_master.length" class="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-          <NuxtLink v-for="rating in reviewMetrics.average_rating_by_master" :key="rating.master_id" :to="`/admin/statistics/barbers/${rating.master_id}`" class="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 px-4 py-3 transition hover:border-amber-300 hover:bg-amber-50">
-            <span class="truncate text-sm font-medium text-slate-900">{{ barberName(rating.master) || `Майстер #${rating.master_id}` }}</span>
-            <span class="shrink-0 text-sm font-semibold text-amber-600">{{ formatRating(rating.approved_average_rating) }} ★ · {{ rating.approved_review_count }}</span>
+          <NuxtLink v-for="rating in reviewMetrics.average_rating_by_master" :key="rating.master_id" :to="`/admin/statistics/barbers/${rating.master_id}`" class="flex items-center justify-between gap-3 rounded-2xl border border-ui px-4 py-3 transition hover:border-ui-warning hover:bg-ui-hover">
+            <span class="truncate text-sm font-medium text-ui-primary">{{ barberName(rating.master) || `Майстер #${rating.master_id}` }}</span>
+            <span class="shrink-0 text-sm font-semibold text-ui-warning">{{ formatRating(rating.approved_average_rating) }} ★ · {{ rating.approved_review_count }}</span>
           </NuxtLink>
         </div>
-        <p v-else class="mt-4 text-sm text-slate-500">Схвалених оцінок майстрів за цей період немає.</p>
+        <p v-else class="mt-4 text-sm text-ui-secondary">Схвалених оцінок майстрів за цей період немає.</p>
       </template>
     </section>
   </div>

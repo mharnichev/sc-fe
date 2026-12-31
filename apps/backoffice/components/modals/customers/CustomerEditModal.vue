@@ -110,10 +110,10 @@ watch(
           label="Імʼя"
           autocomplete="given-name"
           maxlength="100"
-          input-class="w-full rounded-xl border border-slate-300 px-3 py-2.5 sm:px-4"
+          input-class="w-full rounded-xl border border-ui px-3 py-2.5 sm:px-4"
         >
           <template #icon>
-            <IdentificationIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <IdentificationIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
           </template>
         </BaseInput>
 
@@ -121,17 +121,17 @@ watch(
           v-model="form.birthday"
           label="День народження"
           placeholder="Оберіть дату народження"
-          input-class="w-full rounded-xl border border-slate-300 px-3 py-2.5 sm:px-4"
+          input-class="w-full rounded-xl border border-ui px-3 py-2.5 sm:px-4"
         />
 
         <BaseTextarea
           v-model="form.notes"
           label="Нотатки"
           rows="4"
-          textarea-class="w-full rounded-xl border border-slate-300 px-3 py-2.5 sm:px-4"
+          textarea-class="w-full rounded-xl border border-ui px-3 py-2.5 sm:px-4"
         >
           <template #icon>
-            <DocumentTextIcon class="h-4 w-4 text-cyan-700" aria-hidden="true" />
+            <DocumentTextIcon class="h-4 w-4 text-ui-accent" aria-hidden="true" />
           </template>
         </BaseTextarea>
 

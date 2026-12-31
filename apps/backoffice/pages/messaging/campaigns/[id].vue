@@ -127,7 +127,7 @@ const confirmRetry = async () => {
   <div class="messaging-page space-y-4">
     <div class="flex flex-wrap items-start justify-between gap-4">
       <div>
-        <p class="text-sm uppercase tracking-[0.3em] text-cyan-700">Комунікації</p>
+        <p class="text-sm uppercase tracking-[0.3em] text-ui-accent">Комунікації</p>
         <h1 class="mt-2 text-3xl font-semibold text-ui-primary">{{ campaign?.name || 'Кампанія' }}</h1>
       </div>
       <NuxtLink :to="isNotification ? '/messaging/notifications' : '/messaging/campaigns'" class="base-button base-button--neutral gap-2 px-5 py-3 text-sm"><ArrowLeftIcon class="h-4 w-4" aria-hidden="true" />{{ isNotification ? 'До сповіщень' : 'До кампаній' }}</NuxtLink>
@@ -147,19 +147,19 @@ const confirmRetry = async () => {
             <div class="flex flex-wrap gap-2">
               <BaseButton v-if="canEdit && !editing" variant="neutral" :disabled="actionPending" @click="editing = true"><PencilSquareIcon class="h-4 w-4" aria-hidden="true" />Редагувати</BaseButton>
               <BaseButton v-if="editing" variant="neutral" :disabled="editorSaving" @click="requestCancelEditing"><XMarkIcon class="h-4 w-4" aria-hidden="true" />Скасувати редагування</BaseButton>
-              <BaseButton v-if="canSendMessagingCampaigns && !isNewMaster && (isNotification || ['active', 'paused'].includes(campaign.status))" class="inline-flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm" :disabled="actionPending || editing" @click="setStatus(campaign.status === 'paused' ? 'active' : 'paused')">
+              <BaseButton variant="ghost" v-if="canSendMessagingCampaigns && !isNewMaster && (isNotification || ['active', 'paused'].includes(campaign.status))" class="inline-flex items-center gap-2 rounded-full border border-ui px-4 py-2 text-sm" :disabled="actionPending || editing" @click="setStatus(campaign.status === 'paused' ? 'active' : 'paused')">
                 <PlayIcon v-if="campaign.status === 'paused'" class="h-4 w-4" /><PauseIcon v-else class="h-4 w-4" /> {{ campaign.status === 'paused' ? 'Поновити' : 'Пауза' }}
               </BaseButton>
-              <BaseButton v-if="canSendMessagingCampaigns && !isNewMaster && !campaign.segment_ids?.length" class="inline-flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm" :disabled="actionPending || editing" @click="confirmRetry()">
+              <BaseButton variant="ghost" v-if="canSendMessagingCampaigns && !isNewMaster && !campaign.segment_ids?.length" class="inline-flex items-center gap-2 rounded-full border border-ui px-4 py-2 text-sm" :disabled="actionPending || editing" @click="confirmRetry()">
                 <ArrowPathIcon class="h-4 w-4" /> Повторити невдалі
               </BaseButton>
               <details v-if="canCreateMessagingDrafts || canSendMessagingCampaigns" class="group relative">
                 <summary class="base-button base-button--neutral flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-sm">Інші дії<ChevronDownIcon class="h-4 w-4 transition group-open:rotate-180" aria-hidden="true" /></summary>
                 <BaseCard class="absolute right-0 z-30 mt-2 grid min-w-48 gap-2 shadow-lg">
-              <BaseButton v-if="canCreateMessagingDrafts" class="inline-flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm" :disabled="actionPending || editing" @click="duplicate">
+              <BaseButton variant="ghost" v-if="canCreateMessagingDrafts" class="inline-flex items-center gap-2 rounded-full border border-ui px-4 py-2 text-sm" :disabled="actionPending || editing" @click="duplicate">
                 <DocumentDuplicateIcon class="h-4 w-4" /> Дублювати
               </BaseButton>
-              <BaseButton v-if="canSendMessagingCampaigns" class="inline-flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm" :disabled="actionPending || editing" @click="setStatus('archived')">
+              <BaseButton variant="ghost" v-if="canSendMessagingCampaigns" class="inline-flex items-center gap-2 rounded-full border border-ui px-4 py-2 text-sm" :disabled="actionPending || editing" @click="setStatus('archived')">
                 <ArchiveBoxIcon class="h-4 w-4" /> Архівувати
               </BaseButton>
                 </BaseCard>

@@ -139,7 +139,7 @@ defineExpose({ refresh })
             <span class="monthly-discounts__money block font-semibold">{{ moneyLabel(row.discount_amount) }}</span>
             <span class="block whitespace-nowrap text-xs text-ui-muted">Акція: {{ moneyLabel(row.promotion_discount_amount) }}</span>
             <span class="block whitespace-nowrap text-xs text-ui-muted">Вручну: {{ moneyLabel(row.manual_discount_amount) }}</span>
-            <span v-if="row.amount_status !== 'known'" class="mt-1 block text-xs font-semibold text-amber-700">{{ row.amount_status === 'unknown' ? 'Суму не визначено' : 'Суми потребують перевірки' }}</span>
+            <span v-if="row.amount_status !== 'known'" class="mt-1 block text-xs font-semibold text-ui-warning">{{ row.amount_status === 'unknown' ? 'Суму не визначено' : 'Суми потребують перевірки' }}</span>
             <ul v-if="row.warnings.length" class="monthly-discounts__warnings mt-1 text-xs text-ui-secondary"><li v-for="warning in row.warnings" :key="warning">{{ warningLabels[warning] }}</li></ul>
           </td>
           <td class="monthly-discounts__money">{{ moneyLabel(row.total_amount) }}</td>

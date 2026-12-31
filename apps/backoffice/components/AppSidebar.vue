@@ -279,9 +279,9 @@ const logout = async () => {
         </div>
         <div class="flex shrink-0 items-center gap-2">
           <InternalNotificationBell />
-          <BaseButton
+          <BaseButton variant="ghost"
             type="button"
-            class="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:bg-white/10"
+            class="!p-0 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-ui-elevated text-white transition hover:bg-ui-hover"
             :aria-expanded="menuOpen"
             aria-haspopup="dialog"
             @click="openMenu"

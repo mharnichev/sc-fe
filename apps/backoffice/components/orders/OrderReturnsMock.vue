@@ -42,7 +42,7 @@ const create = async () => {
 }
 </script>
 <template>
-  <section aria-label="Повернення товарів MOCK" class="space-y-4 rounded-[1.75rem] border border-amber-200 bg-white p-6">
+  <section aria-label="Повернення товарів MOCK" class="space-y-4 rounded-[1.75rem] border border-ui-warning bg-ui-surface p-6">
     <h2 class="text-xl font-semibold">Часткове повернення MOCK</h2>
     <p>Незмінний запис резервує кількість із виданого MOCK чека. Гроші, фіскальне повернення та фізичне приймання — три окремі факти. Оригінальний продаж не редагується.</p>
     <BaseButton :disabled="loading || command.busy.value" variant="neutral" @click="load">Оновити MOCK повернення</BaseButton>

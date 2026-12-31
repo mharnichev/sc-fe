@@ -120,7 +120,7 @@ onMounted(() => load())
           </BaseButton>
         </div>
         <p v-if="item.segment" class="mt-1 break-words text-xs text-ui-muted">{{ summarizeRules(item.segment.rules) }}</p>
-        <p v-if="item.segment?.status === 'archived'" role="alert" class="mt-1 text-xs text-amber-700">Архівний сегмент. Історія збережена; для нового запуску приберіть або замініть сегмент.</p>
+        <p v-if="item.segment?.status === 'archived'" role="alert" class="mt-1 text-xs text-ui-warning">Архівний сегмент. Історія збережена; для нового запуску приберіть або замініть сегмент.</p>
         <p v-else-if="!item.segment" class="mt-1 text-xs text-ui-muted">Сегмент ще не перевірено.</p>
       </div>
     </div>

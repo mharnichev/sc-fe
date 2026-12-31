@@ -55,7 +55,7 @@ onMounted(() => { if (props.auto) void preview(0, true) })
     <p class="text-sm text-ui-muted">Це динамічна аудиторія. Право на контакт і доступність каналів перевіряються окремо в кампанії.</p>
     <p v-if="invalid" class="text-sm text-ui-muted">Заповніть коректні умови, щоб оцінити аудиторію.</p>
     <p v-if="pending" role="status" class="text-sm text-ui-secondary">Оцінюємо аудиторію…</p>
-    <p v-if="error" role="alert" class="text-sm text-rose-600">{{ error }}</p>
+    <p v-if="error" role="alert" class="text-sm text-ui-danger">{{ error }}</p>
     <BaseCard v-if="stale" variant="subtle" padding="sm"><p role="status" class="text-sm text-ui-secondary">Попередня оцінка застаріла. Оновіть її для поточних умов.</p></BaseCard>
     <template v-if="result && !stale">
       <BaseCard variant="subtle" padding="sm">
@@ -66,7 +66,7 @@ onMounted(() => { if (props.auto) void preview(0, true) })
         <template #head><tr><th>Клієнт</th><th>Чому відповідає умовам</th></tr></template>
         <tr v-for="member in result.items" :key="member.customer_id">
           <td data-label="Клієнт">
-            <NuxtLink :to="`/customers/${member.customer_id}`" class="font-medium text-cyan-700 underline">{{ member.name || `Клієнт #${member.customer_id}` }}</NuxtLink>
+            <NuxtLink :to="`/customers/${member.customer_id}`" class="font-medium text-ui-accent underline">{{ member.name || `Клієнт #${member.customer_id}` }}</NuxtLink>
             <p class="mt-1 text-sm text-ui-muted">{{ member.phone }}</p>
           </td>
           <td data-label="Чому відповідає умовам" class="max-w-2xl text-sm text-ui-secondary">

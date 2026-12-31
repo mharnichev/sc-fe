@@ -39,10 +39,10 @@ export const formatModerationDuration = (minutes?: number | null) => {
 }
 
 export const reviewStatusClass = (status?: ReviewModerationStatus | ReviewRequestState | string | null) => {
-  if (status === 'approved' || status === 'delivered' || status === 'submitted') return 'bg-emerald-50 text-emerald-700'
-  if (status === 'pending' || status === 'scheduled' || status === 'sent') return 'bg-amber-50 text-amber-700'
-  if (status === 'rejected' || status === 'failed' || status === 'expired') return 'bg-rose-50 text-rose-700'
-  return 'bg-slate-100 text-slate-600'
+  if (status === 'approved' || status === 'delivered' || status === 'submitted') return 'bg-ui-success-surface text-ui-success'
+  if (status === 'pending' || status === 'scheduled' || status === 'sent') return 'bg-ui-warning-surface text-ui-warning'
+  if (status === 'rejected' || status === 'failed' || status === 'expired') return 'bg-ui-danger-surface text-ui-danger'
+  return 'bg-ui-subtle text-ui-secondary'
 }
 
 export const safeBookingReference = (value?: string | null) => value?.trim() || 'Підтверджений запис'

@@ -267,88 +267,88 @@ watch(
         </div>
 
         <div class="grid gap-4 md:grid-cols-[0.8fr_1fr_1fr]">
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <TicketIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               {{ form.application_mode === 'automatic' ? 'Внутрішній ідентифікатор' : 'Код' }}
             </span>
             <span class="relative block">
               <TicketIcon class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55" aria-hidden="true" />
-              <BaseInput v-model="form.code" required placeholder="COMEBACK15" class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4 uppercase" />
+              <BaseInput v-model="form.code" required placeholder="COMEBACK15" class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4 uppercase" />
             </span>
-            <span v-if="form.application_mode === 'automatic'" class="block text-xs leading-5 text-slate-500">Обов’язковий внутрішній ідентифікатор. Клієнту не потрібно вводити код.</span>
+            <span v-if="form.application_mode === 'automatic'" class="block text-xs leading-5 text-ui-secondary">Обов’язковий внутрішній ідентифікатор. Клієнту не потрібно вводити код.</span>
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <TagIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Назва українською
             </span>
             <span class="relative block">
               <TagIcon class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55" aria-hidden="true" />
-              <BaseInput v-model="form.name_uk" required class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4" />
+              <BaseInput v-model="form.name_uk" required class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4" />
             </span>
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <LanguageIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Назва англійською
             </span>
             <span class="relative block">
               <LanguageIcon class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55" aria-hidden="true" />
-              <BaseInput v-model="form.name_en" required class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4" />
+              <BaseInput v-model="form.name_en" required class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4" />
             </span>
           </label>
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <DocumentTextIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Опис українською
             </span>
             <span class="relative block">
               <DocumentTextIcon class="pointer-events-none absolute left-4 top-4 h-4 w-4 text-current opacity-55" aria-hidden="true" />
-              <BaseTextarea v-model="form.description_uk" rows="4" class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4" />
+              <BaseTextarea v-model="form.description_uk" rows="4" class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4" />
             </span>
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <DocumentTextIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Опис англійською
             </span>
             <span class="relative block">
               <DocumentTextIcon class="pointer-events-none absolute left-4 top-4 h-4 w-4 text-current opacity-55" aria-hidden="true" />
-              <BaseTextarea v-model="form.description_en" rows="4" class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4" />
+              <BaseTextarea v-model="form.description_en" rows="4" class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4" />
             </span>
           </label>
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <TicketIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Спосіб застосування
             </span>
             <BaseSelect v-model="form.application_mode" :options="applicationModeOptions" aria-label="Спосіб застосування акції" menu-class="z-[260]" />
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <ReceiptPercentIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Знижка, %
             </span>
             <span class="relative block">
               <ReceiptPercentIcon class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-current opacity-55" aria-hidden="true" />
-              <BaseInput v-model.number="form.discount_percent" required type="number" min="1" max="100" step="1" class="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4" />
+              <BaseInput v-model.number="form.discount_percent" required type="number" min="1" max="100" step="1" class="w-full rounded-2xl border border-ui py-3 pl-11 pr-4" />
             </span>
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <UserGroupIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Аудиторія
             </span>
             <BaseSelect v-model="form.eligibility_type" :options="eligibilityOptions" aria-label="Аудиторія акції" menu-class="z-[260]" />
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <CalendarDaysIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Днів без візиту
@@ -358,11 +358,11 @@ watch(
               min="1"
               max="3650"
               :disabled="form.eligibility_type !== 'inactive_customers'"
-              class="w-full rounded-2xl border border-slate-300 px-4 py-3" />
+              class="w-full rounded-2xl border border-ui px-4 py-3" />
           </label>
         </div>
 
-        <div class="space-y-2 rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm leading-6 text-slate-700">
+        <div class="space-y-2 rounded-2xl border border-ui-accent bg-ui-accent-surface px-4 py-3 text-sm leading-6 text-ui-secondary">
           <p v-if="form.eligibility_type === 'first_visit'">
             Право на перший візит перевіряється в усьому барбершопі серед усіх майстрів. Вибір іншого майстра не поновлює знижку. Обмеження майстрів і послуг визначають, де діє акція, а не історію клієнта.
           </p>
@@ -370,32 +370,32 @@ watch(
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <CalendarDaysIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Початок дії
             </span>
-            <BaseCalendar v-model="form.starts_at" class="w-full rounded-2xl border border-slate-300 px-4 py-3" mode="datetime" />
+            <BaseCalendar v-model="form.starts_at" class="w-full rounded-2xl border border-ui px-4 py-3" mode="datetime" />
           </label>
-          <label class="space-y-2 text-sm text-slate-700">
+          <label class="space-y-2 text-sm text-ui-secondary">
             <span class="inline-flex items-center gap-2 font-medium">
               <CalendarDaysIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
               Завершення дії
             </span>
-            <BaseCalendar v-model="form.ends_at" class="w-full rounded-2xl border border-slate-300 px-4 py-3" mode="datetime" />
+            <BaseCalendar v-model="form.ends_at" class="w-full rounded-2xl border border-ui px-4 py-3" mode="datetime" />
           </label>
         </div>
 
         <div class="grid gap-4 md:grid-cols-2">
-          <fieldset class="space-y-3 rounded-2xl border border-slate-200 p-4">
-            <legend class="px-1 text-sm font-medium text-slate-700">
+          <fieldset class="space-y-3 rounded-2xl border border-ui p-4">
+            <legend class="px-1 text-sm font-medium text-ui-secondary">
               <span class="inline-flex items-center gap-2">
                 <UserGroupIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
                 Майстри
               </span>
             </legend>
-            <label class="flex items-center gap-3 text-sm font-medium text-slate-700">
-              <BaseCheckbox v-model="form.applies_to_all_masters" class="h-4 w-4 rounded border-slate-300" />
+            <label class="flex items-center gap-3 text-sm font-medium text-ui-secondary">
+              <BaseCheckbox v-model="form.applies_to_all_masters" class="h-4 w-4 rounded border-ui" />
               Усі майстри
             </label>
             <MasterMultiSelect
@@ -405,20 +405,20 @@ watch(
               :disabled="scopeLoading"
               placeholder="Пошук майстра"
             />
-            <p v-if="scopeLoading && !form.applies_to_all_masters" class="text-xs text-slate-500">
+            <p v-if="scopeLoading && !form.applies_to_all_masters" class="text-xs text-ui-secondary">
               Завантажуємо майстрів...
             </p>
           </fieldset>
 
-          <fieldset class="space-y-3 rounded-2xl border border-slate-200 p-4">
-            <legend class="px-1 text-sm font-medium text-slate-700">
+          <fieldset class="space-y-3 rounded-2xl border border-ui p-4">
+            <legend class="px-1 text-sm font-medium text-ui-secondary">
               <span class="inline-flex items-center gap-2">
                 <TagIcon class="h-4 w-4 shrink-0" aria-hidden="true" />
                 Послуги
               </span>
             </legend>
-            <label class="flex items-center gap-3 text-sm font-medium text-slate-700">
-              <BaseCheckbox v-model="form.applies_to_all_services" class="h-4 w-4 rounded border-slate-300" />
+            <label class="flex items-center gap-3 text-sm font-medium text-ui-secondary">
+              <BaseCheckbox v-model="form.applies_to_all_services" class="h-4 w-4 rounded border-ui" />
               Усі базові послуги
             </label>
             <ServiceMultiSelect
@@ -430,30 +430,30 @@ watch(
               :disabled="scopeLoading"
               placeholder="Пошук послуги"
             />
-            <p v-if="scopeLoading && !form.applies_to_all_services" class="text-xs text-slate-500">
+            <p v-if="scopeLoading && !form.applies_to_all_services" class="text-xs text-ui-secondary">
               Завантажуємо послуги...
             </p>
           </fieldset>
         </div>
 
-        <div class="rounded-2xl border border-slate-200 px-4 py-3">
+        <div class="rounded-2xl border border-ui px-4 py-3">
           <BaseToggle v-model="form.is_active" label="Акція активна" />
         </div>
 
-        <div class="rounded-2xl border border-slate-200 px-4 py-3">
+        <div class="rounded-2xl border border-ui px-4 py-3">
           <BaseToggle
             v-model="form.recipient_offer_only"
             :disabled="Boolean(editing?.recipient_offer_only)"
             label="Тільки для отримувачів розсилки"
           />
-          <p class="mt-2 text-xs text-slate-500">
+          <p class="mt-2 text-xs text-ui-secondary">
             Для кампанії «Новий майстер» увімкніть цю опцію та встановіть знижку 30%.
             Сегмент обирається в розсилці. Акція не показується в публічному каталозі.
             Після збереження цю опцію не можна вимкнути.
           </p>
         </div>
 
-        <div v-if="!form.recipient_offer_only" class="rounded-2xl border border-slate-200 px-4 py-3">
+        <div v-if="!form.recipient_offer_only" class="rounded-2xl border border-ui px-4 py-3">
           <BaseToggle v-model="form.is_public" label="Показувати в публічному каталозі" />
         </div>
 
