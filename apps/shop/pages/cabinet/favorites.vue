@@ -6,7 +6,7 @@ const favorites = useFavoritesStore()
 const auth = useCustomerAuthStore()
 const { terms } = useShopLocale()
 
-const { data: products } = await useAsyncData('cabinet-favorite-products', () => domain.getProducts({ limit: 100 }))
+const [{ data: products, pending }] = await waitForShopData([useAsyncData('cabinet-favorite-products', () => domain.getProducts({ limit: 100 }))])
 const favoriteProducts = computed(() => {
   if (auth.isAuthenticated && favorites.products.length) return favorites.products
   return (products.value || []).filter(product => favorites.items.includes(product.id))
@@ -20,12 +20,12 @@ useSeo(
 
 <template>
     <section class="cabinet-favorites" :class="{ 'cabinet-favorites--empty': !favoriteProducts.length }">
-      <template v-if="favoriteProducts.length">
+      <template v-if="favoriteProducts.length || pending">
         <div class="cabinet-favorites__head">
           <p>{{ terms.favorites.saved }}</p>
           <h1>{{ terms.common.favorites }}</h1>
         </div>
-        <CatalogProductGrid :products="favoriteProducts" />
+        <CatalogProductGrid :products="favoriteProducts" :pending="pending && !favoriteProducts.length" />
       </template>
 
       <FeedbackState

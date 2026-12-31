@@ -1,8 +1,9 @@
 <script setup lang="ts">
 defineProps<{ label: string, detail?: boolean }>()
+const visible = useDelayedSkeleton(() => true)
 </script>
 <template>
-  <div class="order-loading" role="status" :aria-label="label">
+  <div v-if="visible" class="order-loading" role="status" :aria-label="label">
     <span class="sr-only">{{ label }}</span>
     <BaseSkeleton v-if="detail" height="5rem" radius=".5rem" />
     <div v-for="index in (detail ? 2 : 3)" :key="index" class="order-loading__card" aria-hidden="true">

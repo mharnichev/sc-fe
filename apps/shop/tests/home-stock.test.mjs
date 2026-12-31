@@ -19,6 +19,7 @@ test('home requests in-stock goods on initial load and load more', async () => {
       getBrands: async () => [],
     }),
     useShopLocale: () => ({ terms: { value: {} } }),
+    waitForShopData: requests => Promise.all(requests),
     useAsyncData: async (_key, load) => ({ data: { value: await load() }, pending: { value: false } }),
     ref: value => ({ value }),
     reactive: value => value,

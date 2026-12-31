@@ -59,6 +59,8 @@ async function harness(t, props = { saleOnly: true }, initialQuery = {}, serverR
     useShopAsset: () => value => value, useId: () => 'catalog-test', categoryPathBySlug: (nodes, slug) => nodes.filter(node => node.slug === slug), localBrandLogoUrl: () => '', resolveApiAssetUrl: value => value || '', isMonochromeBrandLogo: () => false,
     watch: (...args) => { const stop = vue.watch(...args); stops.push(stop); return stop },
     onBeforeUnmount: callback => cleanup.push(callback), useSeo: (...args) => { context.seo = args },
+    waitForShopData: requests => Promise.all(requests),
+    useDelayedSkeleton: pending => vue.computed(pending),
     useAsyncData: async (key, load, options = {}) => {
       keys.push(key)
       const data = vue.ref(await load())
